@@ -391,6 +391,7 @@ try {
   assert.match(await saleStore.locator('option:checked').innerText(), /Magasin CI modifié/);
   assert.notEqual(await page.locator('input[formControlName="unitPrice"]').inputValue(), '');
   assert.notEqual(await page.locator('input[formControlName="taxRate"]').inputValue(), '');
+  await page.locator('input[formControlName="quantity"]').fill('2');
   await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
   await page.getByRole('button', { name: 'Client existant', exact: true }).click();
   const saleCustomerSearch = page.locator('.customer-autocomplete-field input[type="search"]');
@@ -398,7 +399,6 @@ try {
   await page.getByRole('option').filter({ hasText: 'Client proforma CI' }).first().click();
   const expiry = new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 16);
   await page.locator('input[formControlName="expiry"]').fill(expiry);
-  await page.locator('input[formControlName="quantity"]').fill('2');
   let browserProforma = '';
   await page.route('**/api/v1/proformas', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
