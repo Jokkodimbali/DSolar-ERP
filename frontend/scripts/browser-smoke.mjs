@@ -195,7 +195,7 @@ try {
   await supplierRow.getByRole('button', { name: 'Activer', exact: true }).waitFor();
   await page.locator('main.page input[type="search"]').fill('Fournisseur navigateur CI');
   await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
-  await page.getByText('1 fournisseur(s)', { exact: true }).waitFor();
+  await page.locator('.list-summary').getByText('1', { exact: true }).waitFor();
   await supplierRow.getByRole('button', { name: 'Activer', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   await supplierRow.getByRole('button', { name: 'Désactiver', exact: true }).waitFor();
