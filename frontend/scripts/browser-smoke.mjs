@@ -698,3 +698,4 @@ try {
   console.log('Validation navigateur : desktop, tablette, mobile et proforma réussis.');
 } finally {
   await browser.close();
+}
