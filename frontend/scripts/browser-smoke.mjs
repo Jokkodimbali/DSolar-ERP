@@ -280,7 +280,7 @@ try {
   await page.getByRole('button', { name: 'Reprendre le retour' }).click();
   await page.getByRole('button', { name: 'Motif et annulation', exact: true }).click();
   await page.getByLabel('Motif d’annulation', { exact: true }).fill('Annulation navigateur CI');
-  await page.getByRole('button', { name: 'Annuler le retour', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   await page.getByText('Retour annulé.', { exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'retours-crud.png'), fullPage: true });
