@@ -389,8 +389,8 @@ try {
   const saleStore = page.locator('select[formControlName="storeId"]');
   await page.waitForFunction(() => Boolean(document.querySelector('select[formControlName="storeId"]')?.value));
   assert.match(await saleStore.locator('option:checked').innerText(), /Magasin CI modifié/);
-  assert.notEqual(await page.locator('input[formControlName="unitPrice"]').inputValue(), '');
-  assert.notEqual(await page.locator('input[formControlName="taxRate"]').inputValue(), '');
+  assert.equal(Number(await page.locator('input[formControlName="unitPrice"]').inputValue()), 1100.5);
+  assert.equal(Number(await page.locator('input[formControlName="taxRate"]').inputValue()), 0);
   await page.locator('input[formControlName="quantity"]').fill('2');
   await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
   await page.getByRole('button', { name: 'Client existant', exact: true }).click();
@@ -402,8 +402,11 @@ try {
   let browserProforma = '';
   await page.route('**/api/v1/proformas', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    browserProforma = route.request().postDataJSON().number;
+    const input = route.request().postDataJSON();
+    browserProforma = input.number;
     assert.match(browserProforma, /^PF-[A-Z0-9]{5}$/);
+    assert.equal(input.lines[0].unitPrice, 1100.5);
+    assert.equal(input.lines[0].taxRate, 0);
     const response = await route.fetch();
     assert.equal(response.status(), 201);
     await route.abort();
@@ -424,7 +427,7 @@ try {
   await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
   await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
   const proformaRow = page.getByRole('region', { name: 'Liste des devis proforma' }).getByRole('row').filter({ hasText: browserProforma });
-  await proformaRow.getByText('2\u202f360,00 FCFA', { exact: true }).waitFor();
+  await proformaRow.getByText('2\u202f201,00 FCFA', { exact: true }).waitFor();
   await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('link', { name: 'Modifier le brouillon', exact: true }).click();
   await page.locator('input[formControlName="quantity"]').fill('3');
@@ -437,7 +440,7 @@ try {
   await page.waitForURL('**/ventes/proformas');
   await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
   await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
-  await proformaRow.getByText('3\u202f540,00 FCFA', { exact: true }).waitFor();
+  await proformaRow.getByText('3\u202f301,50 FCFA', { exact: true }).waitFor();
   await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('button', { name: 'Émettre le devis', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
