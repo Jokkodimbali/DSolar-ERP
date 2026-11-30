@@ -54,30 +54,30 @@ app-shell .sidebar .brand {
   margin-bottom: 12px;
 }
 app-dashboard-page app-page-header .page-heading {
-  margin-bottom: 14px;
-  align-items: center;
+  margin-bottom: 0;
+  align-items: end;
 }
 app-dashboard-page app-page-header .eyebrow {
-  margin: 0 0 4px;
-  font-size: 0.83rem;
+  margin: 0 0 10px;
+  font-size: 0.69rem;
 }
 app-dashboard-page app-page-header h1 {
-  font-size: clamp(1.5rem, 2.1vw, 1.85rem);
-  margin: 0 0 4px;
+  font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  margin: 0 0 7px;
   line-height: 1.2;
 }
 app-dashboard-page app-page-header .muted {
-  font-size: 0.9rem;
+  font-size: 0.94rem;
   margin: 0;
 }
 app-dashboard-page .kpi-grid {
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 14px;
+  margin-bottom: 20px;
 }
 app-dashboard-page .kpi-grid .ui-kpi {
   height: 100%;
-  min-height: 94px;
-  padding: 14px;
+  min-height: 112px;
+  padding: 18px;
   margin: 0;
   align-items: center;
   border-color: #e9ebef;
@@ -109,8 +109,8 @@ app-dashboard-page .dashboard-primary {
   margin-bottom: 12px;
 }
 app-dashboard-page .dashboard-primary .panel {
-  padding: 15px;
-  border-radius: 14px;
+  padding: 20px;
+  border-radius: 16px;
   border-color: #e9ebef;
   box-shadow: 0 2px 5px #101c3305;
 }

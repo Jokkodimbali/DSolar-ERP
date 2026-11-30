@@ -11,12 +11,15 @@ describe('Sécurité des commandes et des livraisons', () => {
   const tx = {
     $queryRaw: jest.fn(),
     $executeRaw: jest.fn(),
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
     salesOrder: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
     proforma: { findUnique: jest.fn() },
     deliveryNote: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
-    userStoreAccess: { count: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
     storeStock: { updateMany: jest.fn() },
     stockMovement: { create: jest.fn() },
+    auditLog: { create: jest.fn() },
   };
   const prisma = {
     $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx),
@@ -29,7 +32,8 @@ describe('Sécurité des commandes et des livraisons', () => {
     tx.salesOrder.findUnique.mockResolvedValue(order);
     tx.proforma.findUnique.mockResolvedValue({ status: 'DRAFT', lines: order.lines });
     tx.deliveryNote.findFirst.mockResolvedValue({ status: 'CONFIRMED', order });
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-a' }]);
   });
 
   const operations: [string, () => Promise<unknown>][] = [
@@ -43,7 +47,7 @@ describe('Sécurité des commandes et des livraisons', () => {
 
   it.each(operations)('refuse un accès partiel avant les règles métier : %s', async (_, run) => {
     await expect(run()).rejects.toBeInstanceOf(ForbiddenException);
-    expect(tx.userStoreAccess.count).toHaveBeenCalledTimes(1);
+    expect(tx.userStoreAccess.findMany).toHaveBeenCalledTimes(1);
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
     expect(tx.salesOrder.update).not.toHaveBeenCalled();
@@ -53,20 +57,39 @@ describe('Sécurité des commandes et des livraisons', () => {
   });
 
   it.each(operations)('conserve les règles de statut pour un acteur autorisé : %s', async (_, run) => {
-    tx.userStoreAccess.count.mockResolvedValue(2);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-a' }, { storeId: 'store-b' }]);
     await expect(run()).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('permet à l’administrateur de traiter une commande multi-magasins sans affectations explicites', async () => {
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin' }] });
+    tx.store.findMany.mockResolvedValue([{ id: 'store-a' }, { id: 'store-b' }]);
+    tx.salesOrder.findUnique.mockResolvedValue({
+      ...order,
+      status: 'DRAFT',
+      deliveries: [],
+      payments: [],
+      invoices: [],
+    });
+
+    await orders.cancel('order', 'admin');
+
+    expect(tx.salesOrder.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'order' }, data: { status: 'CANCELLED' } }),
+    );
+    expect(tx.userStoreAccess.findMany).not.toHaveBeenCalled();
   });
 
   it('refuse une commande sans magasin même si le nombre de droits est nul', async () => {
     tx.salesOrder.findUnique.mockResolvedValue({ ...order, status: 'DRAFT', lines: [] });
-    tx.userStoreAccess.count.mockResolvedValue(0);
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
     await expect(orders.confirm('order', 'actor')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(orders.cancel('order', 'actor')).rejects.toBeInstanceOf(ForbiddenException);
     expect(tx.salesOrder.update).not.toHaveBeenCalled();
   });
 
   it('refuse une quantité négative masquée par une autre ligne lors de la réservation', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-a' }]);
     tx.salesOrder.findUnique.mockResolvedValue({
       ...order,
       status: 'DRAFT',
@@ -77,7 +100,7 @@ describe('Sécurité des commandes et des livraisons', () => {
   });
 
   it('refuse de réserver le stock si la valorisation historique est incohérente', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-a' }]);
     tx.salesOrder.findUnique.mockResolvedValue({
       ...order,
       status: 'DRAFT',
@@ -98,7 +121,7 @@ describe('Sécurité des commandes et des livraisons', () => {
   });
 
   it('refuse une quantité négative masquée dans un bon de livraison', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-a' }]);
     tx.salesOrder.findUnique.mockResolvedValue({
       ...order,
       status: 'CONFIRMED',

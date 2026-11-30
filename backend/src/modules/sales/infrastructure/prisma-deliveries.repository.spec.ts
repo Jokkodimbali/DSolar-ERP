@@ -23,30 +23,36 @@ describe('PrismaDeliveriesRepository', () => {
 
   const tx = {
     $queryRaw: jest.fn(),
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
     salesOrder: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
-    userStoreAccess: { count: jest.fn() },
     deliveryNote: {
       create: jest.fn(),
       update: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
     },
+    deliveryLine: { deleteMany: jest.fn(), createMany: jest.fn() },
     storeStock: { updateMany: jest.fn() },
     stockMovement: { create: jest.fn() },
     auditLog: { create: jest.fn() },
   };
   const prisma = {
-    deliveryNote: { findMany: jest.fn(), findFirst: jest.fn() },
     $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
   };
   const repository = new PrismaDeliveriesRepository(prisma as unknown as PrismaService);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId }]);
     tx.deliveryNote.findUnique.mockResolvedValue(null);
     tx.storeStock.updateMany.mockResolvedValue({ count: 1 });
     tx.stockMovement.create.mockResolvedValue({});
@@ -56,47 +62,27 @@ describe('PrismaDeliveriesRepository', () => {
   });
 
   it('filtre les bons consultables par utilisateur et magasin actifs', async () => {
-    prisma.deliveryNote.findMany.mockResolvedValue([]);
+    tx.deliveryNote.findMany.mockResolvedValue([]);
     await repository.list(orderId, actorId);
-    expect(prisma.deliveryNote.findMany).toHaveBeenCalledWith(
+    expect(tx.deliveryNote.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           orderId,
-          order: {
-            lines: {
-              some: {},
-              every: {
-                store: {
-                  status: 'ACTIVE',
-                  userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-                },
-              },
-            },
-          },
+          order: { lines: { some: {}, every: { storeId: { in: [storeId] } } } },
         },
       }),
     );
   });
 
   it('filtre la lecture d’un bon par utilisateur et magasin actifs', async () => {
-    prisma.deliveryNote.findFirst.mockResolvedValue(null);
+    tx.deliveryNote.findFirst.mockResolvedValue(null);
     await repository.find(orderId, deliveryId, actorId);
-    expect(prisma.deliveryNote.findFirst).toHaveBeenCalledWith(
+    expect(tx.deliveryNote.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           id: deliveryId,
           orderId,
-          order: {
-            lines: {
-              some: {},
-              every: {
-                store: {
-                  status: 'ACTIVE',
-                  userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-                },
-              },
-            },
-          },
+          order: { lines: { some: {}, every: { storeId: { in: [storeId] } } } },
         },
       }),
     );
@@ -128,6 +114,35 @@ describe('PrismaDeliveriesRepository', () => {
       }),
     ).rejects.toThrow(ConflictException);
     expect(tx.deliveryNote.create).not.toHaveBeenCalled();
+  });
+
+  it('modifie un brouillon sans déclencher de mouvement de stock', async () => {
+    const draft = { id: deliveryId, status: 'DRAFT', lines: [line('1')] };
+    tx.salesOrder.findUnique.mockResolvedValue(order('3', [draft]));
+    tx.deliveryNote.findUniqueOrThrow.mockResolvedValue({ id: deliveryId, orderId, lines: [line('2')] });
+    await repository.update(orderId, deliveryId, actorId, {
+      lines: [{ storeId, productId, quantity: '2' }],
+    });
+    expect(tx.deliveryLine.deleteMany).toHaveBeenCalledWith({ where: { deliveryId } });
+    expect(tx.deliveryLine.createMany).toHaveBeenCalledWith({
+      data: [{ deliveryId, storeId, productId, quantity: new Prisma.Decimal('2') }],
+    });
+    expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
+    expect(tx.stockMovement.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'DELIVERY_UPDATED', entityId: deliveryId }),
+    });
+  });
+
+  it('refuse de modifier un bon au-delà du reliquat', async () => {
+    tx.salesOrder.findUnique.mockResolvedValue(
+      order('3', [{ id: deliveryId, status: 'DRAFT', lines: [line('1')] }]),
+    );
+    await expect(
+      repository.update(orderId, deliveryId, actorId, { lines: [{ storeId, productId, quantity: '4' }] }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.deliveryLine.deleteMany).not.toHaveBeenCalled();
+    expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuse un bon sans lignes avant toute écriture', async () => {
@@ -165,7 +180,7 @@ describe('PrismaDeliveriesRepository', () => {
 
   it('refuse une livraison sans accès au magasin', async () => {
     tx.salesOrder.findUnique.mockResolvedValue(order('3'));
-    tx.userStoreAccess.count.mockResolvedValue(0);
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
     await expect(
       repository.create(orderId, actorId, {
         lines: [{ storeId, productId, quantity: '1' }],

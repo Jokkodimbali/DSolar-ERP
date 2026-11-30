@@ -28,15 +28,21 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
           ]);
           return pageResult(items, total, page, limit);
         }
+        const admin = await tx.user.findFirst({
+          where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+          select: { id: true },
+        });
+        const allowedStores = admin
+          ? await tx.store.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })
+          : await tx.userStoreAccess.findMany({
+              where: { userId: actorId, user: { status: 'ACTIVE' }, store: { status: 'ACTIVE' } },
+              select: { storeId: true },
+            });
+        const visibleStoreIds = allowedStores.map((store) => ('storeId' in store ? store.storeId : store.id));
         const visible = {
           lines: {
-            some: query.storeId ? { storeId: query.storeId } : {},
-            every: {
-              store: {
-                status: 'ACTIVE' as const,
-                userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' as const } } },
-              },
-            },
+            some: { storeId: query.storeId ?? { in: visibleStoreIds } },
+            every: { storeId: { in: visibleStoreIds }, store: { status: 'ACTIVE' as const } },
           },
         };
         const common = {
@@ -44,11 +50,6 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
           ...(contains ? { OR: [{ number: contains }, { customer: { name: contains } }] } : {}),
         };
         if (kind === 'proformas') {
-          const stores = await tx.userStoreAccess.findMany({
-            where: { userId: actorId, user: { status: 'ACTIVE' }, store: { status: 'ACTIVE' } },
-            select: { storeId: true },
-          });
-          const ids = stores.map((row) => row.storeId);
           const now = new Date();
           const expiry: Prisma.ProformaWhereInput = { status: 'ISSUED', expiresAt: { lte: now } };
           const status: Prisma.ProformaWhereInput =
@@ -64,7 +65,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
               {
                 lines: {
                   some: query.storeId ? { storeId: query.storeId } : {},
-                  every: { storeId: { in: ids } },
+                  every: { storeId: { in: visibleStoreIds } },
                 },
               },
             ],

@@ -5,16 +5,21 @@
 >
   @if (session.can('sales.manage')) {
   <button type="button" class="primary" [disabled]="busy() || loading() || !!editing()" (click)="start()">
-    {{ pending() ? 'Reprendre la création' : '+ Nouveau client' }}
+    <app-ui-icon [name]="pending() ? 'refresh' : 'plus'" />
+    {{ pending() ? 'Reprendre la création' : 'Nouveau client' }}
   </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (detail(); as customer) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>Fiche client — {{ customer.name }}</h2>
+<section class="panel record-detail customer-detail">
+  <div class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">FICHE CLIENT</p>
+      <h2>{{ customer.name }}</h2>
+      <p class="muted small">Coordonnées et informations commerciales</p>
+    </div>
     <button type="button" class="secondary" (click)="close()">Fermer</button>
   </div>
   <dl class="metrics">
@@ -41,58 +46,70 @@
   </dl>
 </section>
 } @if (editing(); as target) {
-<section class="panel">
-  <h2>{{ target === 'new' ? 'Nouveau client' : 'Modifier le client' }}</h2>
-  @if (target === 'new' && pending()) {
-  <p class="muted" role="status">Création en attente : la même clé est conservée pour éviter un doublon.</p>
-  }
-  <form class="customer-form" [formGroup]="form" (ngSubmit)="save()">
-    <label class="ui-field"
-      >Nom du client
-      <input
-        formControlName="name"
-        required
-        maxlength="180"
-        [readonly]="busy() || (target === 'new' && !!pending())"
-    /></label>
-    <label class="ui-field"
-      >Identifiant fiscal (NINEA)
-      <input formControlName="taxId" maxlength="100" [readonly]="busy() || (target === 'new' && !!pending())"
-    /></label>
-    <label class="ui-field"
-      >Téléphone
-      <input
-        formControlName="phone"
-        type="tel"
-        maxlength="50"
-        [readonly]="busy() || (target === 'new' && !!pending())"
-    /></label>
-    <label class="ui-field"
-      >Adresse e-mail
-      <input
-        formControlName="email"
-        type="email"
-        maxlength="254"
-        [readonly]="busy() || (target === 'new' && !!pending())"
-    /></label>
-    <label class="ui-field"
-      >Adresse
-      <textarea
-        formControlName="address"
-        maxlength="500"
-        [readonly]="busy() || (target === 'new' && !!pending())"
-      ></textarea>
-    </label>
-    <div class="ui-actions">
-      <button type="submit" class="primary" [disabled]="busy() || loading()">
-        {{ target === 'new' && pending() ? 'Réessayer' : 'Enregistrer' }}
-      </button>
+<app-modal [label]="target === 'new' ? 'Nouveau client' : 'Modifier le client'" (closed)="close()">
+  <section class="panel record-editor customer-editor" data-editor-panel>
+    <div class="dashboard-report-heading">
+      <div>
+        <p class="eyebrow">{{ target === 'new' ? 'NOUVEAU CLIENT' : 'MISE À JOUR' }}</p>
+        <h2>{{ target === 'new' ? 'Nouveau client' : 'Modifier le client' }}</h2>
+        <p class="muted small">Conservez des coordonnées exactes pour faciliter le suivi des ventes.</p>
+      </div>
       <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-  </form>
-</section>
+    @if (target === 'new' && pending()) {
+    <p class="muted" role="status">Création en attente : la même clé est conservée pour éviter un doublon.</p>
+    }
+    <form class="customer-form ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
+      <label class="ui-field"
+        >Nom du client
+        <input
+          formControlName="name"
+          required
+          maxlength="180"
+          [readonly]="busy() || (target === 'new' && !!pending())"
+      /></label>
+      <label class="ui-field"
+        >Identifiant fiscal (NINEA)
+        <input
+          formControlName="taxId"
+          maxlength="100"
+          [readonly]="busy() || (target === 'new' && !!pending())"
+      /></label>
+      <label class="ui-field"
+        >Téléphone
+        <input
+          formControlName="phone"
+          type="tel"
+          maxlength="50"
+          [readonly]="busy() || (target === 'new' && !!pending())"
+      /></label>
+      <label class="ui-field"
+        >Adresse e-mail
+        <input
+          formControlName="email"
+          type="email"
+          maxlength="254"
+          [readonly]="busy() || (target === 'new' && !!pending())"
+      /></label>
+      <label class="ui-field"
+        >Adresse
+        <textarea
+          formControlName="address"
+          maxlength="500"
+          [readonly]="busy() || (target === 'new' && !!pending())"
+        ></textarea>
+      </label>
+      <div class="ui-actions">
+        <button type="submit" class="primary" [disabled]="busy() || loading()">
+          {{ target === 'new' && pending() ? 'Réessayer' : 'Enregistrer' }}
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 }
-<section class="panel">
+<section class="panel customer-list-panel">
   <form class="ui-toolbar" (submit)="$event.preventDefault(); filter()">
     <label class="ui-field"
       >Rechercher
@@ -112,7 +129,7 @@
   @if (loading()) {
   <p role="status">Chargement des clients…</p>
   } @else if (result(); as data) {
-  <p class="muted small">{{ data.total }} client(s)</p>
+  <div class="list-summary"><strong>{{ data.total }}</strong><span>client(s) trouvé(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des clients" tabindex="0">
     <table>
       <thead>
@@ -139,7 +156,7 @@
                 [disabled]="busy() || !!editing()"
                 (click)="view(customer.id)"
               >
-                Détails
+                <app-ui-icon name="eye" /> Détails
               </button>
               @if (session.can('sales.manage')) {
               <button
@@ -148,7 +165,7 @@
                 [disabled]="busy() || !!editing()"
                 (click)="view(customer.id, true)"
               >
-                Modifier
+                <app-ui-icon name="edit" /> Modifier
               </button>
               }
             </div>

@@ -8,7 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -19,7 +18,7 @@ import { DashboardReportsApi } from '../infrastructure/dashboard-reports.api';
 
 @Component({
   selector: 'app-dashboard-report',
-  imports: [FeedbackComponent, EmptyStateComponent, UiIconComponent, RouterLink],
+  imports: [FeedbackComponent, EmptyStateComponent, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-report.component.html',
 })

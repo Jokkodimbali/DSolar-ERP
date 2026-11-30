@@ -18,5 +18,6 @@ import { StoresController } from './presentation/stores.controller';
     { provide: STORE_ACCESS_REPOSITORY, useClass: PrismaStoreAccessRepository },
     { provide: STORE_REPOSITORY, useClass: PrismaStoreRepository },
   ],
+  exports: [StoreAccessUseCases],
 })
 export class StoresModule {}

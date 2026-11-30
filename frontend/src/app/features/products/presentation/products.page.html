@@ -4,58 +4,71 @@
   description="Gérez vos références, leurs caractéristiques et leur tarification."
 >
   @if (session.can('products.manage')) {
-  <button class="primary" type="button" [disabled]="busy()" (click)="edit('new')">+ Nouveau produit</button>
+  <button class="primary" type="button" [disabled]="busy()" (click)="edit('new')">
+    <app-ui-icon name="plus" /> Nouveau produit
+  </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 <app-feedback [message]="loading() || busy() ? 'Chargement…' : ''" />
 @if (editing(); as target) {
-<section class="panel">
-  <h2>{{ target === 'new' ? 'Nouveau produit' : 'Modifier — ' + target.name }}</h2>
-  <form class="ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
-    <label class="ui-field">Référence SKU <input formControlName="sku" maxlength="80" /></label>
-    <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
-    <label class="ui-field">Unité <input formControlName="unit" maxlength="40" /></label>
-    <label class="ui-field"
-      >Catégorie
-      <select formControlName="categoryId">
-        <option value="">Aucune</option>
-        @for (ref of categories(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Marque
-      <select formControlName="brandId">
-        <option value="">Aucune</option>
-        @for (ref of brands(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Régime fiscal
-      <select formControlName="taxRegimeId">
-        <option value="">Aucun</option>
-        @for (ref of taxes(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }} ({{ ref.rate }} %)</option>
-        }
-      </select></label
-    >
-    <label class="ui-field ui-form-span"
-      >Description <textarea formControlName="description" rows="3"></textarea>
-    </label>
-    <label class="ui-choice-group ui-form-span"
-      ><input type="checkbox" formControlName="isSolarPlant" /> Centre solaire</label
-    >
-    <div class="ui-actions ui-form-span">
-      <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
-      ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+<app-modal [label]="target === 'new' ? 'Nouveau produit' : 'Modifier le produit'" (closed)="close()">
+  <section class="panel product-editor" data-editor-panel>
+    <div class="dashboard-report-heading">
+      <div>
+        <p class="eyebrow">{{ target === 'new' ? 'NOUVELLE RÉFÉRENCE' : 'MISE À JOUR DU CATALOGUE' }}</p>
+        <h2>{{ target === 'new' ? 'Nouveau produit' : 'Modifier — ' + target.name }}</h2>
+        <p class="muted small">
+          Renseignez les informations qui permettront d’identifier et de vendre ce produit.
+        </p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-  </form>
-</section>
+    <form class="ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
+      <label class="ui-field">Référence SKU <input formControlName="sku" maxlength="80" /></label>
+      <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
+      <label class="ui-field">Unité <input formControlName="unit" maxlength="40" /></label>
+      <label class="ui-field"
+        >Catégorie
+        <select formControlName="categoryId">
+          <option value="">Aucune</option>
+          @for (ref of categories(); track ref.id) {
+          <option [value]="ref.id">{{ ref.name }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field"
+        >Marque
+        <select formControlName="brandId">
+          <option value="">Aucune</option>
+          @for (ref of brands(); track ref.id) {
+          <option [value]="ref.id">{{ ref.name }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field"
+        >Régime fiscal
+        <select formControlName="taxRegimeId">
+          <option value="">Aucun</option>
+          @for (ref of taxes(); track ref.id) {
+          <option [value]="ref.id">{{ ref.name }} ({{ ref.rate }} %)</option>
+          }
+        </select></label
+      >
+      <label class="ui-field ui-form-span"
+        >Description <textarea formControlName="description" rows="3"></textarea>
+      </label>
+      <label class="ui-choice-group ui-form-span"
+        ><input type="checkbox" formControlName="isSolarPlant" /> Centre solaire</label
+      >
+      <div class="ui-actions ui-form-span">
+        <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
+        ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 } @if (pending(); as product) {
 <app-confirm
   [heading]="(product.active ? 'Désactiver ' : 'Activer ') + product.name + ' ?'"
@@ -65,15 +78,29 @@
   (cancelled)="close()"
 />
 } @if (selected(); as product) {
-<section class="panel">
+<section class="panel product-detail">
   <div class="dashboard-report-heading">
-    <h2>{{ product.name }} · {{ product.sku }}</h2>
+    <div>
+      <p class="eyebrow">FICHE PRODUIT</p>
+      <h2>{{ product.name }}</h2>
+      <p class="muted small">Référence {{ product.sku }} · {{ product.unit }}</p>
+    </div>
     <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
   </div>
-  <div class="ui-toolbar">
-    <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" /><span
-      >{{ product.description || 'Aucune description.' }}</span
-    >
+  <div class="product-overview">
+    <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
+    <div>
+      <span class="product-detail-label">Description</span>
+      <p>{{ product.description || 'Aucune description renseignée.' }}</p>
+    </div>
+    <div>
+      <span class="product-detail-label">Catégorie</span>
+      <strong>{{ nameOf(categories(), product.categoryId) }}</strong>
+    </div>
+    <div>
+      <span class="product-detail-label">Marque</span>
+      <strong>{{ nameOf(brands(), product.brandId) }}</strong>
+    </div>
   </div>
   @if (session.can('products.manage')) {
   <label class="ui-field"
@@ -85,23 +112,37 @@
       [disabled]="busy()"
       (change)="upload(photo.files?.[0]); photo.value = ''"
   /></label>
-  <h2>Nouveau tarif</h2>
-  <form [formGroup]="priceForm" class="ui-form-grid" (ngSubmit)="savePrice()">
-    <label class="ui-field"
-      >Prix de vente (FCFA) <input formControlName="salePrice" inputmode="decimal"
-    /></label>
-    <label class="ui-field"
-      >Prix d’achat (facultatif, FCFA) <input formControlName="purchasePrice" inputmode="decimal"
-    /></label>
-    <p class="muted small ui-form-span">
-      Le nouveau tarif clôture automatiquement la période tarifaire précédente.
-    </p>
-    <div class="ui-actions ui-form-span">
-      <button type="submit" class="primary" [disabled]="busy()">Enregistrer le tarif</button>
-    </div>
-  </form>
-  }
-  <h2>Historique tarifaire</h2>
+  <h3 class="product-subheading">Tarification</h3>
+  <button class="secondary" type="button" [disabled]="busy()" (click)="openPriceEditor()">
+    <app-ui-icon name="edit" /> Modifier le tarif
+  </button>
+  @if (priceEditing()) {
+  <app-modal [label]="'Nouveau tarif — ' + product.name" (closed)="priceEditing.set(false)">
+    <section class="panel">
+      <h2>Nouveau tarif — {{ product.name }}</h2>
+      <form [formGroup]="priceForm" class="ui-form-grid" (ngSubmit)="savePrice()">
+        <label class="ui-field"
+          >Prix de vente (FCFA) <input formControlName="salePrice" inputmode="decimal"
+        /></label>
+        <label class="ui-field"
+          >Prix d’achat (facultatif, FCFA) <input formControlName="purchasePrice" inputmode="decimal"
+        /></label>
+        <p class="muted small ui-form-span">
+          Le nouveau tarif clôture automatiquement la période tarifaire précédente.
+        </p>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy()">
+            <app-ui-icon name="check" /> Enregistrer le tarif
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="priceEditing.set(false)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } }
+  <h3 class="product-subheading">Historique tarifaire</h3>
   <div class="ui-table" tabindex="0" role="region" aria-label="Historique des tarifs">
     <table>
       <thead>
@@ -130,48 +171,55 @@
   </div>
 </section>
 } @if (referenceKind(); as kind) {
-<section class="panel">
-  <h2>
-    {{ kind === 'categories' ? 'Nouvelle catégorie' : kind === 'brands' ? 'Nouvelle marque' : 'Nouveau régime
-    fiscal' }}
-  </h2>
-  <form [formGroup]="referenceForm" class="ui-form-grid" (ngSubmit)="saveReference()">
-    <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
-    @if (kind !== 'brands') {
-    <label class="ui-field">Code <input formControlName="code" maxlength="60" /></label> } @if (kind ===
-    'categories') {
-    <label class="ui-field"
-      >Catégorie parente
-      <select formControlName="parentId">
-        <option value="">Aucune</option>
-        @for (ref of categories(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    } @if (kind === 'tax-regimes') {
-    <label class="ui-field">Taux (%) <input formControlName="rate" inputmode="decimal" /></label>
-    <label class="ui-field">Base légale <input formControlName="legalBasis" /></label>
-    <p class="muted small ui-form-span">Le taux doit être validé selon le régime fiscal applicable.</p>
-    }
-    <div class="ui-actions ui-form-span">
-      <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
-      ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
-    </div>
-  </form>
-</section>
+<app-modal
+  [label]="kind === 'categories' ? 'Nouvelle catégorie' : kind === 'brands' ? 'Nouvelle marque' : 'Nouveau régime fiscal'"
+  (closed)="close()"
+>
+  <section class="panel product-references">
+    <h2>
+      {{ kind === 'categories' ? 'Nouvelle catégorie' : kind === 'brands' ? 'Nouvelle marque' : 'Nouveau
+      régime fiscal' }}
+    </h2>
+    <form [formGroup]="referenceForm" class="ui-form-grid" (ngSubmit)="saveReference()">
+      <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
+      @if (kind !== 'brands') {
+      <label class="ui-field">Code <input formControlName="code" maxlength="60" /></label> } @if (kind ===
+      'categories') {
+      <label class="ui-field"
+        >Catégorie parente
+        <select formControlName="parentId">
+          <option value="">Aucune</option>
+          @for (ref of categories(); track ref.id) {
+          <option [value]="ref.id">{{ ref.name }}</option>
+          }
+        </select></label
+      >
+      } @if (kind === 'tax-regimes') {
+      <label class="ui-field">Taux (%) <input formControlName="rate" inputmode="decimal" /></label>
+      <label class="ui-field">Base légale <input formControlName="legalBasis" /></label>
+      <p class="muted small ui-form-span">Le taux doit être validé selon le régime fiscal applicable.</p>
+      }
+      <div class="ui-actions ui-form-span">
+        <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
+        ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 } @if (renameTarget(); as target) {
-<section class="panel">
-  <h2>Modifier — {{ target.reference.name }}</h2>
-  <form class="ui-form-grid" (submit)="$event.preventDefault(); saveRename()">
-    <label class="ui-field">Libellé <input [formControl]="renameName" maxlength="200" /></label>
-    <p class="muted small ui-form-span">Le code, la hiérarchie et les taux fiscaux restent inchangés.</p>
-    <div class="ui-actions ui-form-span">
-      <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
-      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
-    </div>
-  </form>
-</section>
+<app-modal [label]="'Modifier ' + target.reference.name" (closed)="close()">
+  <section class="panel">
+    <h2>Modifier — {{ target.reference.name }}</h2>
+    <form class="ui-form-grid" (submit)="$event.preventDefault(); saveRename()">
+      <label class="ui-field">Libellé <input [formControl]="renameName" maxlength="200" /></label>
+      <p class="muted small ui-form-span">Le code, la hiérarchie et les taux fiscaux restent inchangés.</p>
+      <div class="ui-actions ui-form-span">
+        <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 } @if (deleteTarget(); as target) {
 <app-confirm
   [heading]="'Supprimer ' + target.reference.name + ' ?'"
@@ -233,7 +281,7 @@
             @if (session.can('products.manage')) {
             <div class="ui-actions">
               <button class="secondary" type="button" [disabled]="busy()" (click)="rename(kind, reference)">
-                Modifier
+                <app-ui-icon name="edit" /> Modifier
               </button>
               @if (kind !== 'tax-regimes') {
               <button
@@ -242,7 +290,7 @@
                 [disabled]="busy()"
                 (click)="askDelete(kind, reference)"
               >
-                Supprimer
+                <app-ui-icon name="trash" /> Supprimer
               </button>
               }
             </div>
@@ -259,25 +307,28 @@
   </div>
   }
 </section>
-<section class="panel">
+<section class="panel product-catalogue">
   <div class="dashboard-report-heading">
-    <h2>Catalogue des produits</h2>
+    <div>
+      <h2>Catalogue</h2>
+      <p class="muted small">{{ result()?.total ?? 0 }} référence(s) dans le catalogue</p>
+    </div>
     @if (session.can('products.manage')) {
     <div class="ui-actions">
       <button type="button" class="secondary" [disabled]="busy()" (click)="openReference('categories')">
-        + Catégorie
+        <app-ui-icon name="plus" /> Catégorie
       </button>
       <button type="button" class="secondary" [disabled]="busy()" (click)="openReference('brands')">
-        + Marque
+        <app-ui-icon name="plus" /> Marque
       </button>
       <button type="button" class="secondary" [disabled]="busy()" (click)="openReference('tax-regimes')">
-        + Régime fiscal
+        <app-ui-icon name="plus" /> Régime fiscal
       </button>
     </div>
     }
   </div>
   <form
-    class="ui-toolbar"
+    class="ui-toolbar product-filters"
     (submit)="$event.preventDefault(); applyFilters({ search: term.value, active: active.value, categoryId: category.value, brandId: brand.value, taxRegimeId: tax.value, isSolarPlant: solar.value })"
   >
     <label class="ui-field"
@@ -329,7 +380,6 @@
     <button class="secondary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
   </form>
   @if (result(); as data) {
-  <p class="muted small">{{ data.total }} produit(s)</p>
   <div class="ui-table" tabindex="0" role="region" aria-label="Liste des produits">
     <table>
       <thead>
@@ -361,12 +411,13 @@
           <td>
             <div class="ui-actions">
               <button class="secondary" type="button" [disabled]="busy()" (click)="detail(product)">
-                Détails</button
+                <app-ui-icon name="eye" /> Détails</button
               >@if (session.can('products.manage')) {
               <button class="secondary" type="button" [disabled]="busy()" (click)="edit(product)">
-                Modifier</button
+                <app-ui-icon name="edit" /> Modifier</button
               ><button class="secondary" type="button" [disabled]="busy()" (click)="askStatus(product)">
-                {{ product.active ? 'Désactiver' : 'Activer' }}
+                <app-ui-icon [name]="product.active ? 'alert' : 'check'" /> {{ product.active ? 'Désactiver' :
+                'Activer' }}
               </button>
               }
             </div>

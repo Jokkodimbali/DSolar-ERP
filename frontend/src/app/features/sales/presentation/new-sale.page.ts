@@ -8,6 +8,7 @@ import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { NumericInputDirective } from '../../../shared/ui/numeric-input.directive';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import type { Store } from '../../stores/domain/store.contract';
@@ -18,6 +19,7 @@ import {
   type PendingProforma,
 } from '../domain/pending-proforma.contract';
 import { proformaInput, type LineDraft, type SaleOption } from '../domain/proforma.contract';
+import { newProformaReference } from '../domain/proforma-reference';
 import { expiryInput, keepSelected, localExpiry } from '../domain/proforma-form.contract';
 import { proformaLabels, type Proforma } from '../domain/proforma-view.contract';
 import { ProformaApi } from '../infrastructure/proforma.api';
@@ -37,7 +39,14 @@ function lineForm(line?: LineDraft) {
 
 @Component({
   selector: 'app-new-sale-page',
-  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, FeedbackComponent, PaginationComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    PageHeaderComponent,
+    FeedbackComponent,
+    PaginationComponent,
+    NumericInputDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-sale.page.html',
 })
@@ -61,7 +70,7 @@ export class NewSalePage {
   readonly created = signal<Proforma | null>(null);
   readonly original = signal<Proforma | null>(null);
   readonly pending = signal<PendingProforma | null>(null);
-  readonly reference = signal('PF-' + crypto.randomUUID().toUpperCase());
+  readonly reference = signal(newProformaReference());
   readonly labels = proformaLabels;
   readonly money = formatMoney;
   private storageKey: string | null = null;

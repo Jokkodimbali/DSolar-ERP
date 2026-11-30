@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
@@ -11,6 +10,7 @@ import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -37,7 +37,6 @@ import { InventoryApi } from '../infrastructure/inventory.api';
 @Component({
   selector: 'app-inventory-page',
   imports: [
-    RouterLink,
     ReactiveFormsModule,
     PageHeaderComponent,
     FeedbackComponent,
@@ -46,6 +45,7 @@ import { InventoryApi } from '../infrastructure/inventory.api';
     KpiCardComponent,
     ProductThumbnailComponent,
     UiIconComponent,
+    ModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inventory.page.html',

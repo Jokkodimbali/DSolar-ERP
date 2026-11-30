@@ -90,6 +90,9 @@ export interface DeliveryInput {
   operationKey: string;
   lines: { storeId: string; productId: string; quantity: string }[];
 }
+export interface DeliveryUpdateInput {
+  lines: { storeId: string; productId: string; quantity: string }[];
+}
 export function parseDeliveryInput(value: unknown): DeliveryInput {
   const row = record(value);
   const operationKey = storeId(row['operationKey']);
@@ -123,6 +126,27 @@ export function deliveryInput(
       return { storeId: line.storeId, productId: line.productId, quantity: amount };
     });
   return parseDeliveryInput({ operationKey, lines });
+}
+
+export function deliveryUpdateInput(
+  progress: DeliveryProgress,
+  values: Record<string, string>,
+  current: Delivery,
+): DeliveryUpdateInput {
+  if (current.status !== 'DRAFT' || current.orderId !== progress.orderId) return invalid();
+  const previous = new Map(current.lines.map((line) => [deliveryKey(line), milli(line.quantity)]));
+  const lines = Object.entries(values)
+    .filter(([, value]) => value.trim() && milli(quantityInput(value)) > 0n)
+    .map(([key, value]) => {
+      const line = progress.lines.find((item) => deliveryKey(item) === key);
+      const amount = quantityInput(value, true);
+      if (!line || milli(amount) > milli(line.remaining) + (previous.get(key) ?? 0n))
+        throw new Error('Quantité supérieure au reliquat de commande.');
+      return { storeId: line.storeId, productId: line.productId, quantity: amount };
+    });
+  if (!lines.length || lines.length > 100 || new Set(lines.map(deliveryKey)).size !== lines.length)
+    return invalid();
+  return { lines };
 }
 export function matchesDelivery(note: Delivery, input: DeliveryInput): boolean {
   return (

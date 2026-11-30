@@ -13,6 +13,8 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 
 @Component({
   selector: 'app-stores-page',
@@ -24,6 +26,8 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
     PaginationComponent,
     EmptyStateComponent,
     ConfirmComponent,
+    ModalComponent,
+    UiIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stores.page.html',

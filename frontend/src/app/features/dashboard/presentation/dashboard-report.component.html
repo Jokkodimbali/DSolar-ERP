@@ -14,9 +14,7 @@
       {{ definition().title }}
     </h2>
     <div class="ui-toolbar">
-      @if (compact() && definition().path === 'recent-activity') {
-        <a class="dashboard-see-all" routerLink="/activite">Voir tout →</a>
-      }
+      @if (compact() && definition().path === 'recent-activity') {}
       @if (definition().path === 'monthly-revenue') {
         <label class="ui-field">
           <span class="sr-only">Année</span>

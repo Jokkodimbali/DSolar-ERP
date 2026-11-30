@@ -6,6 +6,7 @@ import { PrismaDashboardRepository } from './prisma-dashboard.repository';
 describe('Autorisation transactionnelle du dashboard', () => {
   const tx = {
     user: { findUnique: jest.fn() },
+    $queryRaw: jest.fn(),
     auditLog: { findMany: jest.fn() },
     purchaseOrder: { groupBy: jest.fn() },
     salesOrder: { groupBy: jest.fn() },
@@ -57,5 +58,23 @@ describe('Autorisation transactionnelle du dashboard', () => {
     expect(tx.auditLog.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     );
+  });
+
+  it('agrège les cinq séries financières en une requête', async () => {
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin' }] });
+    const start = new Date('2026-10-01T00:00:00.000Z');
+    const end = new Date('2026-12-01T00:00:00.000Z');
+    const events = [
+      { date: new Date('2026-11-03T12:00:00.000Z'), kind: 'invoice', amount: '125.50', count: 0 },
+      { date: new Date('2026-11-04T12:00:00.000Z'), kind: 'order', amount: '0.00', count: 2 },
+    ];
+    tx.$queryRaw.mockResolvedValue(events);
+
+    await expect(repository.periodEvents(start, end, 'actor')).resolves.toEqual(events);
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    const query = tx.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+    expect(query.sql.match(/UNION ALL/g)).toHaveLength(4);
+    expect(query.values).toEqual([start, end, start, end, start, end, start, end, start, end]);
   });
 });

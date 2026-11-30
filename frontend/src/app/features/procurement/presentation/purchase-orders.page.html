@@ -10,14 +10,14 @@
     [disabled]="busy() || creating() || !!pendingCreation()"
     (click)="start()"
   >
-    + Nouvelle commande
+    <app-ui-icon name="plus" /> Nouvelle commande
   </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (pendingCreation(); as command) {
-<section class="panel">
+<section class="panel pending-operation">
   <h2>Commande en attente</h2>
   <p class="muted">Vérifiez la commande {{ command.number }} avant de relancer sa création.</p>
   <button type="button" class="primary" [disabled]="busy()" (click)="resumeCreation()">
@@ -25,130 +25,147 @@
   </button>
 </section>
 } @if (creating()) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>Nouvelle commande fournisseur</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <p class="muted">Référence : {{ number() }}</p>
-  <div class="purchase-picker">
-    <h3>Fournisseur actif</h3>
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('supplier', supplierQuery.value, 1)">
-      <label class="ui-field"
-        >Rechercher un fournisseur <input #supplierQuery type="search" maxlength="120"
-      /></label>
-      <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
-    </form>
-    @if (supplierOptions(); as options) {
-    <label class="ui-field">
-      Sélectionner le fournisseur
-      <select
-        #supplierSelect
-        [value]="supplier()?.id ?? ''"
-        [disabled]="busy()"
-        (change)="chooseSupplier(supplierSelect.value)"
-      >
-        <option value="">Sélectionner…</option>
-        @for (item of options.items; track item.id) {
-        <option [value]="item.id">{{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <app-pagination
-      [page]="options.page"
-      [pages]="options.pages || 1"
-      [disabled]="busy() || optionsLoading()"
-      (change)="lookup('supplier', supplierTerm(), $event)"
-    />
-    } @if (supplier(); as selected) {
-    <p>Fournisseur sélectionné : <strong>{{ selected.name }}</strong></p>
-    <h3>Produits actifs</h3>
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)">
-      <label class="ui-field"
-        >Rechercher un produit <input #productQuery type="search" maxlength="120"
-      /></label>
-      <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
-    </form>
-    @if (productOptions(); as options) {
-    <div class="purchase-options">
-      @for (product of options.items; track product.id) {
-      <button class="secondary" type="button" [disabled]="busy()" (click)="addProduct(product)">
-        + {{ product.name }} · {{ product.sku }}
-      </button>
-      }
+<app-modal label="Nouvelle commande fournisseur" (closed)="close()" [wide]="true">
+  <section class="panel workflow-editor purchase-order-editor" data-editor-panel>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">ACHAT FOURNISSEUR</p>
+        <h2>Nouvelle commande fournisseur</h2>
+        <p class="muted small">
+          Choisissez un fournisseur, ajoutez les produits et vérifiez les quantités avant le brouillon.
+        </p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-    <app-pagination
-      [page]="options.page"
-      [pages]="options.pages || 1"
-      [disabled]="busy() || optionsLoading()"
-      (change)="lookup('product', productTerm(), $event)"
-    />
-    } }
-  </div>
-  <h3>Lignes de commande</h3>
-  <div class="ui-table" role="region" aria-label="Lignes du brouillon" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Quantité</th>
-          <th>Coût unitaire (FCFA)</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of draft(); track line.productId) {
-        <tr>
-          <td>{{ line.label }}</td>
-          <td>
-            <input
-              #qty
-              aria-label="Quantité"
-              inputmode="decimal"
-              [value]="line.quantity"
-              [disabled]="busy()"
-              (input)="changeLine(line.productId, 'quantity', qty.value)"
-            />
-          </td>
-          <td>
-            <input
-              #cost
-              aria-label="Coût unitaire"
-              inputmode="decimal"
-              [value]="line.unitCost"
-              [disabled]="busy()"
-              (input)="changeLine(line.productId, 'unitCost', cost.value)"
-            />
-          </td>
-          <td>
-            <button class="secondary" type="button" [disabled]="busy()" (click)="removeLine(line.productId)">
-              Retirer
-            </button>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Sélectionnez un produit actif pour commencer.</td>
-        </tr>
+    <p class="muted">Référence : {{ number() }}</p>
+    <div class="purchase-picker">
+      <h3>Fournisseur actif</h3>
+      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('supplier', supplierQuery.value, 1)">
+        <label class="ui-field"
+          >Rechercher un fournisseur <input #supplierQuery type="search" maxlength="120"
+        /></label>
+        <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
+      </form>
+      @if (supplierOptions(); as options) {
+      <label class="ui-field">
+        Sélectionner le fournisseur
+        <select
+          #supplierSelect
+          [value]="supplier()?.id ?? ''"
+          [disabled]="busy()"
+          (change)="chooseSupplier(supplierSelect.value)"
+        >
+          <option value="">Sélectionner…</option>
+          @for (item of options.items; track item.id) {
+          <option [value]="item.id">{{ item.name }}</option>
+          }
+        </select>
+      </label>
+      <app-pagination
+        [page]="options.page"
+        [pages]="options.pages || 1"
+        [disabled]="busy() || optionsLoading()"
+        (change)="lookup('supplier', supplierTerm(), $event)"
+      />
+      } @if (supplier(); as selected) {
+      <p>Fournisseur sélectionné : <strong>{{ selected.name }}</strong></p>
+      <h3>Produits actifs</h3>
+      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)">
+        <label class="ui-field"
+          >Rechercher un produit <input #productQuery type="search" maxlength="120"
+        /></label>
+        <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
+      </form>
+      @if (productOptions(); as options) {
+      <div class="purchase-options">
+        @for (product of options.items; track product.id) {
+        <button class="secondary" type="button" [disabled]="busy()" (click)="addProduct(product)">
+          + {{ product.name }} · {{ product.sku }}
+        </button>
         }
-      </tbody>
-    </table>
-  </div>
-  <div class="ui-actions">
-    <button
-      class="primary"
-      type="button"
-      [disabled]="busy() || !supplier() || !draft().length"
-      (click)="save()"
-    >
-      Créer le brouillon
-    </button>
-  </div>
-</section>
+      </div>
+      <app-pagination
+        [page]="options.page"
+        [pages]="options.pages || 1"
+        [disabled]="busy() || optionsLoading()"
+        (change)="lookup('product', productTerm(), $event)"
+      />
+      } }
+    </div>
+    <h3>Lignes de commande</h3>
+    <div class="ui-table" role="region" aria-label="Lignes du brouillon" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Produit</th>
+            <th>Quantité</th>
+            <th>Coût unitaire (FCFA)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of draft(); track line.productId) {
+          <tr>
+            <td>{{ line.label }}</td>
+            <td>
+              <input
+                #qty
+                aria-label="Quantité"
+                inputmode="decimal"
+                [value]="line.quantity"
+                [disabled]="busy()"
+                (input)="changeLine(line.productId, 'quantity', qty.value)"
+              />
+            </td>
+            <td>
+              <input
+                #cost
+                aria-label="Coût unitaire"
+                inputmode="decimal"
+                [value]="line.unitCost"
+                [disabled]="busy()"
+                (input)="changeLine(line.productId, 'unitCost', cost.value)"
+              />
+            </td>
+            <td>
+              <button
+                class="secondary"
+                type="button"
+                [disabled]="busy()"
+                (click)="removeLine(line.productId)"
+              >
+                Retirer
+              </button>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">Sélectionnez un produit actif pour commencer.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="ui-actions">
+      <button
+        class="primary"
+        type="button"
+        [disabled]="busy() || !supplier() || !draft().length"
+        (click)="save()"
+      >
+        Créer le brouillon
+      </button>
+    </div>
+  </section>
+</app-modal>
 } @if (detail(); as order) {
-<section class="panel">
+<section class="panel record-detail purchase-order-detail">
   <div class="page-heading">
-    <h2>{{ order.number }}</h2>
+    <div>
+      <p class="eyebrow">COMMANDE FOURNISSEUR</p>
+      <h2>{{ order.number }}</h2>
+      <p class="muted small">{{ order.supplier.name }} · {{ labels[order.status] }}</p>
+    </div>
     <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
   </div>
   <dl class="metrics">
@@ -195,10 +212,10 @@
   @if (order.status === 'DRAFT' && session.can('inventory.manage')) {
   <div class="ui-actions">
     <button class="primary" type="button" [disabled]="busy()" (click)="ask('confirm')">
-      Confirmer la commande
+      <app-ui-icon name="check" /> Confirmer la commande
     </button>
     <button class="secondary" type="button" [disabled]="busy()" (click)="ask('cancel')">
-      Annuler la commande
+      <app-ui-icon name="trash" /> Annuler la commande
     </button>
   </div>
   }
@@ -212,7 +229,7 @@
   (cancelled)="pending.set(null)"
 />
 }
-<section class="panel">
+<section class="panel purchase-order-list">
   <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(query.value, state.value)">
     <label class="ui-field"
       >Recherche <input #query type="search" maxlength="120" placeholder="Référence ou fournisseur"
@@ -263,7 +280,7 @@
           <td>{{ order.lines.length }}</td>
           <td>
             <button class="secondary" type="button" [disabled]="busy()" (click)="open(order.id)">
-              Détails
+              <app-ui-icon name="eye" /> Détails
             </button>
           </td>
         </tr>

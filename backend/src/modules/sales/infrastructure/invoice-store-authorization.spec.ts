@@ -11,10 +11,12 @@ describe('Autorisation des factures et avoirs', () => {
   };
   const tx = {
     $queryRaw: jest.fn(),
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
     salesOrder: { findUnique: jest.fn() },
     invoice: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     creditNote: { create: jest.fn() },
-    userStoreAccess: { count: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
   };
   const prisma = {
     $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx),
@@ -31,7 +33,8 @@ describe('Autorisation des factures et avoirs', () => {
       allocations: [],
       creditNotes: [],
     });
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'a' }]);
   });
 
   const operations = [
@@ -49,13 +52,13 @@ describe('Autorisation des factures et avoirs', () => {
       creditNotes: [],
     });
     await expect(run()).rejects.toBeInstanceOf(ForbiddenException);
-    expect(tx.userStoreAccess.count).toHaveBeenCalledWith({
+    expect(tx.userStoreAccess.findMany).toHaveBeenCalledWith({
       where: {
         userId: 'actor',
         user: { status: 'ACTIVE' },
-        storeId: { in: ['a', 'b'] },
         store: { status: 'ACTIVE' },
       },
+      select: { storeId: true },
     });
     expect(tx.invoice.create).not.toHaveBeenCalled();
     expect(tx.invoice.update).not.toHaveBeenCalled();
@@ -63,7 +66,7 @@ describe('Autorisation des factures et avoirs', () => {
   });
 
   it.each(operations)('conserve les règles métier pour un acteur autorisé : %s', async (_, run) => {
-    tx.userStoreAccess.count.mockResolvedValue(2);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'a' }, { storeId: 'b' }]);
     tx.invoice.findUnique.mockResolvedValue({
       status: 'CANCELLED',
       order,

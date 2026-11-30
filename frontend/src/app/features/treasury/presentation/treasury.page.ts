@@ -8,6 +8,8 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import type { parseStores } from '../../stores/domain/store.contract';
@@ -43,6 +45,8 @@ type Action =
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    ModalComponent,
+    UiIconComponent,
   ],
   templateUrl: './treasury.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +61,10 @@ export class TreasuryPage {
   readonly stores = signal<ReturnType<typeof parseStores>>([]);
   readonly activeStores = computed(() => this.stores().filter((item) => item.status === 'ACTIVE'));
   readonly register = signal<CashRegister | null>(null);
+  readonly registerFormOpen = signal(false);
+  readonly openingRegister = signal<CashRegister | null>(null);
+  readonly cashOperation = signal<'move' | 'transfer' | 'close' | null>(null);
+  readonly reversingMovement = signal<CashMovement | null>(null);
   readonly sessions = signal<ReturnType<typeof parseSessionPage> | null>(null);
   readonly session = signal<CashSession | null>(null);
   readonly summary = signal<CashSummary | null>(null);
@@ -204,6 +212,46 @@ export class TreasuryPage {
       });
   }
 
+  openRegisterCreation(): void {
+    if (!this.canAct() || !this.activeStores().length) return;
+    this.registerFormOpen.set(true);
+  }
+
+  openSessionCreation(register: CashRegister): void {
+    if (
+      !this.canAct() ||
+      register.open ||
+      !this.activeStores().some((store) => store.id === register.storeId)
+    )
+      return;
+    this.openingRegister.set(register);
+  }
+
+  submitCashMove(amount: string, reason: string): void {
+    this.askMove(amount, reason);
+    if (this.confirmation()) this.cashOperation.set(null);
+  }
+
+  submitCashTransfer(amount: string, destinationId: string): void {
+    this.askTransfer(amount, destinationId);
+    if (this.confirmation()) this.cashOperation.set(null);
+  }
+
+  submitCashClose(amount: string): void {
+    this.askClose(amount);
+    if (this.confirmation()) this.cashOperation.set(null);
+  }
+
+  submitOpenSession(register: CashRegister, amount: string): void {
+    this.askOpen(register, amount);
+    if (this.confirmation()?.kind === 'open') this.openingRegister.set(null);
+  }
+
+  submitReverseMovement(movement: CashMovement, reason: string): void {
+    this.askReverse(movement, reason);
+    if (this.confirmation()) this.reversingMovement.set(null);
+  }
+
   private canAct(): boolean {
     return (
       this.allowed() &&
@@ -337,6 +385,10 @@ export class TreasuryPage {
 
   private complete(message: string): void {
     this.busy.set(false);
+    this.registerFormOpen.set(false);
+    this.openingRegister.set(null);
+    this.cashOperation.set(null);
+    this.reversingMovement.set(null);
     this.confirmation.set(null);
     this.success.set(message);
     this.load();

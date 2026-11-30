@@ -9,8 +9,9 @@ import { CatalogueController } from './presentation/catalogue.controller';
 import { CatalogueService } from './application/catalogue.service';
 import { CATALOGUE_REPOSITORY } from './application/catalogue.repository';
 import { PrismaCatalogueRepository } from './infrastructure/prisma-catalogue.repository';
+import { StoresModule } from '../stores/stores.module';
 @Module({
-  imports: [PrismaModule, IdentityModule],
+  imports: [PrismaModule, IdentityModule, StoresModule],
   controllers: [ProductsController, CatalogueController],
   providers: [
     ProductsService,

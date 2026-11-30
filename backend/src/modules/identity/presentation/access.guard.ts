@@ -41,11 +41,13 @@ export class AccessGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Jeton expiré ou invalide.');
     }
-    const user = await this.users.findById(claims.sub);
+    if (!claims.sid) throw new UnauthorizedException('Session invalide.');
+    const [user, session] = await Promise.all([
+      this.users.findAccessById(claims.sub),
+      this.sessions.findById(claims.sid),
+    ]);
     if (!user || user.status !== 'ACTIVE' || user.tokenVersion !== claims.ver)
       throw new UnauthorizedException('Compte ou session invalide.');
-    if (!claims.sid) throw new UnauthorizedException('Session invalide.');
-    const session = await this.sessions.findById(claims.sid);
     if (!session || session.userId !== user.id || session.revokedAt || session.expiresAt <= new Date())
       throw new UnauthorizedException('Session expirée ou révoquée.');
     const required =
@@ -53,10 +55,10 @@ export class AccessGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]) ?? [];
-    if (!required.every((p) => user.permissions.includes(p))) {
+    if (!user.isAdmin && !required.every((p) => user.permissions.includes(p))) {
       throw new ForbiddenException('Accès non autorisé.');
     }
-    request.identity = { id: user.id };
+    request.identity = { id: user.id, sessionId: session.id };
     return true;
   }
 }

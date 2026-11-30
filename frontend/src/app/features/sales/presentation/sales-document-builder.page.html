@@ -1,0 +1,674 @@
+<app-modal
+  [label]="edit() ? 'Modifier un brouillon commercial' : 'Créer un document commercial'"
+  [wide]="true"
+  (closed)="closeBuilder()"
+>
+  <app-page-header
+    eyebrow="VENTES"
+    [heading]="edit() ? 'Modifier un brouillon commercial' : 'Créer un document commercial'"
+    [description]="edit() ? 'Modifiez les détails du brouillon puis vérifiez l’aperçu avant l’enregistrement.' : 'Choisissez le document, renseignez les informations et contrôlez son aperçu avant l’enregistrement.'"
+  >
+    <a routerLink="/ventes/commandes" class="secondary">Voir les commandes</a>
+  </app-page-header>
+
+  <app-feedback [message]="error()" kind="error" />
+
+  @if (created(); as result) {
+  <section class="panel document-created" role="status">
+    <div>
+      <p class="eyebrow">{{ savedAction() === 'updated' ? 'DOCUMENT MIS À JOUR' : 'DOCUMENT ENREGISTRÉ' }}</p>
+      <h2>
+        {{ result.kind === 'proforma' ? 'Devis pro forma' : result.kind === 'invoice' ? 'Facture' : 'Bon de
+        livraison' }} {{ result.number }}
+      </h2>
+      <p class="muted">
+        {{ savedAction() === 'updated' ? 'Le brouillon a été mis à jour.' : 'Le document a été enregistré en
+        brouillon.' }} Vous pourrez le vérifier et le finaliser depuis son espace de suivi.
+      </p>
+    </div>
+    <a
+      class="primary"
+      [routerLink]="result.kind === 'proforma' ? '/ventes/proformas' : result.kind === 'invoice' ? '/ventes/factures' : ['/ventes/commandes', order()?.id || '']"
+    >
+      Ouvrir le suivi
+    </a>
+  </section>
+  } @else {
+  <div class="document-builder">
+    <section class="panel document-editor" aria-labelledby="document-editor-title">
+      <div class="document-step-heading">
+        <span class="document-step">01</span>
+        <div>
+          <p class="eyebrow">{{ edit() ? 'MODIFICATION' : 'NOUVEAU DOCUMENT' }}</p>
+          <h2 id="document-editor-title">
+            {{ edit() ? 'Modifier le brouillon' : 'Que souhaitez-vous créer ?' }}
+          </h2>
+        </div>
+      </div>
+
+      <div class="document-toolbar">
+        <label class="ui-field document-kind-field">
+          Type de document
+          <select
+            [value]="kind()"
+            [disabled]="busy() || !!edit()"
+            (change)="selectKind($any($event.target).value)"
+          >
+            <option value="proforma">Devis pro forma</option>
+            <option value="invoice">Facture à partir d’une commande</option>
+            <option value="delivery">Bon de livraison</option>
+          </select>
+        </label>
+        @if (kind() !== 'proforma' && !edit()) {
+        <form
+          class="document-order-search"
+          (submit)="$event.preventDefault(); searchOrders(orderSearch.value)"
+        >
+          <label class="ui-field">
+            Rechercher une commande
+            <input
+              #orderSearch
+              type="search"
+              maxlength="120"
+              [value]="orderQuery()"
+              placeholder="Référence ou client"
+            />
+          </label>
+          <button type="submit" class="secondary" [disabled]="loading()">Rechercher</button>
+        </form>
+        }
+      </div>
+
+      @if (edit() && (referencesLoading() || loading())) {
+      <p role="status">Chargement du brouillon…</p>
+      } @else if (edit() && !editingProforma() && !editingInvoice() && !editingDelivery()) {
+      <p class="muted">
+        Ce document n’est pas disponible pour modification. Consultez son statut et ses actions dans la liste.
+      </p>
+      } @else if (kind() === 'proforma') { @if (pendingProforma(); as pending) {
+      <section class="document-pending">
+        <strong>Un devis est déjà en attente de confirmation</strong>
+        <span>Référence {{ pending.number }} · reprenez cette même demande pour éviter un doublon.</span>
+        <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
+          {{ busy() ? 'Vérification…' : 'Reprendre le devis' }}
+        </button>
+      </section>
+      } @else {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="document-form">
+        <nav class="proforma-stepper" aria-label="Étapes du devis">
+          <button type="button" [class.active]="step() === 1" (click)="backToProducts()">
+            <span>01</span>
+            <span><strong>Produits</strong><small>Articles et tarifs</small></span>
+          </button>
+          <i aria-hidden="true"></i>
+          <button
+            type="button"
+            [class.active]="step() === 2"
+            [disabled]="step() === 1 && !productsReady()"
+            (click)="step() === 1 ? continueToCustomer() : null"
+          >
+            <span>02</span>
+            <span><strong>Client</strong><small>Coordonnées et validité</small></span>
+          </button>
+        </nav>
+
+        @if (step() === 1) {
+        <section class="document-form-section proforma-step-panel">
+          <div class="proforma-step-title">
+            <div>
+              <p class="eyebrow">ÉTAPE 1 SUR 2</p>
+              <h3>Composez le devis</h3>
+              <p class="muted small">
+                Choisissez un produit par ligne. Ajoutez d’autres lignes pour inclure plusieurs produits.
+              </p>
+            </div>
+            <span class="proforma-step-count">{{ form.controls.lines.length }} article(s)</span>
+          </div>
+          <div class="document-search-row">
+            <label class="ui-field"
+              >Rechercher un article
+              <input
+                #productQueryInput
+                type="search"
+                maxlength="120"
+                [value]="productQuery()"
+                (keydown.enter)="$event.preventDefault(); searchProducts(productQueryInput.value)"
+              />
+            </label>
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="referencesLoading()"
+              (click)="searchProducts(productQueryInput.value)"
+            >
+              Rechercher
+            </button>
+          </div>
+          <div class="document-search-row document-pagination-row">
+            <app-pagination
+              [page]="productPage().page"
+              [pages]="productPage().pages || 1"
+              [disabled]="referencesLoading()"
+              (change)="searchProducts(productQuery(), $event)"
+            />
+          </div>
+          <div class="document-form-section" formArrayName="lines">
+            @for (line of form.controls.lines.controls; track line; let i = $index) {
+            <fieldset [formGroupName]="i" class="document-line">
+              <legend>Article {{ i + 1 }}</legend>
+              <label class="ui-field"
+                >Produit
+                <select
+                  [value]="line.controls.productId.value"
+                  (change)="productChanged(i, $any($event.target).value)"
+                >
+                  <option value="">Sélectionner un produit</option>
+                  @for (product of products(); track product.id) {
+                  <option [value]="product.id">
+                    {{ product.name }}{{ product.sku ? ' · ' + product.sku : '' }}
+                  </option>
+                  }
+                </select>
+              </label>
+              <label class="ui-field"
+                >Magasin
+                <select formControlName="storeId">
+                  <option value="">Sélectionner un magasin</option>
+                  @for (stock of availableStoresFor(line.controls.productId.value); track stock.storeId) {
+                  <option [value]="stock.storeId">{{ stock.storeName }}</option>
+                  }
+                </select>
+                @if (line.controls.productId.value && productAvailability(line.controls.productId.value); as
+                availability) {
+                <small class="document-product-stock">
+                  @if (availability.length) { Stock par magasin : {{ availability.join(' · ') }} } @else {
+                  Aucun stock enregistré pour cet article dans vos magasins. }
+                </small>
+                }
+              </label>
+              <div class="document-line-fields">
+                <label class="ui-field"
+                  >Quantité<input formControlName="quantity" inputmode="decimal" [appNumericInput]="3"
+                /></label>
+                <label class="ui-field"
+                  >Prix unitaire HT<input
+                    formControlName="unitPrice"
+                    inputmode="decimal"
+                    [appNumericInput]="2"
+                    placeholder="Tarif produit"
+                /></label>
+                <label class="ui-field"
+                  >Remise<input formControlName="discount" inputmode="decimal" [appNumericInput]="2"
+                /></label>
+                <label class="ui-field"
+                  >TVA (%)<input
+                    formControlName="taxRate"
+                    inputmode="decimal"
+                    [appNumericInput]="4"
+                    placeholder="Selon le régime fiscal"
+                /></label>
+              </div>
+              <button
+                class="secondary document-remove-line"
+                type="button"
+                [disabled]="form.controls.lines.length <= 1"
+                (click)="removeLine(i)"
+              >
+                Retirer cet article
+              </button>
+            </fieldset>
+            }
+            <button
+              class="secondary add-document-line"
+              type="button"
+              [disabled]="form.controls.lines.length >= 100"
+              (click)="addLine()"
+            >
+              <app-ui-icon name="plus" /> Ajouter un autre produit
+            </button>
+          </div>
+          <div class="proforma-step-footer">
+            <p class="muted small">Les montants définitifs seront calculés par le serveur.</p>
+            <button
+              class="primary"
+              type="button"
+              [disabled]="!productsReady()"
+              (click)="continueToCustomer()"
+            >
+              Continuer vers le client <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+        } @else {
+        <section class="document-form-section proforma-step-panel">
+          <div class="proforma-step-title">
+            <div>
+              <p class="eyebrow">ÉTAPE 2 SUR 2</p>
+              <h3>Coordonnées du client</h3>
+              <p class="muted small">Choisissez un client existant ou saisissez ses coordonnées.</p>
+            </div>
+            <span class="proforma-step-count">{{ form.controls.lines.length }} article(s)</span>
+          </div>
+
+          <div class="customer-mode-switch" role="group" aria-label="Type de client">
+            <button
+              type="button"
+              [class.active]="customerMode() === 'existing'"
+              (click)="setCustomerMode('existing')"
+            >
+              Client existant
+            </button>
+            <button type="button" [class.active]="customerMode() === 'new'" (click)="setCustomerMode('new')">
+              <app-ui-icon name="plus" /> Nouveau client
+            </button>
+          </div>
+
+          @if (customerMode() === 'existing') {
+          <label class="ui-field customer-autocomplete-field">
+            Rechercher un client par nom, NINEA, téléphone ou e-mail
+            <input
+              #customerSearchInput
+              type="search"
+              maxlength="120"
+              autocomplete="off"
+              [value]="customerQuery()"
+              placeholder="Commencez à saisir les coordonnées…"
+              (input)="customerQueryChange(customerSearchInput.value)"
+            />
+            <small>La liste se met à jour automatiquement pendant la saisie.</small>
+          </label>
+          @if (customerLoading()) {
+          <p class="customer-search-status" role="status">Recherche des clients…</p>
+          } @if (customerResults().length) {
+          <div class="customer-suggestions" role="listbox" aria-label="Résultats clients">
+            @for (customer of customerResults(); track customer.id) {
+            <button type="button" role="option" (click)="selectCustomer(customer)">
+              <span class="customer-suggestion-avatar">{{ customer.name.slice(0, 1).toUpperCase() }}</span>
+              <span class="customer-suggestion-main">
+                <strong>{{ customer.name }}</strong>
+                <small
+                  >{{ customer.phone || customer.email || customer.taxId || 'Coordonnées complémentaires non
+                  renseignées' }}</small
+                >
+              </span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            }
+          </div>
+          @if (customerPage().pages > 1) {
+          <app-pagination
+            [page]="customerPage().page"
+            [pages]="customerPage().pages"
+            [disabled]="customerLoading()"
+            (change)="searchCustomers(customerQuery(), $event)"
+          />
+          } } @else if (customerQuery().trim() && !customerLoading()) {
+          <div class="customer-no-results">
+            <span>Aucun client trouvé pour « {{ customerQuery() }} ».</span>
+            <button type="button" class="text-button" (click)="setCustomerMode('new')">
+              Saisir ce client
+            </button>
+          </div>
+          } @if (selectedCustomer(); as customer) {
+          <article class="selected-customer-card">
+            <div class="selected-customer-heading">
+              <span class="customer-suggestion-avatar">{{ customer.name.slice(0, 1).toUpperCase() }}</span>
+              <div><small>CLIENT SÉLECTIONNÉ</small><strong>{{ customer.name }}</strong></div>
+              <button type="button" class="text-button" (click)="customerQueryChange('')">Changer</button>
+            </div>
+            <div class="selected-customer-details">
+              @if (customer.phone) { <span>{{ customer.phone }}</span> } @if (customer.email) {
+              <span>{{ customer.email }}</span> } @if (customer.taxId) {
+              <span>NINEA {{ customer.taxId }}</span> } @if (customer.address) {
+              <span>{{ customer.address }}</span> }
+            </div>
+          </article>
+          } } @else {
+          <div class="manual-customer-form" [formGroup]="manualCustomerForm">
+            @if (pendingCustomer()) {
+            <p class="pending-customer-note">
+              Une création client est en attente. Réessayez avec les mêmes coordonnées.
+            </p>
+            }
+            <label class="ui-field customer-name-field">
+              Nom complet ou raison sociale *
+              <input formControlName="name" maxlength="180" autocomplete="organization" />
+            </label>
+            <div class="manual-customer-fields">
+              <label class="ui-field"
+                >Téléphone<input formControlName="phone" type="tel" maxlength="50"
+              /></label>
+              <label class="ui-field"
+                >E-mail<input formControlName="email" type="email" maxlength="254"
+              /></label>
+              <label class="ui-field"
+                >NINEA / identifiant fiscal<input formControlName="taxId" maxlength="100"
+              /></label>
+              <label class="ui-field manual-customer-address"
+                >Adresse<textarea formControlName="address" rows="2" maxlength="500"></textarea>
+              </label>
+            </div>
+          </div>
+          }
+
+          <label class="ui-field customer-expiry-field">
+            Date de validité du devis <small>(facultatif)</small>
+            <input type="datetime-local" formControlName="expiry" />
+          </label>
+
+          <div class="proforma-step-footer customer-step-footer">
+            <button class="secondary" type="button" [disabled]="busy()" (click)="backToProducts()">
+              ← Retour aux produits
+            </button>
+            <button
+              class="primary"
+              type="submit"
+              [disabled]="edit() ? busy() || !productsReady() || !selectedCustomer() : !canCreateProforma()"
+            >
+              {{ busy() ? 'Enregistrement…' : edit() ? 'Enregistrer les modifications' : 'Créer le devis pro
+              forma' }}
+            </button>
+          </div>
+        </section>
+        }
+      </form>
+      } } @else if (edit()?.kind === 'invoice' && editingInvoice(); as invoice) {
+      <section class="document-form-section">
+        <div class="document-section-heading">
+          <span>1</span>
+          <h3>Modifier la facture {{ invoice.number }}</h3>
+        </div>
+        <p class="muted small">
+          Les produits et quantités restent liés à la commande. Vous pouvez ajuster les prix, remises et taxes
+          tant que la facture est en brouillon.
+        </p>
+        @for (line of invoice.lines; track line.id) {
+        <fieldset class="document-line invoice-edit-line">
+          <legend>{{ invoiceProductName(line.productId) }}</legend>
+          <strong>{{ invoiceProductName(line.productId) }}</strong>
+          <span class="muted small">{{ line.quantity }} unité(s)</span>
+          <div class="invoice-edit-fields">
+            <label class="ui-field"
+              >Prix unitaire HT
+              <input
+                type="text"
+                inputmode="decimal"
+                [appNumericInput]="2"
+                [value]="invoiceLineValue(line, 'unitPrice')"
+                (input)="setInvoiceLine(line.id, 'unitPrice', $any($event.target).value)"
+              />
+            </label>
+            <label class="ui-field"
+              >Remise
+              <input
+                type="text"
+                inputmode="decimal"
+                [appNumericInput]="2"
+                [value]="invoiceLineValue(line, 'discount')"
+                (input)="setInvoiceLine(line.id, 'discount', $any($event.target).value)"
+              />
+            </label>
+            <label class="ui-field"
+              >TVA (%)
+              <input
+                type="text"
+                inputmode="decimal"
+                [appNumericInput]="4"
+                [value]="invoiceLineValue(line, 'taxRate')"
+                (input)="setInvoiceLine(line.id, 'taxRate', $any($event.target).value)"
+              />
+            </label>
+          </div>
+        </fieldset>
+        }
+        <button
+          class="primary document-save"
+          type="button"
+          [disabled]="busy() || loading()"
+          (click)="submit()"
+        >
+          {{ busy() ? 'Enregistrement…' : 'Enregistrer les modifications' }}
+        </button>
+      </section>
+      } @else if (edit()?.kind === 'delivery' && editingDelivery(); as note) {
+      <section class="document-form-section">
+        <div class="document-section-heading">
+          <span>1</span>
+          <h3>Modifier le bon {{ note.number }}</h3>
+        </div>
+        <p class="muted small">Aucune sortie de stock n’a lieu tant que le bon reste en brouillon.</p>
+        @if (deliveryProgress(); as progress) {
+        <div class="document-delivery-quantities">
+          @for (line of progress.lines; track deliveryKey(line)) {
+          <label class="ui-field delivery-quantity-field">
+            <span
+              >{{ line.product }}<small
+                >{{ line.sku }} · {{ line.store }} · reliquat {{ line.remaining }}</small
+              ></span
+            >
+            <input
+              type="text"
+              inputmode="decimal"
+              [appNumericInput]="3"
+              [value]="deliveryValues()[deliveryKey(line)] || ''"
+              [disabled]="busy()"
+              (input)="setDeliveryQuantity(deliveryKey(line), $any($event.target).value)"
+            />
+          </label>
+          }
+        </div>
+        }
+        <button
+          class="primary document-save"
+          type="button"
+          [disabled]="busy() || loading()"
+          (click)="submit()"
+        >
+          {{ busy() ? 'Enregistrement…' : 'Enregistrer les modifications' }}
+        </button>
+      </section>
+      } @else {
+      <section class="document-form-section">
+        <div class="document-section-heading">
+          <span>1</span>
+          <h3>Sélectionner une commande</h3>
+        </div>
+        <p class="muted small">
+          {{ kind() === 'invoice' ? 'Une facture reprend les montants d’une commande confirmée. Une facture ne
+          peut être créée qu’une fois.' : 'Un bon de livraison reprend les quantités restantes d’une commande
+          confirmée.' }}
+        </p>
+        @if (ordersPage(); as page) {
+        <label class="ui-field"
+          >Commande
+          <select [value]="selectedOrderId()" (change)="selectOrder($any($event.target).value)">
+            <option value="">Sélectionner une commande admissible</option>
+            @for (item of orderChoices(); track item.id) {
+            <option [value]="item.id">
+              {{ item.number }} · {{ item.customerName }} · {{ statusLabel(item.rawStatus) }}
+            </option>
+            }
+          </select>
+        </label>
+        <app-pagination
+          [page]="page.page"
+          [pages]="page.pages || 1"
+          [disabled]="loading()"
+          (change)="searchOrders(orderQuery(), $event)"
+        />
+        @if (!orderChoices().length) {
+        <p class="muted">Aucune commande admissible sur cette page.</p>
+        } } @if (loading()) {
+        <p role="status">Chargement de la commande…</p>
+        } @if (checkingInvoice()) {
+        <p role="status">Vérification de l’existence d’une facture…</p>
+        } @if (existingInvoice()) {<app-feedback
+          message="Une facture existe déjà pour cette commande."
+          kind="error"
+        />} @if (kind() === 'delivery' && deliveryProgress() && !['CONFIRMED',
+        'PARTIALLY_DELIVERED'].includes(deliveryProgress()!.status)) {
+        <app-feedback message="Cette commande n’a plus de quantité à livrer." kind="error" />
+        } @if (kind() === 'delivery' && deliveryProgress(); as progress) {
+        <div class="document-delivery-quantities">
+          <h3>Quantités à livrer</h3>
+          @if (pendingDelivery()) {
+          <app-feedback
+            message="Un bon est en attente de vérification. Les mêmes quantités et la même référence seront reprises."
+          />
+          } @for (line of progress.lines; track deliveryKey(line)) {
+          <label class="ui-field delivery-quantity-field">
+            <span
+              >{{ line.product }}
+              <small>{{ line.sku }} · {{ line.store }} · reste {{ line.remaining }}</small></span
+            >
+            <input
+              type="text"
+              inputmode="decimal"
+              [appNumericInput]="3"
+              [value]="deliveryValues()[deliveryKey(line)] || ''"
+              [disabled]="line.remaining === '0.000' || pendingDelivery()"
+              (input)="setDeliveryQuantity(deliveryKey(line), $any($event.target).value)"
+            />
+          </label>
+          }
+        </div>
+        }
+        <button
+          class="primary document-save"
+          type="button"
+          [disabled]="busy() || loading() || checkingInvoice() || !order() || (kind() === 'invoice' && !!existingInvoice()) || (kind() === 'delivery' && !canCreateDelivery())"
+          (click)="submit()"
+        >
+          {{ busy() ? 'Enregistrement…' : kind() === 'invoice' ? 'Créer le brouillon de facture' :
+          pendingDelivery() ? 'Reprendre le bon en attente' : 'Créer le brouillon de livraison' }}
+        </button>
+      </section>
+      }
+    </section>
+
+    <aside class="document-preview-column" aria-label="Aperçu du document">
+      <div class="document-preview-heading">
+        <div>
+          <p class="eyebrow">APERÇU EN DIRECT</p>
+          <h2>
+            {{ kind() === 'proforma' ? 'Devis pro forma' : kind() === 'invoice' ? 'Facture' : 'Bon de
+            livraison' }}
+          </h2>
+        </div>
+        <span class="preview-live"><i></i> En direct</span>
+      </div>
+      <article class="document-paper">
+        <header class="paper-header">
+          <div class="paper-brand">
+            <img class="paper-logo" [src]="companyLogo()" alt="Logo D-Solar and Agri" />
+          </div>
+          <div class="paper-type">
+            <span
+              >{{ kind() === 'proforma' ? 'DEVIS PRO FORMA' : kind() === 'invoice' ? 'FACTURE' : 'BON DE
+              LIVRAISON' }}</span
+            ><strong
+              >{{ kind() === 'proforma' ? proformaReference() : order() ? 'Référence attribuée après
+              enregistrement' : 'Sélectionnez une commande' }}</strong
+            >
+          </div>
+        </header>
+        <div class="paper-company-details">
+          <span>{{ company().address }}</span>
+          <span>{{ company().phone }} · {{ company().email }}</span>
+          <span>NINEA {{ company().taxId }} · RCCM {{ company().registrationNumber }}</span>
+          <span>{{ company().website }}</span>
+        </div>
+        <div class="paper-rule"></div>
+        @if (kind() === 'proforma') {
+        <div class="paper-client">
+          <div class="paper-client-heading">
+            <div><small>FACTURER À</small><strong>{{ proformaPreview().customer }}</strong></div>
+            <span class="paper-issued-date">Émis le {{ today | date:'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="paper-customer-details">
+            @if (proformaPreview().customerAddress) { <span>{{ proformaPreview().customerAddress }}</span> }
+            @if (proformaPreview().customerTaxId) { <span>NINEA {{ proformaPreview().customerTaxId }}</span> }
+            @if (proformaPreview().customerPhone) { <span>{{ proformaPreview().customerPhone }}</span> } @if
+            (proformaPreview().customerEmail) { <span>{{ proformaPreview().customerEmail }}</span> }
+          </div>
+        </div>
+        <div class="paper-table">
+          <div class="paper-table-head"><span>DÉSIGNATION</span><span>QTÉ</span><span>TOTAL TTC</span></div>
+          @for (line of proformaPreview().lines; track $index) {
+          <div class="paper-table-row">
+            <span><strong>{{ line.name }}</strong><small>{{ line.store }}</small></span
+            ><span>{{ line.quantity || '—' }}</span><strong>{{ previewMoney(line.total) }}</strong>
+          </div>
+          }
+        </div>
+        <div class="paper-totals">
+          <div><span>Total HT</span><strong>{{ previewMoney(proformaPreview().ht) }}</strong></div>
+          <div><span>Taxes estimées</span><strong>{{ previewMoney(proformaPreview().tax) }}</strong></div>
+          <div class="paper-grand-total">
+            <span>Total TTC estimé</span><strong>{{ previewMoney(proformaPreview().total) }}</strong>
+          </div>
+        </div>
+        <p class="paper-footnote">Prix en FCFA · Devis non définitif avant validation</p>
+        } @else if (order(); as selected) {
+        <div class="paper-client">
+          <small>DESTINATAIRE</small><strong>{{ selected.customerName }}</strong
+          ><span>Commande {{ selected.number }} · {{ statusLabel(selected.rawStatus) }}</span>
+        </div>
+        <div class="paper-table">
+          <div class="paper-table-head">
+            <span>DÉSIGNATION</span><span>QTÉ</span
+            ><span>{{ kind() === 'invoice' ? 'TOTAL TTC' : 'MAGASIN' }}</span>
+          </div>
+          @if (kind() === 'delivery') { @for (line of deliveryProgress()?.lines ?? []; track
+          deliveryKey(line)) {
+          <div class="paper-table-row">
+            <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span
+            ><span>{{ deliveryValues()[deliveryKey(line)] || '0' }} / {{ line.remaining }}</span
+            ><strong>{{ line.store }}</strong>
+          </div>
+          } } @else if (kind() === 'invoice' && editingInvoice()) { @for (line of invoicePreview()?.lines ??
+          []; track $index) {
+          <div class="paper-table-row">
+            <span><strong>{{ line.name }}</strong><small>Quantité : {{ line.quantity }}</small></span>
+            <span>{{ line.quantity }}</span><strong>{{ previewMoney(line.total) }}</strong>
+          </div>
+          } } @else { @for (line of selected.lines; track line.id) {
+          <div class="paper-table-row">
+            <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span
+            ><span>{{ line.quantity }}</span><strong>{{ line.total }}</strong>
+          </div>
+          } }
+        </div>
+        @if (kind() === 'invoice') {
+        <div class="paper-totals">
+          <div class="paper-grand-total">
+            <span>Total TTC</span
+            ><strong
+              >{{ previewMoney(editingInvoice() ? (invoicePreview()?.total ?? selected.rawTotal) :
+              selected.rawTotal) }}</strong
+            >
+          </div>
+        </div>
+        }
+        <p class="paper-footnote">
+          {{ kind() === 'invoice' ? 'Les lignes et montants reprennent la commande validée.' : 'Document
+          préparé selon les quantités disponibles à livrer.' }}
+        </p>
+        } @else {
+        <div class="paper-empty">
+          <span class="paper-empty-icon">＋</span><strong>Votre document apparaîtra ici</strong>
+          <p>
+            {{ kind() === 'proforma' ? 'Ajoutez les produits pour composer le devis en temps réel.' :
+            'Sélectionnez une commande pour afficher son aperçu.' }}
+          </p>
+        </div>
+        }
+        <footer class="paper-footer">
+          <span>{{ company().legalName }}</span>
+          <span>{{ company().documentFooter || 'FCFA · Sénégal' }}</span>
+        </footer>
+      </article>
+    </aside>
+  </div>
+  }
+</app-modal>

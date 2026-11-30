@@ -11,11 +11,14 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import {
   deliveryInput,
@@ -34,7 +37,16 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-order-deliveries',
-  imports: [DatePipe, ConfirmComponent, FeedbackComponent, PaginationComponent, SalesDocumentButtonComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ConfirmComponent,
+    ModalComponent,
+    FeedbackComponent,
+    PaginationComponent,
+    UiIconComponent,
+    SalesDocumentButtonComponent,
+  ],
   templateUrl: './order-deliveries.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -48,6 +60,7 @@ export class OrderDeliveriesComponent implements OnInit {
   readonly result = signal<ReturnType<typeof parseDeliveryPage> | null>(null);
   readonly pending = signal<DeliveryInput | null>(null);
   readonly quantities = signal<Record<string, string>>({});
+  readonly deliveryFormOpen = signal(false);
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly blocked = signal(false);
@@ -116,6 +129,7 @@ export class OrderDeliveriesComponent implements OnInit {
       if (!this.storage) throw new Error('Session indisponible.');
       sessionStorage.setItem(this.storage, JSON.stringify(command));
       this.pending.set(command);
+      this.deliveryFormOpen.set(false);
       this.resume();
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Quantités invalides.');

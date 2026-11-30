@@ -168,54 +168,50 @@ export class PrismaDashboardRepository implements DashboardRepository {
 
   async periodEvents(start: Date, end: Date, actorId: string): Promise<DashboardPeriodEvent[]> {
     return this.read(actorId, async (tx) => {
-      const range = { gte: start, lt: end };
-      const [invoices, credits, payments, reversals, orders] = await Promise.all([
-        tx.invoice.groupBy({
-          by: ['issuedAt'],
-          where: { status: 'ISSUED', issuedAt: range },
-          _sum: { totalTtc: true },
-        }),
-        tx.creditNote.groupBy({
-          by: ['issuedAt'],
-          where: { issuedAt: range, invoice: { status: 'ISSUED' } },
-          _sum: { amount: true },
-        }),
-        tx.payment.groupBy({
-          by: ['receivedAt'],
-          where: { receivedAt: range },
-          _sum: { amount: true },
-        }),
-        tx.paymentReversal.groupBy({
-          by: ['createdAt'],
-          where: { createdAt: range },
-          _sum: { amount: true },
-        }),
-        tx.salesOrder.groupBy({
-          by: ['createdAt'],
-          where: { createdAt: range, status: { in: ['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'] } },
-          _count: { _all: true },
-        }),
-      ]);
-      const amount = (value: Prisma.Decimal | null): string => (value ?? new Prisma.Decimal(0)).toFixed(2);
-      const events: DashboardPeriodEvent[] = [];
-      for (const row of invoices) {
-        if (row.issuedAt)
-          events.push({ date: row.issuedAt, kind: 'invoice', amount: amount(row._sum.totalTtc), count: 0 });
-      }
-      for (const row of credits) {
-        if (row.issuedAt)
-          events.push({ date: row.issuedAt, kind: 'credit', amount: amount(row._sum.amount), count: 0 });
-      }
-      for (const row of payments) {
-        events.push({ date: row.receivedAt, kind: 'payment', amount: amount(row._sum.amount), count: 0 });
-      }
-      for (const row of reversals) {
-        events.push({ date: row.createdAt, kind: 'reversal', amount: amount(row._sum.amount), count: 0 });
-      }
-      for (const row of orders) {
-        events.push({ date: row.createdAt, kind: 'order', amount: '0.00', count: row._count._all });
-      }
-      return events;
+      type PeriodRow = { date: Date; kind: DashboardPeriodEvent['kind']; amount: string; count: number };
+      return tx.$queryRaw<PeriodRow[]>(Prisma.sql`
+        SELECT "issuedAt" AS date,
+               'invoice'::text AS kind,
+               COALESCE(SUM("totalTtc"), 0)::text AS amount,
+               0::integer AS count
+        FROM "Invoice"
+        WHERE status = 'ISSUED' AND "issuedAt" >= ${start} AND "issuedAt" < ${end}
+        GROUP BY "issuedAt"
+        UNION ALL
+        SELECT c."issuedAt" AS date,
+               'credit'::text AS kind,
+               COALESCE(SUM(c.amount), 0)::text AS amount,
+               0::integer AS count
+        FROM "CreditNote" AS c
+        INNER JOIN "Invoice" AS i ON i.id = c."invoiceId"
+        WHERE i.status = 'ISSUED' AND c."issuedAt" >= ${start} AND c."issuedAt" < ${end}
+        GROUP BY c."issuedAt"
+        UNION ALL
+        SELECT "receivedAt" AS date,
+               'payment'::text AS kind,
+               COALESCE(SUM(amount), 0)::text AS amount,
+               0::integer AS count
+        FROM "Payment"
+        WHERE "receivedAt" >= ${start} AND "receivedAt" < ${end}
+        GROUP BY "receivedAt"
+        UNION ALL
+        SELECT "createdAt" AS date,
+               'reversal'::text AS kind,
+               COALESCE(SUM(amount), 0)::text AS amount,
+               0::integer AS count
+        FROM "PaymentReversal"
+        WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
+        GROUP BY "createdAt"
+        UNION ALL
+        SELECT "createdAt" AS date,
+               'order'::text AS kind,
+               '0.00'::text AS amount,
+               COUNT(*)::integer AS count
+        FROM "SalesOrder"
+        WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
+          AND status IN ('CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED')
+        GROUP BY "createdAt"
+      `);
     });
   }
 

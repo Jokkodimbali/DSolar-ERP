@@ -4,15 +4,21 @@
   description="Suivez les devis, leur validité et leurs étapes commerciales."
 >
   @if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
-  <a routerLink="/ventes/nouvelle" class="primary">+ Nouveau devis</a>
+  <a routerLink="/ventes/nouvelle" class="primary"><app-ui-icon name="plus" /> Nouveau devis</a>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (detail(); as item) {
-<section class="panel">
+<section class="panel record-detail proforma-detail">
   <div class="page-heading">
-    <h2>{{ item.number }}</h2>
+    <div>
+      <p class="eyebrow">DEVIS PROFORMA</p>
+      <h2>{{ item.number }}</h2>
+      <p class="muted small">
+        {{ customerNames()[item.customerId] || item.customerId }} · {{ labels[item.status] }}
+      </p>
+    </div>
     <app-sales-document-button
       [document]="{ kind: 'proforma', id: item.id }"
       label="Télécharger le devis PDF"
@@ -88,7 +94,9 @@
   } } @if (session.can('sales.manage')) {
   <div class="ui-actions">
     @if (item.status === 'DRAFT' && session.can('sales.read', 'products.read', 'stores.read')) {
-    <a class="secondary" [routerLink]="['/ventes/proformas', item.id, 'modifier']">Modifier le brouillon</a>
+    <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
+      ><app-ui-icon name="edit" /> Modifier le brouillon</a
+    >
     } @for (action of actions(item); track action) {
     <button
       type="button"
@@ -111,7 +119,7 @@
   (cancelled)="pending.set(null)"
 />
 }
-<section class="panel">
+<section class="panel proforma-list-panel">
   <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)">
     <label class="ui-field"
       >Rechercher
@@ -134,7 +142,7 @@
   @if (loading()) {
   <p role="status">Chargement des devis…</p>
   } @else if (result(); as data) {
-  <p class="muted small">{{ data.total }} devis</p>
+  <div class="list-summary"><strong>{{ data.total }}</strong><span>devis trouvé(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des devis proforma" tabindex="0">
     <table>
       <thead>
@@ -160,14 +168,31 @@
           </td>
           <td>{{ money(item.total) }}</td>
           <td>
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="busy() || !!pending()"
-              (click)="open(item.id)"
-            >
-              Détails
-            </button>
+            <div class="ui-actions">
+              <button
+                type="button"
+                class="secondary table-action"
+                [disabled]="busy() || !!pending()"
+                (click)="open(item.id)"
+              >
+                <app-ui-icon name="eye" /> Détails
+              </button>
+              @if (item.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
+              'stores.read')) {
+              <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
+                ><app-ui-icon name="edit" /> Modifier</a
+              >
+              } @if (session.can('sales.manage')) { @for (action of actions(item); track action) {
+              <button
+                type="button"
+                class="secondary table-action"
+                [disabled]="busy() || !!pending()"
+                (click)="askItem(item, action)"
+              >
+                <app-ui-icon [name]="action === 'cancel' ? 'trash' : 'check'" /> {{ actionLabels[action] }}
+              </button>
+              } }
+            </div>
           </td>
         </tr>
         }

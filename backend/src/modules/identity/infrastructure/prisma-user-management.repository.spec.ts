@@ -94,6 +94,19 @@ describe('PrismaUserManagementRepository audit transactionnel', () => {
     });
   });
 
+  it('réactive un utilisateur et consigne l’action sans rouvrir ses anciennes sessions', async () => {
+    tx.user.findUnique.mockResolvedValue({ id: 'user-1', status: 'DISABLED' });
+    tx.user.update.mockResolvedValue({});
+    await repository.enable('user-1', 'admin-1');
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { status: 'ACTIVE', tokenVersion: { increment: 1 } },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'USER_ENABLED', actorId: 'admin-1' }),
+    });
+  });
+
   it('ne révoque pas les sessions lorsque les accès restent identiques', async () => {
     tx.user.findUnique.mockResolvedValue({
       status: 'ACTIVE',

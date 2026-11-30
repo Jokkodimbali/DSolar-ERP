@@ -8,6 +8,8 @@ import { ConfirmComponent } from '../../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../../shared/ui/pagination.component';
 import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
+import { ModalComponent } from '../../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../../auth/application/session.service';
 import { formatMoney } from '../../../dashboard/domain/dashboard.contract';
 import { cents } from '../../../treasury/domain/treasury.contract';
@@ -33,7 +35,15 @@ type Action =
 
 @Component({
   selector: 'app-bank-page',
-  imports: [DatePipe, ConfirmComponent, FeedbackComponent, PageHeaderComponent, PaginationComponent],
+  imports: [
+    DatePipe,
+    ConfirmComponent,
+    FeedbackComponent,
+    PageHeaderComponent,
+    PaginationComponent,
+    ModalComponent,
+    UiIconComponent,
+  ],
   templateUrl: './bank.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -42,11 +52,14 @@ export class BankPage {
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   readonly accounts = signal<BankAccount[]>([]);
+  readonly canManage = computed(() => this.session.can('users.manage'));
   readonly assets = signal<ReturnType<typeof parseAssetAccounts>>([]);
   readonly availableAssets = computed(() =>
     this.assets().filter((asset) => !this.accounts().some((bank) => bank.accountId === asset.id)),
   );
   readonly selected = signal<BankAccount | null>(null);
+  readonly accountFormOpen = signal(false);
+  readonly importFormOpen = signal(false);
   readonly statements = signal<ReturnType<typeof parseStatementPage> | null>(null);
   readonly report = signal<BankReport | null>(null);
   readonly suggestions = signal<BankSuggestions>([]);
@@ -132,6 +145,7 @@ export class BankPage {
       .subscribe({
         next: () => {
           this.busy.set(false);
+          this.accountFormOpen.set(false);
           this.success.set('Compte bancaire enregistré.');
           this.load();
         },
@@ -145,6 +159,7 @@ export class BankPage {
 
   select(bank: BankAccount, page = 1, query = ''): void {
     if (this.loading() || this.busy() || this.confirmation()) return;
+    this.importFormOpen.set(false);
     this.selected.set(bank);
     this.report.set(null);
     this.suggestions.set([]);
@@ -301,6 +316,7 @@ export class BankPage {
         if (!this.storage) throw new Error('Session indisponible.');
         sessionStorage.setItem(this.storage, JSON.stringify(action.input));
         this.pending.set(action.input);
+        this.importFormOpen.set(false);
         this.confirmation.set(null);
         this.resume();
       } catch {

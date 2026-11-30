@@ -41,8 +41,6 @@ export class StoreAccessUseCases {
     return this.access.listVisible(userId);
   }
   async listForUser(userId: string) {
-    const [stores, allowedIds] = await Promise.all([this.stores.findAll(), this.access.listStoreIds(userId)]);
-    const allowed = new Set(allowedIds);
-    return stores.filter((store) => allowed.has(store.id) && store.status === 'ACTIVE');
+    return (await this.access.listVisible(userId)).filter((store) => store.status === 'ACTIVE');
   }
 }

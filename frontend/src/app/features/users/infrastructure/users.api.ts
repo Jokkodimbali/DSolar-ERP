@@ -27,4 +27,8 @@ export class UsersApi {
   disable(id: string) {
     return this.http.patch<void>(apiPath('/users/' + storeId(id) + '/disable'), {});
   }
+
+  enable(id: string) {
+    return this.http.patch<void>(apiPath('/users/' + storeId(id) + '/enable'), {});
+  }
 }

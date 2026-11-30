@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { MovementType, Prisma, TransferStatus } from '@prisma/client';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
 import { CreateTransferInput, ReceiveTransferInput, TransferRepository } from '../application/transfers.port';
 
 const canonicalJson = (value: unknown): string => {
@@ -191,18 +192,12 @@ export class PrismaTransfersRepository implements TransferRepository {
           },
         });
         if (!transfer) throw new NotFoundException('Transfert introuvable.');
-        const user = await tx.user.findUnique({
-          where: { id: actorId },
-          select: { status: true, roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } } },
-        });
-        if (!user || user.status !== 'ACTIVE') throw new ForbiddenException('Compte inactif.');
-        if (
-          !user.roles.length &&
-          !(await tx.userStoreAccess.count({
-            where: { userId: actorId, storeId: { in: [transfer.originId, transfer.destinationId] } },
-          }))
-        )
-          throw new ForbiddenException('Accès au transfert non autorisé.');
+        await assertActiveStoreAccess(
+          tx,
+          actorId,
+          [transfer.originId, transfer.destinationId],
+          'Accès au transfert non autorisé.',
+        );
         return transfer;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

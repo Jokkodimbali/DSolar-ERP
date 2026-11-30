@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import {
+  accessibleActiveStoreIds,
+  assertActiveStoreAccess,
+} from '../../../infrastructure/prisma/store-access';
 import { OrdersRepository } from '../application/orders.port';
 import { assertStoredSalesPricing } from './sales-pricing';
 
@@ -11,43 +15,30 @@ export class PrismaOrdersRepository implements OrdersRepository {
 
   // prettier-ignore
   list(actorId: string) {
-    return this.prisma.salesOrder.findMany({
-      where: {
-        lines: {
-          some: {},
-          every: {
-            store: {
-              status: 'ACTIVE',
-              userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-            },
-          },
-        },
-      },
-      include: { lines: true },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const storeIds = await accessibleActiveStoreIds(tx, actorId);
+      if (!storeIds.length) return [];
+      return tx.salesOrder.findMany({
+        where: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
+        include: { lines: { include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } }, customer: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
   // prettier-ignore
   find(id: string, actorId: string) {
-    return this.prisma.salesOrder.findFirst({
-      where: {
-        id,
-        lines: {
-          some: {},
-          every: {
-            store: {
-              status: 'ACTIVE',
-              userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-            },
-          },
+    return this.prisma.$transaction(async (tx) => {
+      const storeIds = await accessibleActiveStoreIds(tx, actorId);
+      if (!storeIds.length) return null;
+      return tx.salesOrder.findFirst({
+        where: { id, lines: { some: {}, every: { storeId: { in: storeIds } } } },
+        include: {
+          customer: { select: { name: true } },
+          lines: { include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } },
         },
-      },
-      include: {
-        customer: { select: { name: true } },
-        lines: { include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } },
-      },
-    });
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
   // prettier-ignore
@@ -61,16 +52,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
-        const authorized = await tx.userStoreAccess.count({
-          where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: storeIds },
-            store: { status: 'ACTIVE' },
-          },
-        });
-        if (!storeIds.length || authorized !== storeIds.length)
-          throw new ForbiddenException('Accès insuffisant aux magasins de la commande.');
+        await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
 
         if (order.status !== 'DRAFT')
           throw new ConflictException('Seule une commande brouillon peut être confirmée.');
@@ -139,17 +121,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
-        const authorized = await tx.userStoreAccess.count({
-          where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: storeIds },
-            store: { status: 'ACTIVE' },
-          },
-        });
-        if (!storeIds.length || authorized !== storeIds.length) {
-          throw new ForbiddenException('Accès insuffisant aux magasins de la commande.');
-        }
+        await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
         if (order.status !== 'DRAFT' && order.status !== 'CONFIRMED') {
           throw new ConflictException('Cette commande ne peut plus être annulée.');
         }
@@ -215,16 +187,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
           });
           if (!proforma) throw new NotFoundException('Devis proforma introuvable.');
           const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
-          const authorized = await tx.userStoreAccess.count({
-            where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: storeIds },
-            store: { status: 'ACTIVE' },
-          },
-          });
-          if (!storeIds.length || authorized !== storeIds.length)
-            throw new ForbiddenException('Accès insuffisant aux magasins du devis.');
+          await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins du devis.');
           if (proforma.status !== DocumentStatus.ACCEPTED)
             throw new ConflictException('Seul un devis accepté peut être converti.');
           const existing = await tx.salesOrder.findFirst({ where: { proformaId } });

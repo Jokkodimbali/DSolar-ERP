@@ -7,6 +7,7 @@ import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import type { parseCreditPage } from '../domain/credit-note.contract';
 import { CreditNotesApi } from '../infrastructure/credit-notes.api';
@@ -20,6 +21,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    UiIconComponent,
     SalesDocumentButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

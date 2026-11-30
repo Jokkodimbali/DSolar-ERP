@@ -3,7 +3,16 @@
   heading="Trésorerie et caisses"
   description="Suivez les espèces, les sessions, les mouvements et les rapprochements par magasin."
 >
-  <a class="secondary" routerLink="/depenses">Dépenses</a>
+  @if (allowed() && ready()) {
+  <button
+    type="button"
+    class="primary"
+    [disabled]="busy() || loading() || !!pending()"
+    (click)="openRegisterCreation()"
+  >
+    <app-ui-icon name="plus" /> Nouvelle caisse
+  </button>
+  }
   <button
     type="button"
     class="secondary"
@@ -13,6 +22,51 @@
     Actualiser les caisses
   </button>
 </app-page-header>
+@if (registerFormOpen()) {
+<app-modal label="Créer une caisse" (closed)="registerFormOpen.set(false)">
+  <section class="panel">
+    <h2>Créer une caisse</h2>
+    <form class="ui-form-grid" (submit)="$event.preventDefault(); create(store.value, name.value)">
+      <label class="ui-field"
+        >Magasin<select #store required>
+          <option value="">Sélectionner</option>
+          @for (item of activeStores(); track item.id) {
+          <option [value]="item.id">{{ item.name }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field">Nom de la caisse<input #name maxlength="100" required /></label>
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
+          Créer une caisse
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="registerFormOpen.set(false)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
+} @if (openingRegister(); as target) {
+<app-modal [label]="'Ouvrir une session — ' + target.name" (closed)="openingRegister.set(null)">
+  <section class="panel">
+    <h2>Ouvrir une session — {{ target.name }}</h2>
+    <form class="ui-form-grid" (submit)="$event.preventDefault(); submitOpenSession(target, opening.value)">
+      <label class="ui-field ui-form-span"
+        >Fond de caisse (FCFA)<input #opening inputmode="decimal" maxlength="19" required
+      /></label>
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
+          Ouvrir la caisse
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="openingRegister.set(null)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
+}
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (loading()) {
@@ -29,22 +83,6 @@
 } @if (ready()) {
 <section class="panel">
   <h2>Caisses par magasin</h2>
-  @if (allowed() && !pending() && !blocked()) {
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); create(store.value, name.value)">
-    <label class="ui-field"
-      >Magasin<select #store required>
-        <option value="">Sélectionner</option>
-        @for (item of activeStores(); track item.id) {
-        <option [value]="item.id">{{ item.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field">Nom de la caisse<input #name maxlength="100" required /></label>
-    <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
-      Créer une caisse
-    </button>
-  </form>
-  }
   <div class="ui-table" role="region" aria-label="Liste des caisses" tabindex="0">
     <table>
       <thead>
@@ -68,7 +106,7 @@
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="select(item)"
             >
-              Historique
+              <app-ui-icon name="eye" /> Historique
             </button>
             @if (item.open; as open) {
             <button
@@ -77,17 +115,17 @@
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="inspect(open)"
             >
-              Session ouverte
+              <app-ui-icon name="eye" /> Session ouverte
             </button>
             } @else if (allowed() && !pending() && !blocked()) {
-            <form class="ui-toolbar" (submit)="$event.preventDefault(); askOpen(item, opening.value)">
-              <label class="ui-field"
-                >Fond de caisse<input #opening inputmode="decimal" maxlength="19" required
-              /></label>
-              <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
-                Ouvrir
-              </button>
-            </form>
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="loading() || busy() || !!confirmation()"
+              (click)="openSessionCreation(item)"
+            >
+              <app-ui-icon name="check" /> Ouvrir une session
+            </button>
             }
           </td>
         </tr>
@@ -181,43 +219,104 @@
     </div>
   </dl>
   @if (!data.closedAt && allowed() && !pending() && !blocked()) {
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); askMove(amount.value, reason.value)">
-    <label class="ui-field"
-      >Montant signé (FCFA)<input #amount inputmode="decimal" maxlength="20" required
-    /></label>
-    <label class="ui-field">Motif du mouvement<input #reason maxlength="200" required /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
-      Enregistrer le mouvement
-    </button>
-  </form>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); askTransfer(transferAmount.value, destination.value)"
-  >
-    <label class="ui-field"
-      >Caisse destinataire<select #destination required>
-        <option value="">Sélectionner</option>
-        @for (item of destinations(); track item.id) {
-        <option [value]="item.open?.id">{{ item.name }} — {{ storeName(item.storeId) }}</option>
-        }
-      </select></label
+  <div class="ui-actions">
+    <button
+      type="button"
+      class="primary"
+      [disabled]="busy() || !!confirmation()"
+      (click)="cashOperation.set('move')"
     >
-    <label class="ui-field"
-      >Montant du transfert<input #transferAmount inputmode="decimal" maxlength="19" required
-    /></label>
-    <button type="submit" class="secondary" [disabled]="busy() || !!confirmation() || !destinations().length">
-      Transférer
+      <app-ui-icon name="plus" /> Nouveau mouvement
     </button>
-  </form>
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); askClose(counted.value)">
-    <label class="ui-field"
-      >Espèces réellement comptées<input #counted inputmode="decimal" maxlength="19" required
-    /></label>
-    <button type="submit" class="secondary" [disabled]="busy() || !!confirmation()">
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy() || !!confirmation() || !destinations().length"
+      (click)="cashOperation.set('transfer')"
+    >
+      <app-ui-icon name="refresh" /> Transférer entre caisses
+    </button>
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy() || !!confirmation()"
+      (click)="cashOperation.set('close')"
+    >
       Clôturer la session
     </button>
-  </form>
-  }
+  </div>
+  @if (cashOperation(); as operation) {
+  <app-modal
+    [label]="operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer entre caisses' : 'Clôturer la session'"
+    (closed)="cashOperation.set(null)"
+  >
+    <section class="panel">
+      <h2>
+        {{ operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer entre
+        caisses' : 'Clôturer la session' }}
+      </h2>
+      @if (operation === 'move') {
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); submitCashMove(amount.value, reason.value)"
+      >
+        <label class="ui-field"
+          >Montant signé (FCFA)<input #amount inputmode="decimal" maxlength="20" required
+        /></label>
+        <label class="ui-field">Motif du mouvement<input #reason maxlength="200" required /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
+            Enregistrer le mouvement</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+      } @else if (operation === 'transfer') {
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); submitCashTransfer(transferAmount.value, destination.value)"
+      >
+        <label class="ui-field"
+          >Caisse destinataire<select #destination required>
+            <option value="">Sélectionner</option>
+            @for (item of destinations(); track item.id) {
+            <option [value]="item.open?.id">{{ item.name }} — {{ storeName(item.storeId) }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field"
+          >Montant du transfert<input #transferAmount inputmode="decimal" maxlength="19" required
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="busy() || !!confirmation() || !destinations().length"
+          >
+            Transférer</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+      } @else {
+      <form class="ui-form-grid" (submit)="$event.preventDefault(); submitCashClose(counted.value)">
+        <label class="ui-field ui-form-span"
+          >Espèces réellement comptées (FCFA)<input #counted inputmode="decimal" maxlength="19" required
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
+            Clôturer la session</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+      }
+    </section>
+  </app-modal>
+  } }
 </section>
 } @if (movements(); as data) {
 <section class="panel">
@@ -249,14 +348,13 @@
           <td>{{ money(row.amount) }}</td>
           <td>
             @if (!summary()?.closedAt && row.reversible && allowed() && !pending() && !blocked()) {
-            <label class="ui-field">Motif de contrepassation<input #reason maxlength="200" /></label>
             <button
               type="button"
               class="secondary"
               [disabled]="busy() || !!confirmation()"
-              (click)="askReverse(row, reason.value)"
+              (click)="reversingMovement.set(row)"
             >
-              Contrepasser
+              <app-ui-icon name="refresh" /> Contrepasser
             </button>
             } @else { — }
           </td>
@@ -276,6 +374,29 @@
     (change)="details($event, candidates()?.page ?? 1)"
   />
 </section>
+} @if (reversingMovement(); as movement) {
+<app-modal label="Contrepasser un mouvement" (closed)="reversingMovement.set(null)">
+  <section class="panel">
+    <h2>Contrepasser le mouvement</h2>
+    <p>{{ movement.reason }} · {{ money(movement.amount) }}</p>
+    <form
+      class="ui-form-grid"
+      (submit)="$event.preventDefault(); submitReverseMovement(movement, reason.value)"
+    >
+      <label class="ui-field ui-form-span"
+        >Motif de contrepassation<input #reason maxlength="200" required
+      /></label>
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
+          Confirmer la contrepassation
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="reversingMovement.set(null)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 } @if (candidates(); as data) {
 <section class="panel">
   <h2>Encaissements à rapprocher</h2>
@@ -312,7 +433,7 @@
               [disabled]="busy() || !!confirmation()"
               (click)="askReconcile(row)"
             >
-              Rapprocher
+              <app-ui-icon name="check" /> Rapprocher
             </button>
             }
           </td>

@@ -29,7 +29,7 @@ describe('Contrats HTTP des notifications et images', () => {
     tokenVersion: 1,
     permissions: ['users.manage', 'products.manage', 'products.read'],
   };
-  const users = { findById: jest.fn() };
+  const users = { findAccessById: jest.fn() };
   const tokens = { verifyAccess: jest.fn() };
   const sessions = { findById: jest.fn() };
   const images = { save: jest.fn(), get: jest.fn(), latestProduct: jest.fn() };
@@ -71,7 +71,7 @@ describe('Contrats HTTP des notifications et images', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tokens.verifyAccess.mockResolvedValue({ sub: actor, ver: 1, sid: 'session', typ: 'access' });
-    users.findById.mockResolvedValue(user);
+    users.findAccessById.mockResolvedValue(user);
     sessions.findById.mockResolvedValue({
       userId: actor,
       revokedAt: null,
@@ -129,14 +129,14 @@ describe('Contrats HTTP des notifications et images', () => {
     expect(res.text).toContain('{"unread":1}');
   });
   it('protège le téléversement du logo et retourne le message de succès', async () => {
-    users.findById.mockResolvedValue({ ...user, permissions: ['products.read'] });
+    users.findAccessById.mockResolvedValue({ ...user, permissions: ['products.read'] });
     await request(app.getHttpServer())
       .post('/api/v1/media/company/logo')
       .set('Authorization', 'Bearer test')
       .attach('file', png, 'logo.png')
       .expect(403);
     expect(images.save).not.toHaveBeenCalled();
-    users.findById.mockResolvedValue(user);
+    users.findAccessById.mockResolvedValue(user);
     const res = await request(app.getHttpServer())
       .post('/api/v1/media/company/logo')
       .set('Authorization', 'Bearer test')

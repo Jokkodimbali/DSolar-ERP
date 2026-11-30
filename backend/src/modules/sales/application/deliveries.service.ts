@@ -9,6 +9,10 @@ export class DeliveriesService {
     return this.deliveries.create(orderId, actorId, input);
   }
 
+  update(orderId: string, deliveryId: string, actorId: string, input: DeliveryInput) {
+    return this.deliveries.update(orderId, deliveryId, actorId, input);
+  }
+
   confirm(orderId: string, deliveryId: string, actorId: string) {
     return this.deliveries.confirm(orderId, deliveryId, actorId);
   }

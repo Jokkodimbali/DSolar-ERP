@@ -1,7 +1,46 @@
 import { Injectable } from '@nestjs/common';
-import { SalesDocument, SalesPdfPort } from '../application/sales-documents.port';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CompanyDocumentIdentity, SalesDocument, SalesPdfPort } from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
 import { renderTextPdf } from './text-pdf';
+
+const DEFAULT_COMPANY = {
+  legalName: 'D-Solar and Agri Sarl',
+  tradeName: 'D-Solar and Agri Sarl',
+  taxId: '012685254',
+  registrationNumber: 'SN FTK 2025 B 2072',
+  legalForm: 'SARL',
+  address: 'Ville de Passy, Département de Foundiougne, En face du grand Marché, BP 5008',
+  phone: '+221 77 792 5804',
+  email: 'd-solarandagri@outlook.com',
+  website: 'https://www.d-solarandagri.com/',
+  bankName: '',
+  bankAccount: '',
+  documentFooter: 'Capital social : 1 million FCFA',
+  timeZone: 'Africa/Dakar',
+} as const;
+
+const DEFAULT_LOGO = readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.png'));
+
+function companyIdentity(document: SalesDocument): CompanyDocumentIdentity {
+  const configured = document.company;
+  return {
+    legalName: configured?.legalName?.trim() || DEFAULT_COMPANY.legalName,
+    tradeName: configured?.tradeName?.trim() || DEFAULT_COMPANY.tradeName,
+    taxId: configured?.taxId?.trim() || DEFAULT_COMPANY.taxId,
+    registrationNumber: configured?.registrationNumber?.trim() || DEFAULT_COMPANY.registrationNumber,
+    legalForm: configured?.legalForm?.trim() || DEFAULT_COMPANY.legalForm,
+    address: configured?.address?.trim() || DEFAULT_COMPANY.address,
+    phone: configured?.phone?.trim() || DEFAULT_COMPANY.phone,
+    email: configured?.email?.trim() || DEFAULT_COMPANY.email,
+    website: configured?.website?.trim() || DEFAULT_COMPANY.website,
+    bankName: configured?.bankName?.trim() || DEFAULT_COMPANY.bankName,
+    bankAccount: configured?.bankAccount?.trim() || DEFAULT_COMPANY.bankAccount,
+    documentFooter: configured?.documentFooter?.trim() || DEFAULT_COMPANY.documentFooter,
+    timeZone: configured?.timeZone?.trim() || DEFAULT_COMPANY.timeZone,
+  };
+}
 
 const TITLES = {
   INVOICE: 'FACTURE',
@@ -133,23 +172,22 @@ export class SalesPdfRenderer implements SalesPdfPort {
   render(document: SalesDocument): Buffer {
     const title = TITLES[document.kind];
     const status = STATUS[document.status] ?? document.status;
+    const company = companyIdentity(document);
+    const legalForm = company.legalName
+      .toLocaleLowerCase('fr')
+      .endsWith(company.legalForm.toLocaleLowerCase('fr'))
+      ? ''
+      : company.legalForm;
     const rows = [
-      document.company?.legalName || 'DSolar-ERP',
-      ...(document.company
-        ? [
-            document.company.tradeName && document.company.tradeName !== document.company.legalName
-              ? document.company.tradeName
-              : '',
-            document.company.legalForm,
-            document.company.taxId ? 'NINEA : ' + document.company.taxId : '',
-            document.company.registrationNumber ? 'RCCM : ' + document.company.registrationNumber : '',
-            document.company.address,
-            document.company.phone,
-            document.company.email,
-            document.company.website,
-          ].filter(Boolean)
-        : ['Identité entreprise historique non renseignée.']),
-      title + ' : ' + document.number,
+      company.legalName,
+      company.tradeName !== company.legalName ? company.tradeName : '',
+      legalForm,
+      company.taxId ? 'NINEA : ' + company.taxId : '',
+      company.registrationNumber ? 'RCCM : ' + company.registrationNumber : '',
+      company.address,
+      company.phone,
+      company.email,
+      company.website,
       'Statut : ' + status,
       'Date : ' + date(document.issuedAt, document.company?.timeZone),
       '',
@@ -161,11 +199,11 @@ export class SalesPdfRenderer implements SalesPdfPort {
       ...detail(document),
       ...(document.kind === 'INVOICE' || document.kind === 'PROFORMA'
         ? [
-            document.company?.bankName ? 'Banque : ' + document.company.bankName : '',
-            document.company?.bankAccount ? 'Compte : ' + document.company.bankAccount : '',
+            company.bankName ? 'Banque : ' + company.bankName : '',
+            company.bankAccount ? 'Compte : ' + company.bankAccount : '',
           ].filter(Boolean)
         : []),
-      ...(document.company?.documentFooter ? [document.company.documentFooter] : []),
+      ...(company.documentFooter ? [company.documentFooter] : []),
       '',
       'Document interne généré depuis les données enregistrées.',
       'Libellés et coordonnées issus des fiches actuelles.',
@@ -173,7 +211,9 @@ export class SalesPdfRenderer implements SalesPdfPort {
     // Short warning on every page, within the fixed-width heading area.
     const invalid = ['DRAFT', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(document.status);
     const heading = invalid ? title + ' - NON VALIDE' : title;
-    const logo = document.logo ? preparePdfImage(document.logo.data, document.logo.mimeType) : undefined;
-    return Buffer.from(renderTextPdf(heading, rows, logo), 'ascii');
+    const logo = document.logo
+      ? preparePdfImage(document.logo.data, document.logo.mimeType)
+      : preparePdfImage(DEFAULT_LOGO, 'image/png');
+    return Buffer.from(renderTextPdf(heading, rows, logo, document.number), 'ascii');
   }
 }

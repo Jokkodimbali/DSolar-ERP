@@ -9,9 +9,11 @@ describe('PrismaCreditNotesRepository', () => {
   const decimal = (value: string) => new Prisma.Decimal(value);
   const tx = {
     $queryRaw: jest.fn(),
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
     invoice: { findUnique: jest.fn() },
     salesOrder: { update: jest.fn() },
-    userStoreAccess: { count: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
     creditNote: { create: jest.fn(), findUnique: jest.fn() },
     auditLog: { create: jest.fn() },
   };
@@ -32,7 +34,8 @@ describe('PrismaCreditNotesRepository', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tx.invoice.findUnique.mockResolvedValue(invoice);
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-1' }]);
     tx.creditNote.create.mockResolvedValue({ id: 'credit-1' });
     tx.auditLog.create.mockResolvedValue({});
   });
@@ -92,7 +95,7 @@ describe('PrismaCreditNotesRepository', () => {
       ...invoice,
       order: { ...invoice.order, lines: [{ storeId: 'store-1' }, { storeId: 'store-2' }] },
     });
-    tx.userStoreAccess.count.mockResolvedValue(2);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-1' }, { storeId: 'store-2' }]);
     await repository.issue(invoiceId, actorId, '10.00', 'Correction de prix');
     const data = tx.auditLog.create.mock.calls[0][0].data;
     expect(data.storeId).toBeUndefined();
@@ -157,7 +160,7 @@ describe('PrismaCreditNotesRepository', () => {
   });
 
   it('interdit la création sans accès au magasin', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(0);
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
     await expect(repository.issue(invoiceId, actorId, '10.00', 'Correction de prix')).rejects.toThrow(
       ForbiddenException,
     );

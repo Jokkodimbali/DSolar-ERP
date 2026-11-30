@@ -3,7 +3,7 @@ import { matchesProforma, parsePendingProforma } from './pending-proforma.contra
 import { parseProforma } from './proforma-view.contract';
 
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
-const number = 'PF-' + id.toUpperCase();
+const number = 'PF-AB123';
 const input = {
   number,
   customerId: id,

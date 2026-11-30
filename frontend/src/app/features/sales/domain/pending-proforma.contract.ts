@@ -13,7 +13,8 @@ export function parsePendingProforma(value: unknown): PendingProforma {
   if (
     !isRecord(value) ||
     typeof value['number'] !== 'string' ||
-    !/^PF-[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}$/.test(value['number']) ||
+    (!/^PF-[A-Z0-9]{5}$/.test(value['number']) &&
+      !/^PF-[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}$/.test(value['number'])) ||
     !Array.isArray(value['lines'])
   )
     return invalid();

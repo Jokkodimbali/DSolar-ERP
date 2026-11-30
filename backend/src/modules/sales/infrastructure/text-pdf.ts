@@ -19,7 +19,7 @@ function hex(value: string): string {
   return Array.from(safeText(value), (char) => char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 }
 
-export function renderTextPdf(title: string, rows: string[], image?: PdfImage): string {
+export function renderTextPdf(title: string, rows: string[], image?: PdfImage, reference?: string): string {
   const rowsPerPage = image ? 44 : ROWS;
   const lines = rows.flatMap((row) => {
     const value = safeText(row);
@@ -39,7 +39,7 @@ export function renderTextPdf(title: string, rows: string[], image?: PdfImage): 
   const text = (value: string, x: number, y: number, size: number) =>
     'BT /F1 ' + size + ' Tf ' + x + ' ' + y + ' Td <' + hex(value) + '> Tj ET';
   const imageId = 4 + pages.length * 2;
-  const scale = image ? Math.min(120 / image.width, 65 / image.height) : 0;
+  const scale = image ? Math.min(185 / image.width, 105 / image.height) : 0;
   pages.forEach((page, i) => {
     const content =
       [
@@ -49,11 +49,12 @@ export function renderTextPdf(title: string, rows: string[], image?: PdfImage): 
                 (image.width * scale).toFixed(3) +
                 ' 0 0 ' +
                 (image.height * scale).toFixed(3) +
-                ' 45 755 cm /Logo Do Q',
+                ' 45 720 cm /Logo Do Q',
             ]
           : []),
-        text(title, 45, image ? 730 : 800, 16),
-        ...page.map((row, index) => text(row, 45, (image ? 700 : 770) - index * 14, 9)),
+        text(title, image ? 245 : 45, image ? 803 : 800, title.length > 22 ? 13 : 16),
+        ...(image && reference ? [text('Référence : ' + reference, 245, 779, 11)] : []),
+        ...page.map((row, index) => text(row, 45, (image ? 690 : 770) - index * 14, 9)),
         text('Page ' + (i + 1) + ' / ' + pages.length, 45, 45, 9),
       ].join('\n') + '\n';
     objects.push(

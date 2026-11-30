@@ -3,6 +3,11 @@
   heading="Rapprochement bancaire"
   description="Importez les relevés et rapprochez leurs mouvements des écritures comptables. Aucun accès bancaire direct ni paiement réel."
 >
+  @if (canManage() && ready() && availableAssets().length && !pending() && !blocked()) {
+  <button type="button" class="primary" [disabled]="loading() || busy()" (click)="accountFormOpen.set(true)">
+    <app-ui-icon name="plus" /> Nouveau compte bancaire
+  </button>
+  }
   <button
     type="button"
     class="secondary"
@@ -12,6 +17,36 @@
     Actualiser
   </button>
 </app-page-header>
+@if (accountFormOpen()) {
+<app-modal label="Nouveau compte bancaire" (closed)="accountFormOpen.set(false)">
+  <section class="panel">
+    <h2>Ajouter un compte bancaire</h2>
+    <form class="ui-form-grid" (submit)="$event.preventDefault(); create(asset.value, name.value)">
+      <label class="ui-field"
+        >Compte d’actif<select #asset aria-label="Compte d’actif" required>
+          <option value="">Sélectionner</option>
+          @for (item of availableAssets(); track item.id) {
+          <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field">Nom de la banque<input #name maxlength="160" required /></label>
+      <div class="ui-actions ui-form-span">
+        <button
+          type="submit"
+          class="primary"
+          [disabled]="busy() || loading() || !!confirmation() || !availableAssets().length"
+        >
+          Enregistrer le compte
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="accountFormOpen.set(false)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
+}
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (loading()) {
@@ -27,28 +62,9 @@
 } @if (ready()) {
 <section class="panel">
   <h2>Comptes bancaires</h2>
-  @if (!pending() && !blocked()) {
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); create(asset.value, name.value)">
-    <label class="ui-field"
-      >Compte d’actif<select #asset aria-label="Compte d’actif" required>
-        <option value="">Sélectionner</option>
-        @for (item of availableAssets(); track item.id) {
-        <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field">Nom de la banque<input #name maxlength="160" required /></label>
-    <button
-      type="submit"
-      class="primary"
-      [disabled]="busy() || loading() || !!confirmation() || !availableAssets().length"
-    >
-      Enregistrer le compte
-    </button>
-  </form>
-  @if (!availableAssets().length) {
+  @if (!pending() && !blocked()) { @if (!availableAssets().length) {
   <p class="muted">Créez et classez un compte d’actif dans le plan comptable pour l’associer à une banque.</p>
-  } }
+  }
   <div class="ui-table" role="region" aria-label="Comptes bancaires" tabindex="0">
     <table>
       <thead>
@@ -70,7 +86,7 @@
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="select(bank)"
             >
-              Relevés
+              <app-ui-icon name="eye" /> Relevés
             </button>
           </td>
         </tr>
@@ -82,50 +98,63 @@
       </tbody>
     </table>
   </div>
+  }
 </section>
 } @if (selected(); as bank) {
 <section class="panel">
-  <h2>Relevés — {{ bank.name }}</h2>
-  @if (!pending() && !blocked()) {
-  <form
-    (submit)="$event.preventDefault(); prepareImport(reference.value, start.value, end.value, opening.value, closing.value)"
-  >
-    <div class="ui-toolbar">
-      <label class="ui-field">Référence du relevé<input #reference maxlength="100" required /></label>
-      <label class="ui-field">Début<input #start type="date" required /></label>
-      <label class="ui-field">Fin<input #end type="date" required /></label>
-      <label class="ui-field"
-        >Solde initial<input #opening inputmode="decimal" maxlength="20" required
-      /></label>
-      <label class="ui-field"
-        >Solde final<input #closing inputmode="decimal" maxlength="20" required
-      /></label>
-    </div>
-    <p class="muted">
-      Format TSV (colonnes séparées par des tabulations) : reference, date (AAAA-MM-JJ), description, montant
-      signé. 500 mouvements maximum par relevé.
-    </p>
-    <label class="ui-field"
-      >Fichier TSV<input
-        #upload
-        type="file"
-        accept=".tsv,.txt,text/tab-separated-values"
-        [disabled]="busy() || loading() || !!confirmation()"
-        (change)="readFile(upload)"
-    /></label>
-    <label class="ui-field"
-      >Mouvements du relevé<textarea
-        #rows
-        rows="6"
-        [value]="raw()"
-        [disabled]="busy() || loading() || !!confirmation()"
-        (input)="raw.set(rows.value)"
-      ></textarea>
-    </label>
-    <button type="submit" class="primary" [disabled]="busy() || loading() || !!confirmation()">
-      Vérifier le relevé
+  <div class="page-heading">
+    <h2>Relevés — {{ bank.name }}</h2>
+    @if (!pending() && !blocked() && canManage()) {
+    <button type="button" class="primary" [disabled]="loading() || busy()" (click)="importFormOpen.set(true)">
+      Importer un relevé
     </button>
-  </form>
+    }
+  </div>
+  @if (importFormOpen() && !pending() && !blocked()) {
+  <app-modal [label]="'Importer un relevé — ' + bank.name" (closed)="importFormOpen.set(false)" [wide]="true">
+    <form
+      (submit)="$event.preventDefault(); prepareImport(reference.value, start.value, end.value, opening.value, closing.value)"
+    >
+      <div class="ui-toolbar">
+        <label class="ui-field">Référence du relevé<input #reference maxlength="100" required /></label>
+        <label class="ui-field">Début<input #start type="date" required /></label>
+        <label class="ui-field">Fin<input #end type="date" required /></label>
+        <label class="ui-field"
+          >Solde initial<input #opening inputmode="decimal" maxlength="20" required
+        /></label>
+        <label class="ui-field"
+          >Solde final<input #closing inputmode="decimal" maxlength="20" required
+        /></label>
+      </div>
+      <p class="muted">
+        Format TSV (colonnes séparées par des tabulations) : reference, date (AAAA-MM-JJ), description,
+        montant signé. 500 mouvements maximum par relevé.
+      </p>
+      <label class="ui-field"
+        >Fichier TSV<input
+          #upload
+          type="file"
+          accept=".tsv,.txt,text/tab-separated-values"
+          [disabled]="busy() || loading() || !!confirmation()"
+          (change)="readFile(upload)"
+      /></label>
+      <label class="ui-field"
+        >Mouvements du relevé<textarea
+          #rows
+          rows="6"
+          [value]="raw()"
+          [disabled]="busy() || loading() || !!confirmation()"
+          (input)="raw.set(rows.value)"
+        ></textarea>
+      </label>
+      <button type="submit" class="primary" [disabled]="busy() || loading() || !!confirmation()">
+        Vérifier le relevé
+      </button>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="importFormOpen.set(false)">
+        Annuler
+      </button>
+    </form>
+  </app-modal>
   }
   <form class="ui-toolbar" (submit)="$event.preventDefault(); select(bank, 1, filter.value)">
     <label class="ui-field"
@@ -161,7 +190,7 @@
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="inspect(item)"
             >
-              Consulter
+              <app-ui-icon name="eye" /> Consulter
             </button>
           </td>
         </tr>
@@ -307,7 +336,7 @@
               [disabled]="loading() || busy() || !!confirmation() || !candidates(line).length"
               (click)="askMatch(line, ledger.value)"
             >
-              Rapprocher
+              <app-ui-icon name="check" /> Rapprocher
             </button>
             } }
           </td>

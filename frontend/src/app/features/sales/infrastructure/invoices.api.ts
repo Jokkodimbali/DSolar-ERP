@@ -7,8 +7,10 @@ import {
   parseInvoice,
   parseInvoicePage,
   verifyInvoiceOrder,
+  verifyInvoiceAssociation,
   type InvoiceStatus,
   type InvoiceAction,
+  type InvoiceUpdateInput,
 } from '../domain/invoice.contract';
 import type { OrderDetail } from '../domain/order-view.contract';
 
@@ -44,7 +46,17 @@ export class InvoicesApi {
         if (page.total > 1 || page.items.length !== page.total)
           throw new Error('Plusieurs factures associées à la commande.');
         const invoice = page.items[0];
-        return invoice ? verifyInvoiceOrder(invoice, order) : null;
+        return invoice ? verifyInvoiceAssociation(invoice, order) : null;
+      }),
+    );
+  }
+  update(id: string, input: InvoiceUpdateInput) {
+    return this.http.put<unknown>(apiPath('/invoices/' + storeId(id)), input).pipe(
+      map(parseInvoice),
+      map((invoice) => {
+        if (invoice.id !== id || invoice.status !== 'DRAFT')
+          throw new Error('Modification de la facture non vérifiée.');
+        return invoice;
       }),
     );
   }

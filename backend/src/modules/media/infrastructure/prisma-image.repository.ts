@@ -29,6 +29,27 @@ export class PrismaImageRepository implements ImageRepository {
     return user;
   }
 
+  private async authorizeCompanyLogoRead(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
+    const user = await tx.user.findFirst({
+      where: {
+        id: actorId,
+        status: 'ACTIVE',
+        roles: {
+          some: {
+            role: {
+              OR: [
+                { code: { in: ['ADMIN', 'MAGASINIER'] } },
+                { permissions: { some: { permission: { code: 'sales.read' } } } },
+              ],
+            },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (!user) throw new ForbiddenException('Accès aux images non autorisé.');
+  }
+
   save(actorId: string, input: ImageInput) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -72,10 +93,15 @@ export class PrismaImageRepository implements ImageRepository {
   get(actorId: string, id: string) {
     return this.prisma.$transaction(
       async (tx) => {
-        await this.authorize(tx, actorId);
+        const activeUser = await tx.user.findFirst({
+          where: { id: actorId, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!activeUser) throw new ForbiddenException('Accès aux images non autorisé.');
         const item = await tx.imageAsset.findUnique({ where: { id }, select: { kind: true } });
         if (!item) return null;
-        if (item.kind === 'PRODUCT_PHOTO') await this.authorize(tx, actorId, 'products.read');
+        if (item.kind === 'COMPANY_LOGO') await this.authorizeCompanyLogoRead(tx, actorId);
+        else await this.authorize(tx, actorId, 'products.read');
         return tx.imageAsset.findUnique({ where: { id }, select: { mimeType: true, data: true } });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

@@ -55,7 +55,7 @@
           <td>
             @if (!item.read) {
             <button type="button" class="secondary" [disabled]="busy()" (click)="mark(item.id)">
-              Marquer comme lue
+              <app-ui-icon name="check" /> Marquer comme lue
             </button>
             }
           </td>

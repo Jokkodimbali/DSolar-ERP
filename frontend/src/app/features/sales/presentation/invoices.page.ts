@@ -8,6 +8,7 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { ProductsApi } from '../../products/infrastructure/products.api';
@@ -35,6 +36,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    UiIconComponent,
     SalesDocumentButtonComponent,
   ],
   templateUrl: './invoices.page.html',
@@ -177,6 +179,21 @@ export class InvoicesPage {
       return;
     this.error.set('');
     this.success.set('');
+    this.pending.set(action);
+  }
+
+  askItem(invoice: Invoice, action: InvoiceAction): void {
+    if (
+      this.loading() ||
+      this.busy() ||
+      this.pending() ||
+      invoice.status !== 'DRAFT' ||
+      !this.session.can('sales.manage')
+    )
+      return;
+    this.error.set('');
+    this.success.set('');
+    this.detail.set(invoice);
     this.pending.set(action);
   }
 

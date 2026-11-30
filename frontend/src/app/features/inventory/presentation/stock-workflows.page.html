@@ -3,7 +3,6 @@
   [heading]="title"
   description="Suivez les opérations et leur traçabilité par magasin."
 >
-  <a class="secondary" routerLink="/stocks">Retour aux stocks</a>
   @if (manageable()) {
   <button
     class="primary"
@@ -11,15 +10,15 @@
     [disabled]="busy() || loading() || !selectedActive() || (mode === 'transfers' && activeStores().length < 2)"
     (click)="create()"
   >
-    {{ mode === 'counts' ? '+ Nouvel inventaire' : '+ Nouveau transfert' }}
+    <app-ui-icon name="plus" /> {{ mode === 'counts' ? 'Nouvel inventaire' : 'Nouveau transfert' }}
   </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 <app-feedback [message]="loading() || busy() ? 'Chargement…' : ''" />
-<section class="panel">
-  <div class="ui-toolbar">
+<section class="panel stock-operations-panel">
+  <div class="stock-operation-filters">
     <label class="ui-field"
       >Magasin
       <select #selected [disabled]="busy() || loading()" (change)="changeStore(selected.value)">
@@ -58,7 +57,7 @@
       }
     </form>
   </div>
-  <p class="muted small">{{ total() }} opération(s)</p>
+  <div class="list-summary"><strong>{{ total() }}</strong><span>opération(s) enregistrée(s)</span></div>
   <div class="ui-table" role="region" [attr.aria-label]="title" tabindex="0">
     @if (mode === 'transfers') {
     <table>
@@ -86,7 +85,7 @@
           </td>
           <td>
             <button class="secondary" type="button" [disabled]="busy()" (click)="open(row.id)">
-              Détails
+              <app-ui-icon name="eye" /> Détails
             </button>
           </td>
         </tr>
@@ -121,7 +120,7 @@
           </td>
           <td>
             <button class="secondary" type="button" [disabled]="busy()" (click)="open(row.id)">
-              Détails
+              <app-ui-icon name="eye" /> Détails
             </button>
           </td>
         </tr>
@@ -142,94 +141,102 @@
   />
 </section>
 @if (editing()) {
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2>Nouveau transfert</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <p class="muted small">{{ number() }}</p>
-  <label class="ui-field"
-    >Magasin destinataire
-    <select #dest [disabled]="!!draft() || busy()" (change)="destination.set(dest.value)">
-      <option value="">Choisir un magasin</option>
-      @for (item of activeStores(); track item.id) { @if (item.id !== store()) {
-      <option [value]="item.id">{{ item.name }}</option>
-      } }
-    </select></label
-  >
-  <div class="ui-table" role="region" aria-label="Lignes à transférer" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Quantité à transférer</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of lines(); track $index; let i = $index) {
-        <tr>
-          <td>
-            <label class="ui-field"
-              ><span class="sr-only">Produit {{ i + 1 }}</span
-              ><select
-                #product
-                [disabled]="!!draft() || busy()"
-                (change)="changeLine(i, 'productId', product.value)"
-              >
-                <option value="">Choisir</option>
-                @for (item of stock(); track item.productId) {
-                <option [value]="item.productId" [selected]="line.productId === item.productId">
-                  {{ item.name }} · {{ item.sku }} ({{ item.available }} {{ item.unit }})
-                </option>
-                }
-              </select></label
-            >
-          </td>
-          <td>
-            <input
-              #amount
-              class="workflow-input"
-              [attr.aria-label]="'Quantité ' + (i + 1)"
-              [value]="line.quantity"
-              inputmode="decimal"
-              [disabled]="!!draft() || busy()"
-              (input)="changeLine(i, 'quantity', amount.value)"
-            />
-          </td>
-          <td>
-            <button
-              class="secondary"
-              type="button"
-              [disabled]="!!draft() || busy() || lines().length <= 1"
-              (click)="removeLine(i)"
-            >
-              Retirer
-            </button>
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <div class="ui-actions">
-    <button
-      class="secondary"
-      type="button"
-      [disabled]="!!draft() || busy() || lines().length >= 100"
-      (click)="addLine()"
+<app-modal label="Nouveau transfert inter-magasins" (closed)="close()" [wide]="true">
+  <section class="panel record-editor transfer-editor" data-editor-panel>
+    <div class="dashboard-report-heading">
+      <div>
+        <p class="eyebrow">MOUVEMENT INTER-MAGASINS</p>
+        <h2>Nouveau transfert</h2>
+        <p class="muted small">
+          Choisissez un magasin destinataire puis définissez les quantités à déplacer.
+        </p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
+    </div>
+    <p class="muted small">{{ number() }}</p>
+    <label class="ui-field"
+      >Magasin destinataire
+      <select #dest [disabled]="!!draft() || busy()" (change)="destination.set(dest.value)">
+        <option value="">Choisir un magasin</option>
+        @for (item of activeStores(); track item.id) { @if (item.id !== store()) {
+        <option [value]="item.id">{{ item.name }}</option>
+        } }
+      </select></label
     >
-      + Ajouter une ligne</button
-    ><button class="primary" type="button" [disabled]="busy()" (click)="saveTransfer()">
-      {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
-    </button>
-  </div>
-  @if (draft()) {
-  <p class="muted small">
-    En cas de réponse incertaine, recherchez cette référence dans la liste avant toute nouvelle création.
-  </p>
-  }
-</section>
+    <div class="ui-table" role="region" aria-label="Lignes à transférer" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Produit</th>
+            <th>Quantité à transférer</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of lines(); track $index; let i = $index) {
+          <tr>
+            <td>
+              <label class="ui-field"
+                ><span class="sr-only">Produit {{ i + 1 }}</span
+                ><select
+                  #product
+                  [disabled]="!!draft() || busy()"
+                  (change)="changeLine(i, 'productId', product.value)"
+                >
+                  <option value="">Choisir</option>
+                  @for (item of stock(); track item.productId) {
+                  <option [value]="item.productId" [selected]="line.productId === item.productId">
+                    {{ item.name }} · {{ item.sku }} ({{ item.available }} {{ item.unit }})
+                  </option>
+                  }
+                </select></label
+              >
+            </td>
+            <td>
+              <input
+                #amount
+                class="workflow-input"
+                [attr.aria-label]="'Quantité ' + (i + 1)"
+                [value]="line.quantity"
+                inputmode="decimal"
+                [disabled]="!!draft() || busy()"
+                (input)="changeLine(i, 'quantity', amount.value)"
+              />
+            </td>
+            <td>
+              <button
+                class="secondary"
+                type="button"
+                [disabled]="!!draft() || busy() || lines().length <= 1"
+                (click)="removeLine(i)"
+              >
+                <app-ui-icon name="trash" /> Retirer
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="ui-actions">
+      <button
+        class="secondary"
+        type="button"
+        [disabled]="!!draft() || busy() || lines().length >= 100"
+        (click)="addLine()"
+      >
+        <app-ui-icon name="plus" /> Ajouter une ligne</button
+      ><button class="primary" type="button" [disabled]="busy()" (click)="saveTransfer()">
+        {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
+      </button>
+    </div>
+    @if (draft()) {
+    <p class="muted small">
+      En cas de réponse incertaine, recherchez cette référence dans la liste avant toute nouvelle création.
+    </p>
+    }
+  </section>
+</app-modal>
 } @if (transfer(); as target) {
 <section class="panel">
   <div class="dashboard-report-heading">
@@ -269,92 +276,104 @@
   <div class="ui-actions">
     @if (target.status === 'DRAFT') {
     <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('approve')">
-      Approuver
+      <app-ui-icon name="check" /> Approuver
     </button>
     } @if (target.status === 'APPROVED') {
     <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('ship')">
-      Expédier
+      <app-ui-icon name="check" /> Expédier
     </button>
     } @if (target.status === 'DRAFT' || target.status === 'APPROVED') {
     <button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
-      Annuler le transfert
+      <app-ui-icon name="trash" /> Annuler le transfert
     </button>
     }
   </div>
   } @if (manageable() && canDestination() && (target.status === 'SHIPPED' || receipt())) {
-  <h2>Nouvelle réception</h2>
-  <p class="muted small">
-    Saisissez uniquement les quantités de cette réception, pas les cumuls précédents. Le serveur contrôle les
-    restants et les écarts.
-  </p>
-  <div class="ui-table" role="region" aria-label="Quantités de réception" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Reçu conforme</th>
-          <th>Endommagé</th>
-          <th>Manquant</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of target.lines; track line.id) {
-        <tr>
-          <td>{{ line.name }}</td>
-          <td>
-            <input
-              #good
-              class="workflow-input"
-              [attr.aria-label]="'Reçu ' + line.sku"
-              inputmode="decimal"
-              [value]="receiptFields()[line.id]?.received ?? '0'"
-              [disabled]="!!receipt() || busy()"
-              (input)="updateReceipt(line.id, 'received', good.value)"
-            />
-          </td>
-          <td>
-            <input
-              #bad
-              class="workflow-input"
-              [attr.aria-label]="'Endommagé ' + line.sku"
-              inputmode="decimal"
-              [value]="receiptFields()[line.id]?.damaged ?? '0'"
-              [disabled]="!!receipt() || busy()"
-              (input)="updateReceipt(line.id, 'damaged', bad.value)"
-            />
-          </td>
-          <td>
-            <input
-              #missing
-              class="workflow-input"
-              [attr.aria-label]="'Manquant ' + line.sku"
-              inputmode="decimal"
-              [value]="receiptFields()[line.id]?.missing ?? '0'"
-              [disabled]="!!receipt() || busy()"
-              (input)="updateReceipt(line.id, 'missing', missing.value)"
-            />
-          </td>
-        </tr>
+  <button class="primary" type="button" [disabled]="busy()" (click)="receiptFormOpen.set(true)">
+    {{ receipt() ? 'Reprendre la réception en attente' : 'Nouvelle réception' }}
+  </button>
+  @if (receiptFormOpen()) {
+  <app-modal
+    label="Enregistrer une réception de transfert"
+    (closed)="receiptFormOpen.set(false)"
+    [wide]="true"
+  >
+    <section class="panel">
+      <h2>{{ receipt() ? 'Réessayer la réception' : 'Nouvelle réception' }}</h2>
+      <p class="muted small">
+        Saisissez uniquement les quantités de cette réception, pas les cumuls précédents. Le serveur contrôle
+        les restants et les écarts.
+      </p>
+      <div class="ui-table" role="region" aria-label="Quantités de réception" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Reçu conforme</th>
+              <th>Endommagé</th>
+              <th>Manquant</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of target.lines; track line.id) {
+            <tr>
+              <td>{{ line.name }}</td>
+              <td>
+                <input
+                  #good
+                  class="workflow-input"
+                  [attr.aria-label]="'Reçu ' + line.sku"
+                  inputmode="decimal"
+                  [value]="receiptFields()[line.id]?.received ?? '0'"
+                  [disabled]="!!receipt() || busy()"
+                  (input)="updateReceipt(line.id, 'received', good.value)"
+                />
+              </td>
+              <td>
+                <input
+                  #bad
+                  class="workflow-input"
+                  [attr.aria-label]="'Endommagé ' + line.sku"
+                  inputmode="decimal"
+                  [value]="receiptFields()[line.id]?.damaged ?? '0'"
+                  [disabled]="!!receipt() || busy()"
+                  (input)="updateReceipt(line.id, 'damaged', bad.value)"
+                />
+              </td>
+              <td>
+                <input
+                  #missing
+                  class="workflow-input"
+                  [attr.aria-label]="'Manquant ' + line.sku"
+                  inputmode="decimal"
+                  [value]="receiptFields()[line.id]?.missing ?? '0'"
+                  [disabled]="!!receipt() || busy()"
+                  (input)="updateReceipt(line.id, 'missing', missing.value)"
+                />
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="ui-actions">
+        @if (receipt()) {
+        <button class="primary" type="button" [disabled]="busy()" (click)="receive(false)">
+          <app-ui-icon name="refresh" /> Réessayer la même réception</button
+        ><button class="secondary" type="button" [disabled]="busy()" (click)="discardReceipt()">
+          <app-ui-icon name="trash" /> Abandonner la tentative
+        </button>
+        } @else {
+        <button class="secondary" type="button" [disabled]="busy()" (click)="receive(false)">
+          <app-ui-icon name="check" /> Enregistrer la réception</button
+        ><button class="primary" type="button" [disabled]="busy()" (click)="receive(true)">
+          <app-ui-icon name="check" /> Enregistrer et clôturer
+        </button>
         }
-      </tbody>
-    </table>
-  </div>
-  <div class="ui-actions">
-    @if (receipt()) {
-    <button class="primary" type="button" [disabled]="busy()" (click)="receive(false)">
-      Réessayer la même réception</button
-    ><button class="secondary" type="button" [disabled]="busy()" (click)="discardReceipt()">
-      Abandonner la tentative
-    </button>
-    } @else {
-    <button class="secondary" type="button" [disabled]="busy()" (click)="receive(false)">
-      Enregistrer la réception</button
-    ><button class="primary" type="button" [disabled]="busy()" (click)="receive(true)">
-      Enregistrer et clôturer
-    </button>
-    }
-  </div>
-  }
+      </div>
+    </section>
+  </app-modal>
+  } }
   <h2>Historique du transfert</h2>
   <div class="ui-table" role="region" aria-label="Historique du transfert" tabindex="0">
     <table>
@@ -376,86 +395,95 @@
   </div>
 </section>
 } @if (count(); as target) {
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
-  <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Théorique</th>
-          <th>Compté enregistré</th>
-          <th>Quantité comptée</th>
-          <th>Justification</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of target.lines; track line.productId) {
-        <tr>
-          <td>{{ line.name }} · {{ line.sku }}</td>
-          <td>{{ line.expected }} {{ line.unit }}</td>
-          <td>{{ line.counted ?? 'Non compté' }}</td>
-          <td>
-            <input
-              #actual
-              class="workflow-input"
-              [attr.aria-label]="'Compté ' + line.sku"
-              [value]="counted()[line.productId]?.counted ?? ''"
-              inputmode="decimal"
-              [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
-              (input)="updateCount(line.productId, 'counted', actual.value)"
-            />
-          </td>
-          <td>
-            <input
-              #reason
-              class="workflow-input"
-              [attr.aria-label]="'Justification ' + line.sku"
-              [value]="counted()[line.productId]?.reason ?? ''"
-              maxlength="500"
-              [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
-              (input)="updateCount(line.productId, 'reason', reason.value)"
-            />
-          </td>
-          <td>
-            @if (manageable() && target.status === 'DRAFT') {
-            <button class="secondary" type="button" [disabled]="busy()" (click)="recordLine(line.productId)">
-              Enregistrer
-            </button>
-            }
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  @if (manageable() && target.status === 'DRAFT') {
-  <p class="muted small">
-    Enregistrez chaque ligne avant de valider. La validation régularise le stock en transaction côté serveur.
-  </p>
-  <div class="ui-actions">
-    <button
-      class="primary"
-      type="button"
-      [disabled]="busy() || !countReady()"
-      (click)="confirmation.set('validate')"
-    >
-      Valider l’inventaire</button
-    ><button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
-      Annuler l’inventaire
-    </button>
-  </div>
-  }
-</section>
+<app-modal label="Saisie et validation de l’inventaire" [wide]="true" (closed)="close()">
+  <section class="panel">
+    <div class="dashboard-report-heading">
+      <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
+    </div>
+    <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
+    <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Produit</th>
+            <th>Théorique</th>
+            <th>Compté enregistré</th>
+            <th>Quantité comptée</th>
+            <th>Justification</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of target.lines; track line.productId) {
+          <tr>
+            <td>{{ line.name }} · {{ line.sku }}</td>
+            <td>{{ line.expected }} {{ line.unit }}</td>
+            <td>{{ line.counted ?? 'Non compté' }}</td>
+            <td>
+              <input
+                #actual
+                class="workflow-input"
+                [attr.aria-label]="'Compté ' + line.sku"
+                [value]="counted()[line.productId]?.counted ?? ''"
+                inputmode="decimal"
+                [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
+                (input)="updateCount(line.productId, 'counted', actual.value)"
+              />
+            </td>
+            <td>
+              <input
+                #reason
+                class="workflow-input"
+                [attr.aria-label]="'Justification ' + line.sku"
+                [value]="counted()[line.productId]?.reason ?? ''"
+                maxlength="500"
+                [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
+                (input)="updateCount(line.productId, 'reason', reason.value)"
+              />
+            </td>
+            <td>
+              @if (manageable() && target.status === 'DRAFT') {
+              <button
+                class="secondary"
+                type="button"
+                [disabled]="busy()"
+                (click)="recordLine(line.productId)"
+              >
+                <app-ui-icon name="check" /> Enregistrer
+              </button>
+              }
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (manageable() && target.status === 'DRAFT') {
+    <p class="muted small">
+      Enregistrez chaque ligne avant de valider. La validation régularise le stock en transaction côté
+      serveur.
+    </p>
+    <div class="ui-actions">
+      <button
+        class="primary"
+        type="button"
+        [disabled]="busy() || !countReady()"
+        (click)="confirmation.set('validate')"
+      >
+        <app-ui-icon name="check" /> Valider l’inventaire</button
+      ><button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
+        <app-ui-icon name="trash" /> Annuler l’inventaire
+      </button>
+    </div>
+    }
+  </section>
+</app-modal>
 } @if (confirmation(); as action) {
 <app-confirm
   [heading]="action === 'start' ? 'Ouvrir un inventaire ?' : 'Confirmer cette opération ?'"
   description="Le serveur contrôle les permissions, l’état et les quantités avant toute écriture."
+  [confirmLabel]="action === 'start' ? 'Ouvrir l’inventaire' : 'Confirmer'"
   [busy]="busy()"
   (confirmed)="confirm()"
   (cancelled)="confirmation.set(null)"

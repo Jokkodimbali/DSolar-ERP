@@ -61,29 +61,49 @@
       [disabled]="busy() || !!pending()"
       (click)="askCancel(payment.id, allocation.id, reason.value)"
     >
-      Annuler l’affectation
+      <app-ui-icon name="trash" /> Annuler l’affectation
     </button>
   </div>
   } } @if (session.can('sales.manage') && payment.active && positive(payment.available) &&
   eligibleInvoices(snapshot, payment).length) {
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); askAllocate(payment.id, invoiceSelect.value, amount.value)"
+  <button
+    type="button"
+    class="primary"
+    [disabled]="busy() || !!pending()"
+    (click)="allocatingPayment.set(payment)"
   >
-    <label class="ui-field"
-      >Facture<select #invoiceSelect aria-label="Facture" required>
-        <option value="">Sélectionner</option>
-        @for (invoice of eligibleInvoices(snapshot, payment); track invoice.id) {
-        <option [value]="invoice.id">{{ invoice.number }} — {{ money(invoice.remaining) }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Montant à affecter<input #amount inputmode="decimal" maxlength="19" required
-    /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!pending()">Vérifier l’affectation</button>
-  </form>
-  }
+    <app-ui-icon name="plus" /> Nouvelle affectation
+  </button>
+  @if (allocatingPayment()?.id === payment.id) {
+  <app-modal label="Nouvelle affectation comptable" (closed)="allocatingPayment.set(null)">
+    <section class="panel">
+      <h2>Affecter un règlement à une facture</h2>
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); submitAllocation(payment.id, invoiceSelect.value, amount.value)"
+      >
+        <label class="ui-field"
+          >Facture<select #invoiceSelect aria-label="Facture" required>
+            <option value="">Sélectionner</option>
+            @for (invoice of eligibleInvoices(snapshot, payment); track invoice.id) {
+            <option [value]="invoice.id">{{ invoice.number }} — {{ money(invoice.remaining) }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field"
+          >Montant à affecter<input #amount inputmode="decimal" maxlength="19" required
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!pending()">
+            <app-ui-icon name="check" /> Vérifier l’affectation</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="allocatingPayment.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } }
 </section>
 } @empty {
 <section class="panel"><p>Aucun règlement disponible.</p></section>

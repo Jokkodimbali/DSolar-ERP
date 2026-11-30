@@ -14,31 +14,44 @@ export class PrismaNotificationsRepository implements NotificationsPort {
   constructor(private readonly prisma: PrismaService) {}
 
   private async scope(tx: Prisma.TransactionClient, actorId: string): Promise<Prisma.AuditLogWhereInput> {
-    const user = await tx.user.findFirst({
-      where: { id: actorId, status: 'ACTIVE' },
-      select: {
-        roles: {
-          select: {
-            role: {
-              select: { code: true, permissions: { select: { permission: { select: { code: true } } } } },
-            },
-          },
-        },
-        stores: { where: { store: { status: 'ACTIVE' } }, select: { storeId: true } },
-      },
-    });
+    const users = await tx.$queryRaw<Array<{ roleCodes: string[]; permissions: string[]; stores: string[] }>>(
+      Prisma.sql`
+        SELECT
+          ARRAY(
+            SELECT DISTINCT r.code
+            FROM "UserRole" AS ur
+            INNER JOIN "Role" AS r ON r.id = ur."roleId"
+            WHERE ur."userId" = u.id
+          )::text[] AS "roleCodes",
+          ARRAY(
+            SELECT DISTINCT p.code
+            FROM "UserRole" AS ur
+            INNER JOIN "Role" AS r ON r.id = ur."roleId" AND r.code = 'MAGASINIER'
+            INNER JOIN "RolePermission" AS rp ON rp."roleId" = r.id
+            INNER JOIN "Permission" AS p ON p.id = rp."permissionId"
+            WHERE ur."userId" = u.id
+          )::text[] AS permissions,
+          ARRAY(
+            SELECT DISTINCT usa."storeId"::text
+            FROM "UserStoreAccess" AS usa
+            INNER JOIN "Store" AS s ON s.id = usa."storeId" AND s.status = 'ACTIVE'
+            WHERE usa."userId" = u.id
+          ) AS stores
+        FROM "User" AS u
+        WHERE u.id = ${actorId}::uuid AND u.status = 'ACTIVE'
+      `,
+    );
+    const user = users[0];
     if (!user) throw new ForbiddenException('Compte inactif.');
-    if (user.roles.some((row) => row.role.code === 'ADMIN'))
-      return { action: { in: Object.keys(ADMIN_EVENTS) } };
-    const roles = user.roles.filter((row) => row.role.code === 'MAGASINIER');
-    if (!roles.length) throw new ForbiddenException('Rôle interne requis.');
-    const permissions = new Set(roles.flatMap((row) => row.role.permissions.map((p) => p.permission.code)));
+    if (user.roleCodes.includes('ADMIN')) return { action: { in: Object.keys(ADMIN_EVENTS) } };
+    if (!user.roleCodes.includes('MAGASINIER')) throw new ForbiddenException('Rôle interne requis.');
+    const permissions = new Set(user.permissions);
     const actions = Object.keys(STORE_EVENTS).filter((action) =>
       ['GOODS_RECEIPT_CONFIRMED', 'LOW_STOCK'].includes(action)
         ? permissions.has('inventory.read')
         : permissions.has('sales.read'),
     );
-    const stores = user.stores.map((row) => row.storeId);
+    const stores = user.stores;
     return {
       OR: [
         { action: { in: actions }, storeId: { in: stores } },

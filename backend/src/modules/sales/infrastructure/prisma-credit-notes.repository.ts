@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import {
+  accessibleActiveStoreIds,
+  assertActiveStoreAccess,
+} from '../../../infrastructure/prisma/store-access';
 import { allocateCredit, CreditAllocation } from '../domain/credit-tax';
 import { CreditNotesRepository } from '../application/credit-notes.port';
 
@@ -10,26 +14,21 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   list(invoiceId: string, actorId: string) {
-    return this.prisma.creditNote.findMany({
-      where: {
-        invoiceId,
-        invoice: {
-          order: {
-            lines: {
-              some: {},
-              every: {
-                store: {
-                  status: 'ACTIVE',
-                  userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-                },
-              },
-            },
+    return this.prisma.$transaction(
+      async (tx) => {
+        const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        if (!storeIds.length) return [];
+        return tx.creditNote.findMany({
+          where: {
+            invoiceId,
+            invoice: { order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
           },
-        },
+          include: { lines: true },
+          orderBy: { issuedAt: 'desc' },
+        });
       },
-      include: { lines: true },
-      orderBy: { issuedAt: 'desc' },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   private async context(tx: Prisma.TransactionClient, invoiceId: string, actorId: string) {
@@ -45,17 +44,7 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
     if (!invoice) throw new NotFoundException('Facture introuvable.');
     if (!invoice.order) throw new ForbiddenException('Accès magasin refusé.');
     const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
-    const allowed = await tx.userStoreAccess.count({
-      where: {
-        userId: actorId,
-        user: { status: 'ACTIVE' },
-        storeId: { in: stores },
-        store: { status: 'ACTIVE' },
-      },
-    });
-    if (!stores.length || allowed !== stores.length) {
-      throw new ForbiddenException('Accès magasin refusé.');
-    }
+    await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
     if (invoice.status !== 'ISSUED') {
       throw new ConflictException('Seule une facture émise peut faire l’objet d’un avoir.');
     }

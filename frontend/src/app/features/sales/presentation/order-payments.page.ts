@@ -8,6 +8,8 @@ import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { storeId } from '../../stores/domain/store.contract';
@@ -33,6 +35,8 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
     ConfirmComponent,
     FeedbackComponent,
     PageHeaderComponent,
+    ModalComponent,
+    UiIconComponent,
     SalesDocumentButtonComponent,
   ],
   templateUrl: './order-payments.page.html',
@@ -47,7 +51,9 @@ export class OrderPaymentsPage {
   readonly summary = signal<PaymentSummary | null>(null);
   readonly pending = signal<PaymentInput | null>(null);
   readonly confirmation = signal<PaymentInput | null>(null);
+  readonly paymentFormOpen = signal(false);
   readonly reversal = signal<{ payment: Payment; reason: string } | null>(null);
+  readonly reversalFormPayment = signal<Payment | null>(null);
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly blocked = signal(false);
@@ -115,6 +121,16 @@ export class OrderPaymentsPage {
     }
   }
 
+  openReversal(payment: Payment): void {
+    if (this.busy() || this.confirmation() || this.reversal() || !this.session.can('sales.manage')) return;
+    this.reversalFormPayment.set(payment);
+  }
+
+  submitReversal(payment: Payment, reason: string): void {
+    this.askReverse(payment, reason);
+    if (this.reversal()) this.reversalFormPayment.set(null);
+  }
+
   confirmRecord(): void {
     const input = this.confirmation();
     if (!input || this.busy() || this.blocked() || this.pending() || !this.session.can('sales.manage'))
@@ -123,6 +139,7 @@ export class OrderPaymentsPage {
       if (!this.storage) throw new Error('Session indisponible.');
       sessionStorage.setItem(this.storage, JSON.stringify(input));
       this.pending.set(input);
+      this.paymentFormOpen.set(false);
       this.confirmation.set(null);
       this.resume();
     } catch {

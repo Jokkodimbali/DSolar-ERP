@@ -13,5 +13,6 @@ import { CompanySettingsController } from './presentation/company-settings.contr
     CompanySettingsService,
     { provide: COMPANY_SETTINGS, useClass: PrismaCompanySettingsRepository },
   ],
+  exports: [CompanySettingsService],
 })
 export class SettingsModule {}

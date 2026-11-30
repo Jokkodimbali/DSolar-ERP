@@ -3,7 +3,6 @@
   heading="Avoirs clients"
   description="Consultez les avoirs et retrouvez leur facture d’origine."
 >
-  <a class="secondary" routerLink="/ventes/factures">Factures</a>
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <section class="panel">
@@ -43,7 +42,7 @@
           <td>{{ money(note.amount) }}</td>
           <td>
             <a class="secondary" [routerLink]="['/ventes/factures', note.invoiceId, 'avoirs']"
-              >Consulter la facture</a
+              ><app-ui-icon name="eye" /> Consulter la facture</a
             ><app-sales-document-button
               [document]="{ kind: 'credit', id: note.id }"
               label="Télécharger l’avoir PDF"

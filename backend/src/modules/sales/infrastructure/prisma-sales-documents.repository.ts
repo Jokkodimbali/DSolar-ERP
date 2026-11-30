@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-access';
 import { SalesDocument, SalesDocumentKind, SalesDocumentsPort } from '../application/sales-documents.port';
 
 const companySettings = {
@@ -78,29 +79,19 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     actorId: string,
     orderId?: string,
   ): Promise<SalesDocument | null> {
-    const scope = {
-      lines: {
-        some: {},
-        every: {
-          store: {
-            status: 'ACTIVE' as const,
-            userAccess: {
-              some: { userId: actorId, user: { status: 'ACTIVE' as const } },
-            },
-          },
-        },
-      },
-    };
     return this.prisma.$transaction(
       async (tx) => {
+        const visibleStoreIds = await accessibleActiveStoreIds(tx, actorId);
+        if (!visibleStoreIds.length) return null;
+        const scope = {
+          lines: {
+            some: {},
+            every: { storeId: { in: visibleStoreIds } },
+          },
+        };
         if (kind === 'PROFORMA') {
-          const access = await tx.userStoreAccess.findMany({
-            where: { userId: actorId, user: { status: 'ACTIVE' }, store: { status: 'ACTIVE' } },
-            select: { storeId: true },
-          });
-          if (!access.length) return null;
           const item = await tx.proforma.findFirst({
-            where: { id, lines: { some: {}, every: { storeId: { in: access.map((row) => row.storeId) } } } },
+            where: { id, lines: { some: {}, every: { storeId: { in: visibleStoreIds } } } },
             select: {
               number: true,
               status: true,
@@ -166,15 +157,8 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         }
         if (kind === 'PAYMENT') {
           if (!orderId) return null;
-          const admin = await tx.user.findFirst({
-            where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
-            select: { id: true },
-          });
-          const paymentScope = admin
-            ? { lines: { some: {}, every: { store: { status: 'ACTIVE' as const } } } }
-            : scope;
           const item = await tx.payment.findFirst({
-            where: { id, orderId, order: paymentScope },
+            where: { id, orderId, order: scope },
             select: {
               id: true,
               installmentNumber: true,

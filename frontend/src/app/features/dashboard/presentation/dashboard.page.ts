@@ -104,7 +104,7 @@ import { errorMessage } from '../../../core/api/http-error';
       class="dashboard-more"
       [attr.aria-expanded]="showReports()"
       aria-controls="dashboard-detail-reports"
-      (click)="showReports.set(!showReports())"
+      (click)="toggleReports()"
     >
       {{ showReports() ? 'Masquer les rapports détaillés' : 'Afficher les rapports détaillés' }}
       <span aria-hidden="true">{{ showReports() ? '−' : '+' }}</span>
@@ -177,6 +177,12 @@ export class DashboardPage {
     this.loadPeriod();
   }
 
+  toggleReports(): void {
+    const show = !this.showReports();
+    this.showReports.set(show);
+    if (show && !this.data()) this.loadOverview();
+  }
+
   private loadPeriod(): void {
     if (this.periodLoading()) return;
     this.periodLoading.set(true);
@@ -203,6 +209,11 @@ export class DashboardPage {
     this.operations()?.loadAlerts();
     this.operations()?.loadOrders();
     for (const report of this.reportComponents()) report.load();
+    if (this.showReports()) this.loadOverview();
+  }
+
+  private loadOverview(): void {
+    if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
     this.data.set(null);

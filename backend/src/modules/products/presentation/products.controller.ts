@@ -12,11 +12,13 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { ProductsService } from '../application/products.service';
+import { StoreAccessUseCases } from '../../stores/application/store-access.use-cases';
+import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 class ProductsProductSearchDto extends PageQueryDto {
   @IsOptional()
@@ -37,12 +39,28 @@ class ProductsProductSearchDto extends PageQueryDto {
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   taxRegimeId?: string;
 }
+class ProductsCommercialOptionsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  @SwaggerField({ type: [String], format: 'uuid' })
+  productIds!: string[];
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  @SwaggerField({ type: [String], format: 'uuid' })
+  storeIds!: string[];
+}
 @ApiTags('Produits')
 @ApiBearerAuth()
 @UseGuards(AccessGuard)
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly stores: StoreAccessUseCases,
+  ) {}
   @Get() @RequirePermissions('products.read') list(@Query('active') active?: string) {
     if (active !== undefined && active !== 'true' && active !== 'false')
       throw new BadRequestException('Le filtre active doit être true ou false.');
@@ -57,6 +75,16 @@ export class ProductsController {
       active: active === undefined ? undefined : active === 'true',
       isSolarPlant: isSolarPlant === undefined ? undefined : isSolarPlant === 'true',
     });
+  }
+  @Post('commercial-options')
+  @RequirePermissions('products.read')
+  async commercialOptions(@Body() input: ProductsCommercialOptionsDto, @CurrentUserId() actorId: string) {
+    const allowedStores = await this.stores.listVisible(actorId);
+    const allowedIds = new Set(allowedStores.map((store) => store.id));
+    // La session peut conserver une liste d’accès de magasin périmée. Toujours
+    // restreindre les stocks côté serveur, sans faire échouer la fiche tarifaire.
+    const storeIds = [...new Set(input.storeIds)].filter((id) => allowedIds.has(id));
+    return this.products.commercialOptions([...new Set(input.productIds)], storeIds);
   }
   @Get(':id') @RequirePermissions('products.read') get(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.products.get(id);

@@ -1,9 +1,8 @@
 <app-page-header
   eyebrow="FINANCES"
-  heading="Paramétrage comptable"
-  description="Configurez les référentiels et les règles automatiques. Aucune saisie manuelle d’écriture."
+  heading="Configuration comptable"
+  description="Préparez une seule fois les règles qui permettent de générer automatiquement les écritures et les états financiers."
 >
-  <a class="secondary" routerLink="/comptabilite">Retour à la comptabilité</a>
   <button type="button" class="secondary" [disabled]="busy() || !!pending()" (click)="load()">
     Actualiser
   </button>
@@ -13,16 +12,51 @@
 @if (busy()) {
 <p role="status">Traitement en cours…</p>
 } @if (setup(); as data) {
+<section class="panel" aria-labelledby="accounting-setup-title">
+  <h2 id="accounting-setup-title">À quoi sert cette configuration ?</h2>
+  <p>
+    Les factures émises, avoirs, réceptions et opérations financières alimentent automatiquement la
+    comptabilité. Ces réglages indiquent dans quels comptes et journaux les enregistrer. Ils servent ensuite à
+    calculer le compte de résultat, le bilan, la balance et le grand livre dans la vue comptable.
+  </p>
+  <p class="muted">
+    Cette configuration est nécessaire au démarrage et lors d’un changement de plan comptable. Elle ne sert
+    pas à saisir les écritures une par une. Une nouvelle période ouverte active automatiquement le traitement
+    des pièces de cette période.
+  </p>
+  <h3>État de préparation</h3>
+  <ul>
+    <li>Plan comptable : {{ data.accounts.length }} compte(s) · {{ unclassifiedCount() }} à classifier</li>
+    <li>Journal comptable : {{ data.journals.length }} journal(aux)</li>
+    <li>Règle de comptabilisation des factures : {{ hasInvoiceRule() ? 'configurée' : 'à configurer' }}</li>
+    <li>Période ouverte : {{ hasOpenPeriod() ? 'oui' : 'à créer' }}</li>
+  </ul>
+</section>
 <section class="panel">
   <h2>Plan comptable</h2>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); code('accounts', accountCode.value, accountName.value)"
-  >
-    <label class="ui-field">Code<input #accountCode maxlength="30" required /></label>
-    <label class="ui-field">Libellé<input #accountName maxlength="160" required /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer un compte</button>
-  </form>
+  <button class="primary" type="button" [disabled]="busy() || !!pending()" (click)="creation.set('account')">
+    <app-ui-icon name="plus" /> Nouveau compte
+  </button>
+  @if (creation() === 'account') {
+  <app-modal label="Nouveau compte comptable" (closed)="closeCreation()">
+    <section class="panel">
+      <h2>Nouveau compte comptable</h2>
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); code('accounts', accountCode.value, accountName.value)"
+      >
+        <label class="ui-field">Code<input #accountCode maxlength="30" required /></label>
+        <label class="ui-field">Libellé<input #accountName maxlength="160" required /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer le compte</button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="closeCreation()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  }
   <div class="ui-table" role="region" aria-label="Plan comptable" tabindex="0">
     <table>
       <thead>
@@ -70,15 +104,29 @@
 </section>
 <section class="panel">
   <h2>Journaux comptables</h2>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); code('journals', journalCode.value, journalName.value)"
-  >
-    <label class="ui-field">Code<input #journalCode maxlength="30" required /></label>
-    <label class="ui-field">Libellé<input #journalName maxlength="160" required /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer un journal</button>
-  </form>
-  @for (journal of data.journals; track journal.id) {
+  <button class="primary" type="button" [disabled]="busy() || !!pending()" (click)="creation.set('journal')">
+    <app-ui-icon name="plus" /> Nouveau journal
+  </button>
+  @if (creation() === 'journal') {
+  <app-modal label="Nouveau journal comptable" (closed)="closeCreation()">
+    <section class="panel">
+      <h2>Nouveau journal comptable</h2>
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); code('journals', journalCode.value, journalName.value)"
+      >
+        <label class="ui-field">Code<input #journalCode maxlength="30" required /></label>
+        <label class="ui-field">Libellé<input #journalName maxlength="160" required /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer le journal</button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="closeCreation()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } @for (journal of data.journals; track journal.id) {
   <p>{{ journal.code }} — {{ journal.name }}</p>
   } @empty {
   <p>Aucun journal.</p>
@@ -86,15 +134,30 @@
 </section>
 <section class="panel">
   <h2>Périodes comptables</h2>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); period(periodName.value, start.value, end.value)"
-  >
-    <label class="ui-field">Libellé<input #periodName maxlength="100" required /></label>
-    <label class="ui-field">Début<input #start type="date" required /></label>
-    <label class="ui-field">Fin<input #end type="date" required /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer une période</button>
-  </form>
+  <button class="primary" type="button" [disabled]="busy() || !!pending()" (click)="creation.set('period')">
+    <app-ui-icon name="plus" /> Nouvelle période
+  </button>
+  @if (creation() === 'period') {
+  <app-modal label="Nouvelle période comptable" (closed)="closeCreation()">
+    <section class="panel">
+      <h2>Nouvelle période comptable</h2>
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); period(periodName.value, start.value, end.value)"
+      >
+        <label class="ui-field">Libellé<input #periodName maxlength="100" required /></label>
+        <label class="ui-field">Début<input #start type="date" required /></label>
+        <label class="ui-field">Fin<input #end type="date" required /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!pending()">Créer la période</button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="closeCreation()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  }
   <p class="muted">Les nouvelles périodes activent automatiquement le traitement des pièces métier.</p>
   @for (item of data.periods; track item.id) {
   <div class="ui-toolbar">
@@ -139,49 +202,66 @@
     CASH_TRANSFER:ID_CAISSE_SOURCE:ID_CAISSE_DESTINATION. Modes : CASH, BANK_TRANSFER, CHEQUE, MOBILE_MONEY,
     OTHER.
   </p>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); rule(key.value, journal.value, debit.value, credit.value, tax.value)"
-  >
-    <label class="ui-field">Clé<input #key maxlength="120" required /></label>
-    <label class="ui-field">
-      Journal
-      <select #journal required>
-        <option value="">Sélectionner</option>
-        @for (item of data.journals; track item.id) {
-        <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <label class="ui-field">
-      Débit
-      <select #debit required>
-        <option value="">Sélectionner</option>
-        @for (item of data.accounts; track item.id) {
-        <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <label class="ui-field">
-      Crédit
-      <select #credit required>
-        <option value="">Sélectionner</option>
-        @for (item of data.accounts; track item.id) {
-        <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <label class="ui-field">
-      Taxe (factures uniquement)
-      <select #tax>
-        <option value="">Sans compte de taxe</option>
-        @for (item of data.accounts; track item.id) {
-        <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <button type="submit" class="primary" [disabled]="busy() || !!pending()">Enregistrer la règle</button>
-  </form>
+  <button class="primary" type="button" [disabled]="busy() || !!pending()" (click)="creation.set('rule')">
+    <app-ui-icon name="plus" /> Nouvelle règle
+  </button>
+  @if (creation() === 'rule') {
+  <app-modal label="Nouvelle règle comptable" (closed)="closeCreation()">
+    <section class="panel">
+      <h2>Nouvelle règle comptable</h2>
+      <form
+        class="ui-form-grid"
+        (submit)="$event.preventDefault(); rule(key.value, journal.value, debit.value, credit.value, tax.value)"
+      >
+        <label class="ui-field">Clé<input #key maxlength="120" required /></label>
+        <label class="ui-field">
+          Journal
+          <select #journal required>
+            <option value="">Sélectionner</option>
+            @for (item of data.journals; track item.id) {
+            <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">
+          Débit
+          <select #debit required>
+            <option value="">Sélectionner</option>
+            @for (item of data.accounts; track item.id) {
+            <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">
+          Crédit
+          <select #credit required>
+            <option value="">Sélectionner</option>
+            @for (item of data.accounts; track item.id) {
+            <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">
+          Taxe (factures uniquement)
+          <select #tax>
+            <option value="">Sans compte de taxe</option>
+            @for (item of data.accounts; track item.id) {
+            <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+            }
+          </select>
+        </label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!pending()">
+            Enregistrer la règle
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="closeCreation()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  }
   <p class="muted">Une clé existante est mise à jour après confirmation.</p>
   @for (item of data.postingRules; track item.key) {
   <p>
