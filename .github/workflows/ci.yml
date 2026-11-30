@@ -15,43 +15,24 @@ permissions:
   contents: read
 concurrency:
   group: dsolar-ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production && 'production' || 'validation' }}
-  # Ne jamais interrompre une livraison de production manuelle.
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || !inputs.deploy_production }}
 jobs:
-  backend:
-    name: Validation backend
-    uses: ./.github/workflows/backend.yml
-  frontend:
-    name: Validation frontend
-    uses: ./.github/workflows/frontend.yml
-    with:
-      phase: quality
-  migration:
-    name: Validation migrations
-    uses: ./.github/workflows/migration.yml
-  integration:
-    name: Intégration
-    needs: [backend, frontend]
-    uses: ./.github/workflows/frontend.yml
-    with:
-      phase: integration
+  validation:
+    name: Validations complètes
+    uses: ./.github/workflows/validation.yml
   quality-gate:
-    name: Contrôle qualité global
+    name: Résultat global des validations
     if: ${{ always() }}
-    needs: [backend, frontend, integration, migration]
+    needs: [validation]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Vérifier les deux validations
+      - name: Résumer et vérifier la validation
         env:
-          BACKEND: ${{ needs.backend.result }}
-          FRONTEND: ${{ needs.frontend.result }}
-          INTEGRATION: ${{ needs.integration.result }}
-          MIGRATION: ${{ needs.migration.result }}
+          VALIDATION: ${{ needs.validation.result }}
         run: |
-          printf 'Backend : %s\nFrontend : %s\nIntégration : %s\nMigration : %s\n' "$BACKEND" "$FRONTEND" "$INTEGRATION" "$MIGRATION"
-          test "$BACKEND" = success && test "$FRONTEND" = success &&
-            test "$INTEGRATION" = success && test "$MIGRATION" = success
+          printf 'Validation : %s\n' "$VALIDATION"
+          test "$VALIDATION" = success
   release:
     name: Livraison et déploiement
     needs: [quality-gate]

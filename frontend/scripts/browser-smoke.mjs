@@ -408,7 +408,7 @@ try {
     assert.equal(response.status(), 201);
     await route.abort();
   });
-  await page.getByRole('button', { name: 'Créer le devis brouillon' }).click();
+  await page.getByRole('button', { name: 'Créer le devis pro forma' }).click();
   await page.locator('app-feedback').filter({ hasText: 'reprenez la même demande' }).waitFor();
   await page.unroute('**/api/v1/proformas');
   await page.reload();
