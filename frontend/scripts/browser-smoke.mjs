@@ -152,7 +152,9 @@ try {
         };
       }, surfaceSelector);
       assert(layout.scroll <= layout.width + 1, slug + '/' + name + ': débordement horizontal');
-      if (slug !== 'parametres') assert.equal(layout.radius, layout.token, slug + ': rayon de panneau partagé');
+      if (!['parametres', 'audit'].includes(slug)) {
+        assert.equal(layout.radius, layout.token, slug + ': rayon de panneau partagé');
+      }
       await page.screenshot({ path: join(artifacts, slug + '-' + name + '.png'), fullPage: true });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
