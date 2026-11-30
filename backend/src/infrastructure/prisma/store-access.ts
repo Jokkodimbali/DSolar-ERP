@@ -35,3 +35,15 @@ export async function assertActiveStoreAccess(
   const accessible = new Set(await accessibleActiveStoreIds(tx, actorId));
   if (requested.some((storeId) => !accessible.has(storeId))) throw new ForbiddenException(message);
 }
+
+export async function assertAnyActiveStoreAccess(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  storeIds: string[],
+  message = 'Accès au magasin refusé.',
+): Promise<void> {
+  const requested = [...new Set(storeIds)];
+  if (!requested.length) throw new ForbiddenException(message);
+  const accessible = new Set(await accessibleActiveStoreIds(tx, actorId));
+  if (!requested.some((storeId) => accessible.has(storeId))) throw new ForbiddenException(message);
+}

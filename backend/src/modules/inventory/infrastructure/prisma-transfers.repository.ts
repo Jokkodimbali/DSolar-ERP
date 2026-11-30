@@ -2,7 +2,10 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { MovementType, Prisma, TransferStatus } from '@prisma/client';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
+import {
+  assertActiveStoreAccess,
+  assertAnyActiveStoreAccess,
+} from '../../../infrastructure/prisma/store-access';
 import { CreateTransferInput, ReceiveTransferInput, TransferRepository } from '../application/transfers.port';
 
 const canonicalJson = (value: unknown): string => {
@@ -192,7 +195,7 @@ export class PrismaTransfersRepository implements TransferRepository {
           },
         });
         if (!transfer) throw new NotFoundException('Transfert introuvable.');
-        await assertActiveStoreAccess(
+        await assertAnyActiveStoreAccess(
           tx,
           actorId,
           [transfer.originId, transfer.destinationId],
