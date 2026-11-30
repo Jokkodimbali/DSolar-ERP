@@ -117,7 +117,7 @@ try {
     ['alertes', '/stocks/alertes', 'Alertes de stock'],
     ['activite', '/activite', 'Activité récente'],
     ['compte', '/mon-compte', 'Mon compte'],
-    ['vente', '/ventes/nouvelle', 'Nouvelle vente'],
+    ['vente', '/ventes/nouvelle', 'Créer un document commercial'],
     ['clients', '/ventes/clients', 'Clients'],
     ['proformas', '/ventes/proformas', 'Devis proforma'],
     ['factures', '/ventes/factures', 'Factures'],
