@@ -352,7 +352,7 @@ h2 {
   padding: 18px;
   align-items: center;
   border-color: #e8e9eb;
-  border-radius: 15px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 4px 12px #101c3305;
 }
 .workspace-main .page .ui-toolbar {
@@ -1968,7 +1968,7 @@ h2 {
   padding: 18px;
   margin: 0;
   border-color: #e8e9eb;
-  border-radius: 15px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 3px 12px #101c3306;
   transition:
     transform 150ms ease,

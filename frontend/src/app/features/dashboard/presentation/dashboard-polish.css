@@ -110,7 +110,7 @@ app-dashboard-page .dashboard-primary {
 }
 app-dashboard-page .dashboard-primary .panel {
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
   border-color: #e9ebef;
   box-shadow: 0 2px 5px #101c3305;
 }
