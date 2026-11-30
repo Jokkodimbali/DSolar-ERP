@@ -443,6 +443,7 @@ try {
   await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('link', { name: 'Modifier le brouillon', exact: true }).click();
   await page.locator('input[formControlName="quantity"]').fill(String(updatedSaleQuantity));
+  await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await page
     .locator('.document-created')
@@ -657,7 +658,7 @@ try {
   await cashForm.getByRole('button', { name: 'Créer une caisse', exact: true }).click();
   const cashRow = page.getByRole('region', { name: 'Liste des caisses' }).getByRole('row').filter({ hasText: 'Caisse navigateur CI' });
   await cashRow.getByLabel('Fond de caisse', { exact: true }).fill('100,00');
-  await cashRow.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await cashRow.getByRole('button', { name: 'Ouvrir une session', exact: true }).click();
   await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
   await cashRow.getByRole('button', { name: 'Session ouverte', exact: true }).click();
   await page.getByTestId('cash-balance').getByText('100,00 FCFA', { exact: true }).waitFor();
