@@ -705,12 +705,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(parseProforma(detail.data).total).toBe('2360');
       const source = sources.find((entry) => entry.label === 'Proformas');
       if (!source) throw new Error('Source proformas manquante.');
-      const found = await request(
-        source.path + '?search=PF-CI001&page=1&limit=5',
-        'GET',
-        undefined,
-        token,
-      );
+      const found = await request(source.path + '?search=PF-CI001&page=1&limit=5', 'GET', undefined, token);
       expect(found.status).toBe(200);
       expect(parseProformaPage(found.data).items[0]?.id).toBe(created.id);
       expect(parseSearch(found.data, source).items).toContainEqual({
