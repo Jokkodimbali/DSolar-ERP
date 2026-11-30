@@ -335,7 +335,7 @@ h2 {
   padding: clamp(18px, 2vw, 26px);
   margin-bottom: 20px;
   border-color: #e8e9eb;
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 4px 14px #101c3306;
 }
 .workspace-main .page .panel h2 {
