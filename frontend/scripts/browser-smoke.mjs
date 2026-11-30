@@ -332,6 +332,7 @@ try {
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await createdRow.getByText('Produit navigateur CI modifié', { exact: true }).waitFor();
   await createdRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByRole('button', { name: 'Modifier le tarif', exact: true }).click();
   await page.locator('input[formControlName="salePrice"]').fill('1250,25');
   await page.getByRole('button', { name: 'Enregistrer le tarif' }).click();
   await page.getByRole('region', { name: 'Historique des tarifs' }).getByText('1\u202f250,25 FCFA', { exact: true }).waitFor();
