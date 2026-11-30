@@ -296,7 +296,6 @@ export const routes: Routes = [
           },
           {
             path: 'proformas/:id/modifier',
-            canActivate: [saleCreationGuard],
             redirectTo: 'nouvelle/proforma/:id',
           },
           {

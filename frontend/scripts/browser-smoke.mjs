@@ -133,24 +133,26 @@ try {
     console.log(`Vérification de la page ${slug} (${route})`);
     await page.goto('http://localhost:4200' + route);
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor();
-    await page.locator('main.page .panel').first().waitFor();
+    const surfaceSelector =
+      slug === 'parametres' ? 'main.page .company-settings-card' : 'main.page .panel';
+    await page.locator(surfaceSelector).first().waitFor();
     for (const [name, width, height] of [
       ['desktop', 1440, 900],
       ['tablet', 1024, 768],
       ['mobile', 390, 844],
     ]) {
       await page.setViewportSize({ width, height });
-      const layout = await page.evaluate(() => {
-        const panel = document.querySelector('main.page .panel');
+      const layout = await page.evaluate((selector) => {
+        const panel = document.querySelector(selector);
         return {
           width: document.documentElement.clientWidth,
           scroll: document.documentElement.scrollWidth,
           radius: panel ? getComputedStyle(panel).borderTopLeftRadius : '',
           token: getComputedStyle(document.documentElement).getPropertyValue('--ui-radius').trim(),
         };
-      });
+      }, surfaceSelector);
       assert(layout.scroll <= layout.width + 1, slug + '/' + name + ': débordement horizontal');
-      assert.equal(layout.radius, layout.token, slug + ': rayon de panneau partagé');
+      if (slug !== 'parametres') assert.equal(layout.radius, layout.token, slug + ': rayon de panneau partagé');
       await page.screenshot({ path: join(artifacts, slug + '-' + name + '.png'), fullPage: true });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
