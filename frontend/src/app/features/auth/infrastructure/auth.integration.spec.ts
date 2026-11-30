@@ -693,7 +693,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         lines: input.lines.map((line) => ({ ...line, discount: 10 })),
       };
       expect((await request('/proformas', 'POST', invalidDiscount, token)).status).toBe(409);
-      const uniqueInput = { ...input, number: 'PF-CI-RETRY-001' };
+      const uniqueInput = { ...input, number: 'PF-CI001' };
       const result = await request('/proformas', 'POST', uniqueInput, token);
       expect(result.status).toBe(201);
       const created = parseCreatedProforma(result.data);
@@ -706,7 +706,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const source = sources.find((entry) => entry.label === 'Proformas');
       if (!source) throw new Error('Source proformas manquante.');
       const found = await request(
-        source.path + '?search=PF-CI-RETRY-001&page=1&limit=5',
+        source.path + '?search=PF-CI001&page=1&limit=5',
         'GET',
         undefined,
         token,
