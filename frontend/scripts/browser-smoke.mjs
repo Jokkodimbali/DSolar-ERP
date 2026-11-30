@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12627)
-Total output lines: 689
-
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -357,7 +354,38 @@ try {
     assert.equal(response.status(), 201);
     await route.abort();
   });
-  await …627 tokens truncated…input[formControlName="expiry"]').fill(expiry);
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await page.locator('app-feedback').filter({ hasText: 'Réessayez avec la même demande' }).waitFor();
+  await page.unroute('**/api/v1/customers');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre la création' }).click();
+  await page.getByRole('button', { name: 'Réessayer', exact: true }).click();
+  await page.getByText('Client créé avec succès.', { exact: true }).waitFor();
+  const clientRow = page.getByRole('region', { name: 'Liste des clients' }).getByRole('row').filter({ hasText: 'Client navigateur CI' });
+  await clientRow.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await page.locator('input[formControlName="phone"]').fill('770000001');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await clientRow.getByText('770000001', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'clients-crud.png'), fullPage: true });
+  await page.goto('http://localhost:4200/utilisateurs');
+  await page.getByRole('region', { name: 'Liste des utilisateurs' }).getByText('Magasinier CI', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Nouvel utilisateur' }).click();
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await page.goto('http://localhost:4200/tableau-de-bord');
+  await page.locator('.new-sale-action').click();
+  await page.waitForURL('**/ventes/nouvelle');
+  const saleCustomerSearch = page.getByRole('searchbox', { name: 'Rechercher un client', exact: true });
+  await saleCustomerSearch.fill('Client proforma CI');
+  await saleCustomerSearch.press('Enter');
+  await page.locator('select[formControlName="customerId"] option').filter({ hasText: 'Client proforma CI' }).waitFor({ state: 'attached' });
+  await page.locator('select[formControlName="customerId"]').selectOption({ label: 'Client proforma CI' });
+  const saleProductSearch = page.getByRole('searchbox', { name: 'Rechercher un produit', exact: true });
+  await saleProductSearch.fill('PV-PROFORMA-CI');
+  await saleProductSearch.press('Enter');
+  await page.locator('select[formControlName="productId"] option').filter({ hasText: 'PV-PROFORMA-CI' }).waitFor({ state: 'attached' });
+  await page.locator('select[formControlName="productId"]').selectOption({ label: 'Panneau proforma CI — PV-PROFORMA-CI' });
+  const expiry = new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 16);
+  await page.locator('input[formControlName="expiry"]').fill(expiry);
   await page.locator('select[formControlName="storeId"]').selectOption({ label: 'Magasin CI modifié' });
   await page.locator('input[formControlName="quantity"]').fill('2');
   await page.locator('input[formControlName="unitPrice"]').fill('1000');
