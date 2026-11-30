@@ -32,6 +32,6 @@ async function bootstrap(): Promise<void> {
   const origins = configuredOrigins(process.env.CORS_ORIGINS);
   app.enableCors({ origin: origins, exposedHeaders: ['X-Success-Message'] });
   configureSwagger(app, process.env);
-  await app.listen(Number(process.env.PORT ?? 3000));
+  await app.listen(Number(process.env.PORT ?? 3000), '0.0.0.0');
 }
 void bootstrap();

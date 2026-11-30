@@ -8,6 +8,18 @@ const artifacts = process.env.DSOLAR_SCREENSHOTS;
 assert(directory && artifacts && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
 const require = createRequire(join(directory, 'package.json'));
 const { chromium } = require('playwright');
+const formatFcfa = (amount) =>
+  new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount) + ' FCFA';
+const saleUnitPrice = 1100.5;
+const saleTaxRate = 0;
+const initialSaleQuantity = 2;
+const updatedSaleQuantity = 3;
+const initialProformaTotal = saleUnitPrice * initialSaleQuantity * (1 + saleTaxRate / 100);
+const updatedProformaTotal = saleUnitPrice * updatedSaleQuantity * (1 + saleTaxRate / 100);
+const paymentAmount = 1000.25;
+const remainingAfterPayment = updatedProformaTotal - paymentAmount;
+const creditNoteNetAmount = 50;
+const creditNoteTotal = creditNoteNetAmount * (1 + saleTaxRate / 100);
 await mkdir(artifacts, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 
@@ -389,9 +401,9 @@ try {
   const saleStore = page.locator('select[formControlName="storeId"]');
   await page.waitForFunction(() => Boolean(document.querySelector('select[formControlName="storeId"]')?.value));
   assert.match(await saleStore.locator('option:checked').innerText(), /Magasin CI modifié/);
-  assert.notEqual(await page.locator('input[formControlName="unitPrice"]').inputValue(), '');
-  assert.notEqual(await page.locator('input[formControlName="taxRate"]').inputValue(), '');
-  await page.locator('input[formControlName="quantity"]').fill('2');
+  assert.equal(Number(await page.locator('input[formControlName="unitPrice"]').inputValue()), saleUnitPrice);
+  assert.equal(Number(await page.locator('input[formControlName="taxRate"]').inputValue()), saleTaxRate);
+  await page.locator('input[formControlName="quantity"]').fill(String(initialSaleQuantity));
   await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
   await page.getByRole('button', { name: 'Client existant', exact: true }).click();
   const saleCustomerSearch = page.locator('.customer-autocomplete-field input[type="search"]');
@@ -402,33 +414,46 @@ try {
   let browserProforma = '';
   await page.route('**/api/v1/proformas', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    browserProforma = route.request().postDataJSON().number;
+    const input = route.request().postDataJSON();
+    browserProforma = input.number;
     assert.match(browserProforma, /^PF-[A-Z0-9]{5}$/);
+    assert.equal(input.lines[0].unitPrice, saleUnitPrice);
+    assert.equal(input.lines[0].taxRate, saleTaxRate);
     const response = await route.fetch();
     assert.equal(response.status(), 201);
     await route.abort();
   });
   await page.getByRole('button', { name: 'Créer le devis pro forma' }).click();
-  await page.locator('app-feedback').filter({ hasText: 'reprenez la même demande' }).waitFor();
+  await page.getByRole('alert').filter({ hasText: 'Vous pouvez réessayer sans perdre la référence.' }).waitFor();
   await page.unroute('**/api/v1/proformas');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre le devis', exact: true }).click();
-  await page.getByText('2\u202f360,00 FCFA', { exact: true }).waitFor();
-  await page.screenshot({ path: join(artifacts, 'proforma.png'), fullPage: true });
   assert(browserProforma);
-  await page.getByTestId('proforma-reference').getByText(browserProforma, { exact: true }).waitFor();
-  await page.getByRole('link', { name: 'Consulter les devis' }).click();
+  await page
+    .locator('.document-created')
+    .getByRole('heading', { name: `Devis pro forma ${browserProforma}`, exact: true })
+    .waitFor();
+  await page.screenshot({ path: join(artifacts, 'proforma.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Ouvrir le suivi', exact: true }).click();
+  await page.waitForURL('**/ventes/proformas');
   await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
   await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
   const proformaRow = page.getByRole('region', { name: 'Liste des devis proforma' }).getByRole('row').filter({ hasText: browserProforma });
+  await proformaRow.getByText(formatFcfa(initialProformaTotal), { exact: true }).waitFor();
   await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('link', { name: 'Modifier le brouillon', exact: true }).click();
-  await page.locator('input[formControlName="quantity"]').fill('3');
+  await page.locator('input[formControlName="quantity"]').fill(String(updatedSaleQuantity));
+  await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
-  await page.getByText('3\u202f540,00 FCFA', { exact: true }).waitFor();
-  await page.getByRole('link', { name: 'Consulter les devis' }).click();
+  await page
+    .locator('.document-created')
+    .getByRole('heading', { name: `Devis pro forma ${browserProforma}`, exact: true })
+    .waitFor();
+  await page.getByRole('link', { name: 'Ouvrir le suivi', exact: true }).click();
+  await page.waitForURL('**/ventes/proformas');
   await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
   await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
+  await proformaRow.getByText(formatFcfa(updatedProformaTotal), { exact: true }).waitFor();
   await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('button', { name: 'Émettre le devis', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
@@ -509,7 +534,7 @@ try {
   assert.match((await invoiceDownload).suggestedFilename(), /^facture-[0-9a-f-]{36}\.pdf$/);
   await page.screenshot({ path: join(artifacts, 'factures-lifecycle.png'), fullPage: true });
   await page.getByRole('link', { name: 'Règlements de la commande', exact: true }).click();
-  await page.getByLabel('Montant reçu (FCFA)', { exact: true }).fill('1000,25');
+  await page.getByLabel('Montant reçu (FCFA)', { exact: true }).fill(String(paymentAmount).replace('.', ','));
   await page.getByRole('button', { name: 'Vérifier le règlement', exact: true }).click();
   await page.route('**/api/v1/sales-orders/*/payments', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
@@ -526,8 +551,8 @@ try {
   await page.getByRole('button', { name: 'Vérifier le règlement', exact: true }).click();
   await page.getByRole('region', { name: 'Confirmer le règlement reçu ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
   const paymentHistory = page.getByRole('region', { name: 'Historique des règlements' });
-  await paymentHistory.getByRole('row').filter({ hasText: '2\u202f539,75 FCFA' }).waitFor();
-  const latestPayment = paymentHistory.getByRole('row').filter({ hasText: '2\u202f539,75 FCFA' });
+  await paymentHistory.getByRole('row').filter({ hasText: formatFcfa(remainingAfterPayment) }).waitFor();
+  const latestPayment = paymentHistory.getByRole('row').filter({ hasText: formatFcfa(remainingAfterPayment) });
   await latestPayment.getByLabel('Motif de contrepassation').fill('Correction navigateur CI');
   await latestPayment.getByRole('button', { name: 'Contrepasser', exact: true }).click();
   await page.getByRole('region', { name: 'Contrepasser le règlement ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
@@ -552,23 +577,23 @@ try {
   const invoiceSelect = firstInstallment.getByRole('combobox', { name: 'Facture', exact: true });
   await invoiceSelect.locator('option').filter({ hasText: allocationData.invoices[0].number }).waitFor({ state: 'attached' });
   await invoiceSelect.selectOption(allocationInvoiceId);
-  await firstInstallment.getByLabel('Montant à affecter', { exact: true }).fill('1000,25');
+  await firstInstallment.getByLabel('Montant à affecter', { exact: true }).fill(String(paymentAmount).replace('.', ','));
   await firstInstallment.getByRole('button', { name: 'Vérifier l’affectation', exact: true }).click();
   await page.getByRole('region', { name: 'Confirmer l’affectation ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
   await page.getByText('Règlement affecté.', { exact: true }).waitFor();
-  await page.getByRole('region', { name: 'Soldes des factures' }).getByText('2\u202f539,75 FCFA', { exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Soldes des factures' }).getByText(formatFcfa(remainingAfterPayment), { exact: true }).waitFor();
   await firstInstallment.getByLabel('Motif de désaffectation', { exact: true }).fill('Correction affectation navigateur CI');
   await firstInstallment.getByRole('button', { name: 'Annuler l’affectation', exact: true }).click();
   await page.getByRole('region', { name: 'Annuler l’affectation ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
   await page.getByText('Affectation annulée.', { exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'affectations-lifecycle.png'), fullPage: true });
   await page.getByRole('link', { name: 'Factures', exact: true }).click();
-  await page.getByRole('region', { name: 'Liste des factures' }).getByRole('row').filter({ hasText: '3\u202f540,00 FCFA' }).getByRole('button', { name: 'Détails', exact: true }).first().click();
+  await page.getByRole('region', { name: 'Liste des factures' }).getByRole('row').filter({ hasText: formatFcfa(updatedProformaTotal) }).getByRole('button', { name: 'Détails', exact: true }).first().click();
   await page.getByRole('link', { name: 'Avoirs de la facture', exact: true }).click();
   await page.getByRole('textbox', { name: /^Montant HT à créditer/ }).first().fill('50,00');
   await page.getByLabel('Motif de l’avoir').fill('Correction de prix navigateur');
   await page.getByRole('button', { name: 'Calculer l’avoir', exact: true }).click();
-  await page.getByRole('region', { name: 'Émettre l’avoir ?' }).getByText(/59,00 FCFA/).waitFor();
+  await page.getByRole('region', { name: 'Émettre l’avoir ?' }).getByText(formatFcfa(creditNoteTotal)).waitFor();
   await page.route('**/api/v1/invoices/*/credit-notes', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     const response = await route.fetch();
@@ -581,7 +606,7 @@ try {
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre l’avoir', exact: true }).click();
   const creditRow = page.getByRole('region', { name: 'Historique des avoirs' }).getByRole('row').filter({ hasText: 'Correction de prix navigateur' });
-  await creditRow.getByText('59,00 FCFA', { exact: true }).waitFor();
+  await creditRow.getByText(formatFcfa(creditNoteTotal), { exact: true }).waitFor();
   const creditDownload = page.waitForEvent('download');
   await creditRow.getByRole('button', { name: 'Télécharger l’avoir PDF', exact: true }).click();
   assert.match((await creditDownload).suggestedFilename(), /^avoir-[0-9a-f-]{36}\.pdf$/);
@@ -633,7 +658,7 @@ try {
   await cashForm.getByRole('button', { name: 'Créer une caisse', exact: true }).click();
   const cashRow = page.getByRole('region', { name: 'Liste des caisses' }).getByRole('row').filter({ hasText: 'Caisse navigateur CI' });
   await cashRow.getByLabel('Fond de caisse', { exact: true }).fill('100,00');
-  await cashRow.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await cashRow.getByRole('button', { name: 'Ouvrir une session', exact: true }).click();
   await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
   await cashRow.getByRole('button', { name: 'Session ouverte', exact: true }).click();
   await page.getByTestId('cash-balance').getByText('100,00 FCFA', { exact: true }).waitFor();

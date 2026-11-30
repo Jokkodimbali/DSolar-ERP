@@ -1,7 +1,7 @@
 import { ArgumentsHost, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 
 @Catch()
 export class SafeExceptionFilter extends BaseExceptionFilter {
@@ -11,7 +11,9 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
   }
 
   catch(exception: unknown, host: ArgumentsHost) {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const response = http.getResponse<Response>();
     if (exception instanceof HttpException && exception.getStatus() < 500) {
       const status = exception.getStatus();
       const body: unknown = exception.getResponse();
@@ -70,7 +72,26 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
     if (!conflict) {
       const code = exception instanceof Prisma.PrismaClientKnownRequestError ? exception.code : undefined;
-      this.logger.error('Erreur technique HTTP : ' + status + (code ? ' (Prisma ' + code + ')' : ''));
+      const routeDetails: unknown = request.route;
+      const routePath =
+        routeDetails &&
+        typeof routeDetails === 'object' &&
+        'path' in routeDetails &&
+        typeof routeDetails.path === 'string'
+          ? routeDetails.path
+          : undefined;
+      const route = routePath ? `${request.baseUrl}${routePath}` : request.path.split('?')[0];
+      const transactionDetail =
+        exception instanceof Prisma.PrismaClientKnownRequestError &&
+        exception.code === 'P2028' &&
+        typeof exception.meta?.error === 'string'
+          ? ` — ${exception.meta.error.replace(/\s+/g, ' ').slice(0, 500)}`
+          : '';
+      this.logger.error(
+        `Erreur technique HTTP : ${status} ${request.method} ${route}` +
+          (code ? ` (Prisma ${code})` : '') +
+          transactionDetail,
+      );
     }
     if (this.adapter.httpAdapter.isHeadersSent(response)) {
       this.adapter.httpAdapter.end(response);
