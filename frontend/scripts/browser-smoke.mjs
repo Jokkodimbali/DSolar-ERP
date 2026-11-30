@@ -409,7 +409,7 @@ try {
     await route.abort();
   });
   await page.getByRole('button', { name: 'Créer le devis pro forma' }).click();
-  await page.locator('app-feedback').filter({ hasText: 'reprenez la même demande' }).waitFor();
+  await page.getByRole('alert').filter({ hasText: 'Vous pouvez réessayer sans perdre la référence.' }).waitFor();
   await page.unroute('**/api/v1/proformas');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre le devis', exact: true }).click();
