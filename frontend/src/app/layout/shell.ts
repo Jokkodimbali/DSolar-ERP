@@ -67,6 +67,34 @@ import { SessionService } from '../features/auth/application/session.service';
             aria-label="Ventes"
             ><app-ui-icon name="cart" /><span class="nav-text">Ventes</span></a
           >
+          <a
+            routerLink="/ventes/proformas"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Devis proforma"
+            ><app-ui-icon name="cart" /><span class="nav-text">Devis proforma</span></a
+          >
+          <a
+            routerLink="/ventes/factures"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Factures"
+            ><app-ui-icon name="cart" /><span class="nav-text">Factures</span></a
+          >
+          <a
+            routerLink="/ventes/avoirs"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Avoirs clients"
+            ><app-ui-icon name="cart" /><span class="nav-text">Avoirs clients</span></a
+          >
+          <a
+            routerLink="/ventes/clients"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Clients"
+            ><app-ui-icon name="user" /><span class="nav-text">Clients</span></a
+          >
         }
         @if (session.can('products.read')) {
           <a
@@ -106,6 +134,15 @@ import { SessionService } from '../features/auth/application/session.service';
             ><app-ui-icon name="box" /><span class="nav-text">Réceptions</span></a
           >
         }
+        @if (session.can('users.manage', 'inventory.read')) {
+          <a
+            routerLink="/approvisionnements/retours"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Retours fournisseurs"
+            ><app-ui-icon name="box" /><span class="nav-text">Retours fournisseurs</span></a
+          >
+        }
         @if (session.can('stores.read')) {
           <a
             routerLink="/magasins"
@@ -115,7 +152,51 @@ import { SessionService } from '../features/auth/application/session.service';
             ><app-ui-icon name="store" /><span class="nav-text">Magasins</span></a
           >
         }
+        @if (session.can('users.manage', 'sales.read')) {
+          <a
+            routerLink="/tresorerie"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Trésorerie"
+            ><app-ui-icon name="cart" /><span class="nav-text">Trésorerie</span></a
+          >
+          <a
+            routerLink="/depenses"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Dépenses"
+            ><app-ui-icon name="cart" /><span class="nav-text">Dépenses</span></a
+          >
+        }
         @if (session.can('users.manage')) {
+          <a
+            routerLink="/comptabilite"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Comptabilité"
+            ><app-ui-icon name="layers" /><span class="nav-text">Comptabilité</span></a
+          >
+          <a
+            routerLink="/banque"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Rapprochement bancaire"
+            ><app-ui-icon name="cart" /><span class="nav-text">Banque</span></a
+          >
+          <a
+            routerLink="/audit"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Journal d’audit"
+            ><app-ui-icon name="clock" /><span class="nav-text">Journal d’audit</span></a
+          >
+          <a
+            routerLink="/parametres"
+            routerLinkActive="active"
+            (click)="menuOpen.set(false)"
+            aria-label="Paramètres"
+            ><app-ui-icon name="layers" /><span class="nav-text">Paramètres</span></a
+          >
           <a
             routerLink="/utilisateurs"
             routerLinkActive="active"

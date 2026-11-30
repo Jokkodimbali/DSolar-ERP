@@ -1,7 +1,12 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { ReturnInput, SupplierReturnsPort } from '../application/supplier-returns.port';
+import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
+import {
+  ReturnInput,
+  SupplierReturnCriteria,
+  SupplierReturnsPort,
+} from '../application/supplier-returns.port';
 import { validReturnQuantity } from '../domain/return-policy';
 
 @Injectable()
@@ -61,8 +66,139 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
     );
   }
 
+  search(actor: string, criteria: SupplierReturnCriteria) {
+    const { page, limit, skip } = pageBounds(criteria);
+    const term = criteria.search?.trim();
+    const contains = term ? { contains: term, mode: 'insensitive' as const } : undefined;
+    return this.transaction(actor, async (tx) => {
+      const where: Prisma.SupplierReturnWhereInput = {
+        status: criteria.status,
+        receipt: { storeId: criteria.storeId },
+        ...(contains
+          ? {
+              OR: [
+                { reason: contains },
+                { receipt: { number: contains } },
+                { credit: { reference: contains } },
+              ],
+            }
+          : {}),
+      };
+      const [items, total] = await Promise.all([
+        tx.supplierReturn.findMany({
+          where,
+          include: {
+            receipt: { select: { id: true, number: true, storeId: true } },
+            credit: true,
+            lines: { include: { serials: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: limit,
+        }),
+        tx.supplierReturn.count({ where }),
+      ]);
+      return pageResult(items, total, page, limit);
+    });
+  }
+
   get(id: string, actor: string) {
     return this.transaction(actor, (tx) => this.load(tx, id));
+  }
+
+  receiptOptions(id: string, actor: string) {
+    return this.transaction(actor, async (tx) => {
+      const receipt = await tx.goodsReceipt.findUnique({
+        where: { id },
+        include: { lines: true, store: true },
+      });
+      if (
+        !receipt ||
+        receipt.status !== 'CONFIRMED' ||
+        !receipt.purchaseOrderId ||
+        receipt.store.status !== 'ACTIVE'
+      )
+        throw new ConflictException('Réception confirmée liée à une commande et magasin actif requis.');
+      const productIds = receipt.lines.map((line) => line.productId);
+      const [returned, stocks, serialized, products] = await Promise.all([
+        tx.supplierReturnLine.groupBy({
+          by: ['receiptLineId'],
+          where: {
+            receiptLineId: { in: receipt.lines.map((line) => line.id) },
+            supplierReturn: { status: 'CONFIRMED' },
+          },
+          _sum: { quantity: true },
+        }),
+        tx.storeStock.findMany({ where: { storeId: receipt.storeId, productId: { in: productIds } } }),
+        tx.serialNumber.groupBy({ by: ['productId'], where: { productId: { in: productIds } } }),
+        tx.product.findMany({
+          where: { id: { in: productIds } },
+          select: { id: true, name: true, sku: true },
+        }),
+      ]);
+      return {
+        receiptId: receipt.id,
+        number: receipt.number,
+        storeId: receipt.storeId,
+        lines: receipt.lines.map((line) => {
+          const stock = stocks.find((item) => item.productId === line.productId);
+          const previous =
+            returned.find((item) => item.receiptLineId === line.id)?._sum.quantity ?? new Prisma.Decimal(0);
+          const remaining = Prisma.Decimal.max(0, line.quantity.minus(previous));
+          const available = stock
+            ? Prisma.Decimal.max(0, stock.quantity.minus(stock.reserved))
+            : new Prisma.Decimal(0);
+          const product = products.find((item) => item.id === line.productId);
+          if (!product) throw new ConflictException('Produit de réception introuvable.');
+          return {
+            receiptLineId: line.id,
+            productId: line.productId,
+            name: product.name,
+            sku: product.sku,
+            remaining: remaining.toFixed(),
+            available: available.toFixed(),
+            maximum: Prisma.Decimal.min(remaining, available).toFixed(),
+            serialized: serialized.some((item) => item.productId === line.productId),
+          };
+        }),
+      };
+    });
+  }
+
+  availableSerials(id: string, actor: string, criteria: ListCriteria) {
+    const { page, limit, skip } = pageBounds(criteria);
+    return this.transaction(actor, async (tx) => {
+      const line = await tx.goodsReceiptLine.findUnique({
+        where: { id },
+        include: { receipt: { include: { store: true } } },
+      });
+      if (
+        !line ||
+        line.receipt.status !== 'CONFIRMED' ||
+        !line.receipt.purchaseOrderId ||
+        line.receipt.store.status !== 'ACTIVE'
+      )
+        throw new ConflictException('Réception confirmée liée à une commande et magasin actif requis.');
+      const term = criteria.search?.trim();
+      const where: Prisma.SerialNumberWhereInput = {
+        receiptLineId: id,
+        productId: line.productId,
+        currentStoreId: line.receipt.storeId,
+        status: 'AVAILABLE',
+        ...(term ? { serial: { contains: term, mode: 'insensitive' } } : {}),
+      };
+      const [items, total] = await Promise.all([
+        tx.serialNumber.findMany({
+          where,
+          select: { id: true, serial: true },
+          orderBy: [{ serial: 'asc' }, { id: 'asc' }],
+          skip,
+          take: limit,
+        }),
+        tx.serialNumber.count({ where }),
+      ]);
+      return { receiptLineId: id, ...pageResult(items, total, page, limit) };
+    });
   }
 
   registerSerials(receiptLineId: string, serials: string[], actor: string) {
@@ -83,6 +219,15 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
       });
       if (!line || line.receipt.status !== 'CONFIRMED' || line.receipt.store.status !== 'ACTIVE')
         throw new ConflictException('Réception confirmée et magasin actif requis.');
+      const existing = await tx.serialNumber.findMany({ where: { serial: { in: serials } } });
+      if (existing.length) {
+        if (
+          existing.length === serials.length &&
+          existing.every((item) => item.receiptLineId === receiptLineId && item.productId === line.productId)
+        )
+          return { count: existing.length, serials: existing };
+        throw new ConflictException('Numéro de série déjà enregistré. Vérifiez le lot complet.');
+      }
       const returned = await tx.supplierReturnLine.count({
         where: { receiptLineId, supplierReturn: { status: 'CONFIRMED' } },
       });

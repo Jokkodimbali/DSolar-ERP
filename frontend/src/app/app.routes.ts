@@ -8,8 +8,10 @@ import {
   ordersReadGuard,
   stockAlertsGuard,
   usersGuard,
+  expensesGuard,
   productsGuard,
   suppliersGuard,
+  supplierReturnsGuard,
 } from './features/auth/application/auth.guards';
 export const routes: Routes = [
   {
@@ -33,6 +35,54 @@ export const routes: Routes = [
         canActivate: [dashboardGuard],
         loadComponent: () =>
           import('./features/dashboard/presentation/dashboard.page').then((m) => m.DashboardPage),
+      },
+      {
+        path: 'comptabilite',
+        canActivate: [usersGuard],
+        loadComponent: () =>
+          import('./features/accounting/ledger/presentation/ledger.page').then((m) => m.LedgerPage),
+      },
+      {
+        path: 'comptabilite/parametres',
+        canActivate: [usersGuard],
+        loadComponent: () =>
+          import('./features/accounting/ledger/presentation/ledger-settings.page').then(
+            (m) => m.LedgerSettingsPage,
+          ),
+      },
+      {
+        path: 'banque',
+        canActivate: [usersGuard],
+        loadComponent: () =>
+          import('./features/accounting/bank/presentation/bank.page').then((m) => m.BankPage),
+      },
+      {
+        path: 'tresorerie',
+        canActivate: [expensesGuard],
+        loadComponent: () =>
+          import('./features/treasury/presentation/treasury.page').then((m) => m.TreasuryPage),
+      },
+      {
+        path: 'depenses',
+        canActivate: [expensesGuard],
+        loadComponent: () =>
+          import('./features/expenses/presentation/expenses.page').then((m) => m.ExpensesPage),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/notifications/presentation/notifications.page').then((m) => m.NotificationsPage),
+      },
+      {
+        path: 'audit',
+        canActivate: [usersGuard],
+        loadComponent: () => import('./features/audit/presentation/audit.page').then((m) => m.AuditPage),
+      },
+      {
+        path: 'parametres',
+        canActivate: [usersGuard],
+        loadComponent: () =>
+          import('./features/settings/presentation/company-settings.page').then((m) => m.CompanySettingsPage),
       },
       {
         path: 'utilisateurs',
@@ -64,6 +114,14 @@ export const routes: Routes = [
         canActivate: [suppliersGuard],
         loadComponent: () =>
           import('./features/procurement/presentation/goods-receipts.page').then((m) => m.GoodsReceiptsPage),
+      },
+      {
+        path: 'approvisionnements/retours',
+        canActivate: [supplierReturnsGuard],
+        loadComponent: () =>
+          import('./features/procurement/presentation/supplier-returns.page').then(
+            (m) => m.SupplierReturnsPage,
+          ),
       },
       {
         path: 'magasins',
@@ -103,6 +161,56 @@ export const routes: Routes = [
           import('./features/dashboard/presentation/stock-alerts.page').then((m) => m.StockAlertsPage),
       },
       {
+        path: 'ventes/proformas',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/proformas.page').then((m) => m.ProformasPage),
+      },
+      {
+        path: 'ventes/reglements/commande/:id/affectations',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/payment-allocations.page').then(
+            (m) => m.PaymentAllocationsPage,
+          ),
+      },
+      {
+        path: 'ventes/reglements/commande/:id',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/order-payments.page').then((m) => m.OrderPaymentsPage),
+      },
+      {
+        path: 'ventes/avoirs',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/credit-directory.page').then((m) => m.CreditDirectoryPage),
+      },
+      {
+        path: 'ventes/factures/:id/avoirs',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/credit-notes.page').then((m) => m.CreditNotesPage),
+      },
+      {
+        path: 'ventes/factures/commande/:id',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
+      },
+      {
+        path: 'ventes/factures',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
+      },
+      {
+        path: 'ventes/clients',
+        canActivate: [ordersReadGuard],
+        loadComponent: () =>
+          import('./features/sales/presentation/customers.page').then((m) => m.CustomersPage),
+      },
+      {
         path: 'ventes/commandes',
         canActivate: [ordersReadGuard],
         loadComponent: () => import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
@@ -111,6 +219,11 @@ export const routes: Routes = [
         path: 'ventes/commandes/:id',
         canActivate: [ordersReadGuard],
         loadComponent: () => import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
+      },
+      {
+        path: 'ventes/proformas/:id/modifier',
+        canActivate: [saleCreationGuard],
+        loadComponent: () => import('./features/sales/presentation/new-sale.page').then((m) => m.NewSalePage),
       },
       {
         path: 'ventes/nouvelle',

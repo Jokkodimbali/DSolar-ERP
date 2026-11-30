@@ -109,6 +109,7 @@ try {
     ['fournisseurs', '/approvisionnements/fournisseurs', 'Fournisseurs'],
     ['commandes-fournisseurs', '/approvisionnements/commandes', 'Commandes fournisseurs'],
     ['receptions', '/approvisionnements/receptions', 'Réceptions'],
+    ['retours-fournisseurs', '/approvisionnements/retours', 'Retours fournisseurs'],
     ['commandes', '/ventes/commandes', 'Commandes'],
     ['stocks', '/stocks', 'Stocks'],
     ['transferts', '/stocks/transferts', 'Transferts de stock'],
@@ -117,6 +118,17 @@ try {
     ['activite', '/activite', 'Activité récente'],
     ['compte', '/mon-compte', 'Mon compte'],
     ['vente', '/ventes/nouvelle', 'Nouvelle vente'],
+    ['clients', '/ventes/clients', 'Clients'],
+    ['proformas', '/ventes/proformas', 'Devis proforma'],
+    ['factures', '/ventes/factures', 'Factures'],
+    ['depenses', '/depenses', 'Dépenses'],
+    ['tresorerie', '/tresorerie', 'Trésorerie et caisses'],
+    ['banque', '/banque', 'Rapprochement bancaire'],
+    ['comptabilite', '/comptabilite', 'Comptabilité automatique'],
+    ['comptabilite-parametres', '/comptabilite/parametres', 'Paramétrage comptable'],
+    ['parametres', '/parametres', 'Paramètres de l’entreprise'],
+    ['audit', '/audit', 'Journal d’audit'],
+    ['notifications', '/notifications', 'Centre de notifications'],
   ]) {
     await page.goto('http://localhost:4200' + route);
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor();
@@ -166,6 +178,9 @@ try {
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await supplierRow.getByRole('button', { name: 'Détails', exact: true }).click();
   await page.getByRole('heading', { name: 'Fiche fournisseur — Fournisseur navigateur CI' }).waitFor();
+  const purchaseSummary = page.getByRole('region', { name: 'Synthèse des achats fournisseur' });
+  await purchaseSummary.getByText('Non disponible', { exact: true }).waitFor();
+  await purchaseSummary.getByText('Valeur nette réceptionnée', { exact: true }).waitFor();
   assert.equal(await page.locator('main.page dl').getByText('Non renseignée', { exact: true }).count(), 2);
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await supplierRow.getByRole('button', { name: 'Désactiver', exact: true }).click();
@@ -182,6 +197,9 @@ try {
   await page.screenshot({ path: join(artifacts, 'fournisseurs-crud.png'), fullPage: true });
   await page.goto('http://localhost:4200/approvisionnements/commandes');
   await page.getByRole('button', { name: 'Nouvelle commande' }).click();
+  const referenceText = await page.locator('main.page p').filter({ hasText: /^Référence : CF-/ }).innerText();
+  const purchaseReference = referenceText.replace(/^Référence :\s*/, '').trim();
+  assert.match(purchaseReference, /^CF-/);
   const supplierPicker = page.getByLabel('Sélectionner le fournisseur');
   await supplierPicker.locator('option').filter({ hasText: 'Fournisseur navigateur CI' }).waitFor({ state: 'attached' });
   await supplierPicker.selectOption({ label: 'Fournisseur navigateur CI' });
@@ -207,8 +225,12 @@ try {
   await page.screenshot({ path: join(artifacts, 'commandes-fournisseurs-crud.png'), fullPage: true });
   await page.goto('http://localhost:4200/approvisionnements/receptions');
   await page.getByRole('button', { name: 'Nouvelle réception' }).click();
-  const receiptOrder = page.getByLabel('Commande fournisseur', { exact: true });
-  const receiptOrderOption = receiptOrder.locator('option').filter({ hasText: 'Fournisseur navigateur CI' });
+  const receiptOrder = page.getByRole('combobox', { name: 'Commande fournisseur', exact: true });
+  await receiptOrder.waitFor();
+  const receiptSearch = page.getByRole('searchbox', { name: 'Rechercher une commande', exact: true });
+  await receiptSearch.fill(purchaseReference);
+  await receiptSearch.press('Enter');
+  const receiptOrderOption = receiptOrder.locator('option').filter({ hasText: purchaseReference });
   await receiptOrderOption.waitFor({ state: 'attached' });
   const receiptOrderId = await receiptOrderOption.getAttribute('value');
   assert(receiptOrderId);
@@ -230,6 +252,32 @@ try {
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   await page.getByText('Réception annulée.', { exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'receptions-crud.png'), fullPage: true });
+  await page.goto('http://localhost:4200/approvisionnements/retours');
+  await page.getByRole('button', { name: 'Nouveau retour' }).click();
+  const returnReceipt = page.getByRole('combobox', { name: 'Réception confirmée', exact: true });
+  const returnReceiptOption = returnReceipt.locator('option').filter({ hasText: 'BR-CONTRAT-CI' });
+  await returnReceiptOption.waitFor({ state: 'attached' });
+  const returnReceiptId = await returnReceiptOption.getAttribute('value');
+  assert(returnReceiptId);
+  await returnReceipt.selectOption(returnReceiptId);
+  await page.getByRole('textbox', { name: 'Quantité à retourner PV-PROFORMA-CI', exact: true }).fill('0,125');
+  await page.getByLabel('Motif du retour', { exact: true }).fill('Retour navigateur CI');
+  await page.route('**/api/v1/supplier-returns', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Créer le retour', exact: true }).click();
+  await page.locator('app-feedback').filter({ hasText: 'Ne créez pas de nouveau retour' }).waitFor();
+  await page.unroute('**/api/v1/supplier-returns');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre le retour' }).click();
+  await page.getByLabel('Motif d’annulation', { exact: true }).fill('Annulation navigateur CI');
+  await page.getByRole('button', { name: 'Annuler le retour', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Retour annulé.', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'retours-crud.png'), fullPage: true });
   await page.goto('http://localhost:4200/stocks');
   const storeSelector = page.locator('.inventory-toolbar select');
   const storeOption = storeSelector.locator('option').filter({ hasText: 'Magasin CI modifié' });
@@ -244,6 +292,7 @@ try {
   await page.locator('textarea[formControlName="reason"]').fill('Ajustement navigateur CI');
   await page.getByRole('button', { name: 'Vérifier l’ajustement' }).click();
   await page.getByRole('button', { name: 'Confirmer l’ajustement' }).click();
+  // Les contrats HTTP ont livré 2 unités avant ce scénario (4.500 - 2.000 + 1.250).
   await stockRow.getByText('3.750', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Consulter les mouvements' }).click();
   await page.getByRole('region', { name: 'Journal des mouvements' }).getByText('Ajustement navigateur CI', { exact: true }).waitFor();
@@ -294,6 +343,29 @@ try {
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   await createdRow.getByRole('button', { name: 'Désactiver', exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'catalogue-crud.png'), fullPage: true });
+  await page.goto('http://localhost:4200/ventes/clients');
+  await page.getByRole('region', { name: 'Liste des clients' }).getByText('Client proforma CI', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Nouveau client' }).click();
+  await page.locator('input[formControlName="name"]').fill('Client navigateur CI');
+  await page.route('**/api/v1/customers', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await page.locator('app-feedback').filter({ hasText: 'Réessayez avec la même demande' }).waitFor();
+  await page.unroute('**/api/v1/customers');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre la création' }).click();
+  await page.getByRole('button', { name: 'Réessayer', exact: true }).click();
+  await page.getByText('Client créé avec succès.', { exact: true }).waitFor();
+  const clientRow = page.getByRole('region', { name: 'Liste des clients' }).getByRole('row').filter({ hasText: 'Client navigateur CI' });
+  await clientRow.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await page.locator('input[formControlName="phone"]').fill('770000001');
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await clientRow.getByText('770000001', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'clients-crud.png'), fullPage: true });
   await page.goto('http://localhost:4200/utilisateurs');
   await page.getByRole('region', { name: 'Liste des utilisateurs' }).getByText('Magasinier CI', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Nouvel utilisateur' }).click();
@@ -301,16 +373,308 @@ try {
   await page.goto('http://localhost:4200/tableau-de-bord');
   await page.locator('.new-sale-action').click();
   await page.waitForURL('**/ventes/nouvelle');
-  await page.locator('select[formControlName="customerId"] option').nth(1).waitFor({ state: 'attached' });
+  const saleCustomerSearch = page.getByRole('searchbox', { name: 'Rechercher un client', exact: true });
+  await saleCustomerSearch.fill('Client proforma CI');
+  await saleCustomerSearch.press('Enter');
+  await page.locator('select[formControlName="customerId"] option').filter({ hasText: 'Client proforma CI' }).waitFor({ state: 'attached' });
   await page.locator('select[formControlName="customerId"]').selectOption({ label: 'Client proforma CI' });
+  const saleProductSearch = page.getByRole('searchbox', { name: 'Rechercher un produit', exact: true });
+  await saleProductSearch.fill('PV-PROFORMA-CI');
+  await saleProductSearch.press('Enter');
+  await page.locator('select[formControlName="productId"] option').filter({ hasText: 'PV-PROFORMA-CI' }).waitFor({ state: 'attached' });
   await page.locator('select[formControlName="productId"]').selectOption({ label: 'Panneau proforma CI — PV-PROFORMA-CI' });
+  const expiry = new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 16);
+  await page.locator('input[formControlName="expiry"]').fill(expiry);
   await page.locator('select[formControlName="storeId"]').selectOption({ label: 'Magasin CI modifié' });
   await page.locator('input[formControlName="quantity"]').fill('2');
   await page.locator('input[formControlName="unitPrice"]').fill('1000');
   await page.locator('input[formControlName="taxRate"]').fill('18');
+  let browserProforma = '';
+  await page.route('**/api/v1/proformas', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    browserProforma = route.request().postDataJSON().number;
+    assert.match(browserProforma, /^PF-[0-9A-F-]{36}$/);
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
   await page.getByRole('button', { name: 'Créer le devis brouillon' }).click();
+  await page.locator('app-feedback').filter({ hasText: 'reprenez la même demande' }).waitFor();
+  await page.unroute('**/api/v1/proformas');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre le devis', exact: true }).click();
   await page.getByText('2\u202f360,00 FCFA', { exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'proforma.png'), fullPage: true });
+  assert(browserProforma);
+  await page.getByTestId('proforma-reference').getByText(browserProforma, { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Consulter les devis' }).click();
+  await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
+  await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
+  const proformaRow = page.getByRole('region', { name: 'Liste des devis proforma' }).getByRole('row').filter({ hasText: browserProforma });
+  await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByRole('link', { name: 'Modifier le brouillon', exact: true }).click();
+  await page.locator('input[formControlName="quantity"]').fill('3');
+  await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+  await page.getByText('3\u202f540,00 FCFA', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Consulter les devis' }).click();
+  await page.getByRole('searchbox', { name: 'Rechercher', exact: true }).fill(browserProforma);
+  await page.getByRole('button', { name: 'Filtrer', exact: true }).click();
+  await proformaRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByRole('button', { name: 'Émettre le devis', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Statut du devis : Émis.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Accepter le devis', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Statut du devis : Accepté.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Convertir en commande', exact: true }).click();
+  await page.route('**/api/v1/sales-orders/from-proforma/*', async (route) => {
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText(/^Commande associée : CMD-/).first().waitFor();
+  await page.unroute('**/api/v1/sales-orders/from-proforma/*');
+  await page.getByRole('link', { name: /^CMD-/ }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Convertir en commande', exact: true }).count(), 0);
+  await page.screenshot({ path: join(artifacts, 'proformas-lifecycle.png'), fullPage: true });
+  await page.getByRole('link', { name: /^CMD-/ }).click();
+  await page.getByRole('button', { name: 'Confirmer la commande', exact: true }).click();
+  await page.route('**/api/v1/sales-orders/*/confirm', async (route) => {
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Actualisez la commande avant toute nouvelle opération' }).waitFor();
+  await page.unroute('**/api/v1/sales-orders/*/confirm');
+  await page.getByRole('button', { name: 'Actualiser', exact: true }).click();
+  await page.getByTestId('sales-order-status').getByText('Confirmée', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Confirmer la commande', exact: true }).count(), 0);
+  const deliveriesPanel = page.getByRole('region', { name: 'Livraisons de la commande' });
+  const deliveryQuantity = deliveriesPanel.getByRole('textbox', { name: /^Quantité à livrer PV-PROFORMA-CI/ });
+  await deliveryQuantity.fill('1,125');
+  await page.route('**/api/v1/sales-orders/*/deliveries', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await deliveriesPanel.getByRole('button', { name: 'Créer le bon de livraison', exact: true }).click();
+  await deliveriesPanel.getByRole('alert').filter({ hasText: 'reprenez le même bon' }).waitFor();
+  await page.unroute('**/api/v1/sales-orders/*/deliveries');
+  await page.reload();
+  await deliveriesPanel.getByRole('button', { name: 'Reprendre le bon', exact: true }).click();
+  await deliveriesPanel.getByRole('status').filter({ hasText: 'Bon enregistré :' }).waitFor();
+  await deliveriesPanel.getByRole('button', { name: 'Confirmer le bon', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer le bon de livraison ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByTestId('sales-order-status').getByText('Partiellement livrée', { exact: true }).waitFor();
+  await deliveryQuantity.fill('1,875');
+  await deliveriesPanel.getByRole('button', { name: 'Créer le bon de livraison', exact: true }).click();
+  await deliveriesPanel.getByRole('button', { name: 'Confirmer le bon', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer le bon de livraison ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByTestId('sales-order-status').getByText('Livrée', { exact: true }).waitFor();
+  const deliveryDownload = page.waitForEvent('download');
+  await deliveriesPanel.getByRole('button', { name: 'Télécharger le bon PDF', exact: true }).first().click();
+  const downloadedDelivery = await deliveryDownload;
+  assert.match(downloadedDelivery.suggestedFilename(), /^livraison-[0-9a-f-]{36}\.pdf$/);
+  assert.equal(await downloadedDelivery.failure(), null);
+  await deliveriesPanel.getByRole('region', { name: 'Reliquat de livraison' }).getByText('0.000', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'commandes-vente-livraisons.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Factures de la commande', exact: true }).click();
+  await page.getByRole('button', { name: 'Créer la facture', exact: true }).click();
+  await page.route('**/api/v1/invoices/from-order/*', async (route) => {
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('region', { name: 'Créer la facture ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('region', { name: 'Lignes de facture' }).waitFor();
+  await page.unroute('**/api/v1/invoices/from-order/*');
+  await page.getByRole('button', { name: 'Émettre la facture', exact: true }).click();
+  await page.getByRole('region', { name: 'Émettre la facture ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: /Facture FAC-.*Émise/ }).waitFor();
+  const invoiceDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Télécharger la facture PDF', exact: true }).click();
+  assert.match((await invoiceDownload).suggestedFilename(), /^facture-[0-9a-f-]{36}\.pdf$/);
+  await page.screenshot({ path: join(artifacts, 'factures-lifecycle.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Règlements de la commande', exact: true }).click();
+  await page.getByLabel('Montant reçu (FCFA)', { exact: true }).fill('1000,25');
+  await page.getByRole('button', { name: 'Vérifier le règlement', exact: true }).click();
+  await page.route('**/api/v1/sales-orders/*/payments', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('region', { name: 'Confirmer le règlement reçu ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'reprenez le même règlement' }).waitFor();
+  await page.unroute('**/api/v1/sales-orders/*/payments');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre le règlement', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'Règlement enregistré et vérifié.' }).waitFor();
+  await page.getByRole('button', { name: 'Vérifier le règlement', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer le règlement reçu ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  const paymentHistory = page.getByRole('region', { name: 'Historique des règlements' });
+  await paymentHistory.getByRole('row').filter({ hasText: '2\u202f539,75 FCFA' }).waitFor();
+  const latestPayment = paymentHistory.getByRole('row').filter({ hasText: '2\u202f539,75 FCFA' });
+  await latestPayment.getByLabel('Motif de contrepassation').fill('Correction navigateur CI');
+  await latestPayment.getByRole('button', { name: 'Contrepasser', exact: true }).click();
+  await page.getByRole('region', { name: 'Contrepasser le règlement ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await latestPayment.getByText('Contrepassé', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'reglements-lifecycle.png'), fullPage: true });
+  const allocationResponse = page.waitForResponse((response) =>
+    /\/sales-orders\/[^/]+\/payments\/allocations$/.test(response.url()) &&
+    response.request().method() === 'GET',
+  );
+  await page.getByRole('link', { name: 'Affectations comptables', exact: true }).click();
+  const allocationHttp = await allocationResponse;
+  assert.equal(allocationHttp.status(), 200);
+  const allocationBody = await allocationHttp.json();
+  const allocationData = allocationBody.data ?? allocationBody;
+  const firstPayment = allocationData.payments.find((payment) => payment.installmentNumber === 1);
+  assert(firstPayment, 'Premier règlement absent');
+  assert.equal(firstPayment.reversals.length, 0);
+  assert.equal(firstPayment.allocations.length, 0);
+  assert.equal(allocationData.invoices.length, 1);
+  const allocationInvoiceId = allocationData.invoices[0].id;
+  const firstInstallment = page.getByTestId('allocation-payment-1');
+  const invoiceSelect = firstInstallment.getByRole('combobox', { name: 'Facture', exact: true });
+  await invoiceSelect.locator('option').filter({ hasText: allocationData.invoices[0].number }).waitFor({ state: 'attached' });
+  await invoiceSelect.selectOption(allocationInvoiceId);
+  await firstInstallment.getByLabel('Montant à affecter', { exact: true }).fill('1000,25');
+  await firstInstallment.getByRole('button', { name: 'Vérifier l’affectation', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’affectation ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Règlement affecté.', { exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Soldes des factures' }).getByText('2\u202f539,75 FCFA', { exact: true }).waitFor();
+  await firstInstallment.getByLabel('Motif de désaffectation', { exact: true }).fill('Correction affectation navigateur CI');
+  await firstInstallment.getByRole('button', { name: 'Annuler l’affectation', exact: true }).click();
+  await page.getByRole('region', { name: 'Annuler l’affectation ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Affectation annulée.', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'affectations-lifecycle.png'), fullPage: true });
+  await page.getByRole('link', { name: 'Factures', exact: true }).click();
+  await page.getByRole('region', { name: 'Liste des factures' }).getByRole('row').filter({ hasText: '3\u202f540,00 FCFA' }).getByRole('button', { name: 'Détails', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Avoirs de la facture', exact: true }).click();
+  await page.getByRole('textbox', { name: /^Montant HT à créditer/ }).first().fill('50,00');
+  await page.getByLabel('Motif de l’avoir').fill('Correction de prix navigateur');
+  await page.getByRole('button', { name: 'Calculer l’avoir', exact: true }).click();
+  await page.getByRole('region', { name: 'Émettre l’avoir ?' }).getByText(/59,00 FCFA/).waitFor();
+  await page.route('**/api/v1/invoices/*/credit-notes', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('region', { name: 'Émettre l’avoir ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'reprendre la même demande' }).waitFor();
+  await page.unroute('**/api/v1/invoices/*/credit-notes');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre l’avoir', exact: true }).click();
+  const creditRow = page.getByRole('region', { name: 'Historique des avoirs' }).getByRole('row').filter({ hasText: 'Correction de prix navigateur' });
+  await creditRow.getByText('59,00 FCFA', { exact: true }).waitFor();
+  const creditDownload = page.waitForEvent('download');
+  await creditRow.getByRole('button', { name: 'Télécharger l’avoir PDF', exact: true }).click();
+  assert.match((await creditDownload).suggestedFilename(), /^avoir-[0-9a-f-]{36}\.pdf$/);
+  await page.getByRole('link', { name: 'Tous les avoirs', exact: true }).click();
+  await page.getByRole('region', { name: 'Liste des avoirs' }).getByText('Correction de prix navigateur', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'avoirs-lifecycle.png'), fullPage: true });
+  await page.goto('http://localhost:4200/depenses');
+  await page.getByLabel('Nouvelle catégorie', { exact: true }).fill('Transport navigateur CI');
+  await page.getByRole('button', { name: 'Créer la catégorie', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Catégorie', exact: true }).locator('option').filter({ hasText: 'Transport navigateur CI' }).waitFor({ state: 'attached' });
+  const expenseForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Enregistrer la dépense', exact: true }) });
+  await expenseForm.getByRole('combobox', { name: 'Magasin', exact: true }).selectOption({ index: 1 });
+  await expenseForm.getByRole('combobox', { name: 'Catégorie', exact: true }).selectOption({ label: 'Transport navigateur CI' });
+  await expenseForm.getByLabel('Description', { exact: true }).fill('Transport navigateur CI');
+  await expenseForm.getByLabel('Montant (FCFA)', { exact: true }).fill('70,25');
+  await page.route('**/api/v1/expenses', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await expenseForm.getByRole('button', { name: 'Enregistrer la dépense', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'reprenez la même dépense' }).waitFor();
+  await page.unroute('**/api/v1/expenses');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre la dépense', exact: true }).click();
+  const expenseRow = page.getByRole('region', { name: 'Liste des dépenses' }).getByRole('row').filter({ hasText: 'Transport navigateur CI' });
+  await expenseRow.getByText('Brouillon', { exact: true }).waitFor();
+  await expenseRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByRole('button', { name: 'Approuver', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération sur la dépense ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expenseRow.getByText('Approuvée', { exact: true }).waitFor();
+  await expenseRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Mode de règlement', exact: true }).selectOption('BANK_TRANSFER');
+  await page.getByLabel('Référence externe', { exact: true }).fill('DEP-NAV-CI');
+  await page.getByRole('button', { name: 'Enregistrer le règlement', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération sur la dépense ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expenseRow.getByText('Réglée', { exact: true }).waitFor();
+  await expenseRow.getByRole('button', { name: 'Détails', exact: true }).click();
+  await page.getByLabel('Motif', { exact: true }).fill('Remboursement navigateur CI');
+  await page.getByRole('button', { name: 'Enregistrer le remboursement', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération sur la dépense ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expenseRow.getByText('Remboursée', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'depenses-lifecycle.png'), fullPage: true });
+  await page.goto('http://localhost:4200/tresorerie');
+  const cashForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Créer une caisse', exact: true }) });
+  await cashForm.getByRole('combobox', { name: 'Magasin', exact: true }).selectOption({ index: 1 });
+  await cashForm.getByLabel('Nom de la caisse', { exact: true }).fill('Caisse navigateur CI');
+  await cashForm.getByRole('button', { name: 'Créer une caisse', exact: true }).click();
+  const cashRow = page.getByRole('region', { name: 'Liste des caisses' }).getByRole('row').filter({ hasText: 'Caisse navigateur CI' });
+  await cashRow.getByLabel('Fond de caisse', { exact: true }).fill('100,00');
+  await cashRow.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await cashRow.getByRole('button', { name: 'Session ouverte', exact: true }).click();
+  await page.getByTestId('cash-balance').getByText('100,00 FCFA', { exact: true }).waitFor();
+  await page.getByLabel('Montant signé (FCFA)', { exact: true }).fill('50,25');
+  await page.getByLabel('Motif du mouvement', { exact: true }).fill('Entrée navigateur CI');
+  await page.getByRole('button', { name: 'Enregistrer le mouvement', exact: true }).click();
+  await page.route('**/api/v1/treasury/sessions/*/movements', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort();
+  });
+  await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Reprenez la même demande' }).waitFor();
+  await page.unroute('**/api/v1/treasury/sessions/*/movements');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre le mouvement', exact: true }).click();
+  await page.getByText('Mouvement enregistré et vérifié.', { exact: true }).waitFor();
+  await cashRow.getByRole('button', { name: 'Session ouverte', exact: true }).click();
+  await page.getByTestId('cash-balance').getByText('150,25 FCFA', { exact: true }).waitFor();
+  const movementRow = page.getByRole('region', { name: 'Historique des mouvements de caisse' }).getByRole('row').filter({ hasText: 'Entrée navigateur CI' });
+  await movementRow.getByLabel('Motif de contrepassation', { exact: true }).fill('Correction navigateur CI');
+  await movementRow.getByRole('button', { name: 'Contrepasser', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await cashRow.getByRole('button', { name: 'Session ouverte', exact: true }).click();
+  await page.getByTestId('cash-balance').getByText('100,00 FCFA', { exact: true }).waitFor();
+  await page.getByLabel('Espèces réellement comptées', { exact: true }).fill('99,75');
+  await page.getByRole('button', { name: 'Clôturer la session', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer l’opération de caisse ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await cashRow.getByRole('button', { name: 'Historique', exact: true }).click();
+  await page.getByRole('region', { name: 'Historique des sessions' }).getByRole('button', { name: 'Consulter', exact: true }).first().click();
+  await page.getByText('-0,25 FCFA', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'tresorerie-lifecycle.png'), fullPage: true });
+  await page.goto('http://localhost:4200/banque');
+  const bankRow = page.getByRole('region', { name: 'Comptes bancaires' }).getByRole('row').filter({ hasText: 'Banque contrat CI' });
+  await bankRow.getByRole('button', { name: 'Relevés', exact: true }).click();
+  const statementRow = page.getByRole('region', { name: 'Liste des relevés' }).getByRole('row').filter({ hasText: 'REL-CONTRAT-CI' });
+  await statementRow.getByRole('button', { name: 'Consulter', exact: true }).click();
+  const closeBank = page.getByRole('button', { name: 'Clôturer le relevé', exact: true });
+  await closeBank.waitFor();
+  assert.equal(await closeBank.isDisabled(), true);
+  await page.getByRole('button', { name: 'Rechercher des suggestions', exact: true }).click();
+  const bankMovement = page.getByRole('region', { name: 'Mouvements du relevé' }).getByRole('row').filter({ hasText: 'CI-1' });
+  await bankMovement.getByText('Suggestion : Unique (1)', { exact: true }).waitFor();
+  await bankMovement.getByRole('button', { name: 'Choisir', exact: true }).click();
+  await page.getByRole('region', { name: 'Confirmer le rapprochement ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await bankMovement.getByText(/Rapprochée le/).waitFor();
+  await closeBank.click();
+  await page.getByRole('region', { name: 'Clôturer le relevé ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByText('Relevé clôturé.', { exact: true }).waitFor();
+  await page.screenshot({ path: join(artifacts, 'banque-lifecycle.png'), fullPage: true });
   assert.deepEqual(errors, [], 'Erreurs JavaScript dans le navigateur');
   await page.getByLabel('Menu du compte').click();
   await page.getByRole('button', { name: 'Déconnexion' }).click();

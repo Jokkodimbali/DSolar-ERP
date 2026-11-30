@@ -8,6 +8,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsOptional,
+  IsIn,
   ArrayUnique,
   IsString,
   IsUUID,
@@ -17,6 +18,20 @@ import {
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { SupplierReturnsService } from '../application/supplier-returns.service';
+import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
+import type { SupplierReturnCriteria } from '../application/supplier-returns.port';
+
+class SupplierReturnQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  storeId?: string;
+
+  @IsOptional()
+  @IsIn(['DRAFT', 'CONFIRMED', 'CANCELLED'])
+  @SwaggerField({ required: false, enum: ['DRAFT', 'CONFIRMED', 'CANCELLED'] })
+  status?: SupplierReturnCriteria['status'];
+}
 
 class SupplierReturnsReturnLineDto {
   @IsUUID()
@@ -96,6 +111,18 @@ export class SupplierReturnsController {
     return this.service.list(actor, storeId);
   }
 
+  @Get('search')
+  @RequirePermissions('inventory.read')
+  search(@CurrentUserId() actor: string, @Query() query: SupplierReturnQueryDto) {
+    return this.service.search(actor, query);
+  }
+
+  @Get('receipts/:id/options')
+  @RequirePermissions('inventory.manage')
+  receiptOptions(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
+    return this.service.receiptOptions(id, actor);
+  }
+
   @Get(':id')
   @RequirePermissions('inventory.read')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
@@ -107,6 +134,16 @@ export class SupplierReturnsController {
   @SuccessMessage('Retour fournisseur enregistré.')
   create(@Body() dto: SupplierReturnsReturnDto, @CurrentUserId() actor: string) {
     return this.service.create(dto, actor);
+  }
+
+  @Get('receipt-lines/:id/serials')
+  @RequirePermissions('inventory.manage')
+  availableSerials(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PageQueryDto,
+    @CurrentUserId() actor: string,
+  ) {
+    return this.service.availableSerials(id, actor, query);
   }
 
   @Post('receipt-lines/:id/serials')

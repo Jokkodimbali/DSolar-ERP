@@ -1,6 +1,12 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { validReturnQuantity } from '../domain/return-policy';
-import { ReturnInput, SUPPLIER_RETURNS, SupplierReturnsPort } from './supplier-returns.port';
+import type { ListCriteria } from '../../../shared/pagination';
+import {
+  ReturnInput,
+  SUPPLIER_RETURNS,
+  SupplierReturnCriteria,
+  SupplierReturnsPort,
+} from './supplier-returns.port';
 
 @Injectable()
 export class SupplierReturnsService {
@@ -36,8 +42,20 @@ export class SupplierReturnsService {
     return this.repository.list(actor, storeId);
   }
 
+  search(actor: string, criteria: SupplierReturnCriteria) {
+    return this.repository.search(actor, criteria);
+  }
+
   get(id: string, actor: string) {
     return this.repository.get(id, actor);
+  }
+
+  availableSerials(id: string, actor: string, criteria: ListCriteria) {
+    return this.repository.availableSerials(id, actor, criteria);
+  }
+
+  receiptOptions(id: string, actor: string) {
+    return this.repository.receiptOptions(id, actor);
   }
 
   confirm(id: string, actor: string) {

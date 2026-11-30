@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { BankPort } from '../application/bank.port';
 import { BankStatementInput, validateStatement } from '../domain/bank-policy';
 import { aggregateCents, calendarDate, moneyText } from '../domain/ledger-policy';
@@ -68,6 +69,30 @@ export class BankRepository implements BankPort {
       const endsAt = calendarDate(input.end);
       const bank = await tx.ledgerBankAccount.findUnique({ where: { id: input.bankAccountId } });
       if (!bank) throw new NotFoundException('Compte bancaire introuvable.');
+      const existing = await tx.ledgerBankStatement.findUnique({
+        where: { bankAccountId_reference: { bankAccountId: bank.id, reference: input.reference } },
+        include: { lines: true },
+      });
+      if (existing) {
+        const matches =
+          existing.startsAt.getTime() === startsAt.getTime() &&
+          existing.endsAt.getTime() === endsAt.getTime() &&
+          existing.opening.eq(input.opening) &&
+          existing.closing.eq(input.closing) &&
+          existing.lines.length === input.lines.length &&
+          input.lines.every((line) =>
+            existing.lines.some(
+              (saved) =>
+                saved.reference === line.reference &&
+                saved.date.getTime() === calendarDate(line.date).getTime() &&
+                saved.description === line.description &&
+                saved.amount.eq(line.amount),
+            ),
+          );
+        if (!matches)
+          throw new ConflictException('Référence de relevé déjà utilisée avec des données différentes.');
+        return existing;
+      }
       if (
         await tx.ledgerBankStatement.findFirst({
           where: { bankAccountId: bank.id, startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
@@ -100,6 +125,29 @@ export class BankRepository implements BankPort {
         take: 100,
       }),
     );
+  }
+
+  searchStatements(bankAccountId: string, actor: string, query: ListCriteria) {
+    const { page, limit, skip } = pageBounds(query);
+    const search = query.search?.trim();
+    return this.transaction(actor, async (tx) => {
+      if (!(await tx.ledgerBankAccount.findUnique({ where: { id: bankAccountId }, select: { id: true } })))
+        throw new NotFoundException('Compte bancaire introuvable.');
+      const where: Prisma.LedgerBankStatementWhereInput = {
+        bankAccountId,
+        ...(search ? { reference: { contains: search, mode: 'insensitive' } } : {}),
+      };
+      const [items, total] = await Promise.all([
+        tx.ledgerBankStatement.findMany({
+          where,
+          orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: limit,
+        }),
+        tx.ledgerBankStatement.count({ where }),
+      ]);
+      return pageResult(items, total, page, limit);
+    });
   }
 
   private async report(tx: Prisma.TransactionClient, id: string) {
