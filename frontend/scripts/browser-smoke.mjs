@@ -182,7 +182,7 @@ try {
   await page.locator('input[formControlName="email"]').fill('');
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await supplierRow.getByRole('button', { name: 'Détails', exact: true }).click();
-  await page.getByRole('heading', { name: 'Fiche fournisseur — Fournisseur navigateur CI' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Fournisseur navigateur CI', exact: true }).waitFor();
   const purchaseSummary = page.getByRole('region', { name: 'Synthèse des achats fournisseur' });
   await purchaseSummary.getByText('Non disponible', { exact: true }).waitFor();
   await purchaseSummary.getByText('Valeur nette réceptionnée', { exact: true }).waitFor();
