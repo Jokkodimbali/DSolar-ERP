@@ -380,27 +380,32 @@ try {
   await page.goto('http://localhost:4200/tableau-de-bord');
   await page.locator('.new-sale-action').click();
   await page.waitForURL('**/ventes/nouvelle');
-  const saleCustomerSearch = page.getByRole('searchbox', { name: 'Rechercher un client', exact: true });
-  await saleCustomerSearch.fill('Client proforma CI');
-  await saleCustomerSearch.press('Enter');
-  await page.locator('select[formControlName="customerId"] option').filter({ hasText: 'Client proforma CI' }).waitFor({ state: 'attached' });
-  await page.locator('select[formControlName="customerId"]').selectOption({ label: 'Client proforma CI' });
-  const saleProductSearch = page.getByRole('searchbox', { name: 'Rechercher un produit', exact: true });
+  const saleProductSearch = page.getByRole('searchbox', { name: 'Rechercher un article', exact: true });
   await saleProductSearch.fill('PV-PROFORMA-CI');
   await saleProductSearch.press('Enter');
-  await page.locator('select[formControlName="productId"] option').filter({ hasText: 'PV-PROFORMA-CI' }).waitFor({ state: 'attached' });
-  await page.locator('select[formControlName="productId"]').selectOption({ label: 'Panneau proforma CI — PV-PROFORMA-CI' });
+  const saleProduct = page.locator('.document-line').getByRole('combobox', { name: 'Produit', exact: true });
+  await saleProduct.locator('option').filter({ hasText: 'PV-PROFORMA-CI' }).waitFor({ state: 'attached' });
+  await saleProduct.selectOption({ label: 'Panneau proforma CI · PV-PROFORMA-CI' });
+  const saleStore = page.locator('select[formControlName="storeId"]');
+  await page.waitForFunction(() => Boolean(document.querySelector('select[formControlName="storeId"]')?.value));
+  assert.match(await saleStore.locator('option:checked').innerText(), /Magasin CI modifié/);
+  assert.notEqual(await page.locator('input[formControlName="unitPrice"]').inputValue(), '');
+  assert.notEqual(await page.locator('input[formControlName="taxRate"]').inputValue(), '');
+  await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
+  const saleCustomerSearch = page.getByRole('searchbox', {
+    name: 'Rechercher un client par nom, NINEA, téléphone ou e-mail',
+    exact: true,
+  });
+  await saleCustomerSearch.fill('Client proforma CI');
+  await page.getByRole('option').filter({ hasText: 'Client proforma CI' }).first().click();
   const expiry = new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 16);
   await page.locator('input[formControlName="expiry"]').fill(expiry);
-  await page.locator('select[formControlName="storeId"]').selectOption({ label: 'Magasin CI modifié' });
   await page.locator('input[formControlName="quantity"]').fill('2');
-  await page.locator('input[formControlName="unitPrice"]').fill('1000');
-  await page.locator('input[formControlName="taxRate"]').fill('18');
   let browserProforma = '';
   await page.route('**/api/v1/proformas', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     browserProforma = route.request().postDataJSON().number;
-    assert.match(browserProforma, /^PF-[0-9A-F-]{36}$/);
+    assert.match(browserProforma, /^PF-[A-Z0-9]{5}$/);
     const response = await route.fetch();
     assert.equal(response.status(), 201);
     await route.abort();
