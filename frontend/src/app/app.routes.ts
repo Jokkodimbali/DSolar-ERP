@@ -32,42 +32,78 @@ export const routes: Routes = [
       },
       {
         path: 'tableau-de-bord',
-        canActivate: [dashboardGuard],
         loadComponent: () =>
-          import('./features/dashboard/presentation/dashboard.page').then((m) => m.DashboardPage),
+          import('./features/dashboard/presentation/dashboard-section').then((m) => m.DashboardSection),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [dashboardGuard],
+            loadComponent: () =>
+              import('./features/dashboard/presentation/dashboard.page').then((m) => m.DashboardPage),
+          },
+          {
+            path: 'activite',
+            canActivate: [dashboardGuard],
+            loadComponent: () =>
+              import('./features/dashboard/presentation/activity.page').then((m) => m.ActivityPage),
+          },
+        ],
       },
+      { path: 'activite', pathMatch: 'full', redirectTo: 'tableau-de-bord/activite' },
       {
         path: 'comptabilite',
-        canActivate: [usersGuard],
         loadComponent: () =>
-          import('./features/accounting/ledger/presentation/ledger.page').then((m) => m.LedgerPage),
-      },
-      {
-        path: 'comptabilite/parametres',
-        canActivate: [usersGuard],
-        loadComponent: () =>
-          import('./features/accounting/ledger/presentation/ledger-settings.page').then(
-            (m) => m.LedgerSettingsPage,
+          import('./features/accounting/ledger/presentation/accounting-section').then(
+            (m) => m.AccountingSection,
           ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [usersGuard],
+            loadComponent: () =>
+              import('./features/accounting/ledger/presentation/ledger.page').then((m) => m.LedgerPage),
+          },
+          {
+            path: 'parametres',
+            canActivate: [usersGuard],
+            loadComponent: () =>
+              import('./features/accounting/ledger/presentation/ledger-settings.page').then(
+                (m) => m.LedgerSettingsPage,
+              ),
+          },
+          {
+            path: 'banque',
+            canActivate: [usersGuard],
+            loadComponent: () =>
+              import('./features/accounting/bank/presentation/bank.page').then((m) => m.BankPage),
+          },
+        ],
       },
+      { path: 'banque', pathMatch: 'full', redirectTo: 'comptabilite/banque' },
       {
-        path: 'banque',
-        canActivate: [usersGuard],
+        path: 'gestion-financiere',
         loadComponent: () =>
-          import('./features/accounting/bank/presentation/bank.page').then((m) => m.BankPage),
+          import('./features/treasury/presentation/finance-section').then((m) => m.FinanceSection),
+        children: [
+          {
+            path: 'tresorerie',
+            canActivate: [expensesGuard],
+            loadComponent: () =>
+              import('./features/treasury/presentation/treasury.page').then((m) => m.TreasuryPage),
+          },
+          {
+            path: 'depenses',
+            canActivate: [expensesGuard],
+            loadComponent: () =>
+              import('./features/expenses/presentation/expenses.page').then((m) => m.ExpensesPage),
+          },
+          { path: '', pathMatch: 'full', redirectTo: 'tresorerie' },
+        ],
       },
-      {
-        path: 'tresorerie',
-        canActivate: [expensesGuard],
-        loadComponent: () =>
-          import('./features/treasury/presentation/treasury.page').then((m) => m.TreasuryPage),
-      },
-      {
-        path: 'depenses',
-        canActivate: [expensesGuard],
-        loadComponent: () =>
-          import('./features/expenses/presentation/expenses.page').then((m) => m.ExpensesPage),
-      },
+      { path: 'tresorerie', pathMatch: 'full', redirectTo: 'gestion-financiere/tresorerie' },
+      { path: 'depenses', pathMatch: 'full', redirectTo: 'gestion-financiere/depenses' },
       {
         path: 'notifications',
         loadComponent: () =>
@@ -86,8 +122,21 @@ export const routes: Routes = [
       },
       {
         path: 'utilisateurs',
-        canActivate: [usersGuard],
-        loadComponent: () => import('./features/users/presentation/users.page').then((m) => m.UsersPage),
+        loadComponent: () =>
+          import('./features/users/presentation/users-section').then((m) => m.UsersSection),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [usersGuard],
+            loadComponent: () => import('./features/users/presentation/users.page').then((m) => m.UsersPage),
+          },
+          {
+            path: 'mon-compte',
+            loadComponent: () =>
+              import('./features/auth/presentation/profile.page').then((m) => m.ProfilePage),
+          },
+        ],
       },
       {
         path: 'produits',
@@ -96,32 +145,42 @@ export const routes: Routes = [
           import('./features/products/presentation/products.page').then((m) => m.ProductsPage),
       },
       {
-        path: 'approvisionnements/fournisseurs',
-        canActivate: [suppliersGuard],
+        path: 'approvisionnements',
         loadComponent: () =>
-          import('./features/procurement/presentation/suppliers.page').then((m) => m.SuppliersPage),
-      },
-      {
-        path: 'approvisionnements/commandes',
-        canActivate: [suppliersGuard],
-        loadComponent: () =>
-          import('./features/procurement/presentation/purchase-orders.page').then(
-            (m) => m.PurchaseOrdersPage,
-          ),
-      },
-      {
-        path: 'approvisionnements/receptions',
-        canActivate: [suppliersGuard],
-        loadComponent: () =>
-          import('./features/procurement/presentation/goods-receipts.page').then((m) => m.GoodsReceiptsPage),
-      },
-      {
-        path: 'approvisionnements/retours',
-        canActivate: [supplierReturnsGuard],
-        loadComponent: () =>
-          import('./features/procurement/presentation/supplier-returns.page').then(
-            (m) => m.SupplierReturnsPage,
-          ),
+          import('./features/procurement/presentation/procurement-section').then((m) => m.ProcurementSection),
+        children: [
+          {
+            path: 'fournisseurs',
+            canActivate: [suppliersGuard],
+            loadComponent: () =>
+              import('./features/procurement/presentation/suppliers.page').then((m) => m.SuppliersPage),
+          },
+          {
+            path: 'commandes',
+            canActivate: [suppliersGuard],
+            loadComponent: () =>
+              import('./features/procurement/presentation/purchase-orders.page').then(
+                (m) => m.PurchaseOrdersPage,
+              ),
+          },
+          {
+            path: 'receptions',
+            canActivate: [suppliersGuard],
+            loadComponent: () =>
+              import('./features/procurement/presentation/goods-receipts.page').then(
+                (m) => m.GoodsReceiptsPage,
+              ),
+          },
+          {
+            path: 'retours',
+            canActivate: [supplierReturnsGuard],
+            loadComponent: () =>
+              import('./features/procurement/presentation/supplier-returns.page').then(
+                (m) => m.SupplierReturnsPage,
+              ),
+          },
+          { path: '', pathMatch: 'full', redirectTo: 'fournisseurs' },
+        ],
       },
       {
         path: 'magasins',
@@ -129,111 +188,145 @@ export const routes: Routes = [
         loadComponent: () => import('./features/stores/presentation/stores.page').then((m) => m.StoresPage),
       },
       {
-        path: 'activite',
-        canActivate: [dashboardGuard],
-        loadComponent: () =>
-          import('./features/dashboard/presentation/activity.page').then((m) => m.ActivityPage),
-      },
-      {
         path: 'stocks',
-        canActivate: [stockAlertsGuard],
         loadComponent: () =>
-          import('./features/inventory/presentation/inventory.page').then((m) => m.InventoryPage),
+          import('./features/inventory/presentation/inventory-section').then((m) => m.InventorySection),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [stockAlertsGuard],
+            loadComponent: () =>
+              import('./features/inventory/presentation/inventory.page').then((m) => m.InventoryPage),
+          },
+          {
+            path: 'transferts',
+            canActivate: [stockAlertsGuard],
+            data: { mode: 'transfers' },
+            loadComponent: () =>
+              import('./features/inventory/presentation/stock-workflows.page').then(
+                (m) => m.StockWorkflowsPage,
+              ),
+          },
+          {
+            path: 'inventaires',
+            canActivate: [stockAlertsGuard],
+            data: { mode: 'counts' },
+            loadComponent: () =>
+              import('./features/inventory/presentation/stock-workflows.page').then(
+                (m) => m.StockWorkflowsPage,
+              ),
+          },
+          {
+            path: 'alertes',
+            canActivate: [stockAlertsGuard],
+            loadComponent: () =>
+              import('./features/dashboard/presentation/stock-alerts.page').then((m) => m.StockAlertsPage),
+          },
+        ],
       },
       {
-        path: 'stocks/transferts',
-        canActivate: [stockAlertsGuard],
-        data: { mode: 'transfers' },
+        path: 'ventes',
         loadComponent: () =>
-          import('./features/inventory/presentation/stock-workflows.page').then((m) => m.StockWorkflowsPage),
+          import('./features/sales/presentation/sales-section').then((m) => m.SalesSection),
+        children: [
+          {
+            path: 'proformas',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/proformas.page').then((m) => m.ProformasPage),
+          },
+          {
+            path: 'reglements/commande/:id/affectations',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/payment-allocations.page').then(
+                (m) => m.PaymentAllocationsPage,
+              ),
+          },
+          {
+            path: 'reglements/commande/:id',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/order-payments.page').then((m) => m.OrderPaymentsPage),
+          },
+          {
+            path: 'avoirs',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/credit-directory.page').then(
+                (m) => m.CreditDirectoryPage,
+              ),
+          },
+          {
+            path: 'factures/:id/avoirs',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/credit-notes.page').then((m) => m.CreditNotesPage),
+          },
+          {
+            path: 'factures/commande/:id',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
+          },
+          {
+            path: 'factures',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
+          },
+          {
+            path: 'clients',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/customers.page').then((m) => m.CustomersPage),
+          },
+          {
+            path: 'commandes',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
+          },
+          {
+            path: 'commandes/:id',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
+          },
+          {
+            path: 'proformas/:id/modifier',
+            canActivate: [saleCreationGuard],
+            redirectTo: 'nouvelle/proforma/:id',
+          },
+          {
+            path: 'nouvelle/:kind/:id/:orderId',
+            canActivate: [saleCreationGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/sales-document-builder.page').then(
+                (m) => m.SalesDocumentBuilderPage,
+              ),
+          },
+          {
+            path: 'nouvelle/:kind/:id',
+            canActivate: [saleCreationGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/sales-document-builder.page').then(
+                (m) => m.SalesDocumentBuilderPage,
+              ),
+          },
+          {
+            path: 'nouvelle',
+            canActivate: [saleCreationGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/sales-document-builder.page').then(
+                (m) => m.SalesDocumentBuilderPage,
+              ),
+          },
+          { path: '', pathMatch: 'full', redirectTo: 'commandes' },
+        ],
       },
-      {
-        path: 'stocks/inventaires',
-        canActivate: [stockAlertsGuard],
-        data: { mode: 'counts' },
-        loadComponent: () =>
-          import('./features/inventory/presentation/stock-workflows.page').then((m) => m.StockWorkflowsPage),
-      },
-      {
-        path: 'stocks/alertes',
-        canActivate: [stockAlertsGuard],
-        loadComponent: () =>
-          import('./features/dashboard/presentation/stock-alerts.page').then((m) => m.StockAlertsPage),
-      },
-      {
-        path: 'ventes/proformas',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/proformas.page').then((m) => m.ProformasPage),
-      },
-      {
-        path: 'ventes/reglements/commande/:id/affectations',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/payment-allocations.page').then(
-            (m) => m.PaymentAllocationsPage,
-          ),
-      },
-      {
-        path: 'ventes/reglements/commande/:id',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/order-payments.page').then((m) => m.OrderPaymentsPage),
-      },
-      {
-        path: 'ventes/avoirs',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/credit-directory.page').then((m) => m.CreditDirectoryPage),
-      },
-      {
-        path: 'ventes/factures/:id/avoirs',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/credit-notes.page').then((m) => m.CreditNotesPage),
-      },
-      {
-        path: 'ventes/factures/commande/:id',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
-      },
-      {
-        path: 'ventes/factures',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/invoices.page').then((m) => m.InvoicesPage),
-      },
-      {
-        path: 'ventes/clients',
-        canActivate: [ordersReadGuard],
-        loadComponent: () =>
-          import('./features/sales/presentation/customers.page').then((m) => m.CustomersPage),
-      },
-      {
-        path: 'ventes/commandes',
-        canActivate: [ordersReadGuard],
-        loadComponent: () => import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
-      },
-      {
-        path: 'ventes/commandes/:id',
-        canActivate: [ordersReadGuard],
-        loadComponent: () => import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
-      },
-      {
-        path: 'ventes/proformas/:id/modifier',
-        canActivate: [saleCreationGuard],
-        loadComponent: () => import('./features/sales/presentation/new-sale.page').then((m) => m.NewSalePage),
-      },
-      {
-        path: 'ventes/nouvelle',
-        canActivate: [saleCreationGuard],
-        loadComponent: () => import('./features/sales/presentation/new-sale.page').then((m) => m.NewSalePage),
-      },
-      {
-        path: 'mon-compte',
-        loadComponent: () => import('./features/auth/presentation/profile.page').then((m) => m.ProfilePage),
-      },
+      { path: 'mon-compte', pathMatch: 'full', redirectTo: 'utilisateurs/mon-compte' },
       {
         path: 'acces-refuse',
         loadComponent: () => import('./layout/forbidden.page').then((m) => m.ForbiddenPage),

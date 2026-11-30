@@ -19,6 +19,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\"",
     "prisma:validate": "prisma validate",
+    "seed:demo": "npm run prisma:generate && node scripts/seed-demo.cjs",
     "seed:admin": "npm run bootstrap:admin"
   },
   "dependencies": {

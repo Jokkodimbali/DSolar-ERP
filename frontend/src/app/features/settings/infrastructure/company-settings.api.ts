@@ -2,7 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
 import { apiPath } from '../../../core/api/api-contract';
-import { companyInput, parseCompany, parseLogo, type CompanySettings } from '../domain/company.contract';
+import {
+  companyInput,
+  parseCompany,
+  parseCompanyBrand,
+  parseLogo,
+  type CompanySettings,
+} from '../domain/company.contract';
 
 @Injectable({ providedIn: 'root' })
 export class CompanySettingsApi {
@@ -11,6 +17,15 @@ export class CompanySettingsApi {
 
   current() {
     return this.http.get<unknown>(this.path).pipe(map(parseCompany));
+  }
+
+  documentBrand() {
+    return this.http.get<unknown>(apiPath('/sales/company-brand')).pipe(map(parseCompanyBrand));
+  }
+
+  image(url: string) {
+    const id = url.slice('/api/v1/media/images/'.length);
+    return this.http.get(apiPath('/media/images/' + id), { responseType: 'blob' });
   }
 
   save(settings: CompanySettings) {

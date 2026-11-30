@@ -36,7 +36,9 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(238);
+    expect(operations).toHaveLength(244);
+    expect(doc.paths['/api/v1/invoices/{id}']?.put).toBeDefined();
+    expect(doc.paths['/api/v1/sales-orders/{orderId}/deliveries/{deliveryId}']?.put).toBeDefined();
     expect(doc.paths['/api/v1/accounting/entries']?.post).toBeUndefined();
     expect(
       operations

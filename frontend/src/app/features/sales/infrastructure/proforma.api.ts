@@ -10,7 +10,8 @@ import {
   type ProformaAction,
   type ProformaStatus,
 } from '../domain/proforma-view.contract';
-import { type ProformaInput } from '../domain/proforma.contract';
+import { type ProformaInput, type SaleOption } from '../domain/proforma.contract';
+import { isRecord } from '../../../core/api/api-contract';
 import { CustomersApi } from './customers.api';
 import { ProductsApi } from '../../products/infrastructure/products.api';
 import { emptyFilters } from '../../products/domain/product.contract';
@@ -37,6 +38,47 @@ export class ProformaApi {
         ...result,
         items: result.items.filter((item) => item.active).map(({ id, name, sku }) => ({ id, name, sku })),
       })),
+    );
+  }
+
+  commercialOptions(productIds: string[], storeIds: string[]) {
+    return this.http.post<unknown>(apiPath('/products/commercial-options'), { productIds, storeIds }).pipe(
+      map((value) => {
+        if (!Array.isArray(value)) throw new Error('Informations commerciales des produits invalides.');
+        return value.map((row): SaleOption => {
+          if (
+            !isRecord(row) ||
+            typeof row['name'] !== 'string' ||
+            typeof row['sku'] !== 'string' ||
+            typeof row['unit'] !== 'string' ||
+            (row['salePrice'] !== null && typeof row['salePrice'] !== 'string') ||
+            (row['taxRate'] !== null && typeof row['taxRate'] !== 'string') ||
+            !Array.isArray(row['stocks'])
+          )
+            throw new Error('Informations commerciales des produits invalides.');
+          return {
+            id: storeId(row['id']),
+            name: row['name'],
+            sku: row['sku'],
+            unit: row['unit'],
+            salePrice: row['salePrice'],
+            taxRate: row['taxRate'],
+            stocks: row['stocks'].map((stock) => {
+              if (
+                !isRecord(stock) ||
+                typeof stock['storeName'] !== 'string' ||
+                typeof stock['available'] !== 'string'
+              )
+                throw new Error('Stock par magasin invalide.');
+              return {
+                storeId: storeId(stock['storeId']),
+                storeName: stock['storeName'],
+                available: stock['available'],
+              };
+            }),
+          };
+        });
+      }),
     );
   }
 
@@ -124,11 +166,15 @@ export class ProformaApi {
     );
   }
 
-  update(id: string, input: ProformaInput) {
+  update(id: string, input: ProformaInput & { number?: string }) {
     return this.http.put<unknown>(apiPath('/proformas/' + storeId(id)), input).pipe(
       map(parseProforma),
       map((item) => {
-        if (item.id !== id || item.status !== 'DRAFT' || !matchesProforma(item, input))
+        if (
+          item.id !== id ||
+          item.status !== 'DRAFT' ||
+          !matchesProforma(item, { ...input, number: input.number ?? item.number })
+        )
           throw new Error('Modification du devis non vérifiée.');
         return item;
       }),

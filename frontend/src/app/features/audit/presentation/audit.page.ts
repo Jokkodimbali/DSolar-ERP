@@ -14,6 +14,10 @@ import {
   type parseAuditSummary,
 } from '../domain/audit.contract';
 import { AuditApi } from '../infrastructure/audit.api';
+import { UsersApi } from '../../users/infrastructure/users.api';
+import { StoresApi } from '../../stores/infrastructure/stores.api';
+import type { Store } from '../../stores/domain/store.contract';
+import type { ManagedUser } from '../../users/domain/users.contract';
 
 @Component({
   selector: 'app-audit-page',
@@ -23,6 +27,8 @@ import { AuditApi } from '../infrastructure/audit.api';
 })
 export class AuditPage {
   private readonly api = inject(AuditApi);
+  private readonly usersApi = inject(UsersApi);
+  private readonly storesApi = inject(StoresApi);
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   readonly draft = signal(blankFilters());
@@ -32,10 +38,117 @@ export class AuditPage {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly pageNumber = signal(1);
+  readonly users = signal<ManagedUser[]>([]);
+  readonly stores = signal<Store[]>([]);
   private cursors: (string | undefined)[] = [undefined];
 
   constructor() {
+    this.usersApi
+      .list()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: (items) => this.users.set(items), error: () => this.users.set([]) });
+    this.storesApi
+      .list()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: (items) => this.stores.set(items), error: () => this.stores.set([]) });
     this.search();
+  }
+
+  actorName(id: string | null): string {
+    if (!id) return 'Système';
+    const user = this.users().find((item) => item.id === id);
+    return user ? `${user.nomComplet} · ${user.email}` : 'Utilisateur non disponible';
+  }
+
+  storeName(id: string | null): string {
+    if (!id) return 'Tous les magasins';
+    const store = this.stores().find((item) => item.id === id);
+    return store ? `${store.name} · ${store.code}` : 'Magasin non disponible';
+  }
+
+  actionLabel(value: string): string {
+    const labels: Record<string, string> = {
+      CREATE: 'Création',
+      CREATED: 'Création',
+      UPDATE: 'Modification',
+      UPDATED: 'Modification',
+      DELETE: 'Suppression',
+      DELETED: 'Suppression',
+      LOGIN: 'Connexion',
+      LOGOUT: 'Déconnexion',
+      CONFIRM: 'Confirmation',
+      CONFIRMED: 'Confirmée',
+      CANCEL: 'Annulation',
+      CANCELLED: 'Annulée',
+      DISABLE: 'Désactivation',
+      DISABLED: 'Désactivé',
+      ENABLE: 'Réactivation',
+      ENABLED: 'Réactivé',
+      ACTIVATE: 'Activation',
+      ACTIVATED: 'Activé',
+      RECEIVE: 'Réception',
+      RECEIVED: 'Réception',
+      RETURN: 'Retour',
+      RETURNED: 'Retour enregistré',
+      ADJUST: 'Ajustement',
+      APPROVED: 'Approuvé',
+      TRANSFER: 'Transfert',
+      LOW: 'Faible',
+      STOCK: 'Stock',
+      DELIVERY: 'Bon de livraison',
+      INVOICE: 'Facture',
+      PROFORMA: 'Devis pro forma',
+      PAYMENT: 'Paiement',
+      PAID: 'Paiement enregistré',
+    };
+    const normalized = value
+      .toUpperCase()
+      .split(/[.:_\s-]+/)
+      .filter(Boolean);
+    return normalized.map((part) => labels[part] ?? part.toLocaleLowerCase('fr')).join(' · ');
+  }
+
+  entityLabel(value: string): string {
+    const labels: Record<string, string> = {
+      USER: 'Utilisateur',
+      STORE: 'Magasin',
+      PRODUCT: 'Produit',
+      ORDER: 'Commande',
+      INVOICE: 'Facture',
+      DELIVERY_NOTE: 'Bon de livraison',
+      PROFORMA: 'Devis pro forma',
+      PURCHASE_ORDER: 'Commande fournisseur',
+      GOODS_RECEIPT: 'Réception fournisseur',
+      SUPPLIER_RETURN: 'Retour fournisseur',
+      STOCK: 'Stock',
+      STOCK_COUNT: 'Inventaire',
+      EXPENSE: 'Dépense',
+      PAYMENT: 'Paiement',
+    };
+    const normalized = value
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[-\s]+/g, '_')
+      .toUpperCase();
+    return labels[normalized] ?? normalized.replace(/_/g, ' ').toLocaleLowerCase('fr');
+  }
+
+  actionDescription(action: string, entityType: string): string {
+    const operation = action.toUpperCase();
+    const entity = this.entityLabel(entityType).toLocaleLowerCase('fr');
+    if (operation.includes('DELETE') || operation.includes('CANCEL'))
+      return `a supprimé ou annulé : ${entity}`;
+    if (operation.includes('CREATE') || operation.includes('REGISTER')) return `a créé : ${entity}`;
+    if (operation.includes('APPROVE') || operation.includes('CONFIRM')) return `a confirmé : ${entity}`;
+    if (operation.includes('RECEIV')) return `a réceptionné : ${entity}`;
+    if (operation.includes('RETURN')) return `a enregistré un retour : ${entity}`;
+    if (operation.includes('DISABL')) return `a désactivé : ${entity}`;
+    if (operation.includes('ENABL')) return `a réactivé : ${entity}`;
+    if (operation.includes('ACTIVAT')) return `a activé : ${entity}`;
+    if (operation.includes('LOW_STOCK')) return 'a reçu une alerte de stock bas';
+    if (operation.includes('UPDATE') || operation.includes('ADJUST')) return `a modifié : ${entity}`;
+    if (operation.includes('LOGIN')) return 's’est connecté';
+    if (operation.includes('LOGOUT')) return 's’est déconnecté';
+    return `a effectué l’action « ${this.actionLabel(action)} » sur : ${entity}`;
   }
 
   update(key: keyof AuditFilters, value: string): void {

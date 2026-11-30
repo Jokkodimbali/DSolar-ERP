@@ -14,7 +14,7 @@ describe('ProformasService', () => {
   const service = new ProformasService(repository);
   const actorId = 'active-user';
   const base = {
-    number: ' PF-001 ',
+    number: ' PF-AB123 ',
     customerId: 'customer-id',
     lines: [
       {
@@ -30,7 +30,7 @@ describe('ProformasService', () => {
   beforeEach(() => jest.clearAllMocks());
   it('normalise le numéro', async () => {
     await service.create(base, actorId);
-    expect(repository.create).toHaveBeenCalledWith({ ...base, number: 'PF-001' }, actorId);
+    expect(repository.create).toHaveBeenCalledWith({ ...base, number: 'PF-AB123' }, actorId);
   });
   it('conserve le numéro existant lors d’une modification sans numéro', async () => {
     repository.find.mockResolvedValue({ status: 'DRAFT', expiresAt: null });

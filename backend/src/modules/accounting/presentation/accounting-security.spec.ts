@@ -14,7 +14,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
   const actor = '00000000-0000-4000-8000-000000000001';
   const id = '00000000-0000-4000-8000-000000000002';
   const token = { verifyAccess: jest.fn() };
-  const users = { findById: jest.fn() };
+  const users = { findAccessById: jest.fn() };
   const sessions = { findById: jest.fn() };
   const ledger = { setup: jest.fn(), post: jest.fn(), configureAutomation: jest.fn() };
   const bank = { accounts: jest.fn(), close: jest.fn() };
@@ -44,7 +44,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     token.verifyAccess.mockResolvedValue({ sub: actor, ver: 1, sid: id });
-    users.findById.mockResolvedValue({
+    users.findAccessById.mockResolvedValue({
       id: actor,
       status: 'ACTIVE',
       tokenVersion: 1,
@@ -69,7 +69,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
   );
 
   it('refuse les lectures et clôtures d’un magasinier', async () => {
-    users.findById.mockResolvedValue({
+    users.findAccessById.mockResolvedValue({
       id: actor,
       status: 'ACTIVE',
       tokenVersion: 1,
@@ -102,7 +102,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
   });
 
   it('refuse un jeton révoqué et un compte désactivé', async () => {
-    users.findById.mockResolvedValue({
+    users.findAccessById.mockResolvedValue({
       id: actor,
       status: 'ACTIVE',
       tokenVersion: 2,
@@ -112,7 +112,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
       .get('/api/v1/accounting/setup')
       .set('Authorization', 'Bearer valid')
       .expect(401);
-    users.findById.mockResolvedValue({
+    users.findAccessById.mockResolvedValue({
       id: actor,
       status: 'INACTIVE',
       tokenVersion: 1,

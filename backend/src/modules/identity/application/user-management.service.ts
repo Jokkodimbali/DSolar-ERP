@@ -49,6 +49,10 @@ export class UserManagementService {
     if (result === 'last_admin')
       throw new ForbiddenException('Impossible de désactiver le dernier administrateur actif.');
   }
+  async enable(id: string, actorId?: string): Promise<void> {
+    const result = await this.users.enable(id, actorId);
+    if (result === 'not_found') throw new NotFoundException('Utilisateur introuvable.');
+  }
   async replaceAccess(
     id: string,
     roleCodes: string[],

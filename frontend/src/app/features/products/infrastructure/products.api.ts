@@ -1,8 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { map } from 'rxjs';
+import { map, shareReplay, tap, type Observable } from 'rxjs';
 import { apiPath } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
+import { SessionService } from '../../auth/application/session.service';
 import {
   parseProduct,
   parseProductPage,
@@ -16,6 +17,11 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
   private readonly http = inject(HttpClient);
+  private readonly session = inject(SessionService);
+  private readonly referenceCache = new Map<
+    string,
+    { expiresAt: number; result: Observable<ReturnType<typeof parseReferences>> }
+  >();
   private path(id: string) {
     return apiPath('/products/' + storeId(id));
   }
@@ -47,26 +53,46 @@ export class ProductsApi {
   }
 
   references(kind: ReferenceKind) {
-    return this.http.get<unknown>(apiPath('/' + kind)).pipe(map((value) => parseReferences(value, kind)));
+    const key = [this.session.sessionVersion(), this.session.user()?.id ?? '', kind].join(':');
+    const cached = this.referenceCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.result;
+    const result = this.http.get<unknown>(apiPath('/' + kind)).pipe(
+      map((value) => parseReferences(value, kind)),
+      tap({ error: () => this.referenceCache.delete(key) }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.referenceCache.set(key, { expiresAt: Date.now() + 30_000, result });
+    return result;
   }
 
   createReference(
     kind: ReferenceKind,
     input: { name: string; code?: string; parentId?: string; rate?: string; legalBasis?: string },
   ) {
-    return this.http
-      .post<unknown>(apiPath('/' + kind), input)
-      .pipe(map((value) => parseReferences([value], kind)));
+    return this.http.post<unknown>(apiPath('/' + kind), input).pipe(
+      map((value) => parseReferences([value], kind)),
+      tap(() => this.invalidateReferences(kind)),
+    );
   }
 
   renameReference(kind: ReferenceKind, id: string, name: string) {
-    return this.http
-      .patch<unknown>(apiPath('/' + kind + '/' + storeId(id)), { name })
-      .pipe(map((value) => parseReferences([value], kind)));
+    return this.http.patch<unknown>(apiPath('/' + kind + '/' + storeId(id)), { name }).pipe(
+      map((value) => parseReferences([value], kind)),
+      tap(() => this.invalidateReferences(kind)),
+    );
   }
 
   deleteReference(kind: 'categories' | 'brands', id: string) {
-    return this.http.delete<unknown>(apiPath('/' + kind + '/' + storeId(id)));
+    return this.http
+      .delete<unknown>(apiPath('/' + kind + '/' + storeId(id)))
+      .pipe(tap(() => this.invalidateReferences(kind)));
+  }
+
+  private invalidateReferences(kind: ReferenceKind): void {
+    const suffix = ':' + kind;
+    for (const key of this.referenceCache.keys()) {
+      if (key.endsWith(suffix)) this.referenceCache.delete(key);
+    }
   }
 
   prices(id: string) {

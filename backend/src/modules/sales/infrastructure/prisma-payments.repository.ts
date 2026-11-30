@@ -1,6 +1,7 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
 import { reverseReconciledCashPayment } from '../../treasury/infrastructure/cash-payment-reversal';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
 import { PaymentsRepository, RecordPaymentInput } from '../application/payments.port';
@@ -10,24 +11,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   private async assertStoreAccess(tx: Prisma.TransactionClient, stores: string[], actorId: string) {
-    if (!stores.length) throw new ForbiddenException('Commande sans magasin autorisé.');
-    const user = await tx.user.findUnique({
-      where: { id: actorId },
-      select: {
-        status: true,
-        roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } },
-      },
-    });
-    if (!user || user.status !== 'ACTIVE') throw new ForbiddenException('Utilisateur inactif.');
-    const activeStores = await tx.store.count({
-      where: { id: { in: stores }, status: 'ACTIVE' },
-    });
-    if (activeStores !== stores.length) throw new ForbiddenException('Magasin inactif.');
-    if (user.roles.length > 0) return;
-    const allowed = await tx.userStoreAccess.count({
-      where: { userId: actorId, storeId: { in: stores }, store: { status: 'ACTIVE' } },
-    });
-    if (allowed !== stores.length) throw new ForbiddenException('Accès magasin refusé.');
+    await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
   }
 
   private async credited(tx: Prisma.TransactionClient, orderId: string): Promise<Prisma.Decimal> {

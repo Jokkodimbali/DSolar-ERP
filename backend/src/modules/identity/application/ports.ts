@@ -5,9 +5,26 @@ export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
 export const PASSWORD_SERVICE = Symbol('PASSWORD_SERVICE');
 export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');
 
+export interface AccessUser {
+  id: string;
+  status: 'ACTIVE' | 'DISABLED';
+  tokenVersion: number;
+  isAdmin: boolean;
+  permissions: string[];
+}
+
 export interface UserRepository {
   findByEmail(email: string): Promise<IdentityUser | null>;
   findById(id: string): Promise<IdentityUser | null>;
+  findAccessById(id: string): Promise<AccessUser | null>;
+  updateProfile(
+    id: string,
+    sessionId: string,
+    email: string,
+    fullName: string,
+    passwordHash: string | null,
+    changedFields: string[],
+  ): Promise<IdentityUser | null>;
 }
 export interface SessionRepository {
   create(userId: string, tokenHash: string, expiresAt: Date): Promise<SessionRecord>;

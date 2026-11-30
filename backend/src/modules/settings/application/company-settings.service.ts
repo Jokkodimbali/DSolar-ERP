@@ -10,6 +10,10 @@ export class CompanySettingsService {
     return this.repository.current(actorId);
   }
 
+  documentBrand() {
+    return this.repository.documentBrand();
+  }
+
   save(actorId: string, expectedRevision: number, input: CompanySettingsInput) {
     const normalized = {
       ...input,

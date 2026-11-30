@@ -8,6 +8,8 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
@@ -38,7 +40,15 @@ type Action = {
 };
 @Component({
   selector: 'app-expenses-page',
-  imports: [DatePipe, ConfirmComponent, FeedbackComponent, PageHeaderComponent, PaginationComponent],
+  imports: [
+    DatePipe,
+    ConfirmComponent,
+    FeedbackComponent,
+    PageHeaderComponent,
+    PaginationComponent,
+    ModalComponent,
+    UiIconComponent,
+  ],
   templateUrl: './expenses.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -56,13 +66,18 @@ export class ExpensesPage {
   readonly query = signal('');
   readonly filterStatus = signal('');
   readonly selected = signal<Expense | null>(null);
+  readonly paymentFormOpen = signal(false);
+  readonly endFormOpen = signal(false);
+  readonly creationKind = signal<'expense' | 'category' | null>(null);
   readonly mode = signal('CASH');
   readonly pending = signal<NewExpense | null>(null);
   readonly confirmation = signal<Action | null>(null);
   readonly loading = signal(false);
+  readonly supportLoading = signal(false);
   readonly busy = signal(false);
   readonly blocked = signal(false);
   readonly ready = signal(false);
+  readonly listReady = signal(false);
   readonly error = signal('');
   readonly success = signal('');
   readonly labels = expenseLabels;
@@ -93,29 +108,46 @@ export class ExpensesPage {
   load(page = this.result()?.page ?? 1): void {
     if (this.loading() || this.busy() || this.confirmation()) return;
     this.loading.set(true);
-    this.ready.set(false);
+    this.listReady.set(false);
     this.selected.set(null);
     this.result.set(null);
     this.summary.set([]);
     const store = this.filterStore() || undefined;
+    if (!this.ready() && !this.supportLoading()) this.loadSupportData();
     forkJoin({
       result: this.api.search(page, this.filterStore(), this.filterStatus(), this.query()),
       summary: this.api.summary(store),
-      categories: this.api.categories(),
-      stores: this.storesApi.list(),
-      sessions: this.api.openSessions(),
     })
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: (data) => {
-          this.result.set(data.result);
-          this.summary.set(data.summary);
-          this.categories.set(data.categories);
-          this.stores.set(data.stores);
-          this.sessions.set(data.sessions);
+        next: ({ result, summary }) => {
+          this.result.set(result);
+          this.summary.set(summary);
+          this.listReady.set(true);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  private loadSupportData(): void {
+    this.supportLoading.set(true);
+    forkJoin({
+      categories: this.api.categories(),
+      stores: this.storesApi.list(),
+      sessions: this.api.openSessions(),
+    })
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.supportLoading.set(false)),
+      )
+      .subscribe({
+        next: ({ categories, stores, sessions }) => {
+          this.categories.set(categories);
+          this.stores.set(stores);
+          this.sessions.set(sessions);
           this.ready.set(true);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
@@ -157,6 +189,7 @@ export class ExpensesPage {
       .subscribe({
         next: (category) => {
           this.busy.set(false);
+          this.creationKind.set(null);
           this.success.set('Catégorie enregistrée : ' + category.name);
           this.load();
         },
@@ -196,6 +229,7 @@ export class ExpensesPage {
       if (!this.storage) throw new Error('Session indisponible.');
       sessionStorage.setItem(this.storage, JSON.stringify(input));
       this.pending.set(input);
+      this.creationKind.set(null);
       this.resume();
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Dépense invalide.');
@@ -238,8 +272,20 @@ export class ExpensesPage {
   }
   open(expense: Expense): void {
     if (this.busy() || this.loading() || this.confirmation()) return;
+    this.paymentFormOpen.set(false);
+    this.endFormOpen.set(false);
     this.mode.set('CASH');
     this.selected.set(expense);
+  }
+
+  submitPayment(mode: string, sessionId: string, reference: string): void {
+    this.ask('pay', mode, sessionId, reference);
+    if (this.confirmation()) this.paymentFormOpen.set(false);
+  }
+
+  submitEnd(expense: Expense, reason: string): void {
+    this.ask(expense.status === 'PAID' ? 'refund' : 'cancel', '', '', '', reason);
+    if (this.confirmation()) this.endFormOpen.set(false);
   }
   ask(kind: ExpenseAction, mode = '', sessionId = '', reference = '', reason = ''): void {
     const expense = this.selected();

@@ -129,6 +129,25 @@ export class PrismaUserManagementRepository implements UserManagementRepository 
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   }
+  async enable(id: string, actorId?: string): Promise<'enabled' | 'not_found'> {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id }, select: { id: true, status: true } });
+      if (!user) return 'not_found';
+      if (user.status === 'ACTIVE') return 'enabled';
+      await tx.user.update({ where: { id }, data: { status: 'ACTIVE', tokenVersion: { increment: 1 } } });
+      if (actorId)
+        await tx.auditLog.create({
+          data: {
+            actorId,
+            action: 'USER_ENABLED',
+            entityType: 'User',
+            entityId: id,
+            payload: { previousStatus: user.status, newStatus: 'ACTIVE' },
+          },
+        });
+      return 'enabled';
+    });
+  }
 
   async replaceAccessUnlessLastAdmin(
     id: string,

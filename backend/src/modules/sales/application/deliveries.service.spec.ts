@@ -7,6 +7,7 @@ describe('DeliveriesService', () => {
     list: jest.fn(),
     progress: jest.fn(),
     create: jest.fn(),
+    update: jest.fn(),
     confirm: jest.fn(),
     cancel: jest.fn(),
     find: jest.fn(),

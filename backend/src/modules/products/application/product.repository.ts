@@ -9,12 +9,22 @@ export interface ProductSearch {
   taxRegimeId?: string;
   isSolarPlant?: boolean;
 }
+export interface CommercialProductOption {
+  id: string;
+  sku: string;
+  name: string;
+  unit: string;
+  salePrice: string | null;
+  taxRate: string | null;
+  stocks: { storeId: string; storeName: string; available: string }[];
+}
 import { PageResult } from '../../../infrastructure/http/page-query.dto';
 
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');
 export interface ProductRepository {
   list(active?: boolean): Promise<ProductRecord[]>;
   search(query: ProductSearch): Promise<PageResult<ProductRecord>>;
+  commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]>;
   findById(id: string): Promise<ProductRecord | null>;
   findBySku(sku: string): Promise<ProductRecord | null>;
   create(input: CreateProduct): Promise<ProductRecord>;

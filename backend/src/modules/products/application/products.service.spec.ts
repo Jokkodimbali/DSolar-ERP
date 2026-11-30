@@ -4,6 +4,7 @@ import { ProductRepository } from './product.repository';
 const mock = (): jest.Mocked<ProductRepository> => ({
   list: jest.fn(),
   search: jest.fn(),
+  commercialOptions: jest.fn(),
   findById: jest.fn(),
   findBySku: jest.fn(),
   create: jest.fn(),

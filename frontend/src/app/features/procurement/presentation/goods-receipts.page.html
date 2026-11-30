@@ -10,14 +10,14 @@
     [disabled]="busy() || creating() || !!pendingCreation()"
     (click)="start()"
   >
-    + Nouvelle réception
+    <app-ui-icon name="plus" /> Nouvelle réception
   </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (pendingCreation(); as command) {
-<section class="panel">
+<section class="panel pending-operation">
   <h2>Réception en attente</h2>
   <p class="muted">Vérifiez le bon {{ command.number }} avant de relancer sa création.</p>
   <button type="button" class="primary" [disabled]="busy()" (click)="resumeCreation()">
@@ -25,117 +25,129 @@
   </button>
 </section>
 } @if (creating()) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>Nouveau bon de réception</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <p class="muted">Référence : {{ reference() }}</p>
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)">
-    <label class="ui-field"
-      >Rechercher une commande
-      <input #orderQuery type="search" aria-label="Rechercher une commande" maxlength="120"
-    /></label>
-    <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
-  </form>
-  @if (options(); as choices) {
-  <label class="ui-field">
-    Commande fournisseur
-    <select
-      #orderSelect
-      aria-label="Commande fournisseur"
-      [disabled]="busy()"
-      [value]="selectedOrder()?.id ?? ''"
-      (change)="chooseOrder(orderSelect.value)"
-    >
-      <option value="">Sélectionner…</option>
-      @for (order of choices.items; track order.id) {
-      <option [value]="order.id">{{ order.number }} · {{ order.supplier.name }}</option>
-      }
-    </select>
-  </label>
-  <app-pagination
-    [page]="choices.page"
-    [pages]="choices.pages || 1"
-    [disabled]="busy() || optionsLoading()"
-    (change)="lookup(orderSearch(), $event)"
-  />
-  }
-  <label class="ui-field">
-    Magasin de réception
-    <select
-      #destinationSelect
-      aria-label="Magasin de réception"
-      [value]="destination()"
-      [disabled]="busy()"
-      (change)="destination.set(destinationSelect.value)"
-    >
-      <option value="">Sélectionner…</option>
-      @for (store of stores(); track store.id) {
-      <option [value]="store.id">{{ store.name }}</option>
-      }
-    </select>
-  </label>
-  @if (selectedOrder(); as order) {
-  <p class="muted">
-    {{ order.number }} · {{ order.supplier.name }}. Laissez vides les lignes non réceptionnées.
-  </p>
-  <div class="ui-table" role="region" aria-label="Lignes de réception" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Restant</th>
-          <th>Quantité reçue</th>
-          <th>Coût unitaire (FCFA)</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of draft(); track line.productId) {
-        <tr>
-          <td>{{ productNames()[line.productId] || line.productId }}</td>
-          <td>{{ remaining(line.productId) }}</td>
-          <td>
-            <input
-              #qty
-              aria-label="Quantité reçue"
-              inputmode="decimal"
-              [disabled]="busy()"
-              [value]="line.quantity"
-              (input)="change(line.productId, 'quantity', qty.value)"
-            />
-          </td>
-          <td>
-            <input
-              #cost
-              aria-label="Coût unitaire"
-              inputmode="decimal"
-              [disabled]="busy()"
-              [value]="line.unitCost"
-              (input)="change(line.productId, 'unitCost', cost.value)"
-            />
-          </td>
-        </tr>
+<app-modal label="Nouvelle réception fournisseur" (closed)="close()" [wide]="true">
+  <section class="panel workflow-editor goods-receipt-editor" data-editor-panel>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">ENTRÉE EN STOCK</p>
+        <h2>Nouveau bon de réception</h2>
+        <p class="muted small">
+          Sélectionnez la commande et le magasin, puis saisissez uniquement les quantités réellement reçues.
+        </p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
+    </div>
+    <p class="muted">Référence : {{ reference() }}</p>
+    <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)">
+      <label class="ui-field"
+        >Rechercher une commande
+        <input #orderQuery type="search" aria-label="Rechercher une commande" maxlength="120"
+      /></label>
+      <button class="secondary" type="submit" [disabled]="busy() || optionsLoading()">Rechercher</button>
+    </form>
+    @if (options(); as choices) {
+    <label class="ui-field">
+      Commande fournisseur
+      <select
+        #orderSelect
+        aria-label="Commande fournisseur"
+        [disabled]="busy()"
+        [value]="selectedOrder()?.id ?? ''"
+        (change)="chooseOrder(orderSelect.value)"
+      >
+        <option value="">Sélectionner…</option>
+        @for (order of choices.items; track order.id) {
+        <option [value]="order.id">{{ order.number }} · {{ order.supplier.name }}</option>
         }
-      </tbody>
-    </table>
-  </div>
-  }
-  <div class="ui-actions">
-    <button
-      class="primary"
-      type="button"
-      [disabled]="busy() || !destination() || !draft().length"
-      (click)="save()"
-    >
-      Créer le bon de réception
-    </button>
-  </div>
-</section>
+      </select>
+    </label>
+    <app-pagination
+      [page]="choices.page"
+      [pages]="choices.pages || 1"
+      [disabled]="busy() || optionsLoading()"
+      (change)="lookup(orderSearch(), $event)"
+    />
+    }
+    <label class="ui-field">
+      Magasin de réception
+      <select
+        #destinationSelect
+        aria-label="Magasin de réception"
+        [value]="destination()"
+        [disabled]="busy()"
+        (change)="destination.set(destinationSelect.value)"
+      >
+        <option value="">Sélectionner…</option>
+        @for (store of stores(); track store.id) {
+        <option [value]="store.id">{{ store.name }}</option>
+        }
+      </select>
+    </label>
+    @if (selectedOrder(); as order) {
+    <p class="muted">
+      {{ order.number }} · {{ order.supplier.name }}. Laissez vides les lignes non réceptionnées.
+    </p>
+    <div class="ui-table" role="region" aria-label="Lignes de réception" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Produit</th>
+            <th>Restant</th>
+            <th>Quantité reçue</th>
+            <th>Coût unitaire (FCFA)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of draft(); track line.productId) {
+          <tr>
+            <td>{{ productNames()[line.productId] || line.productId }}</td>
+            <td>{{ remaining(line.productId) }}</td>
+            <td>
+              <input
+                #qty
+                aria-label="Quantité reçue"
+                inputmode="decimal"
+                [disabled]="busy()"
+                [value]="line.quantity"
+                (input)="change(line.productId, 'quantity', qty.value)"
+              />
+            </td>
+            <td>
+              <input
+                #cost
+                aria-label="Coût unitaire"
+                inputmode="decimal"
+                [disabled]="busy()"
+                [value]="line.unitCost"
+                (input)="change(line.productId, 'unitCost', cost.value)"
+              />
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+    <div class="ui-actions">
+      <button
+        class="primary"
+        type="button"
+        [disabled]="busy() || !destination() || !draft().length"
+        (click)="save()"
+      >
+        Créer le bon de réception
+      </button>
+    </div>
+  </section>
+</app-modal>
 } @if (detail(); as receipt) {
-<section class="panel">
+<section class="panel record-detail goods-receipt-detail">
   <div class="page-heading">
-    <h2>{{ receipt.number }}</h2>
+    <div>
+      <p class="eyebrow">BON DE RÉCEPTION</p>
+      <h2>{{ receipt.number }}</h2>
+      <p class="muted small">{{ labels[receipt.status] }} · {{ storeName(receipt.storeId) }}</p>
+    </div>
     <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
   </div>
   <dl class="metrics">
@@ -181,10 +193,10 @@
   } @if (receipt.status === 'DRAFT' && session.can('inventory.manage')) {
   <div class="ui-actions">
     <button class="primary" type="button" [disabled]="busy()" (click)="ask('confirm')">
-      Confirmer la réception
+      <app-ui-icon name="check" /> Confirmer la réception
     </button>
     <button class="secondary" type="button" [disabled]="busy()" (click)="ask('cancel')">
-      Annuler la réception
+      <app-ui-icon name="trash" /> Annuler la réception
     </button>
   </div>
   }
@@ -198,7 +210,7 @@
   (cancelled)="pending.set(null)"
 />
 }
-<section class="panel">
+<section class="panel goods-receipt-list">
   <form
     class="ui-toolbar"
     (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
@@ -259,7 +271,7 @@
           <td>{{ receipt.lines.length }}</td>
           <td>
             <button class="secondary" type="button" [disabled]="busy()" (click)="open(receipt.id)">
-              Détails
+              <app-ui-icon name="eye" /> Détails
             </button>
           </td>
         </tr>

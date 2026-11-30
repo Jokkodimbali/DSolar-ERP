@@ -6,7 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CreateProduct, UpdateProduct } from '../domain/product';
-import { PRODUCT_REPOSITORY, ProductRepository, ProductSearch } from './product.repository';
+import {
+  CommercialProductOption,
+  PRODUCT_REPOSITORY,
+  ProductRepository,
+  ProductSearch,
+} from './product.repository';
 @Injectable()
 export class ProductsService {
   constructor(@Inject(PRODUCT_REPOSITORY) private readonly repository: ProductRepository) {}
@@ -15,6 +20,9 @@ export class ProductsService {
   }
   search(query: ProductSearch) {
     return this.repository.search(query);
+  }
+  commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]> {
+    return this.repository.commercialOptions(ids, storeIds);
   }
   async get(id: string) {
     const product = await this.repository.findById(id);

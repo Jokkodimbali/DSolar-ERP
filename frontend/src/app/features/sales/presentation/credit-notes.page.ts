@@ -6,8 +6,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { storeId } from '../../stores/domain/store.contract';
@@ -32,8 +34,10 @@ import { InvoicesApi } from '../infrastructure/invoices.api';
     DatePipe,
     RouterLink,
     ConfirmComponent,
+    ModalComponent,
     FeedbackComponent,
     PageHeaderComponent,
+    UiIconComponent,
     SalesDocumentButtonComponent,
   ],
   templateUrl: './credit-notes.page.html',
@@ -53,6 +57,7 @@ export class CreditNotesPage {
   readonly rows = signal<ReturnType<typeof creditLines>>([]);
   readonly values = signal<Record<string, string>>({});
   readonly preview = signal<CreditPreview | null>(null);
+  readonly creditFormOpen = signal(false);
   readonly command = signal<CreditCommand | null>(null);
   readonly pending = signal<CreditCommand | null>(null);
   readonly loading = signal(false);

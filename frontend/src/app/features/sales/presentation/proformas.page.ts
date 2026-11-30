@@ -9,6 +9,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { ProductsApi } from '../../products/infrastructure/products.api';
@@ -39,6 +40,7 @@ import {
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    UiIconComponent,
     SalesDocumentButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -255,6 +257,21 @@ export class ProformasPage {
       return;
     this.error.set('');
     this.success.set('');
+    this.pending.set(action);
+  }
+
+  askItem(item: Proforma, action: ProformaAction): void {
+    if (
+      this.busy() ||
+      this.loading() ||
+      this.pending() ||
+      !this.session.can('sales.manage') ||
+      !this.actions(item).includes(action)
+    )
+      return;
+    this.error.set('');
+    this.success.set('');
+    this.detail.set(item);
     this.pending.set(action);
   }
 

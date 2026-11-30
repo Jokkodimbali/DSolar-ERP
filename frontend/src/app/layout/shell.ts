@@ -60,40 +60,8 @@ import { SessionService } from '../features/auth/application/session.service';
           >
         }
         @if (session.can('sales.read')) {
-          <a
-            routerLink="/ventes/commandes"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Ventes"
+          <a routerLink="/ventes" routerLinkActive="active" (click)="menuOpen.set(false)" aria-label="Ventes"
             ><app-ui-icon name="cart" /><span class="nav-text">Ventes</span></a
-          >
-          <a
-            routerLink="/ventes/proformas"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Devis proforma"
-            ><app-ui-icon name="cart" /><span class="nav-text">Devis proforma</span></a
-          >
-          <a
-            routerLink="/ventes/factures"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Factures"
-            ><app-ui-icon name="cart" /><span class="nav-text">Factures</span></a
-          >
-          <a
-            routerLink="/ventes/avoirs"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Avoirs clients"
-            ><app-ui-icon name="cart" /><span class="nav-text">Avoirs clients</span></a
-          >
-          <a
-            routerLink="/ventes/clients"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Clients"
-            ><app-ui-icon name="user" /><span class="nav-text">Clients</span></a
           >
         }
         @if (session.can('products.read')) {
@@ -113,34 +81,19 @@ import { SessionService } from '../features/auth/application/session.service';
         }
         @if (session.can('inventory.read')) {
           <a
-            routerLink="/approvisionnements/fournisseurs"
+            routerLink="/approvisionnements"
             routerLinkActive="active"
             (click)="menuOpen.set(false)"
             aria-label="Fournisseurs"
             ><app-ui-icon name="box" /><span class="nav-text">Fournisseurs</span></a
           >
-          <a
-            routerLink="/approvisionnements/commandes"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Commandes fournisseurs"
-            ><app-ui-icon name="box" /><span class="nav-text">Commandes fournisseurs</span></a
-          >
-          <a
-            routerLink="/approvisionnements/receptions"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Réceptions"
-            ><app-ui-icon name="box" /><span class="nav-text">Réceptions</span></a
-          >
-        }
-        @if (session.can('users.manage', 'inventory.read')) {
+        } @else if (session.can('users.manage')) {
           <a
             routerLink="/approvisionnements/retours"
             routerLinkActive="active"
             (click)="menuOpen.set(false)"
-            aria-label="Retours fournisseurs"
-            ><app-ui-icon name="box" /><span class="nav-text">Retours fournisseurs</span></a
+            aria-label="Fournisseurs"
+            ><app-ui-icon name="box" /><span class="nav-text">Fournisseurs</span></a
           >
         }
         @if (session.can('stores.read')) {
@@ -154,18 +107,11 @@ import { SessionService } from '../features/auth/application/session.service';
         }
         @if (session.can('users.manage', 'sales.read')) {
           <a
-            routerLink="/tresorerie"
+            routerLink="/gestion-financiere"
             routerLinkActive="active"
             (click)="menuOpen.set(false)"
-            aria-label="Trésorerie"
-            ><app-ui-icon name="cart" /><span class="nav-text">Trésorerie</span></a
-          >
-          <a
-            routerLink="/depenses"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Dépenses"
-            ><app-ui-icon name="cart" /><span class="nav-text">Dépenses</span></a
+            aria-label="Finance"
+            ><app-ui-icon name="cart" /><span class="nav-text">Finance</span></a
           >
         }
         @if (session.can('users.manage')) {
@@ -175,13 +121,6 @@ import { SessionService } from '../features/auth/application/session.service';
             (click)="menuOpen.set(false)"
             aria-label="Comptabilité"
             ><app-ui-icon name="layers" /><span class="nav-text">Comptabilité</span></a
-          >
-          <a
-            routerLink="/banque"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Rapprochement bancaire"
-            ><app-ui-icon name="cart" /><span class="nav-text">Banque</span></a
           >
           <a
             routerLink="/audit"
@@ -215,13 +154,6 @@ import { SessionService } from '../features/auth/application/session.service';
         >
           <app-ui-icon name="bell" /><span class="nav-text">Notifications</span>
         </button>
-        <a
-          routerLink="/mon-compte"
-          routerLinkActive="active"
-          (click)="menuOpen.set(false)"
-          aria-label="Mon compte"
-          ><app-ui-icon name="user" /><span class="nav-text">Mon compte</span></a
-        >
       </nav>
       <div class="sidebar-footer">D-Solar and Agri<br /><small>Application interne</small></div>
     </aside>
@@ -271,7 +203,7 @@ import { SessionService } from '../features/auth/application/session.service';
               <span class="account-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="account-dropdown panel">
-              <a routerLink="/mon-compte" (click)="closeAccount($event)">Mon compte</a>
+              <a routerLink="/utilisateurs/mon-compte" (click)="closeAccount($event)">Mon compte</a>
               <button type="button" class="secondary" [disabled]="loggingOut()" (click)="logout()">
                 Déconnexion
               </button>
@@ -299,11 +231,7 @@ import { SessionService } from '../features/auth/application/session.service';
           >
         }
         @if (session.can('sales.read')) {
-          <a
-            routerLink="/ventes/commandes"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Ventes"
+          <a routerLink="/ventes" routerLinkActive="active" (click)="menuOpen.set(false)" aria-label="Ventes"
             ><app-ui-icon name="cart" /><span class="nav-text">Ventes</span></a
           >
         }
@@ -322,7 +250,7 @@ import { SessionService } from '../features/auth/application/session.service';
           >
         }
         <a
-          routerLink="/mon-compte"
+          routerLink="/utilisateurs/mon-compte"
           routerLinkActive="active"
           (click)="menuOpen.set(false)"
           aria-label="Compte"

@@ -6,6 +6,8 @@ import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { storeId } from '../../stores/domain/store.contract';
@@ -19,7 +21,14 @@ type Action =
 
 @Component({
   selector: 'app-payment-allocations-page',
-  imports: [RouterLink, ConfirmComponent, FeedbackComponent, PageHeaderComponent],
+  imports: [
+    RouterLink,
+    ConfirmComponent,
+    FeedbackComponent,
+    PageHeaderComponent,
+    ModalComponent,
+    UiIconComponent,
+  ],
   templateUrl: './payment-allocations.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -33,6 +42,7 @@ export class PaymentAllocationsPage {
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly pending = signal<Action | null>(null);
+  readonly allocatingPayment = signal<AllocationSnapshot['payments'][number] | null>(null);
   readonly error = signal('');
   readonly success = signal('');
   readonly money = formatMoney;
@@ -106,6 +116,11 @@ export class PaymentAllocationsPage {
       return;
     }
     this.pending.set({ kind: 'cancel', paymentId, allocationId, reason: normalized });
+  }
+
+  submitAllocation(paymentId: string, invoiceId: string, amount: string): void {
+    this.askAllocate(paymentId, invoiceId, amount);
+    if (this.pending()?.kind === 'allocate') this.allocatingPayment.set(null);
   }
 
   apply(): void {

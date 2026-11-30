@@ -1,7 +1,14 @@
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
-import { catchError, map, of, switchMap } from 'rxjs';
-import { apiPath, isRecord } from '../../core/api/api-contract';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+  type ElementRef,
+} from '@angular/core';
+import { ProductPhotoCacheService } from './product-photo-cache.service';
 import { UiIconComponent } from './ui-icon.component';
 
 @Component({
@@ -9,9 +16,9 @@ import { UiIconComponent } from './ui-icon.component';
   imports: [UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span class="stock-product-icon">
+    <span #thumbnail class="stock-product-icon">
       @if (url(); as photo) {
-        <img [src]="photo" alt="" (error)="url.set(null)" />
+        <img [src]="photo" alt="" loading="lazy" (error)="url.set(null)" />
       } @else {
         <app-ui-icon name="box" />
       }
@@ -19,41 +26,45 @@ import { UiIconComponent } from './ui-icon.component';
   `,
 })
 export class ProductThumbnailComponent {
-  private readonly http = inject(HttpClient);
+  private readonly photos = inject(ProductPhotoCacheService);
   readonly productId = input.required<string>();
   readonly revision = input(0);
   readonly url = signal<string | null>(null);
+  readonly nearViewport = signal(false);
+  private readonly thumbnail = viewChild<ElementRef<HTMLElement>>('thumbnail');
 
   constructor() {
     effect((cleanup) => {
+      const element = this.thumbnail()?.nativeElement;
+      if (!element) return;
+      if (typeof IntersectionObserver === 'undefined') {
+        this.nearViewport.set(true);
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            this.nearViewport.set(true);
+            observer.disconnect();
+          }
+        },
+        { rootMargin: '120px' },
+      );
+      observer.observe(element);
+      cleanup(() => observer.disconnect());
+    });
+
+    effect((cleanup) => {
       const id = this.productId();
-      this.revision();
+      const revision = this.revision();
+      if (!this.nearViewport()) return;
       this.url.set(null);
       let objectUrl: string | null = null;
-      const subscription = this.http
-        .get<unknown>(apiPath('/media/products/' + id + '/photo'))
-        .pipe(
-          switchMap((metadata) => {
-            if (
-              !isRecord(metadata) ||
-              typeof metadata['id'] !== 'string' ||
-              !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(metadata['id'])
-            )
-              return of(null);
-            return this.http.get(apiPath('/media/images/' + metadata['id']), { responseType: 'blob' });
-          }),
-          map((blob) =>
-            blob && ['image/png', 'image/jpeg'].includes(blob.type) && blob.size <= 2 * 1024 * 1024
-              ? blob
-              : null,
-          ),
-          catchError(() => of(null)),
-        )
-        .subscribe((blob) => {
-          if (!blob) return;
-          objectUrl = URL.createObjectURL(blob);
-          this.url.set(objectUrl);
-        });
+      const subscription = this.photos.load(id, revision).subscribe((blob) => {
+        if (!blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        this.url.set(objectUrl);
+      });
       cleanup(() => {
         subscription.unsubscribe();
         if (objectUrl) URL.revokeObjectURL(objectUrl);

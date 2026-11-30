@@ -7,6 +7,7 @@ describe('UserManagementService', () => {
     list: jest.fn(),
     create: jest.fn(),
     disableUnlessLastAdmin: jest.fn(),
+    enable: jest.fn(),
     replaceAccessUnlessLastAdmin: jest.fn(),
     rolesExist: jest.fn(),
     activeStoresExist: jest.fn(),
@@ -100,6 +101,12 @@ describe('UserManagementService', () => {
     users.disableUnlessLastAdmin.mockResolvedValue('disabled');
     await service.disable('user-1', 'admin-1');
     expect(users.disableUnlessLastAdmin).toHaveBeenCalledWith('user-1', 'admin-1');
+  });
+
+  it('transmet l’identité de l’administrateur lors de la réactivation', async () => {
+    users.enable.mockResolvedValue('enabled');
+    await service.enable('user-1', 'admin-1');
+    expect(users.enable).toHaveBeenCalledWith('user-1', 'admin-1');
   });
 
   it('transmet l’identité de l’administrateur lors du changement des accès', async () => {

@@ -4,7 +4,6 @@
   description="Consultez les commandes, leurs statuts et les réservations de stock."
 >
   @if (detailMode) {
-  <a class="secondary" routerLink="/ventes/commandes">Retour aux commandes</a>
   <button
     class="secondary"
     type="button"
@@ -73,9 +72,7 @@
   </div>
   <a class="secondary" [routerLink]="['/ventes/factures/commande', order.id]">Factures de la commande</a>
   <a class="secondary" [routerLink]="['/ventes/reglements/commande', order.id]">Règlements de la commande</a>
-  @if (order.proformaId) {
-  <a class="secondary" routerLink="/ventes/proformas">Consulter les devis</a>
-  } @if (session.can('sales.manage')) {
+  @if (order.proformaId) { } @if (session.can('sales.manage')) {
   <div class="ui-actions">
     @for (action of actions(order.rawStatus); track action) {
     <button
@@ -84,6 +81,7 @@
       [disabled]="busy() || !!pending()"
       (click)="ask(action)"
     >
+      <app-ui-icon [name]="action === 'confirm' ? 'check' : 'trash'" />
       {{ action === 'confirm' ? 'Confirmer la commande' : 'Annuler la commande' }}
     </button>
     }
@@ -150,7 +148,11 @@
             >
           </td>
           <td>{{ order.createdAt }}</td>
-          <td><a class="ui-text-action" [routerLink]="['/ventes/commandes', order.id]">Voir →</a></td>
+          <td>
+            <a class="ui-text-action" [routerLink]="['/ventes/commandes', order.id]"
+              ><app-ui-icon name="eye" /> Voir</a
+            >
+          </td>
         </tr>
         } @empty {
         <tr>

@@ -26,14 +26,6 @@
             <th scope="col">Commandé</th>
             <th scope="col">Livré</th>
             <th scope="col">Reste à livrer</th>
-            @if (
-              session.can('sales.manage') &&
-              !pending() &&
-              !blocked() &&
-              (data.status === 'CONFIRMED' || data.status === 'PARTIALLY_DELIVERED')
-            ) {
-              <th scope="col">Quantité à livrer</th>
-            }
           </tr>
         </thead>
         <tbody>
@@ -44,25 +36,6 @@
               <td>{{ line.ordered }}</td>
               <td>{{ line.delivered }}</td>
               <td>{{ line.remaining }}</td>
-              @if (
-                session.can('sales.manage') &&
-                !pending() &&
-                !blocked() &&
-                (data.status === 'CONFIRMED' || data.status === 'PARTIALLY_DELIVERED')
-              ) {
-                <td>
-                  <input
-                    #amount
-                    type="text"
-                    inputmode="decimal"
-                    maxlength="19"
-                    [attr.aria-label]="'Quantité à livrer ' + line.sku + ' — ' + line.store"
-                    [disabled]="busy() || !!action() || line.remaining === '0.000'"
-                    [value]="quantities()[key(line)] || ''"
-                    (input)="change(key(line), amount.value)"
-                  />
-                </td>
-              }
             </tr>
           }
         </tbody>
@@ -74,9 +47,64 @@
       !blocked() &&
       (data.status === 'CONFIRMED' || data.status === 'PARTIALLY_DELIVERED')
     ) {
-      <button type="button" class="primary" [disabled]="busy() || !!action()" (click)="save()">
-        Créer le bon de livraison
+      <button
+        type="button"
+        class="primary"
+        [disabled]="busy() || !!action()"
+        (click)="deliveryFormOpen.set(true)"
+      >
+        <app-ui-icon name="plus" /> Créer le bon de livraison
       </button>
+    }
+    @if (deliveryFormOpen()) {
+      <app-modal label="Nouveau bon de livraison" (closed)="deliveryFormOpen.set(false)" [wide]="true">
+        <section class="panel">
+          <h2>Quantités à livrer</h2>
+          <p class="muted small">
+            Indiquez uniquement les quantités de cette livraison par produit et par magasin.
+          </p>
+          <div class="ui-table" role="region" aria-label="Quantités du bon de livraison" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Produit</th>
+                  <th>Magasin</th>
+                  <th>Reste à livrer</th>
+                  <th>Quantité à livrer</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of data.lines; track key(line)) {
+                  <tr>
+                    <td>{{ line.product }} · {{ line.sku }}</td>
+                    <td>{{ line.store }}</td>
+                    <td>{{ line.remaining }}</td>
+                    <td>
+                      <input
+                        #amount
+                        inputmode="decimal"
+                        maxlength="19"
+                        [attr.aria-label]="'Quantité à livrer ' + line.sku + ' — ' + line.store"
+                        [disabled]="busy() || !!action() || line.remaining === '0.000'"
+                        [value]="quantities()[key(line)] || ''"
+                        (input)="change(key(line), amount.value)"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="ui-actions">
+            <button type="button" class="primary" [disabled]="busy() || !!action()" (click)="save()">
+              <app-ui-icon name="check" /> Créer le bon de livraison
+            </button>
+            <button type="button" class="secondary" [disabled]="busy()" (click)="deliveryFormOpen.set(false)">
+              Annuler
+            </button>
+          </div>
+        </section>
+      </app-modal>
     }
   }
   @if (result(); as page) {
@@ -114,23 +142,28 @@
                 />
                 @if (session.can('sales.manage') && note.status === 'DRAFT') {
                   <div class="ui-actions">
+                    <a
+                      class="secondary table-action"
+                      [routerLink]="['/ventes/nouvelle', 'delivery', note.id, orderId()]"
+                      ><app-ui-icon name="edit" /> Modifier</a
+                    >
                     @if (progress()?.status === 'CONFIRMED' || progress()?.status === 'PARTIALLY_DELIVERED') {
                       <button
                         type="button"
-                        class="primary"
+                        class="primary table-action"
                         [disabled]="busy() || !!pending() || !!action()"
                         (click)="ask(note, 'confirm')"
                       >
-                        Confirmer le bon
+                        <app-ui-icon name="check" /> Confirmer
                       </button>
                     }
                     <button
                       type="button"
-                      class="secondary"
+                      class="secondary table-action"
                       [disabled]="busy() || !!pending() || !!action()"
                       (click)="ask(note, 'cancel')"
                     >
-                      Annuler le bon
+                      <app-ui-icon name="trash" /> Annuler
                     </button>
                   </div>
                 }

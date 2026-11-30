@@ -22,7 +22,7 @@ integration('Parcours commercial réel PostgreSQL', () => {
   it('conserve les montants, le stock, les droits et les deux versements de bout en bout', async () => {
     assertLocalIntegrationDatabase(process.env);
     const prisma = new PrismaService();
-    const suffix = randomUUID().slice(0, 8);
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
     try {
       const actor = await prisma.user.create({
         data: { email: suffix + '-sales@example.test', fullName: 'Vendeur CI', passwordHash: 'test' },

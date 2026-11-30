@@ -7,6 +7,28 @@ import { CompanySettingsInput, CompanySettingsPort } from '../application/compan
 export class PrismaCompanySettingsRepository implements CompanySettingsPort {
   constructor(private readonly prisma: PrismaService) {}
 
+  documentBrand() {
+    return this.prisma.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: {
+        legalName: true,
+        tradeName: true,
+        legalForm: true,
+        taxId: true,
+        registrationNumber: true,
+        address: true,
+        phone: true,
+        email: true,
+        website: true,
+        logoUrl: true,
+        bankName: true,
+        bankAccount: true,
+        documentFooter: true,
+        timeZone: true,
+      },
+    });
+  }
+
   private async authorize(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
     const admin = await tx.user.findFirst({
       where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },

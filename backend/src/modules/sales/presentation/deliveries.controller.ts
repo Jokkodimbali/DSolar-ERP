@@ -1,10 +1,11 @@
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CreateDeliveryDto } from './create-delivery.dto';
 import { DeliveriesService } from '../application/deliveries.service';
+import { UpdateDeliveryDto } from './update-delivery.dto';
 
 @ApiTags('Bons de livraison')
 @ApiBearerAuth()
@@ -22,6 +23,18 @@ export class DeliveriesController {
     @Body() input: CreateDeliveryDto,
   ) {
     return this.deliveries.create(orderId, actorId, input);
+  }
+
+  @Put(':deliveryId')
+  @RequirePermissions('sales.manage')
+  @SuccessMessage('Brouillon de bon de livraison mis à jour.')
+  update(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('deliveryId', ParseUUIDPipe) deliveryId: string,
+    @CurrentUserId() actorId: string,
+    @Body() input: UpdateDeliveryDto,
+  ) {
+    return this.deliveries.update(orderId, deliveryId, actorId, input);
   }
 
   @Post(':deliveryId/confirm')

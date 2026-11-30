@@ -63,37 +63,55 @@
 </section>
 @if (data.canRecord && session.can('sales.manage') && !pending() && !blocked()) {
 <section class="panel">
-  <h2>Enregistrer un règlement</h2>
   @if (data.nextPaymentMustSettle) {
   <p>La deuxième tranche doit régler intégralement le solde.</p>
   }
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); askRecord(gross.value, mode.value, reference.value)"
+  <button
+    type="button"
+    class="primary"
+    [disabled]="busy() || !!confirmation() || !!reversal()"
+    (click)="paymentFormOpen.set(true)"
   >
-    <label class="ui-field"
-      >Montant reçu (FCFA)<input
-        #gross
-        type="text"
-        inputmode="decimal"
-        maxlength="19"
-        [value]="data.nextPaymentMustSettle ? data.remaining : ''"
-        [readOnly]="data.nextPaymentMustSettle"
-        required
-    /></label>
-    <label class="ui-field"
-      >Mode de règlement<select #mode>
-        @for (value of methods; track value) {
-        <option [value]="value">{{ labels[value] }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field">Référence externe (facultative)<input #reference maxlength="200" /></label>
-    <button type="submit" class="primary" [disabled]="busy() || !!confirmation() || !!reversal()">
-      Vérifier le règlement
-    </button>
-  </form>
+    <app-ui-icon name="plus" /> Nouveau règlement
+  </button>
 </section>
+} @if (paymentFormOpen()) {
+<app-modal label="Enregistrer un règlement" (closed)="paymentFormOpen.set(false)">
+  <section class="panel">
+    <h2>Enregistrer un règlement</h2>
+    <form
+      class="ui-form-grid"
+      (submit)="$event.preventDefault(); askRecord(gross.value, mode.value, reference.value)"
+    >
+      <label class="ui-field"
+        >Montant reçu (FCFA)<input
+          #gross
+          type="text"
+          inputmode="decimal"
+          maxlength="19"
+          [value]="data.nextPaymentMustSettle ? data.remaining : ''"
+          [readOnly]="data.nextPaymentMustSettle"
+          required
+      /></label>
+      <label class="ui-field"
+        >Mode de règlement<select #mode>
+          @for (value of methods; track value) {
+          <option [value]="value">{{ labels[value] }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field">Référence externe (facultative)<input #reference maxlength="200" /></label>
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="busy() || !!confirmation() || !!reversal()">
+          Vérifier le règlement
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="paymentFormOpen.set(false)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 }
 <section class="panel">
   <h2>Historique des règlements</h2>
@@ -123,16 +141,13 @@
               label="Reçu PDF"
             />
             @if (session.can('sales.manage') && canReverse(data, payment) && !pending()) {
-            <label class="ui-field"
-              >Motif de contrepassation<textarea #reason maxlength="500"></textarea>
-            </label>
             <button
               type="button"
               class="secondary"
               [disabled]="busy() || !!confirmation() || !!reversal()"
-              (click)="askReverse(payment, reason.value)"
+              (click)="openReversal(payment)"
             >
-              Contrepasser
+              <app-ui-icon name="refresh" /> Contrepasser
             </button>
             }
           </td>
@@ -162,4 +177,23 @@
   (confirmed)="reverse()"
   (cancelled)="reversal.set(null)"
 />
+} @if (reversalFormPayment(); as payment) {
+<app-modal label="Contrepasser un règlement" (closed)="reversalFormPayment.set(null)">
+  <section class="panel">
+    <h2>Contrepasser le règlement</h2>
+    <p class="muted">{{ money(payment.amount) }} · {{ labels[payment.method] }}</p>
+    <form class="ui-form-grid" (submit)="$event.preventDefault(); submitReversal(payment, reason.value)">
+      <label class="ui-field ui-form-span"
+        >Motif de contrepassation<textarea #reason maxlength="500" required></textarea>
+      </label>
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="busy() || !!confirmation() || !!reversal()">
+          Continuer</button
+        ><button type="button" class="secondary" [disabled]="busy()" (click)="reversalFormPayment.set(null)">
+          Annuler
+        </button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 }

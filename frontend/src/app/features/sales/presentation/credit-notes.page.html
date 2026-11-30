@@ -3,8 +3,6 @@
   heading="Avoirs clients"
   description="Corrigez une facture émise avec ventilation fiscale et motif obligatoire."
 >
-  <a class="secondary" routerLink="/ventes/avoirs">Tous les avoirs</a>
-  <a class="secondary" routerLink="/ventes/factures">Retour aux factures</a>
   <button type="button" class="secondary" [disabled]="loading() || busy() || !!command()" (click)="load()">
     Actualiser
   </button>
@@ -45,49 +43,62 @@
 @if (source.status === 'ISSUED' && session.can('sales.manage') && !pending() && !blocked()) {
 <section class="panel">
   <h2>Préparer un avoir</h2>
-  <div class="ui-table" role="region" aria-label="Ventilation fiscale de l’avoir" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Ligne produit</th>
-          <th scope="col">Montant HT</th>
-          <th scope="col">TVA</th>
-          <th scope="col">HT restant</th>
-          <th scope="col">HT à créditer</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of rows(); track line.id) {
-        <tr>
-          <td>{{ productNames()[line.productId] || line.productId }}</td>
-          <td>{{ money(line.net) }}</td>
-          <td>{{ line.taxRate }} %</td>
-          <td>{{ money(line.remainingNet) }}</td>
-          <td>
-            <input
-              #net
-              type="text"
-              inputmode="decimal"
-              maxlength="19"
-              [attr.aria-label]="'Montant HT à créditer ' + line.id"
-              [value]="values()[line.id] || ''"
-              [disabled]="busy() || !!command() || line.remainingNet === '0.00'"
-              (input)="change(line.id, net.value)"
-            />
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <label class="ui-field"
-    >Motif de l’avoir<textarea #reason maxlength="500" [disabled]="busy() || !!command()"></textarea>
-  </label>
-  <button type="button" class="primary" [disabled]="busy() || !!command()" (click)="ask(reason.value)">
-    Calculer l’avoir
+  <p class="muted">Choisissez les montants à créditer et précisez le motif de la correction.</p>
+  <button type="button" class="primary" [disabled]="busy() || !!command()" (click)="creditFormOpen.set(true)">
+    <app-ui-icon name="plus" /> Nouvel avoir
   </button>
 </section>
-}
+@if (creditFormOpen()) {
+<app-modal label="Préparer un avoir client" (closed)="creditFormOpen.set(false)" [wide]="true">
+  <section class="panel">
+    <h2>Préparer un avoir</h2>
+    <div class="ui-table" role="region" aria-label="Ventilation fiscale de l’avoir" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Ligne produit</th>
+            <th scope="col">Montant HT</th>
+            <th scope="col">TVA</th>
+            <th scope="col">HT restant</th>
+            <th scope="col">HT à créditer</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of rows(); track line.id) {
+          <tr>
+            <td>{{ productNames()[line.productId] || line.productId }}</td>
+            <td>{{ money(line.net) }}</td>
+            <td>{{ line.taxRate }} %</td>
+            <td>{{ money(line.remainingNet) }}</td>
+            <td>
+              <input
+                #net
+                type="text"
+                inputmode="decimal"
+                maxlength="19"
+                [attr.aria-label]="'Montant HT à créditer ' + line.id"
+                [value]="values()[line.id] || ''"
+                [disabled]="busy() || !!command() || line.remainingNet === '0.00'"
+                (input)="change(line.id, net.value)"
+              />
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <label class="ui-field"
+      >Motif de l’avoir<textarea #reason maxlength="500" [disabled]="busy() || !!command()"></textarea>
+    </label>
+    <button type="button" class="primary" [disabled]="busy() || !!command()" (click)="ask(reason.value)">
+      Calculer l’avoir
+    </button>
+    <button type="button" class="secondary" [disabled]="busy()" (click)="creditFormOpen.set(false)">
+      Annuler
+    </button>
+  </section>
+</app-modal>
+} }
 <section class="panel">
   <h2>Historique des avoirs</h2>
   <div class="ui-table" role="region" aria-label="Historique des avoirs" tabindex="0">

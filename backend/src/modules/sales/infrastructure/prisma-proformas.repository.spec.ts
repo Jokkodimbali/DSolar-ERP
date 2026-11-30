@@ -9,12 +9,13 @@ describe('PrismaProformasRepository status transitions', () => {
   const actorId = '00000000-0000-4000-8000-000000000003';
   const tx = {
     $queryRaw: jest.fn(),
-    proforma: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
+    proforma: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
     product: { findMany: jest.fn() },
     customer: { findUnique: jest.fn() },
     store: { findMany: jest.fn() },
     proformaLine: { findMany: jest.fn(), deleteMany: jest.fn() },
-    userStoreAccess: { count: jest.fn() },
+    user: { findFirst: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
     auditLog: { create: jest.fn() },
   };
   const prisma = {
@@ -31,7 +32,14 @@ describe('PrismaProformasRepository status transitions', () => {
       lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
     });
     tx.proforma.update.mockResolvedValue({ id, status: DocumentStatus.ISSUED });
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findFirst.mockResolvedValue(null);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId }]);
+    tx.proforma.findFirst.mockResolvedValue({
+      id,
+      status: DocumentStatus.DRAFT,
+      expiresAt: null,
+      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+    });
     tx.auditLog.create.mockResolvedValue({});
     tx.customer.findUnique.mockResolvedValue({ id: 'customer' });
     tx.store.findMany.mockResolvedValue([{ id: storeId }]);
@@ -59,10 +67,28 @@ describe('PrismaProformasRepository status transitions', () => {
   });
 
   it('refuse une émission sans accès au magasin', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(0);
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
     await expect(repository.issue(id, actorId)).rejects.toThrow(ForbiddenException);
     expect(tx.proforma.update).not.toHaveBeenCalled();
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('autorise un administrateur sans affectation individuelle aux magasins', async () => {
+    tx.user.findFirst.mockResolvedValue({ id: actorId });
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
+    await expect(
+      repository.create({ ...input, lines: [{ ...input.lines[0], discount: 0 }] }, actorId),
+    ).resolves.toMatchObject({ id });
+    expect(tx.store.findMany).toHaveBeenCalledWith({
+      where: { status: 'ACTIVE' },
+      select: { id: true },
+    });
+  });
+
+  it('permet à un administrateur de lire un devis d’un magasin non affecté individuellement', async () => {
+    tx.user.findFirst.mockResolvedValue({ id: actorId });
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
+    await expect(repository.find(id, actorId)).resolves.toMatchObject({ id });
   });
 
   it('refuse une double émission', async () => {

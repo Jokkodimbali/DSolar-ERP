@@ -1,9 +1,14 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AuthUseCases } from './auth.use-cases';
 import { PasswordService, SessionRepository, TokenService, UserRepository } from './ports';
 
 describe('AuthUseCases', () => {
-  const users = { findByEmail: jest.fn(), findById: jest.fn() } as jest.Mocked<UserRepository>;
+  const users = {
+    findByEmail: jest.fn(),
+    findById: jest.fn(),
+    findAccessById: jest.fn(),
+    updateProfile: jest.fn(),
+  } as jest.Mocked<UserRepository>;
   const sessions = {
     create: jest.fn(),
     findById: jest.fn(),
@@ -64,5 +69,133 @@ describe('AuthUseCases', () => {
     await expect(useCases.logout('ancien-token')).resolves.toEqual({ message: 'Déconnexion effectuée.' });
     expect(sessions.revokeIfHash).toHaveBeenCalledWith('session-1', expect.stringMatching(/^[a-f0-9]{64}$/));
     expect(sessions.revoke).not.toHaveBeenCalled();
+  });
+
+  it('met à jour uniquement les informations personnelles après vérification du mot de passe actuel', async () => {
+    const user = {
+      id: 'user-1',
+      email: 'old@example.sn',
+      fullName: 'Awa Ndiaye',
+      passwordHash: 'password-hash',
+      status: 'ACTIVE' as const,
+      tokenVersion: 0,
+      permissions: ['sales.read'],
+      storeIds: ['store-1'],
+    };
+    users.findById.mockResolvedValueOnce(user);
+    passwords.verify.mockResolvedValue(true);
+    users.updateProfile.mockResolvedValue({
+      ...user,
+      email: 'awa@example.sn',
+      fullName: 'Awa Fall',
+    });
+
+    await expect(
+      useCases.updateMe('user-1', 'session-1', {
+        email: ' AWA@EXAMPLE.SN ',
+        fullName: ' Awa Fall ',
+        currentPassword: 'current-password',
+      }),
+    ).resolves.toEqual({
+      id: 'user-1',
+      email: 'awa@example.sn',
+      nomComplet: 'Awa Fall',
+      permissions: ['sales.read'],
+      magasinsAutorises: ['store-1'],
+    });
+    expect(passwords.verify).toHaveBeenCalledWith('password-hash', 'current-password');
+    expect(users.updateProfile).toHaveBeenCalledWith(
+      'user-1',
+      'session-1',
+      'awa@example.sn',
+      'Awa Fall',
+      null,
+      ['email', 'fullName'],
+    );
+  });
+
+  it('refuse la modification du profil avec un mot de passe actuel incorrect', async () => {
+    users.findById.mockResolvedValue({
+      id: 'user-1',
+      email: 'awa@example.sn',
+      fullName: 'Awa Ndiaye',
+      passwordHash: 'password-hash',
+      status: 'ACTIVE',
+      tokenVersion: 0,
+      permissions: [],
+      storeIds: [],
+    });
+    passwords.verify.mockResolvedValue(false);
+
+    await expect(
+      useCases.updateMe('user-1', 'session-1', {
+        email: 'awa@example.sn',
+        fullName: 'Awa Fall',
+        currentPassword: 'wrong-password',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(users.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('change le mot de passe et demande la révocation des autres sessions', async () => {
+    const user = {
+      id: 'user-1',
+      email: 'awa@example.sn',
+      fullName: 'Awa Ndiaye',
+      passwordHash: 'old-hash',
+      status: 'ACTIVE' as const,
+      tokenVersion: 0,
+      permissions: [],
+      storeIds: [],
+    };
+    users.findById.mockResolvedValue(user);
+    passwords.verify.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    passwords.hash.mockResolvedValue('new-hash');
+    users.updateProfile.mockResolvedValue({ ...user, passwordHash: 'new-hash' });
+
+    await expect(
+      useCases.updateMe('user-1', 'current-session', {
+        email: user.email,
+        fullName: user.fullName,
+        currentPassword: 'old-password',
+        newPassword: 'new-password-long',
+        confirmNewPassword: 'new-password-long',
+      }),
+    ).resolves.toMatchObject({ id: 'user-1', email: user.email });
+    expect(passwords.hash).toHaveBeenCalledWith('new-password-long');
+    expect(users.updateProfile).toHaveBeenCalledWith(
+      'user-1',
+      'current-session',
+      user.email,
+      user.fullName,
+      'new-hash',
+      ['password'],
+    );
+  });
+
+  it('refuse une confirmation de mot de passe différente', async () => {
+    users.findById.mockResolvedValue({
+      id: 'user-1',
+      email: 'awa@example.sn',
+      fullName: 'Awa Ndiaye',
+      passwordHash: 'old-hash',
+      status: 'ACTIVE',
+      tokenVersion: 0,
+      permissions: [],
+      storeIds: [],
+    });
+    passwords.verify.mockResolvedValue(true);
+
+    await expect(
+      useCases.updateMe('user-1', 'session-1', {
+        email: 'awa@example.sn',
+        fullName: 'Awa Ndiaye',
+        currentPassword: 'old-password',
+        newPassword: 'new-password-long',
+        confirmNewPassword: 'different-password',
+      }),
+    ).rejects.toThrow('La confirmation du nouveau mot de passe ne correspond pas.');
+    expect(passwords.hash).not.toHaveBeenCalled();
+    expect(users.updateProfile).not.toHaveBeenCalled();
   });
 });

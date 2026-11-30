@@ -25,8 +25,27 @@ export interface CompanySettingsRevision extends CompanySettingsInput {
   createdAt: Date;
 }
 
+export type CompanyDocumentBrand = Pick<
+  CompanySettingsInput,
+  | 'legalName'
+  | 'tradeName'
+  | 'legalForm'
+  | 'taxId'
+  | 'registrationNumber'
+  | 'address'
+  | 'phone'
+  | 'email'
+  | 'website'
+  | 'logoUrl'
+  | 'bankName'
+  | 'bankAccount'
+  | 'documentFooter'
+  | 'timeZone'
+>;
+
 export interface CompanySettingsPort {
   current(actorId: string): Promise<CompanySettingsRevision | null>;
+  documentBrand(): Promise<CompanyDocumentBrand | null>;
   save(
     actorId: string,
     expectedRevision: number,

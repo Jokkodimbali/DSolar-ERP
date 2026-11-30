@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { ProformaInput, ProformasRepository } from '../application/proformas.port';
 import { salesPricing } from './sales-pricing';
 import { assertSolarDiscounts, discountedProductIds } from '../domain/solar-discounts';
+import { newProformaReference } from '../domain/proforma-reference';
 
 @Injectable()
 export class PrismaProformasRepository implements ProformasRepository {
@@ -12,15 +12,8 @@ export class PrismaProformasRepository implements ProformasRepository {
   private async assertAccess(tx: Prisma.TransactionClient, storeIds: string[], actorId: string) {
     const ids = [...new Set(storeIds)];
     if (!ids.length) throw new ForbiddenException('Devis sans magasin autorisé.');
-    const count = await tx.userStoreAccess.count({
-      where: {
-        userId: actorId,
-        user: { status: 'ACTIVE' },
-        storeId: { in: ids },
-        store: { status: 'ACTIVE' },
-      },
-    });
-    if (count !== ids.length) throw new ForbiddenException('Accès magasin refusé.');
+    const accessible = new Set(await this.accessibleStores(tx, actorId));
+    if (ids.some((id) => !accessible.has(id))) throw new ForbiddenException('Accès magasin refusé.');
   }
 
   private validateDiscounts(
@@ -38,6 +31,14 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
 
   private async accessibleStores(tx: Prisma.TransactionClient, actorId: string): Promise<string[]> {
+    const admin = await tx.user.findFirst({
+      where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+      select: { id: true },
+    });
+    if (admin) {
+      const stores = await tx.store.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+      return stores.map((store) => store.id);
+    }
     const access = await tx.userStoreAccess.findMany({
       where: { userId: actorId, user: { status: 'ACTIVE' }, store: { status: 'ACTIVE' } },
       select: { storeId: true },
@@ -124,7 +125,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           );
           const created = await tx.proforma.create({
             data: {
-              number: input.number ?? `PF-${randomUUID().slice(0, 12).toUpperCase()}`,
+              number: input.number ?? newProformaReference(),
               customerId: input.customerId,
               total,
               ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),

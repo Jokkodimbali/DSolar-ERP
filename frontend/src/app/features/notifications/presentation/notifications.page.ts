@@ -5,12 +5,13 @@ import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import type { parseNotificationPage } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [DatePipe, FeedbackComponent, PageHeaderComponent],
+  imports: [DatePipe, FeedbackComponent, PageHeaderComponent, UiIconComponent],
   templateUrl: './notifications.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

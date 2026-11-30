@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -40,6 +42,8 @@ type DraftLine = PurchaseDraftLine & { label: string };
   imports: [
     DatePipe,
     ConfirmComponent,
+    ModalComponent,
+    UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
     PageHeaderComponent,

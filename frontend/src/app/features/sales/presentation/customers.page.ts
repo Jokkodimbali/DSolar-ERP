@@ -9,6 +9,8 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import {
   customerInput,
@@ -29,10 +31,12 @@ import { CustomersApi } from '../infrastructure/customers.api';
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    ModalComponent,
+    UiIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './customers.page.html',
-  styles: ['.customer-form { display: grid; gap: 14px; max-width: 560px; }'],
+  styles: ['.customer-form { display: grid; gap: 14px; max-width: 760px; }'],
 })
 export class CustomersPage {
   private readonly api = inject(CustomersApi);

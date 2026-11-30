@@ -3,9 +3,6 @@
   heading="Stocks"
   description="Suivez les disponibilités et les réservations de chaque magasin."
 >
-  <a class="secondary" routerLink="/stocks/transferts">Transferts</a>
-  <a class="secondary" routerLink="/stocks/inventaires">Inventaires</a>
-  <a class="secondary" routerLink="/stocks/alertes"><app-ui-icon name="alert" /> Alertes</a>
   @if (session.can('inventory.manage', 'products.read')) {
   <button
     class="primary"
@@ -13,7 +10,7 @@
     [disabled]="!selectedStore() || editing() || loading() || busy()"
     (click)="openAdjustment()"
   >
-    + Ajustement
+    <app-ui-icon name="plus" /> Ajustement
   </button>
   }
 </app-page-header>
@@ -77,9 +74,13 @@
   />
 </div>
 @if (detail(); as data) {
-<section class="panel">
+<section class="panel record-detail stock-detail">
   <div class="dashboard-report-heading">
-    <h2>{{ data.item.name }} · {{ data.item.sku }}</h2>
+    <div>
+      <p class="eyebrow">SITUATION DE STOCK</p>
+      <h2>{{ data.item.name }}</h2>
+      <p class="muted small">Référence {{ data.item.sku }} · {{ data.item.unit }}</p>
+    </div>
     <button class="secondary" type="button" (click)="detail.set(null)">Fermer</button>
   </div>
   <dl class="metrics">
@@ -98,78 +99,87 @@
   </dl>
 </section>
 } @if (editing()) {
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2>Ajustement de stock</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Fermer</button>
-  </div>
-  @if (!pending()) {
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); searchProducts(term.value)">
-    <label class="ui-field"
-      >Produit <input #term type="search" maxlength="120" placeholder="Rechercher dans le catalogue"
-    /></label>
-    <button class="secondary" type="submit" [disabled]="productLoading()">Rechercher</button>
-  </form>
-  @if (productResults().length) {
-  <div class="inventory-product-results">
-    @for (product of productResults(); track product.id) {
-    <button
-      class="secondary"
-      type="button"
-      [attr.aria-pressed]="chosen()?.id === product.id"
-      (click)="choose(product)"
-    >
-      {{ product.name }} · {{ product.sku }}
-    </button>
-    }
-  </div>
-  } }
-  <p class="muted">
-    Produit sélectionné : <strong>{{ chosen()?.name ?? 'Aucun' }}</strong> {{ chosen()?.sku ?? '' }}
-  </p>
-  <form [formGroup]="form" class="ui-form-grid" (ngSubmit)="prepare()">
-    <label class="ui-field"
-      >Sens
-      <select formControlName="direction">
-        <option value="IN">Entrée</option>
-        <option value="OUT">Sortie</option>
-      </select></label
-    >
-    <label class="ui-field"
-      >Quantité <input formControlName="quantity" inputmode="decimal" placeholder="0,000"
-    /></label>
-    <label class="ui-field ui-form-span"
-      >Justification
-      <textarea
-        formControlName="reason"
-        maxlength="500"
-        rows="3"
-        placeholder="Motif de la correction"
-      ></textarea>
-    </label>
+<app-modal label="Ajustement de stock" (closed)="cancel()">
+  <section class="panel record-editor stock-adjustment-editor" data-editor-panel>
+    <div class="dashboard-report-heading">
+      <div>
+        <p class="eyebrow">CORRECTION DE STOCK</p>
+        <h2>Ajustement de stock</h2>
+        <p class="muted small">
+          Sélectionnez un produit et indiquez le sens ainsi que le motif de l’opération.
+        </p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Fermer</button>
+    </div>
     @if (!pending()) {
-    <div class="ui-actions ui-form-span">
-      <button class="primary" type="submit">Vérifier l’ajustement</button>
+    <form class="ui-toolbar" (submit)="$event.preventDefault(); searchProducts(term.value)">
+      <label class="ui-field"
+        >Produit <input #term type="search" maxlength="120" placeholder="Rechercher dans le catalogue"
+      /></label>
+      <button class="secondary" type="submit" [disabled]="productLoading()">Rechercher</button>
+    </form>
+    @if (productResults().length) {
+    <div class="inventory-product-results">
+      @for (product of productResults(); track product.id) {
+      <button
+        class="secondary"
+        type="button"
+        [attr.aria-pressed]="chosen()?.id === product.id"
+        (click)="choose(product)"
+      >
+        {{ product.name }} · {{ product.sku }}
+      </button>
+      }
+    </div>
+    } }
+    <p class="muted">
+      Produit sélectionné : <strong>{{ chosen()?.name ?? 'Aucun' }}</strong> {{ chosen()?.sku ?? '' }}
+    </p>
+    <form [formGroup]="form" class="ui-form-grid" (ngSubmit)="prepare()">
+      <label class="ui-field"
+        >Sens
+        <select formControlName="direction">
+          <option value="IN">Entrée</option>
+          <option value="OUT">Sortie</option>
+        </select></label
+      >
+      <label class="ui-field"
+        >Quantité <input formControlName="quantity" inputmode="decimal" placeholder="0,000"
+      /></label>
+      <label class="ui-field ui-form-span"
+        >Justification
+        <textarea
+          formControlName="reason"
+          maxlength="500"
+          rows="3"
+          placeholder="Motif de la correction"
+        ></textarea>
+      </label>
+      @if (!pending()) {
+      <div class="ui-actions ui-form-span">
+        <button class="primary" type="submit">Vérifier l’ajustement</button>
+      </div>
+      }
+    </form>
+    @if (pending(); as command) {
+    <div class="inventory-confirm">
+      <strong
+        >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity
+        }}</strong
+      >
+      <p class="muted small">
+        Le serveur contrôle la disponibilité et les réservations. En cas d’incertitude, relancez exactement
+        cette opération sans modifier ses données.
+      </p>
+      <div class="ui-actions">
+        <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
+          {{ attempted() ? 'Réessayer la même opération' : 'Confirmer l’ajustement' }}</button
+        ><button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+      </div>
     </div>
     }
-  </form>
-  @if (pending(); as command) {
-  <div class="inventory-confirm">
-    <strong
-      >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity }}</strong
-    >
-    <p class="muted small">
-      Le serveur contrôle la disponibilité et les réservations. En cas d’incertitude, relancez exactement
-      cette opération sans modifier ses données.
-    </p>
-    <div class="ui-actions">
-      <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
-        {{ attempted() ? 'Réessayer la même opération' : 'Confirmer l’ajustement' }}</button
-      ><button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
-    </div>
-  </div>
-  }
-</section>
+  </section>
+</app-modal>
 }
 <section class="panel">
   <div class="dashboard-report-heading">
@@ -238,7 +248,7 @@
                 [disabled]="busy() || editing()"
                 (click)="showBalance(row)"
               >
-                Détails
+                <app-ui-icon name="eye" /> Détails
               </button>
               @if (session.can('inventory.manage', 'products.read')) {
               <button
@@ -247,7 +257,7 @@
                 [disabled]="editing() || busy()"
                 (click)="openAdjustment(row)"
               >
-                Ajuster
+                <app-ui-icon name="edit" /> Ajuster
               </button>
               }
             </div>

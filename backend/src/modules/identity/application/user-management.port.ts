@@ -15,6 +15,7 @@ export interface UserManagementRepository {
   list(): Promise<ManagedUser[]>;
   create(input: CreateUserRecord, actorId?: string): Promise<PublicIdentity>;
   disableUnlessLastAdmin(id: string, actorId?: string): Promise<'disabled' | 'not_found' | 'last_admin'>;
+  enable(id: string, actorId?: string): Promise<'enabled' | 'not_found'>;
   replaceAccessUnlessLastAdmin(
     id: string,
     roleCodes: string[],

@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Post,
+  Patch,
   Req,
   Res,
   UnauthorizedException,
@@ -21,9 +22,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUseCases } from '../application/auth.use-cases';
 import { AccessGuard } from './access.guard';
 import { LoginRateLimitGuard } from './login-rate-limit.guard';
-import { CurrentUserId } from './current-user.decorator';
+import { CurrentSessionId, CurrentUserId } from './current-user.decorator';
 import { AuthenticatedOnly, PublicRoute } from './route-policy';
-import { LoginDto, RefreshDto } from './dto/auth.dto';
+import { LoginDto, RefreshDto, UpdateProfileDto } from './dto/auth.dto';
 
 @ApiTags('Authentification')
 @Controller('auth')
@@ -104,5 +105,18 @@ export class AuthController {
   @ApiBearerAuth()
   me(@CurrentUserId() userId: string) {
     return this.useCases.me(userId);
+  }
+
+  @Patch('me')
+  @AuthenticatedOnly()
+  @UseGuards(AccessGuard)
+  @ApiBearerAuth()
+  @SuccessMessage('Informations du compte mises à jour.')
+  updateMe(
+    @CurrentUserId() userId: string,
+    @CurrentSessionId() sessionId: string,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.useCases.updateMe(userId, sessionId, dto);
   }
 }

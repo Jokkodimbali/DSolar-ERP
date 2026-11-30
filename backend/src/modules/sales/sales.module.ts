@@ -44,9 +44,11 @@ import { COMMERCIAL_SEARCH } from './application/commercial-search.port';
 import { CommercialSearchService } from './application/commercial-search.service';
 import { PrismaCommercialSearchRepository } from './infrastructure/prisma-commercial-search.repository';
 import { CommercialSearchController } from './presentation/commercial-search.controller';
+import { SalesCompanyBrandController } from './presentation/sales-company-brand.controller';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports: [PrismaModule, IdentityModule],
+  imports: [PrismaModule, IdentityModule, SettingsModule],
   controllers: [
     CommercialSearchController,
     SalesDocumentsController,
@@ -58,6 +60,7 @@ import { CommercialSearchController } from './presentation/commercial-search.con
     PaymentsController,
     CreditNotesController,
     SalesReportController,
+    SalesCompanyBrandController,
   ],
   providers: [
     CommercialSearchService,

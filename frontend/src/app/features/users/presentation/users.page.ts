@@ -9,6 +9,8 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -25,6 +27,8 @@ import { UsersApi } from '../infrastructure/users.api';
     StatusBadgeComponent,
     ConfirmComponent,
     PaginationComponent,
+    ModalComponent,
+    UiIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users.page.html',
@@ -56,6 +60,7 @@ export class UsersPage {
   readonly visible = computed(() => this.filtered().slice((this.page() - 1) * 10, this.page() * 10));
   readonly editing = signal<ManagedUser | 'new' | null>(null);
   readonly disabling = signal<ManagedUser | null>(null);
+  readonly enabling = signal<ManagedUser | null>(null);
   readonly form = new FormGroup({
     fullName: new FormControl('', {
       nonNullable: true,
@@ -141,6 +146,7 @@ export class UsersPage {
     if (this.busy()) return;
     this.editing.set(null);
     this.disabling.set(null);
+    this.enabling.set(null);
     this.form.controls.password.reset();
   }
 
@@ -179,6 +185,18 @@ export class UsersPage {
     const user = this.disabling();
     if (!user || user.id === this.session.user()?.id || !this.session.can('users.manage')) return;
     this.mutate(this.api.disable(user.id), 'Utilisateur désactivé.');
+  }
+
+  askEnable(user: ManagedUser): void {
+    if (this.busy() || user.status !== 'DISABLED' || !this.session.can('users.manage')) return;
+    this.close();
+    this.enabling.set(user);
+  }
+
+  enable(): void {
+    const user = this.enabling();
+    if (!user || user.status !== 'DISABLED' || !this.session.can('users.manage')) return;
+    this.mutate(this.api.enable(user.id), 'Utilisateur réactivé.');
   }
 
   private mutate(request: Observable<unknown>, message: string, self = false): void {

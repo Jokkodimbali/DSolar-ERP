@@ -57,8 +57,8 @@ class PolicyTestController {
 
 describe('Politique globale des routes HTTP', () => {
   let app: INestApplication;
-  const user = { id: 'user', status: 'ACTIVE', tokenVersion: 1, permissions: ['sales.read'] };
-  const users = { findById: jest.fn() };
+  const user = { id: 'user', status: 'ACTIVE', tokenVersion: 1, isAdmin: false, permissions: ['sales.read'] };
+  const users = { findAccessById: jest.fn() };
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [PolicyTestController],
@@ -89,7 +89,7 @@ describe('Politique globale des routes HTTP', () => {
   afterAll(async () => {
     await app.close();
   });
-  beforeEach(() => users.findById.mockResolvedValue(user));
+  beforeEach(() => users.findAccessById.mockResolvedValue(user));
 
   it.each(['forgotten', 'missing-permission', 'permission-without-guard', 'unknown-permission'])(
     'bloque une route mal configurée : %s',
@@ -109,7 +109,7 @@ describe('Politique globale des routes HTTP', () => {
       .get('/policy-test/protected')
       .set('Authorization', 'Bearer valid')
       .expect(200);
-    users.findById.mockResolvedValue({ ...user, permissions: [] });
+    users.findAccessById.mockResolvedValue({ ...user, permissions: [] });
     await request(app.getHttpServer())
       .get('/policy-test/protected')
       .set('Authorization', 'Bearer valid')

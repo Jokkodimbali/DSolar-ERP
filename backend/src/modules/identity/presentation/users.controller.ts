@@ -27,6 +27,12 @@ export class UsersController {
   ) {
     return this.service.disable(id, actorId);
   }
+  @Patch(':id/enable') @SuccessMessage('Utilisateur réactivé.') enable(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.service.enable(id, actorId);
+  }
   @Patch(':id/access') @SuccessMessage('Autorisations de l’utilisateur mises à jour.') replaceAccess(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplaceUserAccessDto,

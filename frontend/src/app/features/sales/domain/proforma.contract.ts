@@ -6,6 +6,14 @@ export interface SaleOption {
   readonly id: string;
   readonly name: string;
   readonly sku?: string;
+  readonly unit?: string;
+  readonly salePrice?: string | null;
+  readonly taxRate?: string | null;
+  readonly stocks?: readonly {
+    readonly storeId: string;
+    readonly storeName: string;
+    readonly available: string;
+  }[];
 }
 export interface LineDraft {
   readonly productId: string;

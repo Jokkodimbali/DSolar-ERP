@@ -30,9 +30,12 @@ describe('PrismaInvoicesRepository', () => {
   };
   const tx = {
     $queryRaw: jest.fn(),
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
     salesOrder: { findUnique: jest.fn() },
-    userStoreAccess: { count: jest.fn() },
-    invoice: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    userStoreAccess: { findMany: jest.fn() },
+    invoice: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+    invoiceLine: { update: jest.fn() },
     auditLog: { create: jest.fn() },
   };
   const prisma = {
@@ -42,30 +45,29 @@ describe('PrismaInvoicesRepository', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    tx.userStoreAccess.count.mockResolvedValue(1);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId }]);
     tx.salesOrder.findUnique.mockResolvedValue(order);
     tx.invoice.create.mockResolvedValue({ id: invoiceId });
     tx.invoice.update.mockResolvedValue({ id: invoiceId });
+    tx.invoiceLine.update.mockResolvedValue({});
     tx.auditLog.create.mockResolvedValue({});
   });
 
   // prettier-ignore
   it('filtre les factures sur les magasins et utilisateurs actifs', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const scoped = new PrismaInvoicesRepository({ invoice: { findMany } } as unknown as PrismaService);
-    await scoped.list(actorId);
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { order: { lines: { some: {}, every: { store: {
-        status: 'ACTIVE', userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-      } } } } },
+    await repository.list(actorId);
+    expect(tx.invoice.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { order: { lines: { some: {}, every: { storeId: { in: [storeId] } } } } },
     }));
   });
 
   // prettier-ignore
   it('exige un accès à un magasin actif pour créer une facture', async () => {
     await repository.createFromOrder(orderId, actorId);
-    expect(tx.userStoreAccess.count).toHaveBeenCalledWith({
-      where: { userId: actorId, user: { status: 'ACTIVE' }, storeId: { in: [storeId] }, store: { status: 'ACTIVE' } },
+    expect(tx.userStoreAccess.findMany).toHaveBeenCalledWith({
+      where: { userId: actorId, user: { status: 'ACTIVE' }, store: { status: 'ACTIVE' } },
+      select: { storeId: true },
     });
   });
 
@@ -76,6 +78,60 @@ describe('PrismaInvoicesRepository', () => {
     expect(call.data.totalTax.equals(decimal('18'))).toBe(true);
     expect(call.data.totalTtc.equals(decimal('118'))).toBe(true);
     expect(call.data.lines.create[0].taxAmount.equals(decimal('18'))).toBe(true);
+  });
+
+  it('modifie les montants d’une facture brouillon et recalcule ses totaux', async () => {
+    tx.invoice.findUnique.mockResolvedValue({
+      id: invoiceId,
+      orderId,
+      status: 'DRAFT',
+      allocations: [],
+      creditNotes: [],
+      lines: [{ id: 'invoice-line', productId, quantity: decimal('2') }],
+      order: { lines: order.lines },
+    });
+    await repository.update(
+      invoiceId,
+      { lines: [{ id: 'invoice-line', unitPrice: '60', discount: '0', taxRate: '18' }] },
+      actorId,
+    );
+    expect(tx.invoiceLine.update).toHaveBeenCalledWith({
+      where: { id: 'invoice-line' },
+      data: expect.objectContaining({
+        unitPrice: decimal('60'),
+        discount: decimal('0'),
+        taxRate: decimal('18'),
+        taxAmount: decimal('21.6'),
+        lineTotal: decimal('141.6'),
+      }),
+    });
+    expect(tx.invoice.update).toHaveBeenCalledWith({
+      where: { id: invoiceId },
+      data: { totalHt: decimal('120'), totalTax: decimal('21.6'), totalTtc: decimal('141.6') },
+      include: { lines: true },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'INVOICE_UPDATED', entityId: invoiceId }),
+    });
+  });
+
+  it('refuse de modifier une facture déjà émise', async () => {
+    tx.invoice.findUnique.mockResolvedValue({
+      id: invoiceId,
+      status: 'ISSUED',
+      allocations: [],
+      creditNotes: [],
+      lines: [],
+      order: { lines: order.lines },
+    });
+    await expect(
+      repository.update(
+        invoiceId,
+        { lines: [{ id: 'line', unitPrice: '1', discount: '0', taxRate: '0' }] },
+        actorId,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.invoiceLine.update).not.toHaveBeenCalled();
   });
 
   it('associe le magasin au journal de création de facture', async () => {
@@ -98,7 +154,7 @@ describe('PrismaInvoicesRepository', () => {
         { ...order.lines[0], storeId: secondStoreId, quantity: decimal('1'), lineTotal: decimal('59') },
       ],
     });
-    tx.userStoreAccess.count.mockResolvedValue(2);
+    tx.userStoreAccess.findMany.mockResolvedValue([{ storeId }, { storeId: secondStoreId }]);
     await repository.createFromOrder(orderId, actorId);
     const audit = tx.auditLog.create.mock.calls[0][0].data;
     expect(audit.storeId).toBeUndefined();
@@ -156,7 +212,7 @@ describe('PrismaInvoicesRepository', () => {
   });
 
   it('refuse la facturation sans accès au magasin', async () => {
-    tx.userStoreAccess.count.mockResolvedValue(0);
+    tx.userStoreAccess.findMany.mockResolvedValue([]);
     await expect(repository.createFromOrder(orderId, actorId)).rejects.toThrow(ForbiddenException);
   });
 

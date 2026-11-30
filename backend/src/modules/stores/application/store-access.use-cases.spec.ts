@@ -57,13 +57,13 @@ describe('StoreAccessUseCases', () => {
     });
     expect(access.grant).toHaveBeenCalledWith('u', 's', 'admin');
   });
-  it('retourne seulement les magasins actifs autorisés', async () => {
-    stores.findAll.mockResolvedValue([
+  it('retourne les magasins actifs visibles pour la session, y compris ceux de l’administrateur', async () => {
+    access.listVisible.mockResolvedValue([
       store,
       { ...store, id: 's2', status: 'INACTIVE' },
       { ...store, id: 's3' },
     ]);
-    access.listStoreIds.mockResolvedValue(['s', 's2']);
-    await expect(service.listForUser('u')).resolves.toEqual([store]);
+    await expect(service.listForUser('u')).resolves.toEqual([store, { ...store, id: 's3' }]);
+    expect(access.listVisible).toHaveBeenCalledWith('u');
   });
 });

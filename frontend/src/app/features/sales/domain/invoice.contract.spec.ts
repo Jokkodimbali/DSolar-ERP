@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInvoice, parseInvoicePage } from './invoice.contract';
+import { invoiceUpdateInput, parseInvoice, parseInvoicePage } from './invoice.contract';
 
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
 const row = {
@@ -39,6 +39,21 @@ describe('Facturation', () => {
     ).toBe(1);
     expect(() =>
       parseInvoice({ ...row, lines: row.lines.map((line) => ({ ...line, invoiceId: 'autre' })) }),
+    ).toThrow();
+  });
+  it('prépare uniquement les champs éditables d’une facture brouillon', () => {
+    expect(
+      invoiceUpdateInput(parseInvoice(row), { [id]: { unitPrice: '1100', discount: '0', taxRate: '18' } }),
+    ).toEqual({
+      lines: [{ id, unitPrice: '1100', discount: '0', taxRate: '18' }],
+    });
+    expect(() =>
+      invoiceUpdateInput(parseInvoice(row), { [id]: { unitPrice: '1100', discount: '0', taxRate: '180' } }),
+    ).toThrow();
+    expect(() =>
+      invoiceUpdateInput(parseInvoice({ ...row, status: 'ISSUED', issuedAt: '2026-11-27T10:00:00.000Z' }), {
+        [id]: { unitPrice: '1100', discount: '0', taxRate: '18' },
+      }),
     ).toThrow();
   });
 });

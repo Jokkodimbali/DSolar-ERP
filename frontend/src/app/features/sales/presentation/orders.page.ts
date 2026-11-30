@@ -16,6 +16,7 @@ import {
 } from '../domain/order-view.contract';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { OrderViewApi } from '../infrastructure/order-view.api';
 import { OrderDeliveriesComponent } from './order-deliveries.component';
@@ -28,6 +29,7 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
     RouterLink,
     ConfirmComponent,
     PaginationComponent,
+    UiIconComponent,
     OrderDeliveriesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

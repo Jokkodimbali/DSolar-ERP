@@ -1,4 +1,10 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { IdentityUser, PublicIdentity, toPublicIdentity } from '../domain/identity.types';
 import {
@@ -113,6 +119,59 @@ export class AuthUseCases {
     const user = await this.users.findById(id);
     if (!user || user.status !== 'ACTIVE') throw unauthorized();
     return toPublicIdentity(user);
+  }
+
+  async updateMe(
+    id: string,
+    sessionId: string,
+    input: {
+      email: string;
+      fullName: string;
+      currentPassword: string;
+      newPassword?: string;
+      confirmNewPassword?: string;
+    },
+  ): Promise<PublicIdentity> {
+    const user = await this.users.findById(id);
+    if (!user || user.status !== 'ACTIVE') throw unauthorized();
+    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+      throw new ForbiddenException('Le mot de passe actuel est incorrect.');
+    }
+    const email = input.email.trim().toLowerCase();
+    const fullName = input.fullName.trim();
+    if (fullName.length < 2 || fullName.length > 180) {
+      throw new BadRequestException('Le nom complet doit contenir entre 2 et 180 caractères.');
+    }
+    let passwordHash: string | null = null;
+    if (input.newPassword !== undefined || input.confirmNewPassword !== undefined) {
+      if (!input.newPassword || !input.confirmNewPassword) {
+        throw new BadRequestException('Saisissez et confirmez le nouveau mot de passe.');
+      }
+      if (input.newPassword !== input.confirmNewPassword) {
+        throw new BadRequestException('La confirmation du nouveau mot de passe ne correspond pas.');
+      }
+      if (await this.passwords.verify(user.passwordHash, input.newPassword)) {
+        throw new BadRequestException('Le nouveau mot de passe doit être différent de l’ancien.');
+      }
+      passwordHash = await this.passwords.hash(input.newPassword);
+    }
+    if (email === user.email && fullName === user.fullName && passwordHash === null)
+      return toPublicIdentity(user);
+    const changedFields = [
+      ...(email !== user.email ? ['email'] : []),
+      ...(fullName !== user.fullName ? ['fullName'] : []),
+      ...(passwordHash ? ['password'] : []),
+    ];
+    const updated = await this.users.updateProfile(
+      id,
+      sessionId,
+      email,
+      fullName,
+      passwordHash,
+      changedFields,
+    );
+    if (!updated || updated.status !== 'ACTIVE') throw unauthorized();
+    return toPublicIdentity(updated);
   }
 
   private async issueTokens(

@@ -5,6 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -43,6 +45,8 @@ import {
   imports: [
     DatePipe,
     ConfirmComponent,
+    ModalComponent,
+    UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
     PageHeaderComponent,
@@ -66,6 +70,7 @@ export class SupplierReturnsPage {
   readonly error = signal('');
   readonly success = signal('');
   readonly action = signal<ReturnAction | null>(null);
+  readonly actionForm = signal<'cancel' | 'credit' | null>(null);
   readonly actionText = signal('');
   readonly stores = signal<Store[]>([]);
   readonly search = signal('');
@@ -184,9 +189,27 @@ export class SupplierReturnsPage {
     this.success.set('');
     try {
       this.action.set(returnAction(item, kind, this.actionText()));
+      this.actionForm.set(null);
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Vérifiez les données du retour.');
     }
+  }
+
+  openActionForm(kind: 'cancel' | 'credit'): void {
+    if (this.busy() || this.action()) return;
+    this.actionText.set('');
+    this.actionForm.set(kind);
+  }
+
+  closeActionForm(): void {
+    if (this.busy()) return;
+    this.actionForm.set(null);
+    this.actionText.set('');
+  }
+
+  cancelAction(): void {
+    this.action.set(null);
+    this.closeActionForm();
   }
 
   apply(): void {
@@ -204,6 +227,7 @@ export class SupplierReturnsPage {
         next: (updated) => {
           this.busy.set(false);
           this.action.set(null);
+          this.actionForm.set(null);
           if (updated.id !== item.id || !matchesReturnAction(updated, action)) {
             this.detail.set(null);
             this.error.set('État du retour non confirmé. Actualisez la liste avant de réessayer.');
@@ -224,6 +248,7 @@ export class SupplierReturnsPage {
         error: (error: unknown) => {
           this.busy.set(false);
           this.action.set(null);
+          this.actionForm.set(null);
           this.detail.set(null);
           this.error.set(
             errorMessage(error) + ' Consultez de nouveau le retour avant toute nouvelle action.',

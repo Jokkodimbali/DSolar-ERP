@@ -4,7 +4,8 @@ import { PrismaSalesDocumentsRepository } from './prisma-sales-documents.reposit
 
 describe('Accès aux justificatifs et livraisons PDF', () => {
   const tx = {
-    user: { findFirst: jest.fn() },
+    user: { findUnique: jest.fn() },
+    store: { findMany: jest.fn() },
     userStoreAccess: { findMany: jest.fn() },
     proforma: { findFirst: jest.fn() },
     payment: { findFirst: jest.fn() },
@@ -15,7 +16,7 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
   const repo = new PrismaSalesDocumentsRepository({ $transaction: transaction } as unknown as PrismaService);
   beforeEach(() => {
     jest.clearAllMocks();
-    tx.user.findFirst.mockResolvedValue(null);
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
     tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store' }]);
     tx.proforma.findFirst.mockResolvedValue(null);
     tx.payment.findFirst.mockResolvedValue(null);
@@ -31,9 +32,7 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
         order: {
           lines: {
             some: {},
-            every: {
-              store: { status: 'ACTIVE', userAccess: { some: { userId: 'actor' } } },
-            },
+            every: { storeId: { in: ['store'] } },
           },
         },
       },
@@ -61,10 +60,7 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     const where = tx.deliveryNote.findFirst.mock.calls[0][0].where;
     expect(where).toMatchObject({ id: 'delivery', orderId: 'order' });
     expect(where.lines).toEqual(where.order.lines);
-    expect(where.lines.every.store.userAccess.some).toMatchObject({
-      userId: 'actor',
-      user: { status: 'ACTIVE' },
-    });
+    expect(where.lines.every.storeId).toEqual({ in: ['store'] });
     expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
@@ -74,19 +70,16 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     expect(tx.payment.findFirst.mock.calls[0][0].where).toMatchObject({
       id: 'payment',
       orderId: 'order',
-      order: {
-        lines: {
-          some: {},
-          every: { store: { status: 'ACTIVE', userAccess: { some: { userId: 'actor' } } } },
-        },
-      },
+      order: { lines: { some: {}, every: { storeId: { in: ['store'] } } } },
     });
   });
   it('applique la règle administrateur des paiements sans autoriser les magasins inactifs', async () => {
-    tx.user.findFirst.mockResolvedValue({ id: 'actor' });
+    tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin' }] });
+    tx.store.findMany.mockResolvedValue([{ id: 'store' }]);
     await repo.find('PAYMENT', 'payment', 'actor', 'order');
     expect(tx.payment.findFirst.mock.calls[0][0].where.order).toEqual({
-      lines: { some: {}, every: { store: { status: 'ACTIVE' } } },
+      lines: { some: {}, every: { storeId: { in: ['store'] } } },
     });
+    expect(tx.userStoreAccess.findMany).not.toHaveBeenCalled();
   });
 });

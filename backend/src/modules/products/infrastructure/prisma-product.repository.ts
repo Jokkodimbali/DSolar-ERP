@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { ProductRepository, ProductSearch } from '../application/product.repository';
+import { CommercialProductOption, ProductRepository, ProductSearch } from '../application/product.repository';
 import { CreateProduct, UpdateProduct } from '../domain/product';
 @Injectable()
 export class PrismaProductRepository implements ProductRepository {
@@ -46,6 +46,49 @@ export class PrismaProductRepository implements ProductRepository {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+  async commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]> {
+    if (!ids.length) return [];
+    const now = new Date();
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: ids }, active: true },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        unit: true,
+        taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+        prices: {
+          where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+          orderBy: { validFrom: 'desc' },
+          take: 1,
+          select: { salePrice: true },
+        },
+        stocks: {
+          where: { storeId: { in: storeIds } },
+          select: { storeId: true, quantity: true, reserved: true, store: { select: { name: true } } },
+        },
+      },
+    });
+    return rows.map((row) => {
+      const taxIsValid =
+        row.taxRegime &&
+        (!row.taxRegime.validFrom || row.taxRegime.validFrom <= now) &&
+        (!row.taxRegime.validTo || row.taxRegime.validTo > now);
+      return {
+        id: row.id,
+        sku: row.sku,
+        name: row.name,
+        unit: row.unit,
+        salePrice: row.prices[0]?.salePrice.toFixed(2) ?? null,
+        taxRate: taxIsValid ? row.taxRegime!.rate.toFixed(4) : null,
+        stocks: row.stocks.map((stock) => ({
+          storeId: stock.storeId,
+          storeName: stock.store.name,
+          available: stock.quantity.sub(stock.reserved).toFixed(3),
+        })),
+      };
+    });
   }
   findById(id: string) {
     return this.prisma.product.findUnique({ where: { id } });

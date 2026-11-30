@@ -16,7 +16,13 @@ export type UiIcon =
   | 'clock'
   | 'cart'
   | 'layers'
-  | 'calendar';
+  | 'calendar'
+  | 'eye'
+  | 'edit'
+  | 'trash'
+  | 'check'
+  | 'plus'
+  | 'download';
 
 const paths: Record<UiIcon, string> = {
   home: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
@@ -35,6 +41,12 @@ const paths: Record<UiIcon, string> = {
   layers: 'm12 3 10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',
   calendar: 'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',
   wallet: 'M3 6h18v14H3z M3 6l15-3v3 M21 11h-7v4h7',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+  edit: 'm14 5 5 5 M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z M13 20h8',
+  trash: 'M3 6h18 M8 6V4h8v2 M19 6l-1 15H6L5 6 M10 11v6 M14 11v6',
+  check: 'm5 12 4 4L19 6',
+  plus: 'M12 5v14 M5 12h14',
+  download: 'M12 3v12 M7 10l5 5 5-5 M4 21h16',
 };
 
 @Component({

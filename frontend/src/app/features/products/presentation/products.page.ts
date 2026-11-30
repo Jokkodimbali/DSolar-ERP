@@ -10,6 +10,8 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import {
   decimalInput,
@@ -36,6 +38,8 @@ import { formatMoney } from '../../dashboard/domain/dashboard.contract';
     ConfirmComponent,
     PaginationComponent,
     ProductThumbnailComponent,
+    ModalComponent,
+    UiIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './products.page.html',
@@ -56,6 +60,7 @@ export class ProductsPage {
   readonly editing = signal<Product | 'new' | null>(null);
   readonly pending = signal<Product | null>(null);
   readonly selected = signal<Product | null>(null);
+  readonly priceEditing = signal(false);
   readonly prices = signal<ProductPrice[]>([]);
   readonly referenceKind = signal<ReferenceKind | null>(null);
   readonly referenceList = signal<ReferenceKind | null>(null);
@@ -157,6 +162,7 @@ export class ProductsPage {
     this.editing.set(null);
     this.pending.set(null);
     this.selected.set(null);
+    this.priceEditing.set(false);
     this.referenceKind.set(null);
     this.renameTarget.set(null);
     this.deleteTarget.set(null);
@@ -265,6 +271,12 @@ export class ProductsPage {
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Tarif invalide.');
     }
+  }
+
+  openPriceEditor(): void {
+    if (this.busy() || !this.selected() || !this.session.can('products.manage')) return;
+    this.priceForm.reset();
+    this.priceEditing.set(true);
   }
 
   upload(file: File | undefined): void {

@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -33,7 +35,14 @@ import {
 
 @Component({
   selector: 'app-stock-workflows-page',
-  imports: [RouterLink, PageHeaderComponent, FeedbackComponent, PaginationComponent, ConfirmComponent],
+  imports: [
+    PageHeaderComponent,
+    FeedbackComponent,
+    PaginationComponent,
+    ConfirmComponent,
+    ModalComponent,
+    UiIconComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stock-workflows.page.html',
 })
@@ -65,6 +74,7 @@ export class StockWorkflowsPage {
   readonly number = signal('');
   readonly draft = signal<TransferInput | null>(null);
   readonly receipt = signal<ReceiptInput | null>(null);
+  readonly receiptFormOpen = signal(false);
   readonly receiptFields = signal<Record<string, { received: string; damaged: string; missing: string }>>({});
   readonly counted = signal<Record<string, { counted: string; reason: string }>>({});
   readonly confirmation = signal<'approve' | 'ship' | 'cancel' | 'validate' | 'start' | null>(null);
@@ -190,6 +200,7 @@ export class StockWorkflowsPage {
     this.confirmation.set(null);
     this.draft.set(null);
     this.receipt.set(null);
+    this.receiptFormOpen.set(false);
     this.receiptFields.set({});
     this.counted.set({});
   }
@@ -354,6 +365,7 @@ export class StockWorkflowsPage {
       if (input) {
         const key = this.receiptKey(target.id);
         savePending(key, input);
+        this.receiptFormOpen.set(false);
         this.run(this.api.receive(target.id, input), 'Réception enregistrée.', () => {
           try {
             clearPending(key);

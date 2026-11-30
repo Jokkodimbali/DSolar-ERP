@@ -4,13 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { documentFilename, type SalesDocument } from '../domain/sales-document.contract';
 import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
 
 @Component({
   selector: 'app-sales-document-button',
-  imports: [FeedbackComponent],
+  imports: [FeedbackComponent, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -19,7 +20,7 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
       [disabled]="busy() || disabled() || !session.can('sales.read')"
       (click)="download()"
     >
-      {{ busy() ? 'Téléchargement…' : label() }}
+      <app-ui-icon name="download" /> {{ busy() ? 'Téléchargement…' : label() }}
     </button>
     <app-feedback [message]="error()" kind="error" />
   `,

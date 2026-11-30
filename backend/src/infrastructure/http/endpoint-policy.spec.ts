@@ -80,6 +80,7 @@ describe('Inventaire automatique des routes du backend', () => {
     ]);
     expect(identityRoutes).toEqual([
       'GET /auth/me',
+      'PATCH /auth/me',
       'GET /media/images/:id',
       'GET /notifications',
       'GET /notifications/stream',

@@ -3,20 +3,19 @@
   heading="Factures"
   description="Créez et consultez les factures associées aux commandes de vente."
 >
-  @if (order()) {
-  <a class="secondary" routerLink="/ventes/factures">Toutes les factures</a>
-  }
-  <a class="secondary" routerLink="/ventes/commandes">Commandes de vente</a>
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (order(); as source) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>Commande {{ source.number }}</h2>
+<section class="panel record-detail sales-source-card">
+  <div class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">FACTURATION DE COMMANDE</p>
+      <h2>Commande {{ source.number }}</h2>
+      <p class="muted small">{{ source.customerName }} · {{ source.total }} · {{ source.status }}</p>
+    </div>
     <a class="secondary" [routerLink]="['/ventes/commandes', source.id]">Voir la commande</a>
   </div>
-  <p>{{ source.customerName }} · {{ source.total }} · {{ source.status }}</p>
   @if (linked(); as invoice) {
   <button
     type="button"
@@ -24,7 +23,7 @@
     [disabled]="busy() || loading() || !!pending()"
     (click)="open(invoice.id)"
   >
-    Voir la facture {{ invoice.number }}
+    <app-ui-icon name="eye" /> Voir la facture {{ invoice.number }}
   </button>
   } @else if (checked() && eligible(source) && session.can('sales.manage')) {
   <button
@@ -33,14 +32,18 @@
     [disabled]="busy() || loading() || !!pending()"
     (click)="ask('create')"
   >
-    Créer la facture
+    <app-ui-icon name="plus" /> Créer la facture
   </button>
   }
 </section>
 } @if (detail(); as invoice) {
-<section class="panel">
+<section class="panel record-detail invoice-detail">
   <div class="page-heading">
-    <h2>{{ invoice.number }}</h2>
+    <div>
+      <p class="eyebrow">FACTURE</p>
+      <h2>{{ invoice.number }}</h2>
+      <p class="muted small">Document de vente · {{ labels[invoice.status] }}</p>
+    </div>
     <app-sales-document-button
       [document]="{ kind: 'invoice', id: invoice.id }"
       label="Télécharger la facture PDF"
@@ -114,7 +117,7 @@
       [disabled]="busy() || loading() || !!pending()"
       (click)="ask('issue')"
     >
-      Émettre la facture
+      <app-ui-icon name="check" /> Émettre la facture
     </button>
     <button
       type="button"
@@ -122,7 +125,7 @@
       [disabled]="busy() || loading() || !!pending()"
       (click)="ask('cancel')"
     >
-      Annuler le brouillon
+      <app-ui-icon name="trash" /> Annuler le brouillon
     </button>
     }
   </div>
@@ -136,7 +139,7 @@
   (cancelled)="pending.set(null)"
 />
 }
-<section class="panel">
+<section class="panel invoice-list-panel">
   <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(term.value, state.value)">
     <label class="ui-field"
       >Rechercher<input
@@ -162,7 +165,7 @@
   @if (loading()) {
   <p role="status">Chargement des factures…</p>
   } @else if (result(); as data) {
-  <p class="muted small">{{ data.total }} facture(s)</p>
+  <div class="list-summary"><strong>{{ data.total }}</strong><span>facture(s) trouvée(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des factures" tabindex="0">
     <table>
       <thead>
@@ -182,14 +185,30 @@
           <td>{{ labels[invoice.status] }}</td>
           <td>{{ money(invoice.totalTtc) }}</td>
           <td>
-            <button
-              class="secondary"
-              type="button"
-              [disabled]="busy() || !!pending()"
-              (click)="open(invoice.id)"
-            >
-              Détails
-            </button>
+            <div class="ui-actions">
+              <button
+                class="secondary table-action"
+                type="button"
+                [disabled]="busy() || !!pending()"
+                (click)="open(invoice.id)"
+              >
+                <app-ui-icon name="eye" /> Détails
+              </button>
+              @if (invoice.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
+              'stores.read')) {
+              <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'invoice', invoice.id]"
+                ><app-ui-icon name="edit" /> Modifier</a
+              >
+              <button
+                class="secondary table-action"
+                type="button"
+                [disabled]="busy() || !!pending()"
+                (click)="askItem(invoice, 'cancel')"
+              >
+                <app-ui-icon name="trash" /> Annuler
+              </button>
+              }
+            </div>
           </td>
         </tr>
         } @empty {

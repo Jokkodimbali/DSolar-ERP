@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deliveryInput,
+  deliveryUpdateInput,
   deliveryKey,
   matchesDelivery,
   parseDelivery,
@@ -54,5 +55,21 @@ describe('Bons de livraison', () => {
     expect(
       matchesDelivery(note, { ...input, lines: input.lines.map((line) => ({ ...line, quantity: '1.001' })) }),
     ).toBe(false);
+  });
+  it('permet de modifier un brouillon sans dépasser le reliquat augmenté de sa quantité actuelle', () => {
+    const progress = parseDeliveryProgress(row, id);
+    const current = parseDelivery(
+      {
+        id,
+        orderId: id,
+        number: 'BL-TEST',
+        status: 'DRAFT',
+        deliveredAt: null,
+        lines: [{ id, deliveryId: id, storeId: id, productId: id, quantity: '0.500' }],
+      },
+      id,
+    );
+    expect(deliveryUpdateInput(progress, { [key]: '2.500' }, current).lines[0]?.quantity).toBe('2.500');
+    expect(() => deliveryUpdateInput(progress, { [key]: '2.501' }, current)).toThrow();
   });
 });

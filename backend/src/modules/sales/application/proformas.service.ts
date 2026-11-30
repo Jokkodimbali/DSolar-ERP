@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -8,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { calculateSalesTotals } from '../domain/sales-pricing';
 import { PROFORMAS_REPOSITORY, ProformaInput, ProformasRepository } from './proformas.port';
+import { isProformaReference, newProformaReference } from '../domain/proforma-reference';
 
 @Injectable()
 export class ProformasService {
@@ -21,7 +21,11 @@ export class ProformasService {
     return result;
   }
   async create(input: ProformaInput, actorId: string) {
-    const number = input.number?.trim().toUpperCase() || `PF-${randomUUID().slice(0, 12).toUpperCase()}`;
+    const number = input.number?.trim().toUpperCase() || newProformaReference();
+    if (!isProformaReference(number))
+      throw new BadRequestException(
+        'La référence proforma doit contenir cinq caractères alphanumériques après PF-.',
+      );
     this.validateLines(input);
     this.validateExpiry(input.expiresAt);
     return this.proformas.create({ ...input, number }, actorId);
@@ -37,6 +41,10 @@ export class ProformasService {
     const current = await this.get(id, actorId);
     if (current.status !== 'DRAFT') throw new ConflictException('Seul un brouillon est modifiable.');
     const number = input.number?.trim().toUpperCase();
+    if (number && !isProformaReference(number))
+      throw new BadRequestException(
+        'La référence proforma doit contenir cinq caractères alphanumériques après PF-.',
+      );
     this.validateLines(input);
     this.validateExpiry(input.expiresAt);
     return this.proformas.update(id, { ...input, ...(number ? { number } : {}) }, actorId);

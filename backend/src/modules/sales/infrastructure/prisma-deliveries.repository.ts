@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import {
+  accessibleActiveStoreIds,
+  assertActiveStoreAccess,
+} from '../../../infrastructure/prisma/store-access';
 import { DeliveryInput, DeliveriesRepository } from '../application/deliveries.port';
 
 @Injectable()
@@ -9,62 +13,47 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   list(orderId: string, actorId: string) {
-    return this.prisma.deliveryNote.findMany({
-      where: {
-        orderId,
-        order: {
-          lines: {
-            some: {},
-            every: {
-              store: {
-                status: 'ACTIVE',
-                userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-              },
-            },
-          },
-        },
+    return this.prisma.$transaction(
+      async (tx) => {
+        const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        if (!storeIds.length) return [];
+        return tx.deliveryNote.findMany({
+          where: { orderId, order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
+          include: { lines: true },
+          orderBy: { number: 'desc' },
+        });
       },
-      include: { lines: true },
-      orderBy: { number: 'desc' },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   find(orderId: string, deliveryId: string, actorId: string) {
-    return this.prisma.deliveryNote.findFirst({
-      where: {
-        id: deliveryId,
-        orderId,
-        order: {
-          lines: {
-            some: {},
-            every: {
-              store: {
-                status: 'ACTIVE',
-                userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-              },
-            },
+    return this.prisma.$transaction(
+      async (tx) => {
+        const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        if (!storeIds.length) return null;
+        return tx.deliveryNote.findFirst({
+          where: {
+            id: deliveryId,
+            orderId,
+            order: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
           },
-        },
+          include: { lines: true },
+        });
       },
-      include: { lines: true },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   progress(orderId: string, actorId: string) {
     return this.prisma.$transaction(
       async (tx) => {
+        const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        if (!storeIds.length) throw new NotFoundException('Commande introuvable ou non autorisée.');
         const order = await tx.salesOrder.findFirst({
           where: {
             id: orderId,
-            lines: {
-              some: {},
-              every: {
-                store: {
-                  status: 'ACTIVE',
-                  userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } },
-                },
-              },
-            },
+            lines: { some: {}, every: { storeId: { in: storeIds } } },
           },
           include: {
             lines: {
@@ -141,16 +130,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        const allowed = await tx.userStoreAccess.count({
-          where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: stores },
-            store: { status: 'ACTIVE' },
-          },
-        });
-        if (!stores.length || allowed !== stores.length)
-          throw new ForbiddenException('Accès magasin refusé.');
+        await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         const number = input.operationKey ? 'BL-' + input.operationKey.toUpperCase() : undefined;
         if (number) {
           const existing = await tx.deliveryNote.findUnique({ where: { number }, include: { lines: true } });
@@ -243,6 +223,88 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
     );
   }
 
+  async update(orderId: string, deliveryId: string, actorId: string, input: DeliveryInput) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
+        const order = await tx.salesOrder.findUnique({
+          where: { id: orderId },
+          include: { lines: true, deliveries: { include: { lines: true } } },
+        });
+        if (!order) throw new NotFoundException('Commande introuvable.');
+        const stores = [...new Set(order.lines.map((line) => line.storeId))];
+        await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
+        const note = order.deliveries.find((item) => item.id === deliveryId);
+        if (!note) throw new NotFoundException('Bon de livraison introuvable.');
+        if (note.status !== 'DRAFT')
+          throw new ConflictException('Seul un brouillon de bon de livraison peut être modifié.');
+        if (!['CONFIRMED', 'PARTIALLY_DELIVERED'].includes(order.status))
+          throw new ConflictException('La commande ne peut plus recevoir de livraison.');
+        if (
+          !input.lines.length ||
+          input.lines.length > 100 ||
+          new Set(input.lines.map((line) => line.storeId + ':' + line.productId)).size !== input.lines.length
+        )
+          throw new ConflictException('Le bon doit contenir 1 à 100 lignes uniques.');
+
+        const ordered = new Map<string, Prisma.Decimal>();
+        for (const line of order.lines) {
+          const key = `${line.storeId}:${line.productId}`;
+          ordered.set(key, (ordered.get(key) ?? new Prisma.Decimal(0)).plus(line.quantity));
+        }
+        const delivered = new Map<string, Prisma.Decimal>();
+        for (const other of order.deliveries.filter((item) => item.status === 'CONFIRMED')) {
+          for (const line of other.lines) {
+            const key = `${line.storeId}:${line.productId}`;
+            delivered.set(key, (delivered.get(key) ?? new Prisma.Decimal(0)).plus(line.quantity));
+          }
+        }
+        const requested = new Map<string, Prisma.Decimal>();
+        for (const line of input.lines) {
+          const key = `${line.storeId}:${line.productId}`;
+          const quantity = new Prisma.Decimal(line.quantity);
+          if (!quantity.isFinite() || !quantity.greaterThan(0) || quantity.decimalPlaces() > 3)
+            throw new ConflictException('Quantité de livraison invalide.');
+          if (!ordered.has(key)) throw new ConflictException('Produit ou magasin absent de la commande.');
+          requested.set(key, (requested.get(key) ?? new Prisma.Decimal(0)).plus(quantity));
+        }
+        for (const [key, quantity] of requested) {
+          const remaining = (ordered.get(key) ?? new Prisma.Decimal(0)).minus(
+            delivered.get(key) ?? new Prisma.Decimal(0),
+          );
+          if (remaining.isNegative() || quantity.greaterThan(remaining))
+            throw new ConflictException('Quantité supérieure au reliquat de commande.');
+        }
+
+        await tx.deliveryLine.deleteMany({ where: { deliveryId } });
+        await tx.deliveryLine.createMany({
+          data: input.lines.map((line) => ({
+            deliveryId,
+            storeId: line.storeId,
+            productId: line.productId,
+            quantity: new Prisma.Decimal(line.quantity),
+          })),
+        });
+        const updated = await tx.deliveryNote.findUniqueOrThrow({
+          where: { id: deliveryId },
+          include: { lines: true },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId,
+            action: 'DELIVERY_UPDATED',
+            entityType: 'DeliveryNote',
+            entityId: deliveryId,
+            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
+            payload: { orderId, storeIds: stores, editedLines: input.lines.length },
+          },
+        });
+        return updated;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
   async confirm(orderId: string, deliveryId: string, actorId: string) {
     return this.prisma.$transaction(
       async (tx) => {
@@ -253,16 +315,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        const allowed = await tx.userStoreAccess.count({
-          where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: stores },
-            store: { status: 'ACTIVE' },
-          },
-        });
-        if (!stores.length || allowed !== stores.length)
-          throw new ForbiddenException('Accès magasin refusé.');
+        await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         if (order.status !== 'CONFIRMED' && order.status !== 'PARTIALLY_DELIVERED') {
           throw new ConflictException('Commande non livrable.');
         }
@@ -361,16 +414,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         });
         if (!note) throw new NotFoundException('Bon de livraison introuvable.');
         const stores = [...new Set(note.order.lines.map((line) => line.storeId))];
-        const allowed = await tx.userStoreAccess.count({
-          where: {
-            userId: actorId,
-            user: { status: 'ACTIVE' },
-            storeId: { in: stores },
-            store: { status: 'ACTIVE' },
-          },
-        });
-        if (!stores.length || allowed !== stores.length)
-          throw new ForbiddenException('Accès magasin refusé.');
+        await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         if (note.status !== 'DRAFT') throw new ConflictException('Seul un brouillon peut être annulé.');
         const updated = await tx.deliveryNote.update({
           where: { id: deliveryId },

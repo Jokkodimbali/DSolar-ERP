@@ -1,94 +1,197 @@
 <app-page-header
-  eyebrow="ADMINISTRATION"
+  eyebrow="ADMINISTRATION · ENTREPRISE"
   heading="Paramètres de l’entreprise"
-  description="Gérez les informations officielles, les documents commerciaux et les préférences internes."
+  description="Centralisez l’identité, les coordonnées et les informations affichées sur vos documents commerciaux."
 >
   <button
     type="button"
-    class="secondary"
+    class="secondary settings-refresh"
     [disabled]="busy() || !!pending() || (!!saved() && dirty() && !reloadRequired())"
     (click)="load()"
   >
     {{ reloadRequired() ? 'Recharger la version serveur' : 'Actualiser' }}
   </button>
 </app-page-header>
+
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
-@if (busy()) {
-<p role="status">Traitement en cours…</p>
+
+@if (busy() && !saved()) {
+<div class="company-settings-loading" role="status">Chargement des paramètres de l’entreprise…</div>
 } @if (saved(); as current) {
-<form (submit)="$event.preventDefault(); prepare()">
+<form class="company-settings-form" (submit)="$event.preventDefault(); prepare()">
   <fieldset [disabled]="busy() || !!pending()">
-    @for (group of groups; track group.label) {
-    <section class="panel">
-      <h2>{{ group.label }}</h2>
-      <div class="ui-toolbar">
-        @for (field of group.fields; track field.key) {
-        <label class="ui-field">
-          {{ field.label }}
-          <input
-            #value
-            [value]="draft()[field.key]"
-            [maxLength]="field.max"
-            [required]="field.key === 'legalName'"
-            (input)="updateField(field.key, value.value)"
-          />
-        </label>
+    <div class="company-settings-layout">
+      <main class="company-settings-main">
+        @for (group of mainGroups; track group.label) {
+        <section class="company-settings-card">
+          <div class="company-settings-card-heading">
+            <span class="company-settings-icon" aria-hidden="true">
+              {{ group.label === 'Identité de l’entreprise' ? '01' : '02' }}
+            </span>
+            <div>
+              <h2>{{ group.label }}</h2>
+              <p>
+                {{ group.label === 'Identité de l’entreprise' ? 'Raison sociale et identifiants officiels.' :
+                'Informations à utiliser pour joindre votre entreprise.' }}
+              </p>
+            </div>
+          </div>
+          <div class="company-settings-fields">
+            @for (field of group.fields; track field.key) {
+            <label class="company-settings-field" [class.settings-field-wide]="field.key === 'address'">
+              <span>{{ field.label }}{{ field.key === 'legalName' ? ' *' : '' }}</span>
+              @if (field.key === 'address') {
+              <textarea
+                #value
+                rows="3"
+                [value]="draft()[field.key]"
+                [maxLength]="field.max"
+                (input)="updateField(field.key, value.value)"
+              ></textarea>
+              } @else {
+              <input
+                #value
+                [type]="field.key === 'email' ? 'email' : field.key === 'phone' ? 'tel' : field.key === 'website' ? 'url' : 'text'"
+                [autocomplete]="field.key === 'email' ? 'email' : field.key === 'phone' ? 'tel' : field.key === 'legalName' ? 'organization' : 'off'"
+                [value]="draft()[field.key]"
+                [maxLength]="field.max"
+                [required]="field.key === 'legalName'"
+                (input)="updateField(field.key, value.value)"
+              />
+              }
+            </label>
+            }
+          </div>
+        </section>
         }
+      </main>
+
+      <aside class="company-settings-aside">
+        <section class="company-settings-card company-logo-card">
+          <div class="company-settings-card-heading">
+            <span class="company-settings-icon" aria-hidden="true">03</span>
+            <div>
+              <h2>Identité visuelle</h2>
+              <p>Logo utilisé sur les documents commerciaux.</p>
+            </div>
+          </div>
+          <div class="company-logo-preview">
+            <img [src]="logoPreview()" alt="Logo actuel de D-Solar and Agri" />
+          </div>
+          <label class="company-logo-upload">
+            <span>Choisir un logo</span>
+            <small>PNG ou JPEG · 2 Mo maximum</small>
+            <input #file type="file" accept="image/png,image/jpeg" (change)="upload(file)" />
+          </label>
+          <div class="company-logo-status">
+            <span
+              >{{ draft().logoUrl ? 'Logo personnalisé associé' : 'Logo officiel de l’application' }}</span
+            >
+            @if (draft().logoUrl) {
+            <button type="button" class="text-button" (click)="removeLogo()">
+              Utiliser le logo officiel
+            </button>
+            }
+          </div>
+        </section>
+
+        <section class="company-settings-card">
+          <div class="company-settings-card-heading">
+            <span class="company-settings-icon" aria-hidden="true">04</span>
+            <div>
+              <h2>{{ documentGroup.label }}</h2>
+              <p>Mentions et coordonnées de paiement.</p>
+            </div>
+          </div>
+          <div class="company-settings-fields company-settings-fields-single">
+            @for (field of documentGroup.fields; track field.key) {
+            <label class="company-settings-field">
+              <span>{{ field.label }}</span>
+              @if (field.key === 'documentFooter') {
+              <textarea
+                #value
+                rows="3"
+                [value]="draft()[field.key]"
+                [maxLength]="field.max"
+                (input)="updateField(field.key, value.value)"
+              ></textarea>
+              } @else {
+              <input
+                #value
+                [value]="draft()[field.key]"
+                [maxLength]="field.max"
+                (input)="updateField(field.key, value.value)"
+              />
+              }
+            </label>
+            }
+          </div>
+        </section>
+
+        <section class="company-settings-card company-preferences-card">
+          <div class="company-settings-card-heading">
+            <span class="company-settings-icon" aria-hidden="true">05</span>
+            <div>
+              <h2>{{ preferenceGroup.label }}</h2>
+              <p>Réglages internes de suivi des stocks.</p>
+            </div>
+          </div>
+          <label class="company-settings-toggle">
+            <span>
+              <strong>Notifications de stock</strong>
+              <small>Recevoir les alertes de seuil bas.</small>
+            </span>
+            <input
+              #notifications
+              type="checkbox"
+              [checked]="draft().notificationsEnabled"
+              (change)="notificationsChange(notifications.checked)"
+            />
+          </label>
+          <label class="company-settings-field">
+            <span>Seuil de stock faible</span>
+            <input
+              #threshold
+              type="number"
+              min="0"
+              max="1000000"
+              step="1"
+              [value]="draft().lowStockThreshold"
+              (input)="thresholdChange(threshold.valueAsNumber)"
+            />
+          </label>
+          <label class="company-settings-field">
+            <span>Fuseau horaire</span>
+            <input
+              #timeZone
+              [value]="draft().timeZone"
+              maxlength="80"
+              (input)="updateField('timeZone', timeZone.value)"
+            />
+          </label>
+        </section>
+      </aside>
+    </div>
+
+    <div class="company-settings-actions">
+      <div class="company-settings-save-state">
+        <span class="settings-revision">Révision {{ current.revision }}</span>
+        <span>{{ dirty() ? 'Modifications non enregistrées' : 'Tous les paramètres sont enregistrés' }}</span>
       </div>
-    </section>
-    }
-    <section class="panel">
-      <h2>Logo de l’entreprise</h2>
-      <p class="muted">PNG ou JPEG, 2 Mo maximum. Le logo sera utilisé après enregistrement.</p>
-      <label class="ui-field">
-        Téléverser un logo
-        <input #file type="file" accept="image/png,image/jpeg" (change)="upload(file)" />
-      </label>
-      @if (draft().logoUrl) {
-      <p>Un logo est associé au formulaire.</p>
-      <button type="button" class="secondary" (click)="removeLogo()">Retirer le logo</button>
-      }
-    </section>
-    <section class="panel">
-      <h2>Notifications et alertes</h2>
-      <label>
-        <input
-          #notifications
-          type="checkbox"
-          [checked]="draft().notificationsEnabled"
-          (change)="notificationsChange(notifications.checked)"
-        />
-        Activer les notifications
-      </label>
-      <label class="ui-field">
-        Seuil de stock faible
-        <input
-          #threshold
-          type="number"
-          min="0"
-          max="1000000"
-          step="1"
-          [value]="draft().lowStockThreshold"
-          (input)="thresholdChange(threshold.valueAsNumber)"
-        />
-      </label>
-    </section>
-    <div class="ui-actions">
-      <button type="submit" class="primary" [disabled]="!dirty() || reloadRequired()">
-        Enregistrer les paramètres
-      </button>
-      <button type="button" class="secondary" [disabled]="!dirty()" (click)="reset()">
-        Annuler les modifications
-      </button>
-      <span class="muted">Révision {{ current.revision }}</span>
+      <div class="company-settings-action-buttons">
+        <button type="button" class="secondary" [disabled]="!dirty()" (click)="reset()">Annuler</button>
+        <button type="submit" class="primary" [disabled]="!dirty() || reloadRequired() || busy()">
+          {{ busy() ? 'Enregistrement…' : 'Enregistrer les paramètres' }}
+        </button>
+      </div>
     </div>
   </fieldset>
 </form>
 } @if (pending()) {
 <app-confirm
   heading="Confirmer les paramètres"
-  description="Les nouvelles informations seront utilisées par l’entreprise et ses documents."
+  description="Les nouvelles informations seront utilisées par l’entreprise et ses documents commerciaux."
   confirmLabel="Enregistrer"
   [busy]="busy()"
   (confirmed)="save()"

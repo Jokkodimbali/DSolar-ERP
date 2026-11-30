@@ -3,12 +3,11 @@
   [heading]="editId ? 'Modifier le devis' : 'Nouvelle vente'"
   [description]="editId ? 'Modifiez les informations du brouillon.' : 'Commencez par créer un devis proforma brouillon.'"
 >
-  <a routerLink="/ventes/proformas" class="secondary">Retour aux devis</a>
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="loading() ? 'Chargement des références…' : ''" />
 @if (created(); as result) {
-<section class="panel">
+<section class="panel workflow-success">
   <app-feedback
     [message]="'Proforma ' + result.number + (editId ? ' modifiée.' : ' créée.')"
     kind="success"
@@ -27,24 +26,27 @@
       <dd>{{ money(result.total) }}</dd>
     </div>
   </dl>
-  <a routerLink="/ventes/proformas" class="secondary">Consulter les devis</a>
   <p class="muted">
     Aucune facture ni paiement n’a été enregistré. Le devis doit être émis et accepté avant conversion en
     commande.
   </p>
 </section>
 } @else if (pending(); as command) {
-<section class="panel">
+<section class="panel pending-operation">
   <h2>Création en attente</h2>
   <p>Référence : {{ command.number }}</p>
   <p class="muted">La demande initiale sera recherchée avant tout nouvel enregistrement.</p>
   <button type="button" class="primary" [disabled]="busy()" (click)="resume()">Reprendre le devis</button>
 </section>
 } @else {
-<section class="panel">
+<section class="panel workflow-editor new-sale-editor" data-editor-panel>
   <div class="page-heading">
     <div>
+      <p class="eyebrow">DEVIS PROFORMA</p>
       <h2>Informations commerciales</h2>
+      <p class="muted small">
+        Sélectionnez le client, ajoutez les articles et vérifiez le détail avant d’enregistrer le brouillon.
+      </p>
       <p class="muted small">Référence : {{ reference() }}</p>
     </div>
     <button class="secondary" type="button" [disabled]="busy() || loading()" (click)="load()">
@@ -145,15 +147,19 @@
             }
           </select>
         </label>
-        <label class="ui-field">Quantité <input formControlName="quantity" inputmode="decimal" /></label>
         <label class="ui-field"
-          >Prix unitaire HT (FCFA) <input formControlName="unitPrice" inputmode="decimal"
+          >Quantité <input formControlName="quantity" inputmode="decimal" [appNumericInput]="3"
         /></label>
         <label class="ui-field"
-          >Remise sur la ligne (FCFA) <input formControlName="discount" inputmode="decimal"
+          >Prix unitaire HT (FCFA)
+          <input formControlName="unitPrice" inputmode="decimal" [appNumericInput]="2"
         /></label>
         <label class="ui-field"
-          >Taux fiscal (%) <input formControlName="taxRate" inputmode="decimal"
+          >Remise sur la ligne (FCFA)
+          <input formControlName="discount" inputmode="decimal" [appNumericInput]="2"
+        /></label>
+        <label class="ui-field"
+          >Taux fiscal (%) <input formControlName="taxRate" inputmode="decimal" [appNumericInput]="4"
         /></label>
         <button
           class="secondary"

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -27,6 +27,7 @@ export class CompanySettingsPage {
   private readonly session = inject(SessionService);
   readonly saved = signal<CompanySettings | null>(null);
   readonly draft = signal(blankCompany());
+  readonly logoPreview = signal('/d-solar-and-agri.svg');
   readonly pending = signal<CompanySettings | null>(null);
   readonly busy = signal(false);
   readonly reloadRequired = signal(false);
@@ -42,8 +43,15 @@ export class CompanySettingsPage {
     { label: 'Documents commerciaux', fields: companyFields.filter((field) => field.group === 'documents') },
     { label: 'Préférences', fields: companyFields.filter((field) => field.group === 'preferences') },
   ];
+  readonly mainGroups = this.groups.slice(0, 2);
+  readonly documentGroup = this.groups[2]!;
+  readonly preferenceGroup = this.groups[3]!;
+  private logoObjectUrl = '';
 
   constructor() {
+    this.destroy.onDestroy(() => {
+      if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
+    });
     this.load();
   }
 
@@ -64,6 +72,7 @@ export class CompanySettingsPage {
         next: (value) => {
           this.saved.set(value);
           this.draft.set(value.input);
+          this.loadLogoPreview(value.input.logoUrl);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -83,6 +92,9 @@ export class CompanySettingsPage {
 
   removeLogo(): void {
     this.draft.update((draft) => ({ ...draft, logoUrl: '' }));
+    if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
+    this.logoObjectUrl = '';
+    this.logoPreview.set('/d-solar-and-agri.svg');
   }
 
   upload(input: HTMLInputElement): void {
@@ -105,9 +117,30 @@ export class CompanySettingsPage {
       .subscribe({
         next: (logoUrl) => {
           this.draft.update((draft) => ({ ...draft, logoUrl }));
+          this.loadLogoPreview(logoUrl);
           this.success.set('Logo téléversé. Enregistrez les paramètres pour l’utiliser.');
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  private loadLogoPreview(path: string): void {
+    if (!path) {
+      this.logoPreview.set('/d-solar-and-agri.svg');
+      return;
+    }
+    this.api
+      .image(path)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        catchError(() => of(null)),
+      )
+      .subscribe((blob) => {
+        if (!blob || !['image/png', 'image/jpeg'].includes(blob.type)) return;
+        const nextUrl = URL.createObjectURL(blob);
+        if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
+        this.logoObjectUrl = nextUrl;
+        this.logoPreview.set(nextUrl);
       });
   }
 
@@ -156,6 +189,9 @@ export class CompanySettingsPage {
 
   reset(): void {
     const saved = this.saved();
-    if (saved && this.ready()) this.draft.set(saved.input);
+    if (saved && this.ready()) {
+      this.draft.set(saved.input);
+      this.loadLogoPreview(saved.input.logoUrl);
+    }
   }
 }

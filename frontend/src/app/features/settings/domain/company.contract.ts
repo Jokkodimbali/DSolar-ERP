@@ -27,6 +27,24 @@ export interface CompanySettings {
   input: CompanyInput;
 }
 
+export type CompanyBrand = Pick<
+  CompanyInput,
+  | 'legalName'
+  | 'tradeName'
+  | 'legalForm'
+  | 'taxId'
+  | 'registrationNumber'
+  | 'address'
+  | 'phone'
+  | 'email'
+  | 'website'
+  | 'logoUrl'
+  | 'bankName'
+  | 'bankAccount'
+  | 'documentFooter'
+  | 'timeZone'
+>;
+
 function invalid(): never {
   throw new Error('Paramètres de l’entreprise invalides.');
 }
@@ -106,6 +124,35 @@ export function parseCompany(value: unknown): CompanySettings {
   if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1 || revision > 2147483647)
     return invalid();
   return { revision, input: companyInput(value) };
+}
+
+export function parseCompanyBrand(value: unknown): CompanyBrand {
+  if (!isRecord(value)) return invalid();
+  const input = companyInput(
+    {
+      ...blankCompany(),
+      ...value,
+      notificationsEnabled: true,
+      lowStockThreshold: 5,
+    },
+    false,
+  );
+  return {
+    legalName: input.legalName,
+    tradeName: input.tradeName,
+    legalForm: input.legalForm,
+    taxId: input.taxId,
+    registrationNumber: input.registrationNumber,
+    address: input.address,
+    phone: input.phone,
+    email: input.email,
+    website: input.website,
+    logoUrl: input.logoUrl,
+    bankName: input.bankName,
+    bankAccount: input.bankAccount,
+    documentFooter: input.documentFooter,
+    timeZone: input.timeZone,
+  };
 }
 
 export function parseLogo(value: unknown): string {

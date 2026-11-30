@@ -19,12 +19,16 @@ import {
   type PendingSupplierCreation,
 } from '../infrastructure/pending-supplier-creation';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ModalComponent } from '../../../shared/ui/modal.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 
 @Component({
   selector: 'app-suppliers-page',
   imports: [
     ReactiveFormsModule,
     ConfirmComponent,
+    ModalComponent,
+    UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
     PageHeaderComponent,

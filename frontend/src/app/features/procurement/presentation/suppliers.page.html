@@ -5,16 +5,21 @@
 >
   @if (session.can('inventory.manage')) {
   <button class="primary" type="button" [disabled]="busy() || loading()" (click)="edit('new')">
-    {{ pendingCreation() ? 'Reprendre la création' : '+ Nouveau fournisseur' }}
+    <app-ui-icon [name]="pendingCreation() ? 'refresh' : 'plus'" />
+    {{ pendingCreation() ? 'Reprendre la création' : 'Nouveau fournisseur' }}
   </button>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (detail(); as supplier) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>Fiche fournisseur — {{ supplier.name }}</h2>
+<section class="panel record-detail supplier-detail">
+  <div class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">FICHE FOURNISSEUR</p>
+      <h2>{{ supplier.name }}</h2>
+      <p class="muted small">Coordonnées et activité d’approvisionnement</p>
+    </div>
     <button type="button" class="secondary" (click)="close()">Fermer</button>
   </div>
   <dl class="metrics">
@@ -43,54 +48,63 @@
 @if (session.can('users.manage')) { @for (id of [supplier.id]; track id) {
 <app-supplier-purchases [supplierId]="id" />
 } } } @if (editing(); as target) {
-<section class="panel">
-  <h2>{{ target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur' }}</h2>
-  @if (target === 'new' && pendingCreation()) {
-  <p role="status" class="muted">
-    Création en attente : réessayez avec les mêmes données pour éviter un doublon.
-  </p>
-  }
-  <form [formGroup]="form" (ngSubmit)="save()" class="supplier-form">
-    <label class="ui-field"
-      >Nom du fournisseur
-      <input
-        formControlName="name"
-        [readonly]="target === 'new' && !!pendingCreation()"
-        maxlength="180"
-        required
-    /></label>
-    <label class="ui-field"
-      >Identifiant fiscal (NINEA)
-      <input formControlName="taxId" [readonly]="target === 'new' && !!pendingCreation()" maxlength="100"
-    /></label>
-    <label class="ui-field"
-      >Téléphone
-      <input
-        type="tel"
-        formControlName="phone"
-        [readonly]="target === 'new' && !!pendingCreation()"
-        maxlength="50"
-    /></label>
-    <label class="ui-field"
-      >Adresse e-mail
-      <input
-        type="email"
-        formControlName="email"
-        [readonly]="target === 'new' && !!pendingCreation()"
-        maxlength="254"
-    /></label>
-    <label class="ui-field"
-      >Adresse
-      <input formControlName="address" [readonly]="target === 'new' && !!pendingCreation()" maxlength="500"
-    /></label>
-    <div class="ui-actions">
-      <button type="submit" class="primary" [disabled]="busy() || loading()">
-        {{ target === 'new' && pendingCreation() ? 'Réessayer' : 'Enregistrer' }}
-      </button>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Annuler</button>
+<app-modal [label]="target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur'" (closed)="close()">
+  <section class="panel record-editor supplier-editor" data-editor-panel>
+    <div class="dashboard-report-heading">
+      <div>
+        <p class="eyebrow">{{ target === 'new' ? 'NOUVEAU PARTENAIRE' : 'MISE À JOUR' }}</p>
+        <h2>{{ target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur' }}</h2>
+        <p class="muted small">Les coordonnées servent au suivi des commandes et réceptions.</p>
+      </div>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-  </form>
-</section>
+    @if (target === 'new' && pendingCreation()) {
+    <p role="status" class="muted">
+      Création en attente : réessayez avec les mêmes données pour éviter un doublon.
+    </p>
+    }
+    <form [formGroup]="form" (ngSubmit)="save()" class="supplier-form ui-form-grid">
+      <label class="ui-field"
+        >Nom du fournisseur
+        <input
+          formControlName="name"
+          [readonly]="target === 'new' && !!pendingCreation()"
+          maxlength="180"
+          required
+      /></label>
+      <label class="ui-field"
+        >Identifiant fiscal (NINEA)
+        <input formControlName="taxId" [readonly]="target === 'new' && !!pendingCreation()" maxlength="100"
+      /></label>
+      <label class="ui-field"
+        >Téléphone
+        <input
+          type="tel"
+          formControlName="phone"
+          [readonly]="target === 'new' && !!pendingCreation()"
+          maxlength="50"
+      /></label>
+      <label class="ui-field"
+        >Adresse e-mail
+        <input
+          type="email"
+          formControlName="email"
+          [readonly]="target === 'new' && !!pendingCreation()"
+          maxlength="254"
+      /></label>
+      <label class="ui-field"
+        >Adresse
+        <input formControlName="address" [readonly]="target === 'new' && !!pendingCreation()" maxlength="500"
+      /></label>
+      <div class="ui-actions">
+        <button type="submit" class="primary" [disabled]="busy() || loading()">
+          {{ target === 'new' && pendingCreation() ? 'Réessayer' : 'Enregistrer' }}
+        </button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Annuler</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
 } @if (pendingStatus(); as supplier) {
 <app-confirm
   [heading]="(supplier.active ? 'Désactiver ' : 'Activer ') + supplier.name + ' ?'"
@@ -100,7 +114,7 @@
   (cancelled)="close()"
 />
 }
-<section class="panel">
+<section class="panel supplier-list-panel">
   <form class="ui-toolbar" (submit)="$event.preventDefault(); applyFilters()">
     <label class="ui-field"
       >Rechercher
@@ -128,7 +142,9 @@
   @if (loading()) {
   <p role="status">Chargement des fournisseurs…</p>
   } @else {
-  <p class="muted small">{{ result()?.total ?? 0 }} fournisseur(s)</p>
+  <div class="list-summary">
+    <strong>{{ result()?.total ?? 0 }}</strong><span>fournisseur(s) trouvé(s)</span>
+  </div>
   <div class="ui-table" role="region" aria-label="Liste des fournisseurs" tabindex="0">
     <table>
       <thead>
@@ -152,13 +168,14 @@
           <td>
             <div class="ui-actions">
               <button type="button" class="secondary" [disabled]="busy()" (click)="view(supplier)">
-                Détails
+                <app-ui-icon name="eye" /> Détails
               </button>
               @if (session.can('inventory.manage')) {
               <button type="button" class="secondary" [disabled]="busy()" (click)="edit(supplier)">
-                Modifier
+                <app-ui-icon name="edit" /> Modifier
               </button>
               <button type="button" class="secondary" [disabled]="busy()" (click)="askStatus(supplier)">
+                <app-ui-icon [name]="supplier.active ? 'alert' : 'check'" />
                 {{ supplier.active ? 'Désactiver' : 'Activer' }}
               </button>
               }
