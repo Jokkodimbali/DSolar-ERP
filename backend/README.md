@@ -52,9 +52,10 @@ TypeScript strict, ESLint, validations et messages API en français.
 
 ## Déploiement
 
-Configurer le répertoire de travail du service backend sur `backend/` (ou utiliser `npm --prefix backend` depuis la racine).
-Installation : `npm ci`. Génération Prisma : `npm run prisma:generate`. Compilation : `npm run build`. Démarrage : `npm run start:prod`.
+L'image de production se construit depuis la racine du dépôt avec `docker build -f backend/Dockerfile -t dsolar-erp-api ./backend`. Le service Render est décrit dans `../render.yaml` et utilise `backend/` comme contexte Docker.
 
-Appliquer les migrations dans un job dédié, après validation et sauvegarde, avec les droits de migration.
-Ne pas fournir les secrets du propriétaire au processus NestJS.
+Le conteneur démarre `dist/main.js` et écoute le port fourni par Render sur `0.0.0.0`. Il ne lance pas les migrations au démarrage. Les appliquer séparément depuis `backend/` avec `npm run prisma:deploy`, après revue, sauvegarde et vérification de la cible `DIRECT_URL`. Avant de démarrer Render, créer le login runtime puis appliquer `scripts/provision-runtime-role.sql` selon [la procédure de sécurité](docs/database-security.md).
+
+Dans Render, renseigner `DATABASE_URL` avec le login runtime limité et `CORS_ORIGINS` avec l'origine Vercel, ainsi que les secrets JWT générés par le Blueprint. `DIRECT_URL` ne doit pas être transmis au service : il sert uniquement à la migration manuelle hors ligne. Le Blueprint impose `DB_REQUIRE_RESTRICTED_ROLE=true`, donc l'API refusera de démarrer si le compte ou les privilèges ne sont pas prêts. Laisser `ENABLE_SWAGGER=false` en production et garder une seule instance tant que `LEDGER_AUTOMATION_WORKER=true`.
+
 Voir [la documentation de sécurité PostgreSQL](docs/database-security.md).

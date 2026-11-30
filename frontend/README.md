@@ -4,7 +4,7 @@ Application Angular 21 LTS, TypeScript 5.9 strict, composants standalone, routes
 
 ## Démarrage
 
-Node.js 22.12+ (branche 22), npm 11.6.2. Installer cette version de npm avec `npm install --global npm@11.6.2` si nécessaire. Depuis frontend/ : exécuter `npm ci`, puis `npm start`. Le proxy de développement relaie /api vers localhost:3000. Démarrer le backend séparément avec sa base de développement. Aucun secret, URL PostgreSQL ou clé JWT dans le navigateur. En production, servir l'application et /api/v1 sous la même origine via reverse proxy ; le serveur doit renvoyer index.html pour les routes Angular, jamais pour /api.
+Node.js 22.12+ (branche 22), npm 11.6.2. Installer cette version de npm avec `npm install --global npm@11.6.2` si nécessaire. Depuis frontend/ : exécuter `npm ci`, puis `npm start`. Le proxy de développement relaie /api vers localhost:3000. Démarrer le backend séparément avec sa base de développement. Aucun secret, URL PostgreSQL ou clé JWT dans le navigateur. Pour Vercel, définir `frontend/` comme répertoire racine et conserver le routage de `vercel.json` : `/api/*` va vers Render et les routes Angular renvoient vers `index.html`. Régler dans Render `CORS_ORIGINS` sur l'origine HTTPS Vercel. L'image Docker frontend sert à l'exécution autonome sous Nginx ; Vercel construit directement le site statique Angular.
 
 ## Architecture
 
