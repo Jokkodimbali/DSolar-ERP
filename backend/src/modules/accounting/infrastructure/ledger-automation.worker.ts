@@ -26,8 +26,7 @@ export class LedgerAutomationWorker implements OnModuleInit, OnModuleDestroy {
           this.logger.warn('Pièces comptables en attente de régularisation : ' + result.failed);
       })
       .catch((error: unknown) => {
-        const code =
-          error instanceof Prisma.PrismaClientKnownRequestError ? ` (Prisma ${error.code})` : '';
+        const code = error instanceof Prisma.PrismaClientKnownRequestError ? ` (Prisma ${error.code})` : '';
         const detail =
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === 'P2028' &&

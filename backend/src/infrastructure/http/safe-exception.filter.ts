@@ -72,9 +72,15 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
     if (!conflict) {
       const code = exception instanceof Prisma.PrismaClientKnownRequestError ? exception.code : undefined;
-      const route = request.route?.path
-        ? `${request.baseUrl}${request.route.path}`
-        : request.path.split('?')[0];
+      const routeDetails: unknown = request.route;
+      const routePath =
+        routeDetails &&
+        typeof routeDetails === 'object' &&
+        'path' in routeDetails &&
+        typeof routeDetails.path === 'string'
+          ? routeDetails.path
+          : undefined;
+      const route = routePath ? `${request.baseUrl}${routePath}` : request.path.split('?')[0];
       const transactionDetail =
         exception instanceof Prisma.PrismaClientKnownRequestError &&
         exception.code === 'P2028' &&
