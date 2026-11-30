@@ -23,6 +23,7 @@ import { LedgerSettingsApi } from '../infrastructure/ledger-settings.api';
   selector: 'app-ledger-settings',
   imports: [ConfirmComponent, FeedbackComponent, PageHeaderComponent, ModalComponent, UiIconComponent],
   templateUrl: './ledger-settings.page.html',
+  styles: ['.ledger-rule-copy { overflow-wrap: anywhere; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LedgerSettingsPage {

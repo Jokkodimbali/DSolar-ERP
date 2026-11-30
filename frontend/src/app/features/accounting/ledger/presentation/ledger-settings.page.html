@@ -197,7 +197,7 @@
 </section>
 <section class="panel">
   <h2>Règles d’imputation automatique</h2>
-  <p class="muted">
+  <p class="muted ledger-rule-copy">
     INVOICE, GOODS_RECEIPT, CASH_IN, CASH_OUT, PAYMENT:MODE, EXPENSE:MODE:ID_CATEGORIE ou
     CASH_TRANSFER:ID_CAISSE_SOURCE:ID_CAISSE_DESTINATION. Modes : CASH, BANK_TRANSFER, CHEQUE, MOBILE_MONEY,
     OTHER.
@@ -264,7 +264,7 @@
   }
   <p class="muted">Une clé existante est mise à jour après confirmation.</p>
   @for (item of data.postingRules; track item.key) {
-  <p>
+  <p class="ledger-rule-copy">
     {{ item.key }} — Débit {{ label(item.debitAccountId) }} / Crédit {{ label(item.creditAccountId) }} / Taxe
     {{ label(item.taxAccountId) }}
   </p>
