@@ -278,6 +278,7 @@ try {
   await page.unroute('**/api/v1/supplier-returns');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre le retour' }).click();
+  await page.getByRole('button', { name: 'Motif et annulation', exact: true }).click();
   await page.getByLabel('Motif d’annulation', { exact: true }).fill('Annulation navigateur CI');
   await page.getByRole('button', { name: 'Annuler le retour', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
