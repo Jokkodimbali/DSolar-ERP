@@ -392,6 +392,7 @@ try {
   assert.notEqual(await page.locator('input[formControlName="unitPrice"]').inputValue(), '');
   assert.notEqual(await page.locator('input[formControlName="taxRate"]').inputValue(), '');
   await page.getByRole('button', { name: 'Continuer vers le client', exact: true }).click();
+  await page.getByRole('button', { name: 'Client existant', exact: true }).click();
   const saleCustomerSearch = page.getByRole('searchbox', {
     name: 'Rechercher un client par nom, NINEA, téléphone ou e-mail',
     exact: true,
@@ -697,4 +698,3 @@ try {
   console.log('Validation navigateur : desktop, tablette, mobile et proforma réussis.');
 } finally {
   await browser.close();
-}
