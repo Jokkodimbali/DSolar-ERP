@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://dsolar-erp-api.onrender.com/api/:path*"
+      "destination": "https://dsolar-erp.onrender.com/api/:path*"
     },
     {
       "source": "/:path*",
