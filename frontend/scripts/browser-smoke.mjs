@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 12611)
-Total output lines: 688
+Warning: truncated output (original token count: 12627)
+Total output lines: 689
 
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -133,6 +133,7 @@ try {
     ['audit', '/audit', 'Journal d’audit'],
     ['notifications', '/notifications', 'Centre de notifications'],
   ]) {
+    console.log(`Vérification de la page ${slug} (${route})`);
     await page.goto('http://localhost:4200' + route);
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor();
     await page.locator('main.page .panel').first().waitFor();
@@ -356,7 +357,7 @@ try {
     assert.equal(response.status(), 201);
     await route.abort();
   });
-  await page.getByRole('button', { name: 'Enregistrer', exact: true }).c…611 tokens truncated…input[formControlName="expiry"]').fill(expiry);
+  await …627 tokens truncated…input[formControlName="expiry"]').fill(expiry);
   await page.locator('select[formControlName="storeId"]').selectOption({ label: 'Magasin CI modifié' });
   await page.locator('input[formControlName="quantity"]').fill('2');
   await page.locator('input[formControlName="unitPrice"]').fill('1000');
