@@ -18,6 +18,7 @@ import { buildSourcePosting } from './source-posting';
 import { lockSource } from './source-lock';
 import { pendingSources } from './pending-sources';
 import { ensureSystemAccounting } from './system-accounting';
+import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
 
 const DEFAULT_LOGO = readFileSync(join(__dirname, '../../sales/infrastructure/assets/d-solar-and-agri.png'));
 
@@ -395,7 +396,7 @@ export class AccountingRepository implements AccountingPort {
       WHERE a.enabled AND p."closedAt" IS NULL AND u.status = 'ACTIVE'
         AND EXISTS (SELECT 1 FROM "UserRole" ur JOIN "Role" r ON r.id = ur."roleId" WHERE ur."userId" = u.id AND r.code = 'ADMIN')
         AND (f."nextAttemptAt" IS NULL OR f."nextAttemptAt" <= CURRENT_TIMESTAMP)
-      ORDER BY s.priority, s.date, s.type, s.id LIMIT 25
+      ORDER BY s.priority, s.date, s.type, s.id LIMIT ${LEDGER_AUTOMATION_BATCH_SIZE}
     `;
     let processed = 0;
     let failed = 0;
@@ -575,15 +576,42 @@ export class AccountingRepository implements AccountingPort {
       LEFT JOIN "LedgerEntry" e ON e.id = l."entryId" AND e."postedAt" IS NOT NULL
       GROUP BY a.id, c.category ORDER BY a.code
     `;
-    const [pending, unposted, priorOpenPeriods] = await Promise.all([
-      tx.$queryRaw<{ count: string }[]>`
-        SELECT count(*)::text AS count FROM "LedgerPendingSource"
-        WHERE date IS NULL OR date < (${period.endsAt}::date + 1)
-      `,
-      tx.ledgerEntry.count({ where: { date: { lte: period.endsAt }, postedAt: null } }),
-      tx.ledgerPeriod.count({ where: { endsAt: { lt: period.startsAt }, closedAt: null } }),
-    ]);
-    const pendingCount = pending[0]?.count ?? '0';
+    const status = await tx.$queryRaw<
+      {
+        pendingCount: string;
+        unpostedEntries: string;
+        priorOpenPeriods: string;
+        unvaluedStockItems: string;
+        cashVarianceSessions: string;
+      }[]
+    >`
+      SELECT
+        (SELECT count(*)::text FROM "LedgerPendingSource"
+          WHERE date IS NULL OR date < (${period.endsAt}::date + 1)) AS "pendingCount",
+        (SELECT count(*)::text FROM "LedgerEntry"
+          WHERE date <= ${period.endsAt}::date AND "postedAt" IS NULL) AS "unpostedEntries",
+        (SELECT count(*)::text FROM "LedgerPeriod"
+          WHERE "endsAt" < ${period.startsAt}::date AND "closedAt" IS NULL) AS "priorOpenPeriods",
+        ((SELECT count(*) FROM "StockMovement"
+          WHERE "createdAt" < (${period.endsAt}::date + 1))
+          + (SELECT count(*) FROM "StoreStock" stock
+            WHERE stock.quantity > 0 AND NOT EXISTS (
+              SELECT 1 FROM "StockMovement" movement
+              WHERE movement."storeId" = stock."storeId" AND movement."productId" = stock."productId"
+                AND movement."createdAt" < (${period.endsAt}::date + 1)
+            )))::text AS "unvaluedStockItems",
+        (SELECT count(*)::text FROM "CashSession"
+          WHERE "closedAt" IS NOT NULL AND "closedAt"::date <= ${period.endsAt}::date
+            AND ("counted" IS NULL OR "expected" IS NULL OR "counted" <> "expected"))
+          AS "cashVarianceSessions"
+    `;
+    const snapshotStatus = status[0];
+    const pendingCount = snapshotStatus?.pendingCount ?? '0';
+    const unposted = Number(snapshotStatus?.unpostedEntries ?? '0');
+    const priorOpenPeriods = Number(snapshotStatus?.priorOpenPeriods ?? '0');
+    const unvaluedStockItems = snapshotStatus?.unvaluedStockItems ?? '0';
+    const cashVarianceSessions = snapshotStatus?.cashVarianceSessions ?? '0';
+    const coverage = { checked: true, unvaluedStockItems, cashVarianceSessions };
     const report = buildFinancialStatements(rows);
     const statements = {
       periodId: period.id,
@@ -593,11 +621,14 @@ export class AccountingRepository implements AccountingPort {
       pendingSources: pendingCount,
       unpostedEntries: unposted,
       priorOpenPeriods,
+      coverage,
       provisional:
         !period.closedAt ||
         priorOpenPeriods !== 0 ||
         pendingCount !== '0' ||
         unposted !== 0 ||
+        unvaluedStockItems !== '0' ||
+        cashVarianceSessions !== '0' ||
         !report.complete ||
         (report.complete && !report.balanceSheet.balanced),
       ...report,
@@ -672,6 +703,12 @@ export class AccountingRepository implements AccountingPort {
       if (statements.priorOpenPeriods !== 0)
         throw new ConflictException('Les périodes précédentes doivent être clôturées avant celle-ci.');
       if (!statements.complete) throw new ConflictException('Les états financiers sont incomplets.');
+      if (statements.coverage.unvaluedStockItems !== '0')
+        throw new ConflictException(
+          'Clôture impossible : la valorisation périodique du stock au CMP n’est pas disponible.',
+        );
+      if (statements.coverage.cashVarianceSessions !== '0')
+        throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');
       if (!statements.balanceSheet.balanced)
         throw new ConflictException('Les états financiers ne sont pas équilibrés.');
       const result = await tx.ledgerPeriod.update({
@@ -692,6 +729,19 @@ export class AccountingRepository implements AccountingPort {
         throw new ConflictException('Écritures non validées.');
       if ((await pendingSources(tx, period.startsAt, period.endsAt, 1)).length)
         throw new ConflictException('Des pièces métier restent à comptabiliser.');
+      const statements = await this.statementsForPeriod(tx, period);
+      if (statements.pendingSources !== '0' || statements.unpostedEntries !== 0)
+        throw new ConflictException('Des opérations comptables antérieures restent à traiter.');
+      if (statements.priorOpenPeriods !== 0)
+        throw new ConflictException('Les périodes précédentes doivent être clôturées avant celle-ci.');
+      if (statements.coverage.unvaluedStockItems !== '0')
+        throw new ConflictException(
+          'Clôture impossible : la valorisation périodique du stock au CMP n’est pas disponible.',
+        );
+      if (statements.coverage.cashVarianceSessions !== '0')
+        throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');
+      if (!statements.complete || !statements.balanceSheet.balanced)
+        throw new ConflictException('Les états financiers sont incomplets ou déséquilibrés.');
       const result = await tx.ledgerPeriod.update({
         where: { id },
         data: { closedAt: new Date(), closedBy: actor },

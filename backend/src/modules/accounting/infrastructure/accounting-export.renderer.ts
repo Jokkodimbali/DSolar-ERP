@@ -205,6 +205,8 @@ export class AccountingExportRenderer {
         ['Pièces métier en attente', data.statements.pendingSources],
         ['Écritures non validées', String(data.statements.unpostedEntries)],
         ['Périodes antérieures ouvertes', String(data.statements.priorOpenPeriods)],
+        ['Éléments de stock sans valorisation CMP', data.statements.coverage.unvaluedStockItems],
+        ['Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions],
         ['Niveau de fiabilité', data.statements.provisional ? 'Provisoire' : 'Clôturé et contrôlé'],
       ],
     );
@@ -434,6 +436,12 @@ export class AccountingExportRenderer {
       stringRow('Automatisation', 'Pièces en attente', data.statements.pendingSources),
       stringRow('Intégrité', 'Écritures non validées', String(data.statements.unpostedEntries)),
       stringRow('Intégrité', 'Périodes antérieures ouvertes', String(data.statements.priorOpenPeriods)),
+      stringRow(
+        'Valorisation',
+        'Éléments de stock sans valorisation CMP',
+        data.statements.coverage.unvaluedStockItems,
+      ),
+      stringRow('Trésorerie', 'Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions),
       stringRow('Statut', 'États', data.statements.provisional ? 'Provisoires' : 'Clôturés et contrôlés'),
     );
 

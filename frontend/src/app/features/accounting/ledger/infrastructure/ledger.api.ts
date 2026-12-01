@@ -3,13 +3,16 @@ import { Injectable, inject } from '@angular/core';
 import { finalize, map, of, shareReplay, tap } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { apiPath } from '../../../../core/api/api-contract';
+import { SessionService } from '../../../auth/application/session.service';
 import { storeId } from '../../../stores/domain/store.contract';
 import { parseEntries, parseWorkspace } from '../domain/ledger.contract';
 
 @Injectable({ providedIn: 'root' })
 export class LedgerApi {
   private readonly http = inject(HttpClient);
+  private readonly session = inject(SessionService);
   private readonly base = apiPath('/accounting');
+  private cacheScope = '';
   private readonly workspaceCache = new Map<
     string,
     { expiresAt: number; value: ReturnType<typeof parseWorkspace> }
@@ -17,7 +20,13 @@ export class LedgerApi {
   private readonly workspaceRequests = new Map<string, Observable<ReturnType<typeof parseWorkspace>>>();
 
   workspace(periodId?: string, refresh = false) {
-    const key = periodId ?? 'current';
+    const scope = [this.session.sessionVersion(), this.session.user()?.id ?? 'anonymous'].join(':');
+    if (scope !== this.cacheScope) {
+      this.cacheScope = scope;
+      this.workspaceCache.clear();
+      this.workspaceRequests.clear();
+    }
+    const key = scope + ':' + (periodId ?? 'current');
     const cached = this.workspaceCache.get(key);
     if (!refresh && cached && cached.expiresAt > Date.now()) return of(cached.value);
     const inFlight = this.workspaceRequests.get(key);
@@ -28,9 +37,11 @@ export class LedgerApi {
     const request = this.http.get<unknown>(this.base + '/workspace', params ? { params } : {}).pipe(
       map(parseWorkspace),
       tap((value) => {
+        if (this.cacheScope !== scope) return;
         const cachedValue = { value, expiresAt: Date.now() + 15_000 };
         this.workspaceCache.set(key, cachedValue);
-        if (value.selectedPeriodId) this.workspaceCache.set(value.selectedPeriodId, cachedValue);
+        if (value.selectedPeriodId)
+          this.workspaceCache.set(scope + ':' + value.selectedPeriodId, cachedValue);
       }),
       finalize(() => this.workspaceRequests.delete(key)),
       shareReplay({ bufferSize: 1, refCount: false }),

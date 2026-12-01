@@ -32,6 +32,11 @@ export interface AccountingExportData {
     pendingSources: string;
     unpostedEntries: number;
     priorOpenPeriods: number;
+    coverage: {
+      checked: boolean;
+      unvaluedStockItems: string;
+      cashVarianceSessions: string;
+    };
   };
   balance: {
     rows: { code: string; name: string; debit: string; credit: string; balance: string }[];

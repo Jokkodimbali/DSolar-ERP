@@ -32,7 +32,7 @@ Le workflow réutilisable [backend.yml](../../.github/workflows/backend.yml) est
 | dependency-security | Installation sans scripts, npm audit des dépendances de production au seuil high |
 | postgres-integration | Service PostgreSQL 16 éphémère, migrations, smoke, intégrations métier et contrôles de rôle SQL |
 
-Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin, trésorerie, dépenses, retours fournisseurs, comptabilité, banque, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
+Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
 
 Les tests HTTP sur notifications et images se trouvent dans [new-endpoints.spec.ts](../src/infrastructure/http/new-endpoints.spec.ts). Ils utilisent NestJS et des doubles des ports ; ils ne remplacent pas des tests de bout en bout sur une base réelle de préproduction.
 

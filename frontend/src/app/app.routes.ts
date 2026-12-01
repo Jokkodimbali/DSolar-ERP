@@ -67,6 +67,18 @@ export const routes: Routes = [
               import('./features/accounting/ledger/presentation/ledger.page').then((m) => m.LedgerPage),
           },
           {
+            path: 'tresorerie',
+            canActivate: [expensesGuard],
+            loadComponent: () =>
+              import('./features/treasury/presentation/treasury.page').then((m) => m.TreasuryPage),
+          },
+          {
+            path: 'depenses',
+            canActivate: [expensesGuard],
+            loadComponent: () =>
+              import('./features/expenses/presentation/expenses.page').then((m) => m.ExpensesPage),
+          },
+          {
             path: 'parametres',
             pathMatch: 'full',
             redirectTo: '',
@@ -81,26 +93,14 @@ export const routes: Routes = [
       { path: 'banque', pathMatch: 'full', redirectTo: '/comptabilite' },
       {
         path: 'gestion-financiere',
-        loadComponent: () =>
-          import('./features/treasury/presentation/finance-section').then((m) => m.FinanceSection),
         children: [
-          {
-            path: 'tresorerie',
-            canActivate: [expensesGuard],
-            loadComponent: () =>
-              import('./features/treasury/presentation/treasury.page').then((m) => m.TreasuryPage),
-          },
-          {
-            path: 'depenses',
-            canActivate: [expensesGuard],
-            loadComponent: () =>
-              import('./features/expenses/presentation/expenses.page').then((m) => m.ExpensesPage),
-          },
-          { path: '', pathMatch: 'full', redirectTo: 'tresorerie' },
+          { path: '', pathMatch: 'full', redirectTo: '/comptabilite/tresorerie' },
+          { path: 'tresorerie', pathMatch: 'full', redirectTo: '/comptabilite/tresorerie' },
+          { path: 'depenses', pathMatch: 'full', redirectTo: '/comptabilite/depenses' },
         ],
       },
-      { path: 'tresorerie', pathMatch: 'full', redirectTo: 'gestion-financiere/tresorerie' },
-      { path: 'depenses', pathMatch: 'full', redirectTo: 'gestion-financiere/depenses' },
+      { path: 'tresorerie', pathMatch: 'full', redirectTo: '/comptabilite/tresorerie' },
+      { path: 'depenses', pathMatch: 'full', redirectTo: '/comptabilite/depenses' },
       {
         path: 'notifications',
         loadComponent: () =>

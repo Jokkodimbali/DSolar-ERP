@@ -1,7 +1,7 @@
 import { isRecord } from '../../../../core/api/api-contract';
+import { calendarDate } from '../../domain/calendar.contract';
 import { storeId } from '../../../stores/domain/store.contract';
 import { cashAmount, cents } from '../../../treasury/domain/treasury.contract';
-import { calendar } from '../../bank/domain/bank.contract';
 
 function invalid(): never {
   throw new Error('Données comptables incohérentes.');
@@ -33,8 +33,8 @@ export function parseWorkspace(value: unknown) {
   const periods = unique(
     array(data['periods']).map((raw) => {
       const period = record(raw);
-      const start = calendar(period['startsAt']);
-      const end = calendar(period['endsAt']);
+      const start = calendarDate(period['startsAt']);
+      const end = calendarDate(period['endsAt']);
       if (start > end) return invalid();
       return {
         id: storeId(period['id']),
@@ -75,8 +75,8 @@ export function parseSetup(value: unknown) {
   const periods = unique(
     array(row['periods']).map((raw) => {
       const period = record(raw);
-      const start = calendar(period['startsAt']);
-      const end = calendar(period['endsAt']);
+      const start = calendarDate(period['startsAt']);
+      const end = calendarDate(period['endsAt']);
       if (start > end) return invalid();
       return {
         id: storeId(period['id']),
@@ -149,7 +149,17 @@ export function parseStatements(value: unknown, periodId: string) {
     pendingSources,
     unpostedEntries: count(data['unpostedEntries']),
     priorOpenPeriods: count(data['priorOpenPeriods']),
+    coverage: (() => {
+      if (!isRecord(data['coverage']))
+        return { checked: false, unvaluedStockItems: '0', cashVarianceSessions: '0' };
+      const coverage = record(data['coverage']);
+      const unvaluedStockItems = text(coverage['unvaluedStockItems']);
+      const cashVarianceSessions = text(coverage['cashVarianceSessions']);
+      if (!/^\d+$/.test(unvaluedStockItems) || !/^\d+$/.test(cashVarianceSessions)) return invalid();
+      return { checked: flag(coverage['checked']), unvaluedStockItems, cashVarianceSessions };
+    })(),
   };
+  common.provisional ||= !common.coverage.checked;
   if (!flag(data['complete'])) {
     if (!common.provisional) return invalid();
     return {
@@ -186,6 +196,9 @@ export function parseStatements(value: unknown, periodId: string) {
         common.pendingSources !== '0' ||
         common.unpostedEntries !== 0 ||
         common.priorOpenPeriods !== 0 ||
+        !common.coverage.checked ||
+        common.coverage.unvaluedStockItems !== '0' ||
+        common.coverage.cashVarianceSessions !== '0' ||
         !balanceSheet.balanced))
   )
     return invalid();
@@ -254,7 +267,7 @@ export function parseEntries(value: unknown, periodId: string) {
       if (journal.id !== row['journalId']) return invalid();
       return {
         id: storeId(row['id']),
-        date: calendar(row['date']),
+        date: calendarDate(row['date']),
         postedAt: timestamp(row['postedAt']),
         description: text(row['description']),
         sourceType: row['sourceType'] === null ? null : text(row['sourceType']),

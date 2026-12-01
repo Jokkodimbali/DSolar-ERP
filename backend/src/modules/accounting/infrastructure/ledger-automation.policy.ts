@@ -1,0 +1,1 @@
+export const LEDGER_AUTOMATION_BATCH_SIZE = 25;

@@ -31,6 +31,7 @@ const sample: AccountingExportData = {
     pendingSources: '1',
     unpostedEntries: 0,
     priorOpenPeriods: 0,
+    coverage: { checked: true, unvaluedStockItems: '0', cashVarianceSessions: '0' },
     rows: [],
     incomeStatement: { revenue: '1000.00', expenses: '250.00', result: '750.00' },
     balanceSheet: {

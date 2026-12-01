@@ -1,4 +1,5 @@
 import { AccountingPort } from '../application/accounting.port';
+import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
 import { LedgerAutomationWorker } from './ledger-automation.worker';
 
 describe('Automatisation comptable', () => {
@@ -27,14 +28,23 @@ describe('Automatisation comptable', () => {
   it('démarre automatiquement sans configuration supplémentaire', async () => {
     worker.onModuleInit();
     expect(runAutomaticCycle).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(60000);
+    await jest.advanceTimersByTimeAsync(15000);
+    expect(runAutomaticCycle).toHaveBeenCalledTimes(2);
+  });
+
+  it('enchaîne rapidement les lots lorsqu’il reste un retard à comptabiliser', async () => {
+    runAutomaticCycle.mockResolvedValueOnce({ processed: LEDGER_AUTOMATION_BATCH_SIZE, failed: 0 });
+    worker.onModuleInit();
+
+    await jest.advanceTimersByTimeAsync(1000);
+
     expect(runAutomaticCycle).toHaveBeenCalledTimes(2);
   });
 
   it('respecte un arrêt explicite', async () => {
     process.env.LEDGER_AUTOMATION_WORKER = 'false';
     worker.onModuleInit();
-    await jest.advanceTimersByTimeAsync(60000);
+    await jest.advanceTimersByTimeAsync(15000);
     expect(runAutomaticCycle).not.toHaveBeenCalled();
   });
 
@@ -42,7 +52,7 @@ describe('Automatisation comptable', () => {
     process.env.NODE_ENV = 'test';
     process.env.LEDGER_AUTOMATION_WORKER = 'true';
     worker.onModuleInit();
-    await jest.advanceTimersByTimeAsync(60000);
+    await jest.advanceTimersByTimeAsync(15000);
     expect(runAutomaticCycle).not.toHaveBeenCalled();
   });
 });

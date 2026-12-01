@@ -107,21 +107,14 @@ import { SessionService } from '../features/auth/application/session.service';
         }
         @if (session.can('users.manage', 'sales.read')) {
           <a
-            routerLink="/gestion-financiere"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Finance"
-            ><app-ui-icon name="cart" /><span class="nav-text">Finance</span></a
-          >
-        }
-        @if (session.can('users.manage')) {
-          <a
-            routerLink="/comptabilite"
+            [routerLink]="session.can('users.manage') ? '/comptabilite' : '/comptabilite/tresorerie'"
             routerLinkActive="active"
             (click)="menuOpen.set(false)"
             aria-label="Comptabilité"
             ><app-ui-icon name="layers" /><span class="nav-text">Comptabilité</span></a
           >
+        }
+        @if (session.can('users.manage')) {
           <a
             routerLink="/audit"
             routerLinkActive="active"

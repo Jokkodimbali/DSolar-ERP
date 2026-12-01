@@ -64,12 +64,6 @@ async function upsert(model, unique, data) {
   return model.upsert({ where: unique, create: data, update: {} });
 }
 
-async function ensurePostedEntry(prisma, entry, lines) {
-  if (await prisma.ledgerEntry.findUnique({ where: { operationKey: entry.operationKey } })) return;
-  const draft = await prisma.ledgerEntry.create({ data: { ...entry, lines: { create: lines } } });
-  await prisma.ledgerEntry.update({ where: { id: draft.id }, data: { postedAt: new Date() } });
-}
-
 async function main() {
   assertDevelopmentDatabase();
   const prisma = new PrismaClient();
@@ -79,26 +73,9 @@ async function main() {
     const day = new Date(
       Date.UTC(periodNow.getUTCFullYear(), periodNow.getUTCMonth(), periodNow.getUTCDate()),
     );
-    let period = await prisma.ledgerPeriod.findFirst({
+    const period = await prisma.ledgerPeriod.findFirst({
       where: { startsAt: { lte: day }, endsAt: { gte: day } },
     });
-    if (!period) {
-      const startsAt = new Date(Date.UTC(periodNow.getUTCFullYear(), 0, 1));
-      const endsAt = new Date(Date.UTC(periodNow.getUTCFullYear(), 11, 31));
-      const overlap = await prisma.ledgerPeriod.findFirst({
-        where: { startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
-      });
-      if (!overlap)
-        period = await prisma.ledgerPeriod.create({
-          data: {
-            id: id('ledger-period:' + periodNow.getUTCFullYear()),
-            name: `Exercice démo ${periodNow.getUTCFullYear()}`,
-            startsAt,
-            endsAt,
-          },
-        });
-      else period = overlap;
-    }
     const passwordHash = await argon2.hash('Demo1234!');
     const permissions = [
       'users.manage',
@@ -528,7 +505,7 @@ async function main() {
         },
       },
     );
-    const invoiceCanBeIssued = !!period && !period.closedAt;
+    const invoiceCanBeIssued = !period || !period.closedAt;
     let invoice = await upsert(
       prisma.invoice,
       { number: `DEMO-FACT-${demoYear}-001` },
@@ -672,180 +649,6 @@ async function main() {
         },
       });
 
-    const accounts = [];
-    const accountRows = [
-      ['571000', 'Caisse principale', 'ASSET'],
-      ['521000', 'Banque principale', 'ASSET'],
-      ['401000', 'Fournisseurs', 'LIABILITY'],
-      ['411000', 'Clients', 'ASSET'],
-      ['701000', 'Ventes de marchandises', 'REVENUE'],
-      ['601000', 'Achats de marchandises', 'EXPENSE'],
-      ['445700', 'TVA collectée', 'LIABILITY'],
-      ['445600', 'TVA déductible', 'ASSET'],
-      ['625000', 'Transport et déplacements', 'EXPENSE'],
-      ['101000', 'Capital social', 'EQUITY'],
-    ];
-    for (const [code, name, category] of accountRows) {
-      const account = await upsert(
-        prisma.ledgerAccount,
-        { code },
-        { id: id('ledger-account:' + code), code, name },
-      );
-      accounts.push({ code, account });
-      const classification = await prisma.ledgerAccountClassification.findUnique({
-        where: { accountId: account.id },
-      });
-      if (!classification)
-        await prisma.ledgerAccountClassification.create({
-          data: { accountId: account.id, category, classifiedBy: admin.id },
-        });
-    }
-    const journals = {};
-    for (const [code, name] of [
-      ['VE', 'Ventes'],
-      ['AC', 'Achats'],
-      ['BQ', 'Banque'],
-      ['CA', 'Caisse'],
-      ['OD', 'Opérations diverses'],
-    ])
-      journals[code] = await upsert(
-        prisma.ledgerJournal,
-        { code },
-        { id: id('ledger-journal:' + code), code, name },
-      );
-    const accountByCode = Object.fromEntries(accounts.map(({ code, account }) => [code, account]));
-    const rules = [
-      ['INVOICE', journals.VE, '411000', '701000', '445700'],
-      ['GOODS_RECEIPT', journals.AC, '601000', '401000', null],
-      ['CASH_IN', journals.CA, '571000', '411000', null],
-      ['CASH_OUT', journals.CA, '625000', '571000', null],
-    ];
-    for (const [key, journal, debit, credit, taxCode] of rules) {
-      const data = {
-        key,
-        journalId: journal.id,
-        debitAccountId: accountByCode[debit].id,
-        creditAccountId: accountByCode[credit].id,
-        taxAccountId: taxCode ? accountByCode[taxCode].id : null,
-      };
-      await prisma.ledgerPostingRule.upsert({ where: { key }, create: data, update: {} });
-    }
-    if (period)
-      await prisma.ledgerAutomation.upsert({
-        where: { periodId: period.id },
-        create: { periodId: period.id, enabled: false, actorId: admin.id },
-        update: {},
-      });
-
-    if (period && !period.closedAt) {
-      const operationKey = id('ledger-entry:key:001');
-      if (!(await prisma.ledgerEntry.findUnique({ where: { operationKey } }))) {
-        await prisma.ledgerEntry.create({
-          data: {
-            id: id('ledger-entry:001'),
-            operationKey,
-            journalId: journals.OD.id,
-            periodId: period.id,
-            date: day,
-            description: 'Écriture de démonstration en brouillon',
-            actorId: admin.id,
-            lines: {
-              create: [
-                {
-                  id: id('ledger-line:001'),
-                  accountId: accountByCode['625000'].id,
-                  debit: D('25000'),
-                  credit: D('0'),
-                },
-                {
-                  id: id('ledger-line:002'),
-                  accountId: accountByCode['571000'].id,
-                  debit: D('0'),
-                  credit: D('25000'),
-                },
-              ],
-            },
-          },
-        });
-      }
-    }
-
-    const bankAccount = await prisma.ledgerBankAccount.upsert({
-      where: { accountId: accountByCode['521000'].id },
-      create: {
-        id: id('bank-account:001'),
-        accountId: accountByCode['521000'].id,
-        name: 'Compte bancaire de démonstration',
-      },
-      update: {},
-    });
-    if (
-      !(await prisma.ledgerBankStatement.findUnique({
-        where: { bankAccountId_reference: { bankAccountId: bankAccount.id, reference: 'RELEVE-DEMO-001' } },
-      }))
-    ) {
-      const startsAt = new Date(Date.UTC(periodNow.getUTCFullYear(), periodNow.getUTCMonth(), 1));
-      const endsAt = new Date(Date.UTC(periodNow.getUTCFullYear(), periodNow.getUTCMonth() + 1, 0));
-      const overlap = await prisma.ledgerBankStatement.findFirst({
-        where: { bankAccountId: bankAccount.id, startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
-      });
-      if (!overlap)
-        await prisma.ledgerBankStatement.create({
-          data: {
-            id: id('bank-statement:001'),
-            bankAccountId: bankAccount.id,
-            reference: 'RELEVE-DEMO-001',
-            startsAt,
-            endsAt,
-            opening: D('1000000'),
-            closing: D('1250000'),
-            createdBy: admin.id,
-            lines: {
-              create: [
-                {
-                  id: id('bank-line:001'),
-                  reference: 'VIR-DEMO-001',
-                  date: day,
-                  description: 'Virement client de démonstration',
-                  amount: D('250000'),
-                },
-              ],
-            },
-          },
-        });
-    }
-
-    if (period && !period.closedAt) {
-      await ensurePostedEntry(
-        prisma,
-        {
-          id: id('ledger-entry:bank-demo'),
-          operationKey: id('ledger-entry:key:bank-demo'),
-          journalId: journals.BQ.id,
-          periodId: period.id,
-          date: day,
-          description: 'Virement client de démonstration — écriture validée',
-          actorId: admin.id,
-          sourceType: null,
-          sourceId: null,
-        },
-        [
-          {
-            id: id('ledger-line:bank-demo'),
-            accountId: accountByCode['521000'].id,
-            debit: D('250000'),
-            credit: D('0'),
-          },
-          {
-            id: id('ledger-line:receivable-demo'),
-            accountId: accountByCode['411000'].id,
-            debit: D('0'),
-            credit: D('250000'),
-          },
-        ],
-      );
-    }
-
     const auditEvents = [
       ['EXPENSE_CREATED', 'Expense', id('expense:001'), stores[0].id],
       ['SALES_ORDER_DRAFT_CREATED', 'SalesOrder', order.id, stores[0].id],
@@ -876,7 +679,7 @@ async function main() {
         'Jeu de démonstration ajouté (sans suppression de données).',
         'Comptes : demo.admin@dsolar.sn / Demo1234! ; demo.magasinier@dsolar.sn / Demo1234!',
         `Magasins : ${stores.length} · Produits : ${products.length} · Clients : ${customers.length} · Fournisseurs : ${suppliers.length}`,
-        'Ventes, achats, retours, inventaire, transferts, caisse, dépenses, comptabilité, banque et journal sont alimentés en brouillons ou données de démonstration.',
+        'Ventes, achats, retours, inventaire, transferts, caisse, dépenses, comptabilité automatique et journal sont alimentés en brouillons ou données de démonstration.',
       ].join('\n') + '\n',
     );
   } finally {

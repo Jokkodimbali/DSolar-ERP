@@ -492,18 +492,23 @@ integration('Comptabilité PostgreSQL', () => {
         await prisma.ledgerEntry.count({ where: { sourceType: 'INVOICE', sourceId: disabledInvoice.id } }),
       ).toBe(0);
       await repo.postSource('INVOICE', disabledInvoice.id, admin.id);
-      await repo.close(autoPeriod.id, admin.id);
-      const closedReport = await repo.statements(autoPeriod.id, admin.id);
-      expect(closedReport.closed).toBe(true);
-      expect(closedReport.priorOpenPeriods).toBeGreaterThan(0);
-      expect(closedReport.provisional).toBe(true);
-      // Closing the preceding period removes its contribution to the open-period count.
-      await repo.close(next.id, admin.id);
+      await expect(repo.close(autoPeriod.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+      const blockedReport = await repo.statements(autoPeriod.id, admin.id);
+      expect(blockedReport.closed).toBe(false);
+      expect(blockedReport.coverage.unvaluedStockItems).not.toBe('0');
+      expect(blockedReport.provisional).toBe(true);
+      await expect(
+        prisma.ledgerPeriod.update({
+          where: { id: autoPeriod.id },
+          data: { closedAt: new Date(), closedBy: admin.id },
+        }),
+      ).rejects.toThrow();
+      // The database guard refuses bypassing the service when a period has unvalued stock history.
+      await expect(repo.close(next.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
       const updatedReport = await repo.statements(autoPeriod.id, admin.id);
-      expect(updatedReport.priorOpenPeriods).toBe(closedReport.priorOpenPeriods - 1);
-      await expect(repo.configureAutomation(autoPeriod.id, true, admin.id)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      expect(updatedReport.priorOpenPeriods).toBe(blockedReport.priorOpenPeriods);
+      await repo.configureAutomation(autoPeriod.id, true, admin.id);
+      expect((await repo.automation(autoPeriod.id, admin.id)).enabled).toBe(true);
     } finally {
       await prisma.$disconnect();
     }

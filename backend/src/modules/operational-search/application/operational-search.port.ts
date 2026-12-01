@@ -10,7 +10,6 @@ export type OperationalKind =
   | 'returns'
   | 'registers'
   | 'entries'
-  | 'bank-statements'
   | 'categories'
   | 'brands'
   | 'tax-regimes'
@@ -19,10 +18,8 @@ export type OperationalKind =
   | 'accounts'
   | 'journals'
   | 'periods'
-  | 'bank-accounts'
   | 'cash-sessions'
-  | 'cash-movements'
-  | 'bank-lines';
+  | 'cash-movements';
 export interface OperationalCriteria extends ListCriteria {
   status?: string;
   storeId?: string;
@@ -30,7 +27,6 @@ export interface OperationalCriteria extends ListCriteria {
   productId?: string;
   registerId?: string;
   sessionId?: string;
-  statementId?: string;
 }
 export interface OperationalSearchPort {
   search(kind: OperationalKind, actorId: string, query: OperationalCriteria): Promise<Page<unknown>>;

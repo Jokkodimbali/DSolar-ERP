@@ -91,7 +91,7 @@ Une dépense passe par les transitions de création, approbation, paiement, annu
 
 Sources : [Treasury](../src/modules/treasury), [Expenses](../src/modules/expenses).
 
-## 5. Comptabilité et banque
+## 5. Comptabilité automatique
 
 ```mermaid
 flowchart LR
@@ -106,7 +106,9 @@ Les comptes, journaux, classifications et imputations sont créés et entretenus
 
 Sources traitées automatiquement : INVOICE, CREDIT_NOTE, CASH_TRANSFER, PAYMENT, PAYMENT_REVERSAL, EXPENSE, EXPENSE_REFUND, GOODS_RECEIPT, SUPPLIER_RETURN, CASH_MOVEMENT. Les sources ne sont pas comptabilisées deux fois. Les échecs sont consignés et réessayés ; une anomalie qui ne peut pas être résolue par le système reste visible au lieu de produire une écriture déséquilibrée.
 
-Une période passée n’est clôturée qu’après traitement de toutes ses pièces, validation des écritures, clôture des périodes précédentes et contrôle d’états complets et équilibrés. Une période clôturée ne reçoit pas de nouvelles écritures. Le rapprochement bancaire compare des lignes de relevé aux lignes comptables compatibles ; la suggestion n'est pas une validation automatique.
+Une période passée n’est clôturée qu’après traitement de toutes ses pièces, validation des écritures, clôture des périodes précédentes et contrôle d’états complets et équilibrés. La clôture est aussi refusée si le stock cumulé n’a pas de valorisation CMP ou si une session de caisse présente un écart non comptabilisé ; la base de données applique le même verrou que le service. Une période clôturée ne reçoit pas de nouvelles écritures.
+
+Le stock de fin de période n’est pas encore valorisé automatiquement. Le choix métier retenu est l’inventaire périodique au coût moyen pondéré, mais l’application ne conserve pas de valorisation d’ouverture ni de coût historique sur les mouvements de stock ; ces montants ne peuvent donc pas être reconstitués de façon fiable. Les règlements fournisseurs ne disposent pas non plus d’une pièce métier dédiée : un mouvement de caisse générique ne solde pas une dette fournisseur.
 
 Sources : [Accounting](../src/modules/accounting), [types de sources](../src/modules/accounting/domain/source-types.ts).
 

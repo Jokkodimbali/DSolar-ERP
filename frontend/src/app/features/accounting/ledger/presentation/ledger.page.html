@@ -121,6 +121,31 @@
     Les états reflètent les écritures validées. Les pièces en attente et les anomalies de traitement sont
     suivies automatiquement sur cette page.
   </p>
+  @if (!data.statements.coverage.checked || data.statements.coverage.unvaluedStockItems !== '0' ||
+  data.statements.coverage.cashVarianceSessions !== '0') {
+  <div class="accounting-coverage-warning" role="alert">
+    @if (!data.statements.coverage.checked) {
+    <strong>Contrôle de couverture comptable indisponible.</strong>
+    <span>
+      L’API ne fournit pas encore le contrôle de couverture comptable. Les états restent provisoires jusqu’à
+      la mise à jour du backend.
+    </span>
+    } @else {
+    <strong>Clôture comptable bloquée par des contrôles non résolus.</strong>
+    } @if (data.statements.coverage.unvaluedStockItems !== '0') {
+    <span>
+      {{ data.statements.coverage.unvaluedStockItems }} élément(s) de stock — mouvements et soldes sans
+      historique — nécessitent une valorisation de clôture au CMP. Cette valorisation automatique n’est pas
+      encore disponible.
+    </span>
+    } @if (data.statements.coverage.cashVarianceSessions !== '0') {
+    <span>
+      {{ data.statements.coverage.cashVarianceSessions }} session(s) de caisse présentent un écart de comptage
+      qui n’a pas encore été comptabilisé.
+    </span>
+    }
+  </div>
+  }
 
   <nav class="accounting-view-switch" role="group" aria-label="Vues comptables">
     <button

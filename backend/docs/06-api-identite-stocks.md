@@ -127,7 +127,6 @@ cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 | GET | `/api/v1/search/returns` | users.manage | `returns` |
 | GET | `/api/v1/search/registers` | users.manage | `registers` |
 | GET | `/api/v1/search/entries` | users.manage | `entries` |
-| GET | `/api/v1/search/bank-statements` | users.manage | `bankStatements` |
 | GET | `/api/v1/search/categories` | products.read | `categories` |
 | GET | `/api/v1/search/brands` | products.read | `brands` |
 | GET | `/api/v1/search/tax-regimes` | products.read | `taxRegimes` |
@@ -136,10 +135,8 @@ cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 | GET | `/api/v1/search/accounts` | users.manage | `accounts` |
 | GET | `/api/v1/search/journals` | users.manage | `journals` |
 | GET | `/api/v1/search/periods` | users.manage | `periods` |
-| GET | `/api/v1/search/bank-accounts` | users.manage | `bankAccounts` |
 | GET | `/api/v1/search/cash-sessions` | users.manage | `cashSessions` |
 | GET | `/api/v1/search/cash-movements` | users.manage | `cashMovements` |
-| GET | `/api/v1/search/bank-lines` | users.manage | `bankLines` |
 
 ```typescript
 stores(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
@@ -151,7 +148,6 @@ expenses(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 returns(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 registers(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 entries(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
-bankStatements(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 categories(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 brands(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 taxRegimes(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
@@ -160,10 +156,8 @@ stockMovements(@CurrentUserId() actor: string, @Query() query: OperationalQueryD
 accounts(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 journals(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 periods(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
-bankAccounts(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 cashSessions(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 cashMovements(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
-bankLines(@CurrentUserId() actor: string, @Query() query: OperationalQueryDto)
 ```
 
 DTO définis dans ce controller :
@@ -176,7 +170,6 @@ class OperationalQueryDto extends PageQueryDto {
   @IsOptional() @IsUUID() productId?: string;
   @IsOptional() @IsUUID() registerId?: string;
   @IsOptional() @IsUUID() sessionId?: string;
-  @IsOptional() @IsUUID() statementId?: string;
 }
 ```
 

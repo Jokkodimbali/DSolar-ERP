@@ -3,10 +3,8 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { AccountingController } from './accounting.controller';
-import { BankController } from './bank.controller';
 import { AccountingService } from '../application/accounting.service';
 import { AccountingExportRenderer } from '../infrastructure/accounting-export.renderer';
-import { BankService } from '../application/bank.service';
 import { AccessGuard } from '../../identity/presentation/access.guard';
 import { SESSION_REPOSITORY, TOKEN_SERVICE, USER_REPOSITORY } from '../../identity/application/ports';
 
@@ -18,11 +16,10 @@ describe('Sécurité HTTP de la comptabilité', () => {
   const users = { findAccessById: jest.fn() };
   const sessions = { findById: jest.fn() };
   const ledger = { setup: jest.fn(), workspace: jest.fn(), post: jest.fn() };
-  const bank = { accounts: jest.fn(), close: jest.fn() };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [AccountingController, BankController],
+      controllers: [AccountingController],
       providers: [
         AccessGuard,
         { provide: TOKEN_SERVICE, useValue: token },
@@ -30,7 +27,6 @@ describe('Sécurité HTTP de la comptabilité', () => {
         { provide: SESSION_REPOSITORY, useValue: sessions },
         { provide: AccountingService, useValue: ledger },
         { provide: AccountingExportRenderer, useValue: { pdf: jest.fn(), xlsx: jest.fn() } },
-        { provide: BankService, useValue: bank },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -61,15 +57,19 @@ describe('Sécurité HTTP de la comptabilité', () => {
     ledger.workspace.mockResolvedValue({ accounts: [], periods: [], selectedPeriodId: null, overview: null });
   });
 
-  it.each(['/api/v1/accounting/setup', '/api/v1/accounting/workspace', '/api/v1/accounting/bank/accounts'])(
+  it.each(['/api/v1/accounting/setup', '/api/v1/accounting/workspace'])(
     'refuse une lecture publique : %s',
     async (path) => {
       await request(app.getHttpServer()).get(path).expect(401);
       expect(ledger.setup).not.toHaveBeenCalled();
       expect(ledger.workspace).not.toHaveBeenCalled();
-      expect(bank.accounts).not.toHaveBeenCalled();
     },
   );
+
+  it('ne publie plus les anciennes routes de rapprochement bancaire', async () => {
+    await request(app.getHttpServer()).get('/api/v1/accounting/bank/accounts').expect(404);
+    await request(app.getHttpServer()).post('/api/v1/accounting/bank/statements').send({}).expect(404);
+  });
 
   it('refuse les lectures et clôtures d’un magasinier', async () => {
     users.findAccessById.mockResolvedValue({
@@ -87,12 +87,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
       .set('Authorization', 'Bearer valid')
       .send({})
       .expect(404);
-    await request(app.getHttpServer())
-      .post('/api/v1/accounting/bank/statements/' + id + '/close')
-      .set('Authorization', 'Bearer valid')
-      .expect(403);
     expect(ledger.post).not.toHaveBeenCalled();
-    expect(bank.close).not.toHaveBeenCalled();
   });
 
   it('ne permet aucune saisie manuelle, même à un administrateur', async () => {
@@ -157,14 +152,6 @@ describe('Sécurité HTTP de la comptabilité', () => {
       await request(app.getHttpServer()).post(path).set('Authorization', 'Bearer valid').send({}).expect(404);
     }
     expect(ledger.post).not.toHaveBeenCalled();
-  });
-
-  it('rejette un identifiant invalide avant l’appel du service', async () => {
-    await request(app.getHttpServer())
-      .post('/api/v1/accounting/bank/statements/not-a-uuid/close')
-      .set('Authorization', 'Bearer valid')
-      .expect(400);
-    expect(bank.close).not.toHaveBeenCalled();
   });
 
   it('utilise uniquement l’identité authentifiée pour les lectures', async () => {

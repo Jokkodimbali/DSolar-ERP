@@ -13,7 +13,7 @@ Les modules suivants correspondent aux imports de [AppModule](../src/app.module.
 | [Treasury](../src/modules/treasury) | Caisses, sessions, entrées/sorties, transferts, rapprochement des encaissements, clôture | CashRegister, CashSession, CashMovement |
 | [Expenses](../src/modules/expenses) | Catégories, dépenses, approbation, paiement, annulation et remboursement | ExpenseCategory, Expense |
 | [SupplierReturns](../src/modules/supplier-returns) | Retours de marchandises, numéros de série et avoirs fournisseurs | SupplierReturn, SupplierReturnLine, SupplierReturnCredit |
-| [Accounting](../src/modules/accounting) | Comptes, journaux, périodes, écritures, règles, états financiers, rapprochement bancaire et traitement des sources | LedgerAccount, LedgerEntry, LedgerLine, LedgerBankStatement |
+| [Accounting](../src/modules/accounting) | Comptes, journaux, périodes, écritures automatiques, règles système et états financiers | LedgerAccount, LedgerEntry, LedgerLine, LedgerPeriod |
 | [Dashboard](../src/modules/dashboard) | Indicateurs, activité, créances, ventes, approvisionnements, valorisation et exports CSV | Agrégats des données métier |
 | [Audit](../src/modules/audit) | Consultation filtrée du journal des opérations | AuditLog |
 | [Settings](../src/modules/settings) | Informations société, logo, coordonnées, seuil de stock, fuseau et versions immuables | CompanySettings |

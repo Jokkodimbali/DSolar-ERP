@@ -16,7 +16,6 @@ const statuses: Record<OperationalKind, readonly string[]> = {
   returns: ['DRAFT', 'CONFIRMED', 'CANCELLED'],
   registers: [],
   entries: ['POSTED', 'DRAFT'],
-  'bank-statements': ['OPEN', 'CLOSED'],
   categories: [],
   brands: [],
   'tax-regimes': [],
@@ -36,10 +35,8 @@ const statuses: Record<OperationalKind, readonly string[]> = {
   accounts: [],
   journals: [],
   periods: ['OPEN', 'CLOSED'],
-  'bank-accounts': [],
   'cash-sessions': ['OPEN', 'CLOSED'],
   'cash-movements': [],
-  'bank-lines': ['MATCHED', 'UNMATCHED'],
 };
 
 @Injectable()
@@ -70,7 +67,6 @@ export class OperationalSearchService {
       [query.productId, ['stocks', 'stock-movements', 'price-history'], 'produit'],
       [query.registerId, ['cash-sessions', 'cash-movements'], 'caisse'],
       [query.sessionId, ['cash-movements'], 'session'],
-      [query.statementId, ['bank-lines'], 'relevé bancaire'],
     ];
     for (const [value, allowed, label] of allowedFilters) {
       if (value && !allowed.includes(kind))

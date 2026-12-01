@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
+import { SessionService } from '../../../auth/application/session.service';
 
 @Component({
   selector: 'app-accounting-section',
@@ -24,13 +25,31 @@ import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
           </div>
         </div>
         <nav class="accounting-navigation" aria-label="Navigation comptable">
+          @if (session.can('users.manage')) {
+            <a
+              routerLink="/comptabilite"
+              routerLinkActive="is-active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              ariaCurrentWhenActive="page"
+            >
+              <app-ui-icon name="dashboard" /> Vue d’ensemble
+            </a>
+          }
           <a
-            routerLink="/comptabilite"
+            routerLink="/comptabilite/tresorerie"
             routerLinkActive="is-active"
             [routerLinkActiveOptions]="{ exact: true }"
             ariaCurrentWhenActive="page"
           >
-            <app-ui-icon name="dashboard" /> Vue d’ensemble
+            <app-ui-icon name="wallet" /> Trésorerie
+          </a>
+          <a
+            routerLink="/comptabilite/depenses"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+          >
+            <app-ui-icon name="cart" /> Dépenses
           </a>
           <span class="accounting-navigation-status" role="status">
             <app-ui-icon name="refresh" /> Gestion automatique
@@ -41,4 +60,6 @@ import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
     </div>
   `,
 })
-export class AccountingSection {}
+export class AccountingSection {
+  readonly session = inject(SessionService);
+}

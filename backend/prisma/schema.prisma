@@ -394,6 +394,7 @@ model GoodsReceipt {
   receivedAt DateTime?
   lines GoodsReceiptLine[]
   supplierReturns SupplierReturn[]
+  @@index([status, receivedAt])
 }
 model GoodsReceiptLine {
   id String @id @default(uuid()) @db.Uuid
@@ -405,6 +406,7 @@ model GoodsReceiptLine {
   unitCost Decimal @db.Decimal(18,2)
   returnLines SupplierReturnLine[]
   serialNumbers SerialNumber[]
+  @@index([receiptId])
 }
 
 // Ventes : clients, devis proforma, commandes et livraisons
@@ -520,6 +522,7 @@ model Invoice {
   lines InvoiceLine[]
   creditNotes CreditNote[]
   allocations PaymentAllocation[]
+  @@index([status, issuedAt])
 }
 model InvoiceLine {
   id String @id @default(uuid()) @db.Uuid
@@ -546,6 +549,7 @@ model CreditNote {
   netAmount Decimal? @db.Decimal(18,2)
   taxAmount Decimal? @db.Decimal(18,2)
   lines CreditNoteLine[]
+  @@index([issuedAt])
 }
 model Payment {
   companySettingsId String? @db.Uuid
@@ -565,6 +569,7 @@ model Payment {
   reversals PaymentReversal[]
   cashMovement CashMovement?
   @@unique([orderId,installmentNumber])
+  @@index([receivedAt])
 }
 model PaymentAllocation {
   id String @id @default(uuid()) @db.Uuid
@@ -582,6 +587,8 @@ model PaymentReversal {
   amount Decimal @db.Decimal(18,2)
   reason String
   createdAt DateTime @default(now())
+  @@index([paymentId])
+  @@index([createdAt])
 }
 model DiscountApproval {
   id String @id @default(uuid()) @db.Uuid
@@ -666,6 +673,7 @@ model CashMovement {
   createdAt DateTime @default(now())
   @@index([sessionId, createdAt])
   @@index([transferKey])
+  @@index([createdAt])
 }
 
 enum ExpenseStatus {
@@ -709,6 +717,8 @@ model Expense {
   endReason String? @db.VarChar(500)
   @@index([storeId, status, createdAt])
   @@index([categoryId])
+  @@index([status, paidAt])
+  @@index([status, endedAt])
 }
 
 enum SupplierReturnStatus {
@@ -736,6 +746,7 @@ model SupplierReturn {
   credit SupplierReturnCredit?
   @@index([receiptId, status])
   @@index([createdAt])
+  @@index([status, confirmedAt])
 }
 
 model SupplierReturnLine {

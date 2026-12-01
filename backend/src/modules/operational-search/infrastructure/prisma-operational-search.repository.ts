@@ -45,14 +45,11 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
             'returns',
             'registers',
             'entries',
-            'bank-statements',
             'accounts',
             'journals',
             'periods',
-            'bank-accounts',
             'cash-sessions',
             'cash-movements',
-            'bank-lines',
           ].includes(kind) &&
           !admin
         )
@@ -318,20 +315,6 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
           ]);
           return pageResult(items, total, page, limit);
         }
-        if (kind === 'bank-accounts') {
-          const where: Prisma.LedgerBankAccountWhereInput = contains
-            ? { OR: [{ name: contains }, { account: { code: contains } }] }
-            : {};
-          const [items, total] = await Promise.all([
-            tx.ledgerBankAccount.findMany({
-              where,
-              ...pageOptions,
-              orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            }),
-            tx.ledgerBankAccount.count({ where }),
-          ]);
-          return pageResult(items, total, page, limit);
-        }
         if (kind === 'price-history') {
           const where: Prisma.ProductPriceWhereInput = {
             productId: query.productId,
@@ -418,36 +401,7 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
           ]);
           return pageResult(items, total, page, limit);
         }
-        if (kind === 'bank-lines') {
-          const where: Prisma.LedgerBankLineWhereInput = {
-            statementId: query.statementId,
-            ...(query.status ? { ledgerLineId: query.status === 'MATCHED' ? { not: null } : null } : {}),
-            ...(contains ? { OR: [{ description: contains }, { reference: contains }] } : {}),
-          };
-          const [items, total] = await Promise.all([
-            tx.ledgerBankLine.findMany({
-              where,
-              ...pageOptions,
-              orderBy: [{ date: 'desc' }, { id: 'desc' }],
-            }),
-            tx.ledgerBankLine.count({ where }),
-          ]);
-          return pageResult(items, total, page, limit);
-        }
-        const where: Prisma.LedgerBankStatementWhereInput = {
-          ...(query.status ? { closedAt: query.status === 'CLOSED' ? { not: null } : null } : {}),
-          ...(contains ? { OR: [{ reference: contains }, { bankAccount: { name: contains } }] } : {}),
-        };
-        const [items, total] = await Promise.all([
-          tx.ledgerBankStatement.findMany({
-            where,
-            ...pageOptions,
-            orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
-            include: { _count: { select: { lines: true } } },
-          }),
-          tx.ledgerBankStatement.count({ where }),
-        ]);
-        return pageResult(items, total, page, limit);
+        throw new Error('Type de recherche opérationnelle non pris en charge.');
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

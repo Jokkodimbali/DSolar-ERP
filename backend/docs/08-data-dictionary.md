@@ -97,9 +97,9 @@ Référence : [schema.prisma](../prisma/schema.prisma), commit `e44804ae427e5227
 | `LedgerLine` | Ligne débit/crédit |
 | `LedgerPostingRule` | Règle de comptabilisation |
 | `LedgerAccountClassification` | Classification pour les états financiers |
-| `LedgerBankAccount` | Compte bancaire |
-| `LedgerBankStatement` | Relevé bancaire |
-| `LedgerBankLine` | Ligne bancaire rapprochable |
+| `LedgerBankAccount` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
+| `LedgerBankStatement` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
+| `LedgerBankLine` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
 | `LedgerAutomation` | Configuration de traitement automatique |
 | `LedgerAutomationFailure` | Échec de comptabilisation suivi |
 

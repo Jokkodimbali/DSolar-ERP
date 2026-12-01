@@ -11,14 +11,6 @@ import {
 } from '../../notifications/domain/notification.contract';
 import { blankFilters, parseAuditPage, parseAuditSummary } from '../../audit/domain/audit.contract';
 import { parseCompany } from '../../settings/domain/company.contract';
-import {
-  parseAutomation,
-  parseBalance as parseLedgerBalance,
-  parseEntries,
-  parsePending,
-  parseSetup,
-  parseStatements,
-} from '../../accounting/ledger/domain/ledger.contract';
 import { parseCreatedProforma, parseOptions, proformaInput } from '../../sales/domain/proforma.contract';
 import { parseCustomer, parseCustomerPage } from '../../sales/domain/customer.contract';
 import { parseProforma, parseProformaPage } from '../../sales/domain/proforma-view.contract';
@@ -75,15 +67,6 @@ import {
   parseSummary,
   verifyCashCommand,
 } from '../../treasury/domain/treasury.contract';
-import {
-  parseAssetAccounts,
-  parseBankAccounts,
-  parseBankAccount,
-  parseBankReport,
-  parseStatementPage,
-  parseSuggestions,
-  verifyImported,
-} from '../../accounting/bank/domain/bank.contract';
 import { parseSupplierPurchases } from '../../procurement/domain/supplier-purchases.contract';
 import { parseSupplier, parseSupplierPage } from '../../procurement/domain/supplier.contract';
 import { parseGoodsReceipt, parseReceiptPage } from '../../procurement/domain/goods-receipt.contract';
@@ -1750,200 +1733,26 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           expect.objectContaining({ total: '2\u202f360,00 FCFA', paymentStatus: 'Impayée' }),
         ]),
       );
-      // Le rapprochement repose sur un règlement métier réel, jamais sur une écriture saisie à la main.
-      const bankPaymentInput = {
+      const transferPaymentInput = {
         amount: '100.25',
         method: 'BANK_TRANSFER' as const,
         idempotencyKey: crypto.randomUUID(),
         externalReference: 'CI-1',
       };
-      const bankPayment = await request(paymentPath, 'POST', bankPaymentInput, token);
-      expect(bankPayment.status).toBe(201);
-      const bankPaymentId = verifyRecordedPayment(bankPayment.data, deliveryOrderId, bankPaymentInput);
-      const bankPaymentSummary = parsePaymentSummary(
+      const transferPayment = await request(paymentPath, 'POST', transferPaymentInput, token);
+      expect(transferPayment.status).toBe(201);
+      const transferPaymentId = verifyRecordedPayment(
+        transferPayment.data,
+        deliveryOrderId,
+        transferPaymentInput,
+      );
+      const transferPaymentSummary = parsePaymentSummary(
         (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
         deliveryOrderId,
       );
-      const bankPaymentRow = bankPaymentSummary.payments.find((item) => item.id === bankPaymentId);
-      if (!bankPaymentRow) throw new Error('Règlement bancaire manquant.');
-      const bankDay = new Date(bankPaymentRow.receivedAt).toISOString().slice(0, 10);
-      const bankAsset = await request(
-        '/accounting/accounts',
-        'POST',
-        { code: '52-CI-BANK', name: 'Banque contrat CI' },
-        token,
+      expect(transferPaymentSummary.payments).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: transferPaymentId, method: 'BANK_TRANSFER' })]),
       );
-      expect(bankAsset.status).toBe(201);
-      const bankAssetId = parseId(bankAsset.data);
-      expect(
-        (
-          await request(
-            '/accounting/accounts/' + bankAssetId + '/classify',
-            'POST',
-            { category: 'ASSET' },
-            token,
-          )
-        ).status,
-      ).toBe(201);
-      const bankRevenue = await request(
-        '/accounting/accounts',
-        'POST',
-        { code: '41-CI-BANK', name: 'Créances contrat CI' },
-        token,
-      );
-      expect(bankRevenue.status).toBe(201);
-      const bankRevenueId = parseId(bankRevenue.data);
-      expect(
-        (
-          await request(
-            '/accounting/accounts/' + bankRevenueId + '/classify',
-            'POST',
-            { category: 'ASSET' },
-            token,
-          )
-        ).status,
-      ).toBe(201);
-      const bankJournal = await request(
-        '/accounting/journals',
-        'POST',
-        { code: 'BQ-CI', name: 'Journal contrat CI' },
-        token,
-      );
-      expect(bankJournal.status).toBe(201);
-      const bankPeriod = await request(
-        '/accounting/periods',
-        'POST',
-        { name: 'Période banque CI', start: bankDay, end: bankDay },
-        token,
-      );
-      expect(bankPeriod.status).toBe(201);
-      const accountingSetup = await request('/accounting/setup', 'GET', undefined, token);
-      expect(accountingSetup.status).toBe(200);
-      expect(parseAssetAccounts(accountingSetup.data).some((item) => item.id === bankAssetId)).toBe(true);
-      const bankCreated = await request(
-        '/accounting/bank/accounts',
-        'POST',
-        { accountId: bankAssetId, name: 'Banque contrat CI' },
-        token,
-      );
-      expect(bankCreated.status).toBe(201);
-      const bank = parseBankAccount(bankCreated.data);
-      const bankAccounts = await request('/accounting/bank/accounts', 'GET', undefined, token);
-      expect(parseBankAccounts(bankAccounts.data).some((item) => item.id === bank.id)).toBe(true);
-      expect((await request('/accounting/entries', 'POST', {}, token)).status).toBe(404);
-      const periodId = parseId(bankPeriod.data);
-      const ledgerPath = '/accounting/periods/' + periodId;
-      const rule = await request(
-        '/accounting/rules',
-        'POST',
-        {
-          key: 'PAYMENT:BANK_TRANSFER',
-          journalId: parseId(bankJournal.data),
-          debitAccountId: bankAssetId,
-          creditAccountId: bankRevenueId,
-        },
-        token,
-      );
-      expect(rule.status).toBe(201);
-      const automation = await request(ledgerPath + '/automation', 'GET', undefined, token);
-      expect(automation.status).toBe(200);
-      expect(parseAutomation(automation.data, periodId).enabled).toBe(true);
-      const pending = await request(ledgerPath + '/pending', 'GET', undefined, token);
-      expect(pending.status).toBe(200);
-      expect(parsePending(pending.data, periodId).items).toEqual(
-        expect.arrayContaining([expect.objectContaining({ type: 'PAYMENT', id: bankPaymentId })]),
-      );
-      // Le worker est volontairement désactivé en CI : relancer la pièce métier via son identifiant.
-      const paymentSource = { type: 'PAYMENT', id: bankPaymentId };
-      const bankEntry = await request('/accounting/sources', 'POST', paymentSource, token);
-      expect(bankEntry.status).toBe(201);
-      const replayedEntry = await request('/accounting/sources', 'POST', paymentSource, token);
-      expect(replayedEntry.status).toBe(201);
-      expect(parseId(replayedEntry.data)).toBe(parseId(bankEntry.data));
-      const ledgerSetup = parseSetup((await request('/accounting/setup', 'GET', undefined, token)).data);
-      expect(ledgerSetup.postingRules.some((item) => item.key === 'PAYMENT:BANK_TRANSFER')).toBe(true);
-      const ledgerEntries = parseEntries(
-        (await request(ledgerPath + '/entries', 'GET', undefined, token)).data,
-        periodId,
-      );
-      expect(ledgerEntries.entries).toEqual(
-        expect.arrayContaining([expect.objectContaining({ sourceId: bankPaymentId, sourceType: 'PAYMENT' })]),
-      );
-      const balance = parseLedgerBalance(
-        (await request(ledgerPath + '/trial-balance', 'GET', undefined, token)).data,
-      );
-      expect(balance.balanced).toBe(true);
-      expect(balance.debit).toBe('100.25');
-      expect(balance.credit).toBe('100.25');
-      const statements = parseStatements(
-        (await request(ledgerPath + '/statements', 'GET', undefined, token)).data,
-        periodId,
-      );
-      expect(statements.provisional).toBe(true);
-      const bankInput = {
-        bankAccountId: bank.id,
-        reference: 'REL-CONTRAT-CI',
-        start: bankDay,
-        end: bankDay,
-        opening: '0',
-        closing: '100.25',
-        lines: [{ reference: 'CI-1', date: bankDay, description: 'Encaissement', amount: '100.25' }],
-      };
-      const bankImported = await request('/accounting/bank/statements', 'POST', bankInput, token);
-      expect(bankImported.status).toBe(201);
-      const bankStatement = verifyImported(bankImported.data, bankInput);
-      const bankReplayed = await request('/accounting/bank/statements', 'POST', bankInput, token);
-      expect(bankReplayed.status).toBe(201);
-      expect(verifyImported(bankReplayed.data, bankInput).id).toBe(bankStatement.id);
-      expect(
-        (
-          await request(
-            '/accounting/bank/statements',
-            'POST',
-            { ...bankInput, lines: [{ ...bankInput.lines[0], description: 'Autre' }] },
-            token,
-          )
-        ).status,
-      ).toBe(409);
-      const bankPage = await request(
-        '/accounting/bank/accounts/' + bank.id + '/statements/search?page=1&limit=1&search=REL-CONTRAT',
-        'GET',
-        undefined,
-        token,
-      );
-      expect(bankPage.status).toBe(200);
-      expect(parseStatementPage(bankPage.data, bank.id).total).toBe(1);
-      const bankPath = '/accounting/bank/statements/' + bankStatement.id;
-      const report = parseBankReport(
-        (await request(bankPath, 'GET', undefined, token)).data,
-        bankStatement,
-        bankAssetId,
-      );
-      expect(report.balanced).toBe(false);
-      expect((await request(bankPath + '/close', 'POST', {}, token)).status).toBe(409);
-      const bankSuggestions = parseSuggestions(
-        (await request(bankPath + '/suggestions', 'GET', undefined, token)).data,
-        report,
-      );
-      const suggestion = bankSuggestions[0];
-      const candidate = suggestion?.candidates[0];
-      if (!suggestion || !candidate) throw new Error('Suggestion bancaire manquante.');
-      expect(suggestion.status).toBe('Unique');
-      const bankLinePath = '/accounting/bank/lines/' + suggestion.id;
-      expect(
-        (await request(bankLinePath + '/match', 'POST', { ledgerLineId: candidate.id }, token)).status,
-      ).toBe(201);
-      expect(
-        parseBankReport((await request(bankPath, 'GET', undefined, token)).data, bankStatement, bankAssetId)
-          .balanced,
-      ).toBe(true);
-      expect((await request(bankLinePath + '/unmatch', 'POST', {}, token)).status).toBe(201);
-      expect(
-        parseBankReport((await request(bankPath, 'GET', undefined, token)).data, bankStatement, bankAssetId)
-          .balanced,
-      ).toBe(false);
-      // Laisser un relevé équilibrable mais non clôturé pour le parcours navigateur.
-      expect((await request(bankPath)).status).toBe(401);
       const currentCompany = await request('/settings/company', 'GET', undefined, token);
       expect(currentCompany.status).toBe(200);
       const previousCompany = parseCompany(currentCompany.data);

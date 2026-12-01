@@ -61,7 +61,6 @@ const labels: Record<string, string> = {
   missing: 'quantité manquante',
   registerId: 'caisse',
   sessionId: 'session de caisse',
-  statementId: 'relevé bancaire',
 };
 
 const messages: Record<string, string> = {

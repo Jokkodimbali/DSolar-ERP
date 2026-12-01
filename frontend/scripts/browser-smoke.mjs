@@ -144,18 +144,27 @@ try {
     ['factures', '/ventes/factures', 'Factures'],
     ['depenses', '/depenses', 'Dépenses'],
     ['tresorerie', '/tresorerie', 'Trésorerie et caisses'],
-    ['banque', '/banque', 'Rapprochement bancaire'],
-    ['comptabilite', '/comptabilite', 'Comptabilité automatique'],
-    ['comptabilite-parametres', '/comptabilite/parametres', 'Configuration comptable'],
+    ['ancienne-banque', '/banque', 'Comptabilité'],
+    ['comptabilite', '/comptabilite', 'Comptabilité'],
+    ['comptabilite-parametres', '/comptabilite/parametres', 'Comptabilité'],
+    ['comptabilite-tresorerie', '/comptabilite/tresorerie', 'Trésorerie et caisses'],
+    ['comptabilite-depenses', '/comptabilite/depenses', 'Dépenses'],
     ['parametres', '/parametres', 'Paramètres de l’entreprise'],
     ['audit', '/audit', 'Journal d’audit'],
     ['notifications', '/notifications', 'Centre de notifications'],
   ]) {
     console.log(`Vérification de la page ${slug} (${route})`);
     await page.goto('http://localhost:4200' + route);
+    if (route === '/banque' || route === '/comptabilite/parametres') {
+      await page.waitForURL(/\/comptabilite$/);
+    }
     await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor();
     const surfaceSelector =
-      slug === 'parametres' ? 'main.page .company-settings-card' : 'main.page .panel';
+      slug === 'parametres'
+        ? 'main.page .company-settings-card'
+        : ['/comptabilite', '/comptabilite/parametres', '/banque'].includes(route)
+          ? 'main.page .accounting-panel'
+          : 'main.page .panel';
     await page.locator(surfaceSelector).first().waitFor();
     for (const [name, width, height] of [
       ['desktop', 1440, 900],
@@ -727,24 +736,6 @@ try {
   await page.getByRole('region', { name: 'Historique des sessions' }).getByRole('button', { name: 'Consulter', exact: true }).first().click();
   await page.getByText('-0,25 FCFA', { exact: true }).waitFor();
   await page.screenshot({ path: join(artifacts, 'tresorerie-lifecycle.png'), fullPage: true });
-  await page.goto('http://localhost:4200/banque');
-  const bankRow = page.getByRole('region', { name: 'Comptes bancaires' }).getByRole('row').filter({ hasText: 'Banque contrat CI' });
-  await bankRow.getByRole('button', { name: 'Relevés', exact: true }).click();
-  const statementRow = page.getByRole('region', { name: 'Liste des relevés' }).getByRole('row').filter({ hasText: 'REL-CONTRAT-CI' });
-  await statementRow.getByRole('button', { name: 'Consulter', exact: true }).click();
-  const closeBank = page.getByRole('button', { name: 'Clôturer le relevé', exact: true });
-  await closeBank.waitFor();
-  assert.equal(await closeBank.isDisabled(), true);
-  await page.getByRole('button', { name: 'Rechercher des suggestions', exact: true }).click();
-  const bankMovement = page.getByRole('region', { name: 'Mouvements du relevé' }).getByRole('row').filter({ hasText: 'CI-1' });
-  await bankMovement.getByText('Suggestion : Unique (1)', { exact: true }).waitFor();
-  await bankMovement.getByRole('button', { name: 'Choisir', exact: true }).click();
-  await page.getByRole('region', { name: 'Confirmer le rapprochement ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
-  await bankMovement.getByText(/Rapprochée le/).waitFor();
-  await closeBank.click();
-  await page.getByRole('region', { name: 'Clôturer le relevé ?' }).getByRole('button', { name: 'Confirmer', exact: true }).click();
-  await page.getByText('Relevé clôturé.', { exact: true }).waitFor();
-  await page.screenshot({ path: join(artifacts, 'banque-lifecycle.png'), fullPage: true });
   assert.deepEqual(errors, [], 'Erreurs JavaScript dans le navigateur');
   await page.getByLabel('Menu du compte').click();
   await page.getByRole('button', { name: 'Déconnexion' }).click();

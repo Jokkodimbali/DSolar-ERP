@@ -4,9 +4,9 @@
 
 Le référentiel comptable est géré par le système. Le worker crée ou répare les comptes, journaux et imputations de façon idempotente ; la lecture de l’espace comptable ne déclenche aucune écriture de configuration. Les paiements sont ventilés selon leur moyen, les dépenses selon leur catégorie, et les catégories inconnues utilisent le compte de charges diverses. Les transferts entre caisses sont journalisés sans règle propre à chaque caisse.
 
-Les périodes civiles sont générées dans le fuseau `Africa/Dakar` pour l’année courante et les années contenant des pièces en attente. Quand des périodes existantes ne couvrent qu’une partie de l’année, le système crée uniquement les intervalles manquants. Les périodes ouvertes sont automatiquement rattachées au worker. Une période passée n’est clôturée qu’après traitement de ses pièces, validation de ses écritures, fermeture des périodes précédentes et vérification d’états complets et équilibrés.
+Les périodes civiles sont générées dans le fuseau `Africa/Dakar` pour l’année courante et les années contenant des pièces en attente. Quand des périodes existantes ne couvrent qu’une partie de l’année, le système crée uniquement les intervalles manquants. Les périodes ouvertes sont automatiquement rattachées au worker. Une période passée n’est clôturée qu’après traitement de ses pièces, validation de ses écritures, fermeture des périodes précédentes et vérification d’états complets et équilibrés. La réponse de l’espace et les exports indiquent également les mouvements de stock sans valorisation CMP et les écarts de sessions de caisse ; l’API et un verrou SQL refusent la clôture tant que ces anomalies ne sont pas prises en charge.
 
-Le worker tourne chaque minute hors tests ; Render le laisse actif avec `LEDGER_AUTOMATION_WORKER=true`. Les écritures sont idempotentes, contrôlées au centime près et protégées par des transactions sérialisables avec reprise des conflits de concurrence. Les anomalies métier restent visibles dans le suivi comptable et sont réessayées automatiquement. Les utilisateurs ne peuvent plus créer ou modifier les comptes, journaux, règles ou périodes, désactiver le worker, lancer des lots manuels ou clôturer une période depuis l’API. La contrepassation reste une action d’audit distincte pour corriger une écriture déjà validée.
+Le worker traite un lot toutes les 15 secondes au repos, reprend après 1 seconde tant qu’un lot complet reste à traiter et réessaie les erreurs techniques après 30 secondes ; `LEDGER_AUTOMATION_WORKER=false` le désactive explicitement. Les écritures sont idempotentes, contrôlées au centime près et protégées par des transactions sérialisables avec reprise des conflits de concurrence. Les anomalies métier restent visibles dans le suivi comptable et sont réessayées automatiquement. Les utilisateurs ne peuvent plus créer ou modifier les comptes, journaux, règles ou périodes, désactiver le worker, lancer des lots manuels ou clôturer une période depuis l’API. La contrepassation reste une action d’audit distincte pour corriger une écriture déjà validée.
 
 Les exports produisent un dossier PDF et un classeur `.xlsx` avec synthèse, balance, grand livre, logo et coordonnées de l’entreprise.
 
@@ -22,91 +22,6 @@ Les exports produisent un dossier PDF et un classeur `.xlsx` avec synthèse, bal
 | GET     | `/api/v1/accounting/periods/:id/trial-balance` | users.manage  | `balance`    |
 | GET     | `/api/v1/accounting/periods/:id/export/pdf`    | users.manage  | `exportPdf`  |
 | GET     | `/api/v1/accounting/periods/:id/export/xlsx`   | users.manage  | `exportXlsx` |
-
-## bank
-
-[Controller source](../src/modules/accounting/presentation/bank.controller.ts).
-
-| Méthode | Route                                                | Accès déclaré | Handler           |
-| ------- | ---------------------------------------------------- | ------------- | ----------------- |
-| GET     | `/api/v1/accounting/bank/accounts`                   | users.manage  | `accounts`        |
-| POST    | `/api/v1/accounting/bank/accounts`                   | users.manage  | `account`         |
-| POST    | `/api/v1/accounting/bank/statements`                 | users.manage  | `importStatement` |
-| GET     | `/api/v1/accounting/bank/accounts/:id/statements`    | users.manage  | `statements`      |
-| GET     | `/api/v1/accounting/bank/statements/:id`             | users.manage  | `detail`          |
-| GET     | `/api/v1/accounting/bank/statements/:id/suggestions` | users.manage  | `suggestions`     |
-| POST    | `/api/v1/accounting/bank/lines/:id/match`            | users.manage  | `match`           |
-| POST    | `/api/v1/accounting/bank/lines/:id/unmatch`          | users.manage  | `unmatch`         |
-| POST    | `/api/v1/accounting/bank/statements/:id/close`       | users.manage  | `close`           |
-
-```typescript
-accounts(@CurrentUserId() actor: string)
-account(@Body() dto: BankAccountDto, @CurrentUserId() actor: string)
-importStatement(@Body() dto: StatementDto, @CurrentUserId() actor: string)
-statements(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-detail(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-suggestions(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-match(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MatchDto, @CurrentUserId() actor: string)
-unmatch(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-close(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-```
-
-DTO définis dans ce controller :
-
-```typescript
-class BankAccountDto {
-  @IsUUID()
-  accountId!: string;
-  @IsString()
-  @MaxLength(160)
-  name!: string;
-}
-
-class BankLineDto {
-  @IsString()
-  @MaxLength(100)
-  reference!: string;
-  @IsString()
-  @MaxLength(10)
-  date!: string;
-  @IsString()
-  @MaxLength(500)
-  description!: string;
-  @IsString()
-  @MaxLength(20)
-  amount!: string;
-}
-
-class StatementDto {
-  @IsUUID()
-  bankAccountId!: string;
-  @IsString()
-  @MaxLength(100)
-  reference!: string;
-  @IsString()
-  @MaxLength(10)
-  start!: string;
-  @IsString()
-  @MaxLength(10)
-  end!: string;
-  @IsString()
-  @MaxLength(20)
-  opening!: string;
-  @IsString()
-  @MaxLength(20)
-  closing!: string;
-  @IsArray()
-  @ArrayMaxSize(500)
-  @ValidateNested({ each: true })
-  @Type(() => BankLineDto)
-  lines!: BankLineDto[];
-}
-
-class MatchDto {
-  @IsUUID()
-  ledgerLineId!: string;
-}
-```
 
 ## audit
 

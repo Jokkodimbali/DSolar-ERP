@@ -12,7 +12,7 @@ DECLARE
   readonly_tables text[] := ARRAY['Role','Permission','RolePermission','LedgerPendingSource'];
   append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset'];
   update_tables text[] := ARRAY['LedgerAccount','LedgerJournal','LedgerPeriod','LedgerEntry','LedgerPostingRule',
-    'LedgerAccountClassification','LedgerBankAccount','LedgerBankStatement','LedgerBankLine','LedgerAutomation'];
+    'LedgerAccountClassification','LedgerAutomation'];
   business_tables text[] := ARRAY[
     'Store','Product','StoreStock','User','UserRole','UserStoreAccess','RefreshSession',
     'Category','Brand','TaxRegime','ProductPrice','SerialNumber','StockTransfer','StockTransferLine',

@@ -108,9 +108,9 @@ Sources : [DTO pagination](../src/infrastructure/http/page-query.dto.ts), [contr
 
 - /comptabilite : consultation des écritures validées, états financiers, balance, anomalies et pièces en attente.
 - /comptabilite/parametres : ancienne route redirigée vers la vue d’ensemble ; le référentiel, les imputations, les périodes, le traitement des pièces et la clôture sont gérés par le système.
-- /banque : rapprochement des relevés importés, sans initiation de paiements.
+- /banque : ancien chemin redirigé vers /comptabilite ; les paiements par virement restent disponibles dans les opérations métier.
 - /parametres : paramètres versionnés de l’entreprise, logo et préférences.
 - /audit : journal en lecture seule, filtres exacts et pagination par curseur, sans payload d’audit.
 - /notifications : historique paginé, filtres de lecture et recherche ; la cloche conserve son flux SSE.
 
-Les quatre premiers espaces d’administration financière et le journal d’audit sont soumis aux autorisations backend applicables. Les notifications sont limitées aux événements accessibles à chaque utilisateur. Les contrôles de contrats et les scénarios navigateur doivent réussir avant de considérer une intégration validée.
+Les espaces financiers et le journal d’audit sont soumis aux autorisations backend applicables. Les notifications sont limitées aux événements accessibles à chaque utilisateur. Les contrôles de contrats et les scénarios navigateur doivent réussir avant de considérer une intégration validée.

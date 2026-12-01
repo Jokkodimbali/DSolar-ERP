@@ -21,10 +21,6 @@ class OperationalSearchOperationalQueryDto extends PageQueryDto {
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   registerId?: string;
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) sessionId?: string;
-  @IsOptional()
-  @IsUUID()
-  @SwaggerField({ required: false, type: String, format: 'uuid' })
-  statementId?: string;
 }
 
 @ApiTags('Recherche des opérations')
@@ -87,11 +83,6 @@ export class OperationalSearchController {
     return this.service.search('entries', actor, query);
   }
 
-  @Get('bank-statements')
-  @RequirePermissions('users.manage')
-  bankStatements(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
-    return this.service.search('bank-statements', actor, query);
-  }
   @Get('categories')
   @RequirePermissions('products.read')
   categories(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
@@ -140,12 +131,6 @@ export class OperationalSearchController {
     return this.service.search('periods', actor, query);
   }
 
-  @Get('bank-accounts')
-  @RequirePermissions('users.manage')
-  bankAccounts(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
-    return this.service.search('bank-accounts', actor, query);
-  }
-
   @Get('cash-sessions')
   @RequirePermissions('users.manage')
   cashSessions(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
@@ -156,11 +141,5 @@ export class OperationalSearchController {
   @RequirePermissions('users.manage')
   cashMovements(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
     return this.service.search('cash-movements', actor, query);
-  }
-
-  @Get('bank-lines')
-  @RequirePermissions('users.manage')
-  bankLines(@CurrentUserId() actor: string, @Query() query: OperationalSearchOperationalQueryDto) {
-    return this.service.search('bank-lines', actor, query);
   }
 }
