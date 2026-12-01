@@ -28,6 +28,48 @@ function account(value: unknown) {
   return { id: storeId(row['id']), code: text(row['code']), name: text(row['name']) };
 }
 
+export function parseWorkspace(value: unknown) {
+  const data = record(value);
+  const periods = unique(
+    array(data['periods']).map((raw) => {
+      const period = record(raw);
+      const start = calendar(period['startsAt']);
+      const end = calendar(period['endsAt']);
+      if (start > end) return invalid();
+      return {
+        id: storeId(period['id']),
+        name: text(period['name']),
+        start,
+        end,
+        closedAt: period['closedAt'] === null ? null : timestamp(period['closedAt']),
+      };
+    }),
+  );
+  const accounts = unique(array(data['accounts']).map(account));
+  const selectedPeriodId = data['selectedPeriodId'] === null ? null : storeId(data['selectedPeriodId']);
+  if (
+    (selectedPeriodId !== null && !periods.some((period) => period.id === selectedPeriodId)) ||
+    (periods.length > 0 && selectedPeriodId === null)
+  )
+    return invalid();
+  const rawOverview = data['overview'];
+  if (rawOverview === null && selectedPeriodId !== null) return invalid();
+  if (rawOverview !== null && selectedPeriodId === null) return invalid();
+  const overview =
+    rawOverview === null
+      ? null
+      : (() => {
+          const value = record(rawOverview);
+          return {
+            balance: parseBalance(value['balance']),
+            statements: parseStatements(value['statements'], selectedPeriodId!),
+            automation: parseAutomation(value['automation'], selectedPeriodId!),
+            pending: parsePending(value['pending'], selectedPeriodId!),
+          };
+        })();
+  return { accounts, periods, selectedPeriodId, overview };
+}
+
 export function parseSetup(value: unknown) {
   const row = record(value);
   const periods = unique(

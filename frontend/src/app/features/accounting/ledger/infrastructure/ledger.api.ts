@@ -1,42 +1,46 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { forkJoin, map } from 'rxjs';
+import { finalize, map, of, shareReplay, tap } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { apiPath } from '../../../../core/api/api-contract';
 import { storeId } from '../../../stores/domain/store.contract';
-import {
-  parseAutomation,
-  parseBalance,
-  parseEntries,
-  parsePending,
-  parseSetup,
-  parseStatements,
-} from '../domain/ledger.contract';
+import { parseEntries, parseWorkspace } from '../domain/ledger.contract';
 
 @Injectable({ providedIn: 'root' })
 export class LedgerApi {
   private readonly http = inject(HttpClient);
   private readonly base = apiPath('/accounting');
+  private readonly workspaceCache = new Map<
+    string,
+    { expiresAt: number; value: ReturnType<typeof parseWorkspace> }
+  >();
+  private readonly workspaceRequests = new Map<string, Observable<ReturnType<typeof parseWorkspace>>>();
 
-  setup() {
-    return this.http.get<unknown>(this.base + '/setup').pipe(map(parseSetup));
+  workspace(periodId?: string, refresh = false) {
+    const key = periodId ?? 'current';
+    const cached = this.workspaceCache.get(key);
+    if (!refresh && cached && cached.expiresAt > Date.now()) return of(cached.value);
+    const inFlight = this.workspaceRequests.get(key);
+    if (inFlight) return inFlight;
+
+    let params: { periodId?: string } | undefined;
+    if (periodId) params = { periodId: storeId(periodId) };
+    const request = this.http.get<unknown>(this.base + '/workspace', params ? { params } : {}).pipe(
+      map(parseWorkspace),
+      tap((value) => {
+        const cachedValue = { value, expiresAt: Date.now() + 15_000 };
+        this.workspaceCache.set(key, cachedValue);
+        if (value.selectedPeriodId) this.workspaceCache.set(value.selectedPeriodId, cachedValue);
+      }),
+      finalize(() => this.workspaceRequests.delete(key)),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.workspaceRequests.set(key, request);
+    return request;
   }
 
   private period(id: string) {
     return this.base + '/periods/' + storeId(id);
-  }
-
-  overview(id: string) {
-    const path = this.period(id);
-    return forkJoin({
-      balance: this.http.get<unknown>(path + '/trial-balance').pipe(map(parseBalance)),
-      statements: this.http
-        .get<unknown>(path + '/statements')
-        .pipe(map((value) => parseStatements(value, id))),
-      automation: this.http
-        .get<unknown>(path + '/automation')
-        .pipe(map((value) => parseAutomation(value, id))),
-      pending: this.http.get<unknown>(path + '/pending').pipe(map((value) => parsePending(value, id))),
-    });
   }
 
   entries(id: string, accountId?: string, cursor?: string) {
@@ -46,5 +50,21 @@ export class LedgerApi {
     return this.http
       .get<unknown>(this.period(id) + '/entries', { params })
       .pipe(map((value) => parseEntries(value, id)));
+  }
+
+  export(id: string, format: 'pdf' | 'xlsx') {
+    if (format !== 'pdf' && format !== 'xlsx') throw new Error('Format de document non autorisé.');
+    const expectedType =
+      format === 'pdf'
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    return this.http.get(this.period(id) + '/export/' + format, { responseType: 'blob' }).pipe(
+      map((blob) => {
+        if (!blob.type.toLowerCase().startsWith(expectedType)) {
+          throw new Error('Le document comptable téléchargé est invalide.');
+        }
+        return blob;
+      }),
+    );
   }
 }

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ConflictException,
   ForbiddenException,
@@ -6,44 +8,166 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type LedgerPeriod } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { AccountingPort, PostingInput } from '../application/accounting.port';
+import { AccountingExportData, AccountingPort, PostingInput } from '../application/accounting.port';
 import { AccountClass, buildFinancialStatements, StatementAccount } from '../domain/financial-statements';
 import { aggregateCents, assertBalanced, calendarDate, moneyText } from '../domain/ledger-policy';
 import { PostingRuleInput, SourceType, validRuleKey } from '../domain/source-types';
 import { buildSourcePosting } from './source-posting';
 import { lockSource } from './source-lock';
 import { pendingSources } from './pending-sources';
+import { ensureSystemAccounting } from './system-accounting';
+
+const DEFAULT_LOGO = readFileSync(join(__dirname, '../../sales/infrastructure/assets/d-solar-and-agri.png'));
+
+const DEFAULT_COMPANY = {
+  name: 'D-Solar and Agri Sarl',
+  legalName: 'D-Solar and Agri Sarl',
+  legalForm: 'SARL',
+  taxId: '012685254',
+  registrationNumber: 'SN FTK 2025 B 2072',
+  address: 'Ville de Passy, Département de Foundiougne, En face du grand Marché, BP 5008',
+  phone: '+221 77 792 5804',
+  email: 'd-solarandagri@outlook.com',
+  website: 'https://www.d-solarandagri.com/',
+  footer: 'Capital social : 1 million FCFA',
+} as const;
+
+function dakarDate(): Date {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en', {
+      timeZone: 'Africa/Dakar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(new Date())
+      .map((part) => [part.type, part.value]),
+  );
+  return calendarDate(`${parts['year']}-${parts['month']}-${parts['day']}`);
+}
 
 @Injectable()
 export class AccountingRepository implements AccountingPort {
   constructor(private readonly prisma: PrismaService) {}
 
   private async transaction<T>(actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
-    try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const user = await tx.user.findFirst({
-            where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
-          });
-          if (!user) throw new ForbiddenException('Accès comptabilité interdit.');
-          return work(tx);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
-      );
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        ['P2002', 'P2003', 'P2034'].includes(error.code)
-      )
-        throw new ConflictException('Opération concurrente, référence invalide ou doublon.');
-      throw error;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const user = await tx.user.findFirst({
+              where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+            });
+            if (!user) throw new ForbiddenException('Accès comptabilité interdit.');
+            return work(tx);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
+        );
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034' && attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
+          continue;
+        }
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          ['P2002', 'P2003', 'P2034'].includes(error.code)
+        )
+          throw new ConflictException('Opération concurrente, référence invalide ou doublon.');
+        throw error;
+      }
     }
+    throw new ConflictException('Opération concurrente, veuillez réessayer.');
   }
 
   private audit(tx: Prisma.TransactionClient, actorId: string, action: string, entityId: string) {
     return tx.auditLog.create({ data: { actorId, action, entityId, entityType: 'Accounting' } });
+  }
+
+  private async ensureCurrentPeriod() {
+    const year = Number(
+      new Intl.DateTimeFormat('en', { timeZone: 'Africa/Dakar', year: 'numeric' }).format(new Date()),
+    );
+    const actor = await this.prisma.user.findFirst({
+      where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    if (!actor) return;
+    const pendingYears = await this.prisma.$queryRaw<{ year: number }[]>`
+      SELECT DISTINCT EXTRACT(YEAR FROM date)::int AS year
+      FROM "LedgerPendingSource"
+      WHERE date IS NOT NULL
+    `;
+    const years = [...new Set([year, ...pendingYears.map((row) => row.year).filter(Number.isInteger)])].sort(
+      (a, b) => a - b,
+    );
+
+    await this.transaction(actor.id, async (tx) => {
+      await ensureSystemAccounting(tx, actor.id);
+      for (const pendingYear of years) await this.ensurePeriodForYear(tx, actor.id, pendingYear);
+    });
+  }
+
+  private async ensurePeriodForYear(tx: Prisma.TransactionClient, actorId: string, year: number) {
+    const startsAt = calendarDate(`${year}-01-01`);
+    const endsAt = calendarDate(`${year}-12-31`);
+    // The database lock and transaction retry keep multiple Render instances idempotent.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${621882000n + BigInt(year)})`;
+    const periods = await tx.ledgerPeriod.findMany({
+      where: { startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
+      orderBy: [{ startsAt: 'asc' }, { endsAt: 'asc' }],
+    });
+    for (const period of periods) {
+      if (!period.closedAt) await this.ensureAutomation(tx, period.id, actorId);
+    }
+
+    const nextDate = (date: Date) =>
+      calendarDate(new Date(date.getTime() + 86400000).toISOString().slice(0, 10));
+    const previousDate = (date: Date) =>
+      calendarDate(new Date(date.getTime() - 86400000).toISOString().slice(0, 10));
+    const gaps: { start: Date; end: Date }[] = [];
+    let cursor = startsAt;
+    for (const period of periods) {
+      const periodStart = period.startsAt < startsAt ? startsAt : period.startsAt;
+      const periodEnd = period.endsAt > endsAt ? endsAt : period.endsAt;
+      if (periodStart > cursor) gaps.push({ start: cursor, end: previousDate(periodStart) });
+      if (periodEnd >= cursor) cursor = nextDate(periodEnd);
+      if (cursor > endsAt) break;
+    }
+    if (cursor <= endsAt) gaps.push({ start: cursor, end: endsAt });
+
+    for (const [index, gap] of gaps.entries()) {
+      const isFullYear = gap.start.getTime() === startsAt.getTime() && gap.end.getTime() === endsAt.getTime();
+      const suffix = `${gap.start.toISOString().slice(0, 10)} - ${gap.end.toISOString().slice(0, 10)}`;
+      const period = await tx.ledgerPeriod.create({
+        data: {
+          name: isFullYear
+            ? `Exercice comptable ${year}`
+            : `Exercice comptable ${year} (${index + 1}: ${suffix})`,
+          startsAt: gap.start,
+          endsAt: gap.end,
+        },
+      });
+      await this.ensureAutomation(tx, period.id, actorId);
+      await this.audit(tx, actorId, 'LEDGER_PERIOD_CREATED', period.id);
+    }
+  }
+
+  private async ensureAutomation(tx: Prisma.TransactionClient, periodId: string, actorId: string) {
+    const existing = await tx.ledgerAutomation.findUnique({ where: { periodId } });
+    if (existing?.enabled && existing.actorId === actorId) return;
+    if (existing) {
+      await tx.ledgerAutomation.update({
+        where: { periodId },
+        data: { enabled: true, actorId, revision: { increment: 1 } },
+      });
+      await this.audit(tx, actorId, 'LEDGER_AUTOMATION_ENABLED', periodId);
+      return;
+    }
+    await tx.ledgerAutomation.create({ data: { periodId, enabled: true, actorId } });
+    await this.audit(tx, actorId, 'LEDGER_AUTOMATION_ENABLED', periodId);
   }
 
   setup(actor: string) {
@@ -56,6 +180,70 @@ export class AccountingRepository implements AccountingPort {
       journals: await tx.ledgerJournal.findMany({ orderBy: { code: 'asc' } }),
       periods: await tx.ledgerPeriod.findMany({ orderBy: { startsAt: 'desc' } }),
     }));
+  }
+
+  workspace(actor: string, periodId?: string) {
+    return this.transaction(actor, async (tx) => {
+      const periods = await tx.ledgerPeriod.findMany({
+        select: { id: true, name: true, startsAt: true, endsAt: true, closedAt: true },
+        orderBy: { startsAt: 'desc' },
+      });
+
+      const today = dakarDate();
+      const selectedPeriod = periodId
+        ? periods.find((period) => period.id === periodId)
+        : (periods.find((period) => !period.closedAt && period.startsAt <= today && period.endsAt >= today) ??
+          periods.find((period) => !period.closedAt) ??
+          periods[0]);
+      if (periodId && !selectedPeriod) throw new NotFoundException('Période introuvable.');
+      if (!selectedPeriod) {
+        const accounts = await tx.ledgerAccount.findMany({
+          select: { id: true, code: true, name: true },
+          orderBy: { code: 'asc' },
+        });
+        return { accounts, periods, selectedPeriodId: null, overview: null };
+      }
+
+      const [snapshot, configuration, failures, pendingItems] = await Promise.all([
+        this.statementsSnapshot(tx, selectedPeriod),
+        tx.ledgerAutomation.findUnique({ where: { periodId: selectedPeriod.id }, select: { enabled: true } }),
+        tx.ledgerAutomationFailure.findMany({
+          where: { periodId: selectedPeriod.id },
+          orderBy: [{ updatedAt: 'desc' }, { sourceId: 'asc' }],
+          take: 100,
+          select: {
+            periodId: true,
+            sourceId: true,
+            sourceType: true,
+            attempts: true,
+            lastError: true,
+            nextAttemptAt: true,
+          },
+        }),
+        pendingSources(tx, selectedPeriod.startsAt, selectedPeriod.endsAt, 101),
+      ]);
+
+      return {
+        accounts: snapshot.balance.rows.map(({ id, code, name }) => ({ id, code, name })),
+        periods,
+        selectedPeriodId: selectedPeriod.id,
+        overview: {
+          balance: snapshot.balance,
+          statements: snapshot.statements,
+          automation: {
+            enabled: configuration?.enabled ?? false,
+            closed: !!selectedPeriod.closedAt,
+            failures,
+          },
+          pending: {
+            periodId: selectedPeriod.id,
+            closed: !!selectedPeriod.closedAt,
+            items: pendingItems.slice(0, 100),
+            hasMore: pendingItems.length > 100,
+          },
+        },
+      };
+    });
   }
 
   rule(input: PostingRuleInput, actor: string) {
@@ -189,6 +377,7 @@ export class AccountingRepository implements AccountingPort {
   }
 
   async runAutomaticCycle() {
+    await this.ensureCurrentPeriod();
     const candidates = await this.prisma.$queryRaw<
       {
         periodId: string;
@@ -222,7 +411,31 @@ export class AccountingRepository implements AccountingPort {
         await this.recordAutomationFailure(item, error);
       }
     }
+    await this.closeExpiredPeriods();
     return { processed, failed };
+  }
+
+  private async closeExpiredPeriods(): Promise<void> {
+    const actor = await this.prisma.user.findFirst({
+      where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    if (!actor) return;
+    const today = dakarDate();
+    const periods = await this.prisma.ledgerPeriod.findMany({
+      where: { closedAt: null, endsAt: { lt: today } },
+      orderBy: [{ endsAt: 'asc' }, { startsAt: 'asc' }],
+      select: { id: true },
+    });
+    for (const period of periods) {
+      try {
+        await this.closeAutomatically(period.id, actor.id);
+      } catch (error) {
+        if (error instanceof ConflictException) continue;
+        throw error;
+      }
+    }
   }
 
   private async recordAutomationFailure(
@@ -335,48 +548,83 @@ export class AccountingRepository implements AccountingPort {
     return this.transaction(actor, async (tx) => {
       const period = await tx.ledgerPeriod.findUnique({ where: { id: periodId } });
       if (!period) throw new NotFoundException('Période introuvable.');
-      const rows = await tx.$queryRaw<StatementAccount[]>`
-        SELECT a.id AS "accountId", a.code, a.name, c.category::text AS category,
-          coalesce(sum(l.debit) FILTER (WHERE e.date < ${period.startsAt}::date), 0)::text AS "openingDebit",
-          coalesce(sum(l.credit) FILTER (WHERE e.date < ${period.startsAt}::date), 0)::text AS "openingCredit",
-          coalesce(sum(l.debit) FILTER (WHERE e.date BETWEEN ${period.startsAt}::date AND ${period.endsAt}::date), 0)::text AS "periodDebit",
-          coalesce(sum(l.credit) FILTER (WHERE e.date BETWEEN ${period.startsAt}::date AND ${period.endsAt}::date), 0)::text AS "periodCredit"
-        FROM "LedgerAccount" a
-        LEFT JOIN "LedgerAccountClassification" c ON c."accountId" = a.id
-        LEFT JOIN "LedgerLine" l ON l."accountId" = a.id
-        LEFT JOIN "LedgerEntry" e ON e.id = l."entryId" AND e."postedAt" IS NOT NULL
-        GROUP BY a.id, c.category ORDER BY a.code
-      `;
-      const [pending] = await tx.$queryRaw<{ count: string }[]>`
+      return this.statementsForPeriod(tx, period);
+    });
+  }
+
+  private async statementsForPeriod(
+    tx: Prisma.TransactionClient,
+    period: Pick<LedgerPeriod, 'id' | 'startsAt' | 'endsAt' | 'closedAt'>,
+  ) {
+    return (await this.statementsSnapshot(tx, period)).statements;
+  }
+
+  private async statementsSnapshot(
+    tx: Prisma.TransactionClient,
+    period: Pick<LedgerPeriod, 'id' | 'startsAt' | 'endsAt' | 'closedAt'>,
+  ) {
+    const rows = await tx.$queryRaw<StatementAccount[]>`
+      SELECT a.id AS "accountId", a.code, a.name, c.category::text AS category,
+        coalesce(sum(l.debit) FILTER (WHERE e.date < ${period.startsAt}::date), 0)::text AS "openingDebit",
+        coalesce(sum(l.credit) FILTER (WHERE e.date < ${period.startsAt}::date), 0)::text AS "openingCredit",
+        coalesce(sum(l.debit) FILTER (WHERE e.date BETWEEN ${period.startsAt}::date AND ${period.endsAt}::date), 0)::text AS "periodDebit",
+        coalesce(sum(l.credit) FILTER (WHERE e.date BETWEEN ${period.startsAt}::date AND ${period.endsAt}::date), 0)::text AS "periodCredit"
+      FROM "LedgerAccount" a
+      LEFT JOIN "LedgerAccountClassification" c ON c."accountId" = a.id
+      LEFT JOIN "LedgerLine" l ON l."accountId" = a.id
+      LEFT JOIN "LedgerEntry" e ON e.id = l."entryId" AND e."postedAt" IS NOT NULL
+      GROUP BY a.id, c.category ORDER BY a.code
+    `;
+    const [pending, unposted, priorOpenPeriods] = await Promise.all([
+      tx.$queryRaw<{ count: string }[]>`
         SELECT count(*)::text AS count FROM "LedgerPendingSource"
         WHERE date IS NULL OR date < (${period.endsAt}::date + 1)
-      `;
-      const unposted = await tx.ledgerEntry.count({
-        where: { date: { lte: period.endsAt }, postedAt: null },
-      });
-      // Opening balances are mutable until every preceding period is closed.
-      const priorOpenPeriods = await tx.ledgerPeriod.count({
-        where: { endsAt: { lt: period.startsAt }, closedAt: null },
-      });
-      const report = buildFinancialStatements(rows);
+      `,
+      tx.ledgerEntry.count({ where: { date: { lte: period.endsAt }, postedAt: null } }),
+      tx.ledgerPeriod.count({ where: { endsAt: { lt: period.startsAt }, closedAt: null } }),
+    ]);
+    const pendingCount = pending[0]?.count ?? '0';
+    const report = buildFinancialStatements(rows);
+    const statements = {
+      periodId: period.id,
+      startsAt: period.startsAt,
+      endsAt: period.endsAt,
+      closed: !!period.closedAt,
+      pendingSources: pendingCount,
+      unpostedEntries: unposted,
+      priorOpenPeriods,
+      provisional:
+        !period.closedAt ||
+        priorOpenPeriods !== 0 ||
+        pendingCount !== '0' ||
+        unposted !== 0 ||
+        !report.complete ||
+        (report.complete && !report.balanceSheet.balanced),
+      ...report,
+    };
+    const balanceRows = rows.map((row) => {
+      const debit = aggregateCents(row.periodDebit);
+      const credit = aggregateCents(row.periodCredit);
       return {
-        periodId,
-        startsAt: period.startsAt,
-        endsAt: period.endsAt,
-        closed: !!period.closedAt,
-        pendingSources: pending.count,
-        unpostedEntries: unposted,
-        priorOpenPeriods,
-        provisional:
-          !period.closedAt ||
-          priorOpenPeriods !== 0 ||
-          pending.count !== '0' ||
-          unposted !== 0 ||
-          !report.complete ||
-          (report.complete && !report.balanceSheet.balanced),
-        ...report,
+        id: row.accountId,
+        code: row.code,
+        name: row.name,
+        debit: moneyText(debit),
+        credit: moneyText(credit),
+        balance: moneyText(debit - credit),
       };
     });
+    const debit = balanceRows.reduce((sum, row) => sum + aggregateCents(row.debit), 0n);
+    const credit = balanceRows.reduce((sum, row) => sum + aggregateCents(row.credit), 0n);
+    return {
+      statements,
+      balance: {
+        rows: balanceRows,
+        debit: moneyText(debit),
+        credit: moneyText(credit),
+        balanced: debit === credit,
+      },
+    };
   }
 
   journal(code: string, name: string, actor: string) {
@@ -402,6 +650,35 @@ export class AccountingRepository implements AccountingPort {
       });
       await this.audit(tx, actor, 'LEDGER_PERIOD_CREATED', result.id);
       await this.audit(tx, actor, 'LEDGER_AUTOMATION_ENABLED', result.id);
+      return result;
+    });
+  }
+
+  private closeAutomatically(id: string, actor: string) {
+    return this.transaction(actor, async (tx) => {
+      const period = await tx.ledgerPeriod.findUnique({ where: { id } });
+      if (!period) throw new NotFoundException('Période introuvable.');
+      if (period.closedAt) return period;
+      const today = dakarDate();
+      if (period.endsAt >= today)
+        throw new ConflictException('Une période ne peut être clôturée avant sa date de fin.');
+      if (await tx.ledgerEntry.count({ where: { periodId: id, postedAt: null } }))
+        throw new ConflictException('Écritures non validées.');
+      if ((await pendingSources(tx, period.startsAt, period.endsAt, 1)).length)
+        throw new ConflictException('Des pièces métier restent à comptabiliser.');
+      const statements = await this.statementsForPeriod(tx, period);
+      if (statements.pendingSources !== '0' || statements.unpostedEntries !== 0)
+        throw new ConflictException('Des opérations comptables antérieures restent à traiter.');
+      if (statements.priorOpenPeriods !== 0)
+        throw new ConflictException('Les périodes précédentes doivent être clôturées avant celle-ci.');
+      if (!statements.complete) throw new ConflictException('Les états financiers sont incomplets.');
+      if (!statements.balanceSheet.balanced)
+        throw new ConflictException('Les états financiers ne sont pas équilibrés.');
+      const result = await tx.ledgerPeriod.update({
+        where: { id },
+        data: { closedAt: new Date(), closedBy: actor },
+      });
+      await this.audit(tx, actor, 'LEDGER_PERIOD_CLOSED', id);
       return result;
     });
   }
@@ -563,28 +840,132 @@ export class AccountingRepository implements AccountingPort {
     return this.transaction(actor, async (tx) => {
       if (!(await tx.ledgerPeriod.findUnique({ where: { id: periodId } })))
         throw new NotFoundException('Période introuvable.');
-      const groups = await tx.$queryRaw<{ accountId: string; debit: string; credit: string }[]>`
-        SELECT l."accountId", sum(l.debit)::text AS debit, sum(l.credit)::text AS credit
-        FROM "LedgerLine" l JOIN "LedgerEntry" e ON e.id = l."entryId"
-        WHERE e."periodId" = ${periodId}::uuid AND e."postedAt" IS NOT NULL
-        GROUP BY l."accountId"
-      `;
-      const accounts = await tx.ledgerAccount.findMany({ orderBy: { code: 'asc' } });
-      const byAccount = new Map(groups.map((group) => [group.accountId, group]));
-      const rows = accounts.map((account) => {
-        const group = byAccount.get(account.id);
-        const debit = aggregateCents(group?.debit ?? '0');
-        const credit = aggregateCents(group?.credit ?? '0');
-        return {
-          ...account,
-          debit: moneyText(debit),
-          credit: moneyText(credit),
-          balance: moneyText(debit - credit),
-        };
+      return this.trialBalanceForPeriod(tx, periodId);
+    });
+  }
+
+  private async trialBalanceForPeriod(tx: Prisma.TransactionClient, periodId: string) {
+    const groups = await tx.$queryRaw<{ accountId: string; debit: string; credit: string }[]>`
+      SELECT l."accountId", sum(l.debit)::text AS debit, sum(l.credit)::text AS credit
+      FROM "LedgerLine" l JOIN "LedgerEntry" e ON e.id = l."entryId"
+      WHERE e."periodId" = ${periodId}::uuid AND e."postedAt" IS NOT NULL
+      GROUP BY l."accountId"
+    `;
+    const accounts = await tx.ledgerAccount.findMany({ orderBy: { code: 'asc' } });
+    const byAccount = new Map(groups.map((group) => [group.accountId, group]));
+    const rows = accounts.map((account) => {
+      const group = byAccount.get(account.id);
+      const debit = aggregateCents(group?.debit ?? '0');
+      const credit = aggregateCents(group?.credit ?? '0');
+      return {
+        ...account,
+        debit: moneyText(debit),
+        credit: moneyText(credit),
+        balance: moneyText(debit - credit),
+      };
+    });
+    const debit = rows.reduce((sum, row) => sum + aggregateCents(row.debit), 0n);
+    const credit = rows.reduce((sum, row) => sum + aggregateCents(row.credit), 0n);
+    return { rows, debit: moneyText(debit), credit: moneyText(credit), balanced: debit === credit };
+  }
+
+  exportData(periodId: string, actor: string): Promise<AccountingExportData> {
+    return this.transaction(actor, async (tx) => {
+      const period = await tx.ledgerPeriod.findUnique({ where: { id: periodId } });
+      if (!period) throw new NotFoundException('Période introuvable.');
+
+      const { statements, balance } = await this.statementsSnapshot(tx, period);
+      const entries = await tx.ledgerEntry.findMany({
+        where: { periodId, postedAt: { not: null } },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+        select: {
+          date: true,
+          description: true,
+          sourceType: true,
+          journal: { select: { code: true, name: true } },
+          lines: {
+            select: {
+              debit: true,
+              credit: true,
+              account: { select: { code: true, name: true } },
+            },
+          },
+        },
       });
-      const debit = rows.reduce((sum, row) => sum + aggregateCents(row.debit), 0n);
-      const credit = rows.reduce((sum, row) => sum + aggregateCents(row.credit), 0n);
-      return { rows, debit: moneyText(debit), credit: moneyText(credit), balanced: debit === credit };
+      const settings = await tx.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: {
+          legalName: true,
+          tradeName: true,
+          legalForm: true,
+          taxId: true,
+          registrationNumber: true,
+          address: true,
+          phone: true,
+          email: true,
+          website: true,
+          logoUrl: true,
+          documentFooter: true,
+        },
+      });
+      const logoId = settings?.logoUrl.match(
+        /^\/api\/v1\/media\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
+      )?.[1];
+      const configuredLogo = logoId
+        ? await tx.imageAsset.findFirst({
+            where: { id: logoId, kind: 'COMPANY_LOGO' },
+            select: { data: true, mimeType: true },
+          })
+        : null;
+
+      return {
+        period: {
+          id: period.id,
+          name: period.name,
+          startsAt: period.startsAt,
+          endsAt: period.endsAt,
+          closedAt: period.closedAt,
+        },
+        company: {
+          name: settings?.tradeName.trim() || DEFAULT_COMPANY.name,
+          legalName: settings?.legalName.trim() || DEFAULT_COMPANY.legalName,
+          legalForm: settings?.legalForm.trim() || DEFAULT_COMPANY.legalForm,
+          taxId: settings?.taxId.trim() || DEFAULT_COMPANY.taxId,
+          registrationNumber: settings?.registrationNumber.trim() || DEFAULT_COMPANY.registrationNumber,
+          address: settings?.address.trim() || DEFAULT_COMPANY.address,
+          phone: settings?.phone.trim() || DEFAULT_COMPANY.phone,
+          email: settings?.email.trim() || DEFAULT_COMPANY.email,
+          website: settings?.website.trim() || DEFAULT_COMPANY.website,
+          footer: settings?.documentFooter.trim() || DEFAULT_COMPANY.footer,
+          logo: configuredLogo ?? { data: DEFAULT_LOGO, mimeType: 'image/png' },
+        },
+        statements,
+        balance: {
+          rows: balance.rows.map(({ code, name, debit, credit, balance: net }) => ({
+            code,
+            name,
+            debit,
+            credit,
+            balance: net,
+          })),
+          debit: balance.debit,
+          credit: balance.credit,
+          balanced: balance.balanced,
+        },
+        entries: entries.map((entry) => ({
+          date: entry.date,
+          journalCode: entry.journal.code,
+          journalName: entry.journal.name,
+          description: entry.description,
+          sourceType: entry.sourceType,
+          lines: entry.lines.map((line) => ({
+            accountCode: line.account.code,
+            accountName: line.account.name,
+            debit: line.debit.toFixed(2),
+            credit: line.credit.toFixed(2),
+          })),
+        })),
+      };
     });
   }
 }

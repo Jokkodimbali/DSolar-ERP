@@ -1,20 +1,44 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { SectionTabsComponent, type SectionTab } from '../../../../shared/ui/section-tabs.component';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
 
 @Component({
   selector: 'app-accounting-section',
-  imports: [RouterOutlet, SectionTabsComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-section-tabs label="Navigation comptable" [tabs]="tabs" />
-    <router-outlet />
+    <div class="accounting-workspace">
+      <header class="accounting-masthead">
+        <div class="accounting-masthead-top">
+          <div class="accounting-identity">
+            <span class="accounting-brand-mark"><app-ui-icon name="layers" /></span>
+            <div>
+              <p class="accounting-overline">ESPACE FINANCIER</p>
+              <h1>Comptabilité</h1>
+              <p class="accounting-tagline">Écritures, états financiers et suivi des opérations</p>
+            </div>
+          </div>
+          <div class="accounting-masthead-note">
+            <span class="accounting-masthead-note-mark"><app-ui-icon name="trend" /></span>
+            <span>Une lecture claire<br />de vos comptes</span>
+          </div>
+        </div>
+        <nav class="accounting-navigation" aria-label="Navigation comptable">
+          <a
+            routerLink="/comptabilite"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+          >
+            <app-ui-icon name="dashboard" /> Vue d’ensemble
+          </a>
+          <span class="accounting-navigation-status" role="status">
+            <app-ui-icon name="refresh" /> Gestion automatique
+          </span>
+        </nav>
+      </header>
+      <router-outlet />
+    </div>
   `,
 })
-export class AccountingSection {
-  readonly tabs: SectionTab[] = [
-    { label: 'Vue comptable', path: '/comptabilite', exact: true },
-    { label: 'Configuration', path: '/comptabilite/parametres' },
-    { label: 'Banque', path: '/comptabilite/banque' },
-  ];
-}
+export class AccountingSection {}

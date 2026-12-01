@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBalance, parseStatements } from './ledger.contract';
+import { parseBalance, parseStatements, parseWorkspace } from './ledger.contract';
 
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
 const other = 'c31ac59c-8148-4664-8745-496a9618f203';
@@ -39,5 +39,53 @@ describe('Consultation comptable', () => {
     expect(parseStatements(state, id).complete).toBe(false);
     expect(() => parseStatements({ ...state, provisional: false }, id)).toThrow();
     expect(() => parseStatements(state, other)).toThrow();
+  });
+
+  it('valide en un seul contrat les données de l’espace de travail', () => {
+    const workspace = parseWorkspace({
+      accounts: [{ id, code: '411000', name: 'Clients' }],
+      periods: [{ id, name: 'Exercice 2026', startsAt: '2026-01-01', endsAt: '2026-12-31', closedAt: null }],
+      selectedPeriodId: id,
+      overview: {
+        balance: {
+          rows: [{ id, code: '411000', name: 'Clients', debit: '0', credit: '0', balance: '0' }],
+          debit: '0',
+          credit: '0',
+          balanced: true,
+        },
+        statements: {
+          periodId: id,
+          startsAt: '2026-01-01',
+          endsAt: '2026-12-31',
+          closed: false,
+          pendingSources: '0',
+          unpostedEntries: 0,
+          priorOpenPeriods: 0,
+          provisional: true,
+          complete: true,
+          incomeStatement: { revenue: '0', expenses: '0', result: '0' },
+          balanceSheet: {
+            assets: '0',
+            liabilities: '0',
+            totalEquity: '0',
+            totalLiabilitiesAndEquity: '0',
+            difference: '0',
+            balanced: true,
+          },
+        },
+        automation: { enabled: true, closed: false, failures: [] },
+        pending: { periodId: id, closed: false, items: [], hasMore: false },
+      },
+    });
+
+    expect(workspace.selectedPeriodId).toBe(id);
+    expect(workspace.accounts).toHaveLength(1);
+    expect(workspace.overview?.balance.balanced).toBe(true);
+  });
+
+  it('refuse un espace qui mélange les périodes sélectionnées', () => {
+    expect(() =>
+      parseWorkspace({ accounts: [], periods: [], selectedPeriodId: other, overview: null }),
+    ).toThrow();
   });
 });

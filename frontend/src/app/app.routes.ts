@@ -68,21 +68,17 @@ export const routes: Routes = [
           },
           {
             path: 'parametres',
-            canActivate: [usersGuard],
-            loadComponent: () =>
-              import('./features/accounting/ledger/presentation/ledger-settings.page').then(
-                (m) => m.LedgerSettingsPage,
-              ),
+            pathMatch: 'full',
+            redirectTo: '',
           },
           {
             path: 'banque',
-            canActivate: [usersGuard],
-            loadComponent: () =>
-              import('./features/accounting/bank/presentation/bank.page').then((m) => m.BankPage),
+            pathMatch: 'full',
+            redirectTo: '/comptabilite',
           },
         ],
       },
-      { path: 'banque', pathMatch: 'full', redirectTo: 'comptabilite/banque' },
+      { path: 'banque', pathMatch: 'full', redirectTo: '/comptabilite' },
       {
         path: 'gestion-financiere',
         loadComponent: () =>

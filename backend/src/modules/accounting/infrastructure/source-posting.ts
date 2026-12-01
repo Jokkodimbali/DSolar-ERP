@@ -174,13 +174,21 @@ export async function buildSourcePosting(
         outgoing.createdAt.toISOString().slice(0, 10) !== incoming.createdAt.toISOString().slice(0, 10)
       )
         throw new ConflictException('Transfert intercaisses incohérent ou introuvable.');
-      return fromRule(
-        tx,
-        'CASH_TRANSFER:' + outgoing.session.registerId + ':' + incoming.session.registerId,
-        outgoing.createdAt,
-        'Transfert intercaisses ' + id,
-        incoming.amount,
-      );
+      const cashAccount = await tx.ledgerAccount.findUnique({ where: { code: '571000' } });
+      const journal = await tx.ledgerJournal.findUnique({ where: { code: 'CA' } });
+      if (!cashAccount || !journal)
+        throw new ConflictException('Référentiel comptable automatique indisponible.');
+      // Both registers belong to the same general-ledger cash account. The movement is
+      // recorded in the cash journal and balances without a register-specific rule.
+      return {
+        date: outgoing.createdAt,
+        description: 'Transfert intercaisses ' + id,
+        journalId: journal.id,
+        lines: [
+          { accountId: cashAccount.id, debit: incoming.amount.toFixed(2), credit: '0' },
+          { accountId: cashAccount.id, debit: '0', credit: incoming.amount.toFixed(2) },
+        ],
+      };
     }
     case 'PAYMENT': {
       const item = await tx.payment.findUnique({ where: { id } });

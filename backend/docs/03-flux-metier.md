@@ -95,19 +95,18 @@ Sources : [Treasury](../src/modules/treasury), [Expenses](../src/modules/expense
 
 ```mermaid
 flowchart LR
- A[Sources métier] --> B[Règles de comptabilisation]
- B --> C[Écriture équilibrée]
- C --> D[Lignes débit/crédit]
- D --> E[Balance et états]
- F[Relevé bancaire] --> G[Rapprochement]
- D --> G
+ A[Sources métier] --> B[Imputations gérées par le système]
+ B --> C[Écriture équilibrée et idempotente]
+ C --> D[Balance et états financiers]
+ E[Worker automatique] --> B
+ F[Périodes générées automatiquement] --> C
 ```
 
-Configurer comptes, journaux et périodes avant de poster. Une écriture comporte des lignes de débit/crédit, une date et une période compatible. Le total débit doit être égal au total crédit. Les montants sont exacts et non négatifs au niveau des lignes. Les écritures postées ne sont pas rééditées arbitrairement ; le mécanisme de contrepassation ajoute une opération traçable.
+Les comptes, journaux, classifications et imputations sont créés et entretenus automatiquement. Le système génère l’exercice courant et les périodes manquantes pour les pièces en attente. Le worker traite les opérations métier sans saisie comptable manuelle ; les règles selon les moyens de paiement et catégories de dépenses sont déterministes, avec un compte de charges diverses pour les catégories inconnues. Une écriture comporte des lignes débit/crédit, une date et une période compatible. Le total débit doit être égal au total crédit au centime près. Les écritures postées ne sont pas rééditées arbitrairement ; le mécanisme de contrepassation ajoute une opération traçable.
 
-Sources autorisées : INVOICE, CREDIT_NOTE, CASH_TRANSFER, PAYMENT, PAYMENT_REVERSAL, EXPENSE, EXPENSE_REFUND, GOODS_RECEIPT, SUPPLIER_RETURN, CASH_MOVEMENT. Les règles déterminent les comptes et journaux. Les sources ne doivent pas être comptabilisées deux fois. Le traitement automatique dépend de la configuration de période et du worker ; il enregistre les échecs et ne signifie pas que toutes les sources sont postées immédiatement.
+Sources traitées automatiquement : INVOICE, CREDIT_NOTE, CASH_TRANSFER, PAYMENT, PAYMENT_REVERSAL, EXPENSE, EXPENSE_REFUND, GOODS_RECEIPT, SUPPLIER_RETURN, CASH_MOVEMENT. Les sources ne sont pas comptabilisées deux fois. Les échecs sont consignés et réessayés ; une anomalie qui ne peut pas être résolue par le système reste visible au lieu de produire une écriture déséquilibrée.
 
-Une période clôturée ne reçoit pas de nouvelles écritures. Les états financiers nécessitent des classifications correctes et tiennent compte de l'état des périodes précédentes. Le rapprochement bancaire compare des lignes de relevé aux lignes comptables compatibles ; la suggestion n'est pas une validation automatique.
+Une période passée n’est clôturée qu’après traitement de toutes ses pièces, validation des écritures, clôture des périodes précédentes et contrôle d’états complets et équilibrés. Une période clôturée ne reçoit pas de nouvelles écritures. Le rapprochement bancaire compare des lignes de relevé aux lignes comptables compatibles ; la suggestion n'est pas une validation automatique.
 
 Sources : [Accounting](../src/modules/accounting), [types de sources](../src/modules/accounting/domain/source-types.ts).
 

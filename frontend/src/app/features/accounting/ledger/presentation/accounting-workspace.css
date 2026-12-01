@@ -1,0 +1,1627 @@
+.accounting-workspace {
+  --accounting-ink: #17343c;
+  --accounting-ink-soft: #526a70;
+  --accounting-teal: #0d766e;
+  --accounting-teal-dark: #075e58;
+  --accounting-mint: #e7f4f0;
+  --accounting-line: #e2eae8;
+  --accounting-canvas: #f4f7f6;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  color: var(--accounting-ink);
+}
+
+.accounting-workspace > app-ledger-page {
+  display: block;
+  min-width: 0;
+}
+
+.accounting-masthead {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 30px 16px;
+  border: 1px solid #21434a;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 90% 5%, #4a837247 0, transparent 34%),
+    linear-gradient(125deg, #112b33 0%, #1b3a40 56%, #214b4a 100%);
+  box-shadow: 0 18px 42px #122d3517;
+  color: #f4fbf8;
+}
+
+.accounting-masthead::after {
+  position: absolute;
+  z-index: -1;
+  right: -62px;
+  bottom: 42px;
+  width: 270px;
+  height: 270px;
+  border: 1px solid #ffffff12;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 30px #ffffff08,
+    0 0 0 62px #ffffff05;
+  content: '';
+  pointer-events: none;
+}
+
+.accounting-masthead-top,
+.accounting-identity,
+.accounting-masthead-note,
+.accounting-navigation,
+.accounting-navigation a,
+.accounting-page-heading,
+.accounting-panel-heading,
+.accounting-numbered-heading,
+.accounting-statement-card-heading,
+.accounting-period-identity,
+.accounting-exception-heading {
+  display: flex;
+  align-items: center;
+}
+
+.accounting-masthead-top {
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 0 26px;
+}
+
+.accounting-identity {
+  min-width: 0;
+  gap: 18px;
+}
+
+.accounting-brand-mark {
+  display: grid;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid #d8c69b4a;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #dfc995, #bba873);
+  box-shadow:
+    inset 0 1px #ffffff6b,
+    0 8px 22px #07191e38;
+  color: #17343c;
+}
+
+.accounting-brand-mark app-ui-icon,
+.accounting-brand-mark svg {
+  width: 27px;
+  height: 27px;
+}
+
+.accounting-overline,
+.accounting-section-label,
+.accounting-mini-label {
+  display: block;
+  margin: 0 0 7px;
+  color: #6b888b;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.accounting-overline {
+  color: #c8b987;
+}
+
+.accounting-identity h1 {
+  margin: 0;
+  color: #f7fbf9;
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.accounting-tagline {
+  margin: 8px 0 0;
+  color: #c4d3d0;
+  font-size: 0.9rem;
+}
+
+.accounting-masthead-note {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  gap: 11px;
+  padding: 12px 15px;
+  border: 1px solid #ffffff20;
+  border-radius: 14px;
+  background: #ffffff0b;
+  color: #e4eeeb;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.accounting-masthead-note-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: #ffffff12;
+  color: #d8c995;
+}
+
+.accounting-masthead-note-mark svg {
+  width: 19px;
+  height: 19px;
+}
+
+.accounting-navigation {
+  position: relative;
+  z-index: 2;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid #ffffff17;
+  border-radius: 14px;
+  background: #081d241f;
+  scrollbar-width: thin;
+}
+
+.accounting-navigation a {
+  flex: 0 0 auto;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #c6d5d2;
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.accounting-navigation-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #ffffff16;
+  border-radius: 10px;
+  color: #d8c995;
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.accounting-navigation a:hover {
+  background: #ffffff0d;
+  color: white;
+}
+
+.accounting-navigation a.is-active {
+  border-color: #f1e4c745;
+  background: #e9d8ad;
+  box-shadow: 0 2px 7px #06181b24;
+  color: #17343c;
+}
+
+.accounting-navigation svg {
+  width: 17px;
+  height: 17px;
+}
+
+.accounting-page {
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+}
+
+.accounting-page-heading {
+  justify-content: space-between;
+  gap: 20px;
+  padding: 2px 2px 1px;
+}
+
+.accounting-page-heading h2 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.accounting-page-heading p,
+.accounting-panel-heading p,
+.accounting-numbered-heading p {
+  margin: 6px 0 0;
+  color: var(--accounting-ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.accounting-refresh-button,
+.accounting-create-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #cbdcd7;
+  border-radius: 11px;
+  background: white;
+  box-shadow: 0 2px 6px #17343c0b;
+  color: #315d5c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease;
+}
+
+.accounting-refresh-button:hover:not(:disabled),
+.accounting-create-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #f3f8f6;
+  box-shadow: 0 5px 13px #17343c13;
+}
+
+.accounting-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.accounting-export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  box-shadow: 0 3px 9px #17343c12;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 760;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.accounting-export-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px #17343c1e;
+}
+
+.accounting-export-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.accounting-export-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.accounting-export-pdf {
+  border-color: #b9d3ec;
+  background: #edf5ff;
+  color: #255b91;
+}
+
+.accounting-export-xlsx {
+  border-color: #b7dbca;
+  background: #eaf7ef;
+  color: #176b45;
+}
+
+.accounting-refresh-button:disabled,
+.accounting-create-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.accounting-refresh-button svg,
+.accounting-create-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.accounting-create-button {
+  border-color: var(--accounting-teal-dark);
+  background: var(--accounting-teal-dark);
+  box-shadow: 0 5px 14px #075e582b;
+  color: white;
+}
+
+.accounting-create-button:hover:not(:disabled) {
+  background: #064e49;
+  color: white;
+}
+
+.accounting-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid #d8e8e2;
+  border-radius: 13px;
+  background: #f0f7f4;
+  color: #31645b;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.accounting-loading-indicator {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #a4c9bc;
+  border-top-color: #0d766e;
+  border-radius: 50%;
+  animation: accounting-spin 700ms linear infinite;
+}
+
+@keyframes accounting-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.accounting-period-bar,
+.accounting-panel,
+.accounting-preparation-panel,
+.accounting-empty-state {
+  min-width: 0;
+  border: 1px solid var(--accounting-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 7px 24px #183e3c08;
+}
+
+.accounting-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 15px 18px;
+}
+
+.accounting-period-control {
+  display: grid;
+  gap: 4px;
+  min-width: min(100%, 290px);
+}
+
+.accounting-mini-label {
+  margin-bottom: 0;
+  color: #78908d;
+  font-size: 0.61rem;
+}
+
+.accounting-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.accounting-select-wrap select,
+.accounting-inline-classification select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 34px 8px 11px;
+  border: 1px solid #d7e2df;
+  border-radius: 10px;
+  background: #fbfdfc;
+  color: var(--accounting-ink);
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+
+.accounting-select-wrap select:focus,
+.accounting-inline-classification select:focus {
+  border-color: #51a69a;
+  outline: 3px solid #48a99b28;
+}
+
+.accounting-period-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.accounting-period-facts span {
+  padding: 8px 11px;
+  border: 1px solid #e0ebe7;
+  border-radius: 9px;
+  background: #f7faf8;
+  color: #627a78;
+  font-size: 0.74rem;
+}
+
+.accounting-period-facts strong {
+  margin-right: 3px;
+  color: var(--accounting-ink);
+  font-size: 0.85rem;
+}
+
+.accounting-empty-state {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  background: linear-gradient(110deg, #fff 0%, #f3f8f5 100%);
+}
+
+.accounting-empty-icon {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  background: #dfefe8;
+  color: var(--accounting-teal);
+}
+
+.accounting-empty-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.accounting-empty-state h3,
+.accounting-missing-state h3 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 1rem;
+}
+.accounting-empty-state p,
+.accounting-missing-state p {
+  margin: 5px 0 0;
+  color: var(--accounting-ink-soft);
+  font-size: 0.83rem;
+  line-height: 1.55;
+}
+.accounting-empty-state a,
+.accounting-missing-state > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: var(--accounting-teal-dark);
+  font-size: 0.82rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.accounting-empty-state a:hover,
+.accounting-missing-state > a:hover {
+  text-decoration: underline;
+}
+
+.accounting-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.accounting-kpi-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 17px 15px;
+  border: 1px solid var(--accounting-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 7px 20px #183e3c08;
+}
+
+.accounting-kpi-symbol {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.accounting-kpi-symbol svg {
+  width: 18px;
+  height: 18px;
+}
+.accounting-symbol-teal {
+  border-color: #cae6da;
+  background: #eaf6f0;
+  color: #137361;
+}
+.accounting-symbol-blue {
+  border-color: #d2e5eb;
+  background: #edf6f9;
+  color: #37768a;
+}
+.accounting-symbol-amber {
+  border-color: #efdfbc;
+  background: #fbf5e9;
+  color: #98712b;
+}
+.accounting-symbol-green {
+  border-color: #c8e7d3;
+  background: #eaf6ed;
+  color: #267449;
+}
+.accounting-symbol-red {
+  border-color: #f0d3cc;
+  background: #fcf0ed;
+  color: #a54e3a;
+}
+
+.accounting-kpi-card > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.accounting-kpi-label {
+  color: #748987;
+  font-size: 0.69rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.accounting-kpi-card strong {
+  overflow-wrap: anywhere;
+  color: var(--accounting-ink);
+  font-size: 1.08rem;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.accounting-kpi-card small {
+  color: #81928f;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.accounting-integrity-note {
+  margin: -4px 0 0;
+  padding: 12px 15px;
+  border-left: 3px solid #91b9ad;
+  border-radius: 0 10px 10px 0;
+  background: #edf5f1;
+  color: #4c6a65;
+  font-size: 0.79rem;
+  line-height: 1.55;
+}
+
+.accounting-view-switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #dce7e3;
+  border-radius: 15px;
+  background: #eaf0ed;
+}
+
+.accounting-view-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 43px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #55706d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.79rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.accounting-view-switch button:hover {
+  background: #ffffff82;
+  color: var(--accounting-ink);
+}
+.accounting-view-switch button.is-active {
+  border-color: #dbe7e2;
+  background: white;
+  box-shadow: 0 2px 8px #17343c0d;
+  color: var(--accounting-teal-dark);
+}
+.accounting-view-switch button > span {
+  color: #8da19d;
+  font-size: 0.63rem;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-view-switch button.is-active > span {
+  color: var(--accounting-teal);
+}
+
+.accounting-panel {
+  display: grid;
+  gap: 17px;
+  padding: 21px;
+}
+
+.accounting-panel-heading {
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.accounting-panel-heading h2,
+.accounting-numbered-heading h2 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 1.2rem;
+  font-weight: 760;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.accounting-state-pill,
+.accounting-period-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 29px;
+  padding: 5px 10px;
+  border: 1px solid #cde6d8;
+  border-radius: 999px;
+  background: #eef8f1;
+  color: #327151;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+}
+
+.accounting-state-pill.is-warning {
+  border-color: #eedcb8;
+  background: #fbf5e8;
+  color: #8e6a2d;
+}
+.accounting-state-pill.is-warning::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.accounting-statement-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid #e6eeeb;
+  border-radius: 11px;
+  background: #f8faf9;
+}
+
+.accounting-statement-context span {
+  padding: 3px 8px;
+  color: #627572;
+  font-size: 0.75rem;
+}
+.accounting-statement-context strong {
+  color: var(--accounting-ink);
+}
+
+.accounting-statement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.accounting-statement-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e2ebe7;
+  border-radius: 15px;
+  background: linear-gradient(145deg, white, #f8fbf9);
+}
+.accounting-result-card {
+  border-color: #cfe5db;
+  background: linear-gradient(145deg, #f5fbf8, #edf6f1);
+}
+.accounting-statement-card-heading {
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.accounting-statement-card-heading h3 {
+  margin: 2px 0 0;
+  color: var(--accounting-ink);
+  font-size: 0.95rem;
+}
+.accounting-card-index {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border-radius: 11px;
+  background: #dcefe6;
+  color: #246e5c;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+.accounting-index-sand {
+  background: #f1e9d7;
+  color: #796139;
+}
+.accounting-value-list {
+  display: grid;
+  margin: 0;
+}
+.accounting-value-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8efec;
+}
+.accounting-value-list > div:last-child {
+  border-bottom: 0;
+}
+.accounting-value-list dt {
+  color: #637875;
+  font-size: 0.8rem;
+}
+.accounting-value-list dd {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+.accounting-value-list .accounting-emphasis-row {
+  margin-top: 4px;
+  padding: 12px 10px;
+  border: 1px solid #d8e9e1;
+  border-radius: 9px;
+  background: #ffffff9c;
+}
+.accounting-value-list .accounting-emphasis-row dt {
+  color: #21594e;
+  font-weight: 800;
+}
+.accounting-value-list .accounting-emphasis-row dd {
+  color: #145e51;
+  font-size: 0.92rem;
+  font-weight: 850;
+}
+
+.accounting-missing-state {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid #eddfbd;
+  border-radius: 13px;
+  background: #fcf8ed;
+  color: #9a752d;
+}
+.accounting-missing-state > app-ui-icon {
+  width: 23px;
+  height: 23px;
+}
+.accounting-unclassified-account {
+  display: inline-flex;
+  margin: 9px 6px 0 0;
+  padding: 5px 8px;
+  border: 1px solid #eadbb8;
+  border-radius: 7px;
+  background: #fffdf8;
+  color: #755e35;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.accounting-table {
+  min-width: 0;
+  border-color: #e0eae6 !important;
+  border-radius: 12px !important;
+}
+.accounting-table table {
+  min-width: 620px;
+}
+.accounting-table th {
+  background: #f2f7f4 !important;
+  color: #607a73 !important;
+}
+.accounting-table tbody tr:hover {
+  background: #f8fbf9 !important;
+}
+.accounting-table tfoot {
+  background: #eaf4ef !important;
+  color: var(--accounting-ink);
+}
+.accounting-table td {
+  color: #425d59;
+  font-size: 0.81rem;
+}
+.accounting-table td:first-child {
+  min-width: 210px;
+}
+.accounting-account-code {
+  display: inline-block;
+  min-width: 55px;
+  margin-right: 8px;
+  color: #176d62;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-amount-emphasis {
+  color: var(--accounting-ink) !important;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-table-empty {
+  padding: 20px 16px;
+  border: 1px dashed #cfddd8;
+  border-radius: 11px;
+  background: #f8fbf9;
+  color: #6c817d;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.accounting-account-filter {
+  width: min(100%, 300px);
+}
+.accounting-page-hint {
+  margin: 0;
+  color: #738681;
+  font-size: 0.77rem;
+}
+.accounting-entry-card {
+  overflow: hidden;
+  border: 1px solid #e1eae6;
+  border-radius: 14px;
+}
+.accounting-entry-heading {
+  padding: 14px 16px;
+  border-bottom: 1px solid #e3ece8;
+  background: #f7faf8;
+}
+.accounting-entry-heading h3 {
+  margin: 7px 0 0;
+  color: var(--accounting-ink);
+  font-size: 0.91rem;
+}
+.accounting-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  color: #71847f;
+  font-size: 0.7rem;
+}
+.accounting-entry-meta > span {
+  padding: 4px 7px;
+  border: 1px solid #dce8e3;
+  border-radius: 6px;
+  background: white;
+  font-weight: 700;
+}
+.accounting-entry-meta time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-entry-card .ui-table {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+.accounting-entry-card .ui-table table {
+  min-width: 500px;
+}
+.accounting-entry-card .ui-table td:first-child {
+  width: 60%;
+}
+.accounting-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  color: #70827f;
+  font-size: 0.77rem;
+}
+.accounting-pagination .ui-actions {
+  flex-wrap: nowrap;
+}
+
+.accounting-exception-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.accounting-exception-grid > article {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e1eae6;
+  border-radius: 15px;
+  background: #fbfdfc;
+}
+.accounting-exception-heading {
+  gap: 10px;
+}
+.accounting-exception-heading h3 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 0.9rem;
+}
+.accounting-exception-heading p {
+  margin: 3px 0 0;
+  color: #7c8e89;
+  font-size: 0.72rem;
+}
+.accounting-exception-grid .accounting-table table {
+  min-width: 540px;
+}
+
+.accounting-preparation-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
+  gap: 18px;
+  padding: 21px;
+  background: linear-gradient(130deg, #fff 0%, #f5faf7 100%);
+}
+.accounting-preparation-copy h3 {
+  max-width: 640px;
+  margin: 5px 0 9px;
+  color: var(--accounting-ink);
+  font-size: 1.14rem;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+.accounting-preparation-copy > p {
+  max-width: 76ch;
+  margin: 0;
+  color: #5f7570;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.accounting-preparation-copy .accounting-guidance {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 2px solid #b7d3c7;
+  background: #edf5f0;
+  color: #60766f;
+  font-size: 0.75rem;
+}
+.accounting-readiness-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.accounting-readiness-grid article {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e0ebe5;
+  border-radius: 11px;
+  background: #ffffffc9;
+}
+.accounting-readiness-grid article > span {
+  color: #798d87;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+.accounting-readiness-grid strong {
+  overflow-wrap: anywhere;
+  color: #8b6b30;
+  font-size: 0.93rem;
+}
+.accounting-readiness-grid strong.is-ready {
+  color: #237252;
+}
+.accounting-readiness-grid small {
+  color: #82928e;
+  font-size: 0.68rem;
+}
+
+.accounting-settings-shortcuts {
+  position: sticky;
+  z-index: 5;
+  top: 8px;
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid #dce7e2;
+  border-radius: 12px;
+  background: #f1f5f2ed;
+  box-shadow: 0 5px 15px #183e3c0a;
+  scrollbar-width: thin;
+}
+.accounting-settings-shortcuts a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #55716a;
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.accounting-settings-shortcuts a:hover {
+  background: white;
+  color: var(--accounting-teal-dark);
+}
+.accounting-settings-shortcuts a:first-child {
+  color: var(--accounting-teal-dark);
+}
+.accounting-settings-shortcuts a > span:first-child {
+  font-size: 0.65rem;
+}
+
+.accounting-setting-section {
+  scroll-margin-top: 18px;
+}
+.accounting-numbered-heading {
+  align-items: flex-start;
+  gap: 12px;
+}
+.accounting-numbered-heading > span {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #cfe3d9;
+  border-radius: 11px;
+  background: #edf6f1;
+  color: #26705e;
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+.accounting-create-button {
+  min-height: 39px;
+  padding-inline: 12px;
+  font-size: 0.78rem;
+}
+.accounting-setting-section > .ui-table {
+  width: 100%;
+}
+.accounting-inline-classification {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+}
+.accounting-inline-classification button {
+  min-height: 37px !important;
+  padding: 6px 11px !important;
+  border: 1px solid #bddbcb !important;
+  border-radius: 9px !important;
+  background: #edf7f0 !important;
+  color: #26724d !important;
+  font-size: 0.74rem !important;
+  font-weight: 750 !important;
+}
+.accounting-inline-classification button:hover:not(:disabled) {
+  background: #dff0e5 !important;
+}
+
+.accounting-journal-list,
+.accounting-rule-list {
+  display: grid;
+  gap: 8px;
+}
+.accounting-journal-list article {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4ece8;
+  border-radius: 11px;
+  background: #fbfdfc;
+}
+.accounting-rule-code {
+  display: inline-flex;
+  max-width: 100%;
+  width: fit-content;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+  border: 1px solid #d9e8e1;
+  border-radius: 7px;
+  background: #f0f7f3;
+  color: #2d6758;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.69rem;
+  font-weight: 750;
+}
+.accounting-journal-list article > strong {
+  color: var(--accounting-ink);
+  font-size: 0.83rem;
+}
+.accounting-journal-status {
+  color: #708781;
+  font-size: 0.72rem;
+}
+.accounting-section-description {
+  margin: 0;
+  color: #71827e;
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+
+.accounting-period-card {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto minmax(0, 1.45fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #e0eae5;
+  border-radius: 13px;
+  background: #fbfdfc;
+}
+.accounting-period-identity {
+  gap: 10px;
+  min-width: 0;
+}
+.accounting-period-identity h3 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 0.86rem;
+}
+.accounting-period-identity p {
+  margin: 4px 0 0;
+  color: #7a8c87;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-period-status {
+  border-color: #cfe6d5;
+  background: #eff8f1;
+  color: #357354;
+  letter-spacing: 0;
+}
+.accounting-period-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #45a26e;
+}
+.accounting-period-status.is-closed {
+  border-color: #dfe5e2;
+  background: #f2f5f3;
+  color: #73837e;
+}
+.accounting-period-status.is-closed > span {
+  background: #9ba9a3;
+}
+.accounting-period-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.accounting-period-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #dce7e2;
+  border-radius: 8px;
+  background: white;
+  color: #526d66;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+.accounting-period-action svg {
+  width: 14px;
+  height: 14px;
+}
+.accounting-action-automation {
+  border-color: #cce5d9;
+  background: #f0f8f3;
+  color: #28715b;
+}
+.accounting-action-retry {
+  border-color: #eadfbe;
+  background: #fcf8ed;
+  color: #8a6b2b;
+}
+.accounting-action-close {
+  border-color: #ecd5cf;
+  background: #fcf3f0;
+  color: #995443;
+}
+.accounting-period-action:hover:not(:disabled) {
+  filter: saturate(1.2);
+  box-shadow: 0 2px 7px #17343c11;
+}
+.accounting-period-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.accounting-rule-reference {
+  border: 1px solid #e3ebe7;
+  border-radius: 10px;
+  background: #f9fbfa;
+  color: #58716b;
+}
+.accounting-rule-reference summary {
+  padding: 11px 13px;
+  cursor: pointer;
+  font-size: 0.77rem;
+  font-weight: 750;
+}
+.accounting-rule-reference p {
+  margin: 0;
+  padding: 0 13px 12px;
+  color: #667c76;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+.accounting-rule-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e1eae6;
+  border-radius: 13px;
+  background: #fbfdfc;
+}
+.accounting-rule-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.accounting-rule-card-label {
+  color: #81918d;
+  font-size: 0.68rem;
+}
+.accounting-rule-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) minmax(80px, 0.6fr);
+  align-items: center;
+  gap: 10px;
+}
+.accounting-rule-flow > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #e5ece9;
+  border-radius: 9px;
+  background: white;
+}
+.accounting-rule-flow > div > span {
+  color: #82928e;
+  font-size: 0.59rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+.accounting-rule-flow strong {
+  color: var(--accounting-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.77rem;
+}
+.accounting-rule-arrow {
+  color: #6e9c8e;
+  font-size: 1.1rem;
+  text-align: center;
+}
+.accounting-tax-account {
+  border-style: dashed !important;
+  background: #f6f8f7 !important;
+}
+
+@media (max-width: 980px) {
+  .accounting-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .accounting-preparation-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accounting-period-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .accounting-period-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .accounting-workspace {
+    gap: 15px;
+  }
+  .accounting-masthead {
+    padding: 20px 17px 12px;
+    border-radius: 18px;
+  }
+  .accounting-masthead-top {
+    padding-bottom: 18px;
+  }
+  .accounting-brand-mark {
+    flex-basis: 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+  }
+  .accounting-identity {
+    gap: 12px;
+  }
+  .accounting-tagline {
+    max-width: 35ch;
+    font-size: 0.76rem;
+  }
+  .accounting-masthead-note {
+    display: none;
+  }
+  .accounting-navigation {
+    width: 100%;
+  }
+  .accounting-navigation a {
+    min-height: 39px;
+    padding-inline: 11px;
+    font-size: 0.75rem;
+  }
+  .accounting-navigation-status {
+    min-height: 39px;
+    padding-inline: 11px;
+    font-size: 0.75rem;
+  }
+  .accounting-page {
+    gap: 13px;
+  }
+  .accounting-page-heading {
+    align-items: flex-start;
+  }
+  .accounting-page-heading p {
+    max-width: 48ch;
+  }
+  .accounting-refresh-button {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 0.75rem;
+  }
+  .accounting-period-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    padding: 13px;
+  }
+  .accounting-period-control {
+    min-width: 0;
+  }
+  .accounting-select-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .accounting-period-facts {
+    justify-content: flex-start;
+  }
+  .accounting-kpi-grid {
+    gap: 8px;
+  }
+  .accounting-kpi-card {
+    gap: 9px;
+    padding: 12px 10px;
+    border-radius: 13px;
+  }
+  .accounting-kpi-symbol {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .accounting-kpi-symbol svg {
+    width: 16px;
+    height: 16px;
+  }
+  .accounting-kpi-card strong {
+    font-size: 0.91rem;
+  }
+  .accounting-kpi-card small {
+    font-size: 0.65rem;
+  }
+  .accounting-view-switch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .accounting-view-switch button {
+    justify-content: flex-start;
+    min-height: 40px;
+    font-size: 0.72rem;
+  }
+  .accounting-panel {
+    gap: 13px;
+    padding: 15px 12px;
+    border-radius: 15px;
+  }
+  .accounting-panel-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .accounting-panel-heading h2,
+  .accounting-numbered-heading h2 {
+    font-size: 1.05rem;
+  }
+  .accounting-panel-heading p,
+  .accounting-numbered-heading p {
+    font-size: 0.75rem;
+  }
+  .accounting-statement-grid,
+  .accounting-exception-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accounting-statement-context {
+    gap: 4px;
+    padding: 7px;
+  }
+  .accounting-statement-context span {
+    padding: 4px 5px;
+    font-size: 0.68rem;
+  }
+  .accounting-missing-state {
+    grid-template-columns: 25px minmax(0, 1fr);
+    padding: 13px;
+  }
+  .accounting-missing-state > a {
+    grid-column: 2;
+  }
+  .accounting-account-filter {
+    width: 100%;
+  }
+  .accounting-period-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 11px;
+  }
+  .accounting-period-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accounting-period-action {
+    justify-content: flex-start;
+    min-height: 38px;
+  }
+  .accounting-settings-shortcuts {
+    position: static;
+    width: 100%;
+  }
+  .accounting-settings-shortcuts a {
+    padding-inline: 8px;
+    font-size: 0.68rem;
+  }
+  .accounting-create-button {
+    min-height: 36px;
+    padding-inline: 9px;
+    font-size: 0.7rem;
+  }
+  .accounting-inline-classification {
+    grid-template-columns: minmax(130px, 1fr) auto;
+    min-width: 245px;
+  }
+  .accounting-journal-list article {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+  .accounting-journal-status {
+    grid-column: 2;
+  }
+  .accounting-rule-flow {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .accounting-tax-account {
+    grid-column: 1 / -1;
+  }
+  .accounting-rule-card-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .accounting-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .accounting-pagination .ui-actions {
+    width: 100%;
+  }
+  .accounting-pagination .ui-actions button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .accounting-identity h1 {
+    font-size: 1.55rem;
+  }
+  .accounting-tagline {
+    max-width: 26ch;
+    font-size: 0.69rem;
+  }
+  .accounting-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .accounting-refresh-button {
+    align-self: flex-start;
+  }
+  .accounting-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .accounting-header-actions button {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 0.75rem;
+  }
+  .accounting-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accounting-kpi-card {
+    align-items: center;
+  }
+  .accounting-kpi-card > div {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    width: 100%;
+  }
+  .accounting-kpi-label,
+  .accounting-kpi-card small {
+    grid-column: 1;
+  }
+  .accounting-kpi-card strong {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    text-align: right;
+  }
+  .accounting-period-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .accounting-period-status {
+    justify-self: start;
+  }
+}

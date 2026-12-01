@@ -5,6 +5,7 @@ import { ACCOUNTING } from './application/accounting.port';
 import { AccountingService } from './application/accounting.service';
 import { AccountingRepository } from './infrastructure/accounting.repository';
 import { AccountingController } from './presentation/accounting.controller';
+import { AccountingExportRenderer } from './infrastructure/accounting-export.renderer';
 
 import { BANK_RECONCILIATION } from './application/bank.port';
 import { BankService } from './application/bank.service';
@@ -18,6 +19,7 @@ import { LedgerAutomationWorker } from './infrastructure/ledger-automation.worke
   controllers: [AccountingController, BankController],
   providers: [
     AccountingService,
+    AccountingExportRenderer,
     LedgerAutomationWorker,
     { provide: ACCOUNTING, useClass: AccountingRepository },
     BankService,

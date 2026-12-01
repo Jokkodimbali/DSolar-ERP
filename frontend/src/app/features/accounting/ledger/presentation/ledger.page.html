@@ -1,301 +1,467 @@
-<app-page-header
-  eyebrow="FINANCES"
-  heading="Comptabilité automatique"
-  description="Consultez les écritures générées par les opérations métier, sans aucune saisie comptable manuelle."
->
-  <button type="button" class="secondary" [disabled]="loading()" (click)="load()">Actualiser</button>
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-@if (loading()) {
-<p role="status">Chargement des données comptables…</p>
-} @if (setup(); as config) {
-<section class="panel">
-  <div class="ui-toolbar">
-    <label class="ui-field"
-      >Période comptable<select
-        #period
-        [value]="periodId()"
-        [disabled]="loading()"
-        (change)="select(period.value)"
+<div class="accounting-page accounting-ledger-page">
+  <header class="accounting-page-heading">
+    <div>
+      <span class="accounting-section-label">PILOTAGE</span>
+      <h2>Vue d’ensemble</h2>
+      <p>Suivez l’équilibre de vos écritures et l’état de traitement de vos opérations.</p>
+    </div>
+    <div class="accounting-header-actions">
+      @if (periodId()) {
+      <button
+        type="button"
+        class="accounting-export-button accounting-export-pdf"
+        [disabled]="loading() || exporting() !== null"
+        (click)="download('pdf')"
       >
-        @for (item of config.periods; track item.id) {
-        <option [value]="item.id">{{ item.name }} — {{ item.closedAt ? 'Clôturée' : 'Ouverte' }}</option>
-        }
-      </select></label
-    >
-    <span class="muted">{{ config.accounts.length }} compte(s) · {{ config.rules }} règle(s)</span>
-  </div>
-  @if (!config.periods.length) {
-  <p>Aucune période comptable configurée. Le paramétrage initial est nécessaire.</p>
-  }
-</section>
-} @if (overview(); as data) {
-<section class="panel">
-  <h2>Suivi de la comptabilisation</h2>
-  <dl class="metrics">
-    <div>
-      <dt>Automatisation de la période</dt>
-      <dd>{{ data.automation.closed ? 'Clôturée' : data.automation.enabled ? 'Activée' : 'Non activée' }}</dd>
-    </div>
-    <div>
-      <dt>Pièces en attente sur la période</dt>
-      <dd>{{ data.pending.items.length }}{{ data.pending.hasMore ? '+' : '' }}</dd>
-    </div>
-    <div>
-      <dt>Anomalies recensées</dt>
-      <dd>{{ data.automation.failures.length }}{{ data.automation.failures.length === 100 ? '+' : '' }}</dd>
-    </div>
-    <div>
-      <dt>Balance des mouvements</dt>
-      <dd>{{ data.balance.balanced ? 'Équilibrée' : 'Déséquilibrée' }}</dd>
-    </div>
-  </dl>
-  <p class="muted">
-    Les états reflètent uniquement les écritures validées. Une configuration active ne garantit pas que toutes
-    les pièces ont déjà été traitées.
-  </p>
-  <div class="ui-toolbar" role="group" aria-label="Vues comptables">
-    <button
-      type="button"
-      class="secondary"
-      [attr.aria-pressed]="view() === 'summary'"
-      (click)="view.set('summary')"
-    >
-      États financiers
-    </button>
-    <button
-      type="button"
-      class="secondary"
-      [attr.aria-pressed]="view() === 'balance'"
-      (click)="view.set('balance')"
-    >
-      Balance
-    </button>
-    <button
-      type="button"
-      class="secondary"
-      [attr.aria-pressed]="view() === 'entries'"
-      (click)="view.set('entries')"
-    >
-      Grand livre
-    </button>
-    <button
-      type="button"
-      class="secondary"
-      [attr.aria-pressed]="view() === 'pending'"
-      (click)="view.set('pending')"
-    >
-      Pièces et anomalies
-    </button>
-  </div>
-</section>
-@if (view() === 'summary') {
-<section class="panel">
-  <h2>États financiers</h2>
-  <p>
-    {{ data.statements.provisional ? 'États provisoires — à contrôler avant clôture.' : 'États non
-    provisoires.' }}
-  </p>
-  <p class="muted">
-    {{ data.statements.pendingSources }} pièce(s) non comptabilisées à fin de période · {{
-    data.statements.priorOpenPeriods }} période(s) antérieures ouvertes · {{ data.statements.unpostedEntries
-    }} écriture(s) non validées
-  </p>
-  @if (data.statements.complete) {
-  <h3>Compte de résultat</h3>
-  <dl class="metrics">
-    <div>
-      <dt>Produits</dt>
-      <dd>{{ money(data.statements.incomeStatement.revenue) }}</dd>
-    </div>
-    <div>
-      <dt>Charges</dt>
-      <dd>{{ money(data.statements.incomeStatement.expenses) }}</dd>
-    </div>
-    <div>
-      <dt>Résultat</dt>
-      <dd>{{ money(data.statements.incomeStatement.result) }}</dd>
-    </div>
-  </dl>
-  <h3>Bilan</h3>
-  <dl class="metrics">
-    <div>
-      <dt>Actif</dt>
-      <dd>{{ money(data.statements.balanceSheet.assets) }}</dd>
-    </div>
-    <div>
-      <dt>Dettes</dt>
-      <dd>{{ money(data.statements.balanceSheet.liabilities) }}</dd>
-    </div>
-    <div>
-      <dt>Capitaux propres</dt>
-      <dd>{{ money(data.statements.balanceSheet.equity) }}</dd>
-    </div>
-    <div>
-      <dt>Total passif</dt>
-      <dd>{{ money(data.statements.balanceSheet.total) }}</dd>
-    </div>
-    <div>
-      <dt>Écart</dt>
-      <dd>{{ money(data.statements.balanceSheet.difference) }}</dd>
-    </div>
-  </dl>
-  } @else {
-  <p>États incomplets : des comptes utilisés ne sont pas classifiés.</p>
-  @for (item of data.statements.unclassified; track item.id) {
-  <p>{{ item.code }} — {{ item.name }}</p>
-  } }
-</section>
-} @if (view() === 'balance') {
-<section class="panel">
-  <h2>Balance des mouvements de la période</h2>
-  <div class="ui-table" role="region" aria-label="Balance comptable" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Compte</th>
-          <th scope="col">Débit</th>
-          <th scope="col">Crédit</th>
-          <th scope="col">Solde débiteur net</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of data.balance.rows; track item.id) {
-        <tr>
-          <td>{{ item.code }} — {{ item.name }}</td>
-          <td>{{ money(item.debit) }}</td>
-          <td>{{ money(item.credit) }}</td>
-          <td>{{ money(item.balance) }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucun compte.</td>
-        </tr>
-        }
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row">Total</th>
-          <td>{{ money(data.balance.debit) }}</td>
-          <td>{{ money(data.balance.credit) }}</td>
-          <td>—</td>
-        </tr>
-      </tfoot>
-    </table>
-  </div>
-</section>
-} @if (view() === 'entries') {
-<section class="panel">
-  <h2>Grand livre — écritures validées</h2>
-  <label class="ui-field"
-    >Filtrer par compte<select
-      #account
-      [value]="accountId()"
-      [disabled]="loading()"
-      (change)="filter(account.value)"
-    >
-      <option value="">Tous les comptes</option>
-      @for (item of setup()?.accounts ?? []; track item.id) {
-      <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+        <app-ui-icon name="download" />
+        {{ exporting() === 'pdf' ? 'Préparation…' : 'PDF' }}
+      </button>
+      <button
+        type="button"
+        class="accounting-export-button accounting-export-xlsx"
+        [disabled]="loading() || exporting() !== null"
+        (click)="download('xlsx')"
+      >
+        <app-ui-icon name="download" />
+        {{ exporting() === 'xlsx' ? 'Préparation…' : 'Excel' }}
+      </button>
       }
-    </select></label
-  >
-  @if (entries(); as page) {
-  <p class="muted">Page {{ pageNumber }} · Les écritures sont affichées avec toutes leurs lignes.</p>
-  @for (entry of page.entries; track entry.id) {
-  <div class="ui-table" role="region" [attr.aria-label]="entry.description" tabindex="0">
-    <table>
-      <caption>
-        {{ entry.date | date:'dd/MM/yyyy' }} · {{ entry.journal.code }} · {{ source(entry.sourceType) }} — {{
-        entry.description }}
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Compte</th>
-          <th scope="col">Débit</th>
-          <th scope="col">Crédit</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of entry.lines; track line.id) {
-        <tr>
-          <td>{{ line.account.code }} — {{ line.account.name }}</td>
-          <td>{{ money(line.debit) }}</td>
-          <td>{{ money(line.credit) }}</td>
-        </tr>
-        }
-      </tbody>
-    </table>
+      <button type="button" class="accounting-refresh-button" [disabled]="loading()" (click)="load(true)">
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
+    </div>
+  </header>
+
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="exportError()" kind="error" />
+
+  @if (loading()) {
+  <div class="accounting-loading" role="status">
+    <span class="accounting-loading-indicator"></span>
+    <span>Chargement des données comptables…</span>
   </div>
-  } @empty {
-  <p>Aucune écriture validée pour cette sélection.</p>
-  }
-  <div class="ui-toolbar">
-    <button type="button" class="secondary" [disabled]="loading() || pageNumber <= 1" (click)="previous()">
-      Précédent
+  } @if (workspace(); as config) {
+  <section class="accounting-period-bar" aria-label="Période comptable sélectionnée">
+    <div class="accounting-period-control">
+      <span class="accounting-mini-label">PÉRIODE DE TRAVAIL</span>
+      <label class="accounting-select-wrap">
+        <span class="sr-only">Période comptable</span>
+        <select #period [value]="periodId()" [disabled]="loading()" (change)="select(period.value)">
+          @for (item of config.periods; track item.id) {
+          <option [value]="item.id">{{ item.name }} · {{ item.closedAt ? 'Clôturée' : 'Ouverte' }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="accounting-period-facts" aria-label="Ressources comptables">
+      <span><strong>{{ config.accounts.length }}</strong> comptes</span>
+      <span>Référentiel système automatique</span>
+    </div>
+  </section>
+
+  @if (!config.periods.length) {
+  <section class="accounting-empty-state">
+    <span class="accounting-empty-icon"><app-ui-icon name="calendar" /></span>
+    <div>
+      <h3>Aucune période comptable</h3>
+      <p>
+        L’exercice civil et son automatisation sont créés par le système. Les écritures apparaîtront ici dès
+        que le cycle comptable aura terminé son traitement.
+      </p>
+    </div>
+  </section>
+  } } @if (overview(); as data) {
+  <section class="accounting-kpi-grid" aria-label="Indicateurs comptables">
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-teal"><app-ui-icon name="refresh" /></span>
+      <div>
+        <span class="accounting-kpi-label">Automatisation</span>
+        <strong
+          >{{ data.automation.closed ? 'Période clôturée' : data.automation.enabled ? 'Activée' :
+          'Indisponible' }}</strong
+        >
+        <small>{{ data.automation.closed ? 'Traitement verrouillé' : 'Traitement de la période' }}</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="clock" /></span>
+      <div>
+        <span class="accounting-kpi-label">Pièces en attente</span>
+        <strong>{{ data.pending.items.length }}{{ data.pending.hasMore ? '+' : '' }}</strong>
+        <small>À comptabiliser sur la période</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="alert" /></span>
+      <div>
+        <span class="accounting-kpi-label">Anomalies</span>
+        <strong
+          >{{ data.automation.failures.length }}{{ data.automation.failures.length === 100 ? '+' : ''
+          }}</strong
+        >
+        <small>Écritures nécessitant un contrôle</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span
+        class="accounting-kpi-symbol"
+        [class.accounting-symbol-green]="data.balance.balanced"
+        [class.accounting-symbol-red]="!data.balance.balanced"
+        ><app-ui-icon name="check"
+      /></span>
+      <div>
+        <span class="accounting-kpi-label">Balance</span>
+        <strong>{{ data.balance.balanced ? 'Équilibrée' : 'À vérifier' }}</strong>
+        <small>Équilibre débit / crédit</small>
+      </div>
+    </article>
+  </section>
+
+  <p class="accounting-integrity-note">
+    Les états reflètent les écritures validées. Les pièces en attente et les anomalies de traitement sont
+    suivies automatiquement sur cette page.
+  </p>
+
+  <nav class="accounting-view-switch" role="group" aria-label="Vues comptables">
+    <button
+      type="button"
+      [disabled]="loading()"
+      [class.is-active]="view() === 'summary'"
+      [attr.aria-pressed]="view() === 'summary'"
+      (click)="setView('summary')"
+    >
+      <span>01</span> États financiers
     </button>
-    <button type="button" class="secondary" [disabled]="loading() || !page.nextCursor" (click)="next()">
-      Suivant
+    <button
+      type="button"
+      [disabled]="loading()"
+      [class.is-active]="view() === 'balance'"
+      [attr.aria-pressed]="view() === 'balance'"
+      (click)="setView('balance')"
+    >
+      <span>02</span> Balance
     </button>
-  </div>
-  }
-</section>
-} @if (view() === 'pending') {
-<section class="panel">
-  <h2>Pièces en attente</h2>
-  @if (data.pending.hasMore) {
-  <p>Affichage des 100 premières pièces en attente.</p>
-  }
-  <div class="ui-table" role="region" aria-label="Pièces en attente" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Type</th>
-          <th scope="col">Identifiant</th>
-          <th scope="col">Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of data.pending.items; track item.type + item.id) {
-        <tr>
-          <td>{{ source(item.type) }}</td>
-          <td>{{ item.id }}</td>
-          <td>{{ item.date ? (item.date | date:'dd/MM/yyyy') : 'Date manquante' }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="3">Aucune pièce en attente.</td>
-        </tr>
+    <button
+      type="button"
+      [disabled]="loading()"
+      [class.is-active]="view() === 'entries'"
+      [attr.aria-pressed]="view() === 'entries'"
+      (click)="setView('entries')"
+    >
+      <span>03</span> Grand livre
+    </button>
+    <button
+      type="button"
+      [disabled]="loading()"
+      [class.is-active]="view() === 'pending'"
+      [attr.aria-pressed]="view() === 'pending'"
+      (click)="setView('pending')"
+    >
+      <span>04</span> Pièces & anomalies
+    </button>
+  </nav>
+
+  @if (view() === 'summary') {
+  <section class="accounting-panel accounting-statements-panel">
+    <div class="accounting-panel-heading">
+      <div>
+        <span class="accounting-section-label">SYNTHÈSE DE LA PÉRIODE</span>
+        <h2>États financiers</h2>
+        <p>Une lecture synthétique des produits, charges, actifs et engagements.</p>
+      </div>
+      <span class="accounting-state-pill" [class.is-warning]="data.statements.provisional">
+        {{ data.statements.provisional ? 'ÉTATS PROVISOIRES' : 'ÉTATS DISPONIBLES' }}
+      </span>
+    </div>
+    <div class="accounting-statement-context">
+      <span><strong>{{ data.statements.pendingSources }}</strong> pièce(s) non comptabilisée(s)</span>
+      <span><strong>{{ data.statements.priorOpenPeriods }}</strong> période(s) antérieure(s) ouverte(s)</span>
+      <span><strong>{{ data.statements.unpostedEntries }}</strong> écriture(s) non validée(s)</span>
+    </div>
+    @if (data.statements.complete) {
+    <div class="accounting-statement-grid">
+      <article class="accounting-statement-card accounting-result-card">
+        <div class="accounting-statement-card-heading">
+          <span class="accounting-card-index">A</span>
+          <div>
+            <span class="accounting-mini-label">PERFORMANCE</span>
+            <h3>Compte de résultat</h3>
+          </div>
+        </div>
+        <dl class="accounting-value-list">
+          <div>
+            <dt>Produits</dt>
+            <dd>{{ money(data.statements.incomeStatement.revenue) }}</dd>
+          </div>
+          <div>
+            <dt>Charges</dt>
+            <dd>{{ money(data.statements.incomeStatement.expenses) }}</dd>
+          </div>
+          <div class="accounting-emphasis-row">
+            <dt>Résultat</dt>
+            <dd>{{ money(data.statements.incomeStatement.result) }}</dd>
+          </div>
+        </dl>
+      </article>
+      <article class="accounting-statement-card">
+        <div class="accounting-statement-card-heading">
+          <span class="accounting-card-index accounting-index-sand">B</span>
+          <div>
+            <span class="accounting-mini-label">SITUATION</span>
+            <h3>Bilan</h3>
+          </div>
+        </div>
+        <dl class="accounting-value-list">
+          <div>
+            <dt>Actif</dt>
+            <dd>{{ money(data.statements.balanceSheet.assets) }}</dd>
+          </div>
+          <div>
+            <dt>Dettes</dt>
+            <dd>{{ money(data.statements.balanceSheet.liabilities) }}</dd>
+          </div>
+          <div>
+            <dt>Capitaux propres</dt>
+            <dd>{{ money(data.statements.balanceSheet.equity) }}</dd>
+          </div>
+          <div>
+            <dt>Total passif</dt>
+            <dd>{{ money(data.statements.balanceSheet.total) }}</dd>
+          </div>
+          <div class="accounting-emphasis-row">
+            <dt>Écart</dt>
+            <dd>{{ money(data.statements.balanceSheet.difference) }}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+    } @else {
+    <div class="accounting-missing-state">
+      <app-ui-icon name="alert" />
+      <div>
+        <h3>Classement à contrôler</h3>
+        <p>Le système n’a pas pu déterminer automatiquement la classe de ces comptes.</p>
+        @for (item of data.statements.unclassified; track item.id) {
+        <span class="accounting-unclassified-account">{{ item.code }} — {{ item.name }}</span>
         }
-      </tbody>
-    </table>
-  </div>
-  <h2>Anomalies d’automatisation</h2>
-  <div class="ui-table" role="region" aria-label="Anomalies comptables" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Source</th>
-          <th scope="col">Tentatives</th>
-          <th scope="col">Motif</th>
-          <th scope="col">Nouvelle tentative</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of data.automation.failures; track item.type + item.id) {
-        <tr>
-          <td>{{ source(item.type) }} — {{ item.id }}</td>
-          <td>{{ item.attempts }}</td>
-          <td>{{ item.error }}</td>
-          <td>{{ item.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucune anomalie recensée.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
-} }
+      </div>
+    </div>
+    }
+  </section>
+  } @if (view() === 'balance') {
+  <section class="accounting-panel">
+    <div class="accounting-panel-heading">
+      <div>
+        <span class="accounting-section-label">CONTRÔLE DES ÉCRITURES</span>
+        <h2>Balance de la période</h2>
+        <p>Comparez les mouvements au débit et au crédit pour chaque compte.</p>
+      </div>
+      <span class="accounting-state-pill" [class.is-warning]="!data.balance.balanced">
+        {{ data.balance.balanced ? 'ÉQUILIBRÉE' : 'À CONTRÔLER' }}
+      </span>
+    </div>
+    <div class="ui-table accounting-table" role="region" aria-label="Balance comptable" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Compte</th>
+            <th scope="col">Débit</th>
+            <th scope="col">Crédit</th>
+            <th scope="col">Solde débiteur net</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of data.balance.rows; track item.id) {
+          <tr>
+            <td>
+              <strong class="accounting-account-code">{{ item.code }}</strong><span>{{ item.name }}</span>
+            </td>
+            <td>{{ money(item.debit) }}</td>
+            <td>{{ money(item.credit) }}</td>
+            <td class="accounting-amount-emphasis">{{ money(item.balance) }}</td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">
+              <div class="accounting-table-empty">Aucun mouvement comptable sur cette période.</div>
+            </td>
+          </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Totaux</th>
+            <td>{{ money(data.balance.debit) }}</td>
+            <td>{{ money(data.balance.credit) }}</td>
+            <td>—</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+  } @if (view() === 'entries') {
+  <section class="accounting-panel">
+    <div class="accounting-panel-heading">
+      <div>
+        <span class="accounting-section-label">JOURNAL DES MOUVEMENTS</span>
+        <h2>Grand livre</h2>
+        <p>Consultez les écritures validées et le détail de leurs lignes.</p>
+      </div>
+      <label class="accounting-select-wrap accounting-account-filter">
+        <span class="sr-only">Filtrer par compte</span>
+        <select #account [value]="accountId()" [disabled]="loading()" (change)="filter(account.value)">
+          <option value="">Tous les comptes</option>
+          @for (item of workspace()?.accounts ?? []; track item.id) {
+          <option [value]="item.id">{{ item.code }} — {{ item.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (entries(); as page) {
+    <p class="accounting-page-hint">
+      Page {{ pageNumber }} · Les écritures sont affichées avec toutes leurs lignes.
+    </p>
+    @for (entry of page.entries; track entry.id) {
+    <article class="accounting-entry-card">
+      <header class="accounting-entry-heading">
+        <div class="accounting-entry-meta">
+          <span>{{ entry.journal.code }}</span><span>{{ source(entry.sourceType) }}</span
+          ><time>{{ entry.date | date:'dd/MM/yyyy' }}</time>
+        </div>
+        <h3>{{ entry.description }}</h3>
+      </header>
+      <div
+        class="ui-table accounting-table"
+        role="region"
+        [attr.aria-label]="'Lignes de ' + entry.description"
+        tabindex="0"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Compte</th>
+              <th scope="col">Débit</th>
+              <th scope="col">Crédit</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of entry.lines; track line.id) {
+            <tr>
+              <td>
+                <strong class="accounting-account-code">{{ line.account.code }}</strong
+                ><span>{{ line.account.name }}</span>
+              </td>
+              <td>{{ money(line.debit) }}</td>
+              <td>{{ money(line.credit) }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+    } @empty {
+    <div class="accounting-table-empty">Aucune écriture validée pour cette sélection.</div>
+    }
+    <div class="accounting-pagination">
+      <span>Page {{ pageNumber }}</span>
+      <div class="ui-actions">
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="loading() || pageNumber <= 1"
+          (click)="previous()"
+        >
+          Précédent
+        </button>
+        <button type="button" class="primary" [disabled]="loading() || !page.nextCursor" (click)="next()">
+          Suivant
+        </button>
+      </div>
+    </div>
+    }
+  </section>
+  } @if (view() === 'pending') {
+  <section class="accounting-panel accounting-exception-panel">
+    <div class="accounting-panel-heading">
+      <div>
+        <span class="accounting-section-label">QUALITÉ DES DONNÉES</span>
+        <h2>Pièces & anomalies</h2>
+        <p>Repérez les opérations qui attendent encore leur écriture comptable.</p>
+      </div>
+    </div>
+    <div class="accounting-exception-grid">
+      <article>
+        <div class="accounting-exception-heading">
+          <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="clock" /></span>
+          <div>
+            <h3>Pièces en attente</h3>
+            <p>
+              {{ data.pending.hasMore ? '100 premières pièces affichées' : data.pending.items.length + '
+              pièce(s)' }}
+            </p>
+          </div>
+        </div>
+        <div class="ui-table accounting-table" role="region" aria-label="Pièces en attente" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col">Identifiant</th>
+                <th scope="col">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data.pending.items; track item.type + item.id) {
+              <tr>
+                <td>{{ source(item.type) }}</td>
+                <td>{{ item.id }}</td>
+                <td>{{ item.date ? (item.date | date:'dd/MM/yyyy') : 'Date manquante' }}</td>
+              </tr>
+              } @empty {
+              <tr>
+                <td colspan="3"><div class="accounting-table-empty">Aucune pièce en attente.</div></td>
+              </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article>
+        <div class="accounting-exception-heading">
+          <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="alert" /></span>
+          <div>
+            <h3>Anomalies d’automatisation</h3>
+            <p>{{ data.automation.failures.length }} anomalie(s) recensée(s)</p>
+          </div>
+        </div>
+        <div class="ui-table accounting-table" role="region" aria-label="Anomalies comptables" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">Tentatives</th>
+                <th scope="col">Motif</th>
+                <th scope="col">Nouvelle tentative</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data.automation.failures; track item.type + item.id) {
+              <tr>
+                <td>{{ source(item.type) }} — {{ item.id }}</td>
+                <td>{{ item.attempts }}</td>
+                <td>{{ item.error }}</td>
+                <td>{{ item.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</td>
+              </tr>
+              } @empty {
+              <tr>
+                <td colspan="4"><div class="accounting-table-empty">Aucune anomalie recensée.</div></td>
+              </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+  </section>
+  } }
+</div>

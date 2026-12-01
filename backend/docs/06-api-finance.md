@@ -1,141 +1,43 @@
-# API — Finance, rapports, audit et services transversaux
-
-Les chemins incluent `/api/v1`. Les permissions déclarées dans les controllers sont complétées par les autorisations métier (notamment les vérifications administrateur). `@CurrentUserId()` est injecté par le serveur. Les routes SSE et fichiers nécessitent une gestion de transport spécifique ; voir [intégration frontend](05-integration-frontend.md).
-
 ## accounting
 
 [Controller source](../src/modules/accounting/presentation/accounting.controller.ts).
 
-Les nouvelles périodes activent la comptabilisation automatique dès leur création. Le worker
-est actif par défaut hors tests, avec arrêt explicite via `LEDGER_AUTOMATION_WORKER=false`.
-Les périodes existantes sans configuration ou désactivées nécessitent une activation par un
-administrateur. Les routes `sources` et `post-pending` permettent uniquement de reprendre des
-pièces métier réelles ; aucune route ne permet de saisir librement des lignes comptables.
-La contrepassation des anciennes écritures manuelles reste possible pour préserver leur historique.
+Le référentiel comptable est géré par le système. Le worker crée ou répare les comptes, journaux et imputations de façon idempotente ; la lecture de l’espace comptable ne déclenche aucune écriture de configuration. Les paiements sont ventilés selon leur moyen, les dépenses selon leur catégorie, et les catégories inconnues utilisent le compte de charges diverses. Les transferts entre caisses sont journalisés sans règle propre à chaque caisse.
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/accounting/setup` | users.manage | `setup` |
-| POST | `/api/v1/accounting/rules` | users.manage | `rule` |
-| POST | `/api/v1/accounting/sources` | users.manage | `source` |
-| POST | `/api/v1/accounting/accounts` | users.manage | `account` |
-| POST | `/api/v1/accounting/accounts/:id/classify` | users.manage | `classify` |
-| GET | `/api/v1/accounting/periods/:id/statements` | users.manage | `statements` |
-| POST | `/api/v1/accounting/journals` | users.manage | `journal` |
-| POST | `/api/v1/accounting/periods` | users.manage | `period` |
-| GET | `/api/v1/accounting/periods/:id/automation` | users.manage | `automation` |
-| POST | `/api/v1/accounting/periods/:id/automation` | users.manage | `configureAutomation` |
-| GET | `/api/v1/accounting/periods/:id/pending` | users.manage | `pending` |
-| POST | `/api/v1/accounting/periods/:id/post-pending` | users.manage | `postPending` |
-| POST | `/api/v1/accounting/periods/:id/close` | users.manage | `close` |
-| POST | `/api/v1/accounting/entries/:id/reverse` | users.manage | `reverse` |
-| GET | `/api/v1/accounting/periods/:id/entries` | users.manage | `entries` |
-| GET | `/api/v1/accounting/periods/:id/trial-balance` | users.manage | `balance` |
+Les périodes civiles sont générées dans le fuseau `Africa/Dakar` pour l’année courante et les années contenant des pièces en attente. Quand des périodes existantes ne couvrent qu’une partie de l’année, le système crée uniquement les intervalles manquants. Les périodes ouvertes sont automatiquement rattachées au worker. Une période passée n’est clôturée qu’après traitement de ses pièces, validation de ses écritures, fermeture des périodes précédentes et vérification d’états complets et équilibrés.
 
-```typescript
-setup(@CurrentUserId() actor: string)
-rule(@Body() dto: RuleDto, @CurrentUserId() actor: string)
-source(@Body() dto: SourceDto, @CurrentUserId() actor: string)
-account(@Body() dto: CodeDto, @CurrentUserId() actor: string)
-classify(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ClassificationDto, @CurrentUserId() actor: string,)
-statements(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-journal(@Body() dto: CodeDto, @CurrentUserId() actor: string)
-period(@Body() dto: PeriodDto, @CurrentUserId() actor: string)
-automation(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-configureAutomation(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AutomationDto, @CurrentUserId() actor: string,)
-pending(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-postPending(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-close(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-reverse(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseDto, @CurrentUserId() actor: string)
-entries(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string, @Query('accountId', new ParseUUIDPipe({ optional: true })) accountId?: string, @Query('cursor', new ParseUUIDPipe({ optional: true })) cursor?: string,)
-balance(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-```
+Le worker tourne chaque minute hors tests ; Render le laisse actif avec `LEDGER_AUTOMATION_WORKER=true`. Les écritures sont idempotentes, contrôlées au centime près et protégées par des transactions sérialisables avec reprise des conflits de concurrence. Les anomalies métier restent visibles dans le suivi comptable et sont réessayées automatiquement. Les utilisateurs ne peuvent plus créer ou modifier les comptes, journaux, règles ou périodes, désactiver le worker, lancer des lots manuels ou clôturer une période depuis l’API. La contrepassation reste une action d’audit distincte pour corriger une écriture déjà validée.
 
-DTO définis dans ce controller :
+Les exports produisent un dossier PDF et un classeur `.xlsx` avec synthèse, balance, grand livre, logo et coordonnées de l’entreprise.
 
-```typescript
-class CodeDto {
-  @IsString()
-  @MaxLength(30)
-  code!: string;
-  @IsString()
-  @MaxLength(160)
-  name!: string;
-}
-
-class ClassificationDto {
-  @IsIn([...ACCOUNT_CLASSES])
-  category!: AccountClass;
-}
-
-class AutomationDto {
-  @IsBoolean()
-  enabled!: boolean;
-}
-
-class PeriodDto {
-  @IsString()
-  @MaxLength(100)
-  name!: string;
-  @IsString()
-  @MaxLength(10)
-  start!: string;
-  @IsString()
-  @MaxLength(10)
-  end!: string;
-}
-
-class RuleDto {
-  @IsString()
-  @MaxLength(120)
-  key!: string;
-  @IsUUID()
-  journalId!: string;
-  @IsUUID()
-  debitAccountId!: string;
-  @IsUUID()
-  creditAccountId!: string;
-  @IsOptional()
-  @IsUUID()
-  taxAccountId?: string;
-}
-
-class SourceDto {
-  @IsIn([...SOURCE_TYPES])
-  type!: SourceType;
-  @IsUUID()
-  id!: string;
-}
-
-class ReverseDto {
-  @IsUUID()
-  periodId!: string;
-  @IsUUID()
-  operationKey!: string;
-  @IsString()
-  @MaxLength(10)
-  date!: string;
-  @IsString()
-  @MaxLength(500)
-  reason!: string;
-}
-```
+| Méthode | Route                                          | Accès déclaré | Handler      |
+| ------- | ---------------------------------------------- | ------------- | ------------ |
+| GET     | `/api/v1/accounting/workspace`                 | users.manage  | `workspace`  |
+| GET     | `/api/v1/accounting/setup`                     | users.manage  | `setup`      |
+| GET     | `/api/v1/accounting/periods/:id/statements`    | users.manage  | `statements` |
+| GET     | `/api/v1/accounting/periods/:id/automation`    | users.manage  | `automation` |
+| GET     | `/api/v1/accounting/periods/:id/pending`       | users.manage  | `pending`    |
+| POST    | `/api/v1/accounting/entries/:id/reverse`       | users.manage  | `reverse`    |
+| GET     | `/api/v1/accounting/periods/:id/entries`       | users.manage  | `entries`    |
+| GET     | `/api/v1/accounting/periods/:id/trial-balance` | users.manage  | `balance`    |
+| GET     | `/api/v1/accounting/periods/:id/export/pdf`    | users.manage  | `exportPdf`  |
+| GET     | `/api/v1/accounting/periods/:id/export/xlsx`   | users.manage  | `exportXlsx` |
 
 ## bank
 
 [Controller source](../src/modules/accounting/presentation/bank.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/accounting/bank/accounts` | users.manage | `accounts` |
-| POST | `/api/v1/accounting/bank/accounts` | users.manage | `account` |
-| POST | `/api/v1/accounting/bank/statements` | users.manage | `importStatement` |
-| GET | `/api/v1/accounting/bank/accounts/:id/statements` | users.manage | `statements` |
-| GET | `/api/v1/accounting/bank/statements/:id` | users.manage | `detail` |
-| GET | `/api/v1/accounting/bank/statements/:id/suggestions` | users.manage | `suggestions` |
-| POST | `/api/v1/accounting/bank/lines/:id/match` | users.manage | `match` |
-| POST | `/api/v1/accounting/bank/lines/:id/unmatch` | users.manage | `unmatch` |
-| POST | `/api/v1/accounting/bank/statements/:id/close` | users.manage | `close` |
+| Méthode | Route                                                | Accès déclaré | Handler           |
+| ------- | ---------------------------------------------------- | ------------- | ----------------- |
+| GET     | `/api/v1/accounting/bank/accounts`                   | users.manage  | `accounts`        |
+| POST    | `/api/v1/accounting/bank/accounts`                   | users.manage  | `account`         |
+| POST    | `/api/v1/accounting/bank/statements`                 | users.manage  | `importStatement` |
+| GET     | `/api/v1/accounting/bank/accounts/:id/statements`    | users.manage  | `statements`      |
+| GET     | `/api/v1/accounting/bank/statements/:id`             | users.manage  | `detail`          |
+| GET     | `/api/v1/accounting/bank/statements/:id/suggestions` | users.manage  | `suggestions`     |
+| POST    | `/api/v1/accounting/bank/lines/:id/match`            | users.manage  | `match`           |
+| POST    | `/api/v1/accounting/bank/lines/:id/unmatch`          | users.manage  | `unmatch`         |
+| POST    | `/api/v1/accounting/bank/statements/:id/close`       | users.manage  | `close`           |
 
 ```typescript
 accounts(@CurrentUserId() actor: string)
@@ -210,10 +112,10 @@ class MatchDto {
 
 [Controller source](../src/modules/audit/presentation/audit.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/audit/summary` | users.manage | `summary` |
-| GET | `/api/v1/audit` | users.manage | `list` |
+| Méthode | Route                   | Accès déclaré | Handler   |
+| ------- | ----------------------- | ------------- | --------- |
+| GET     | `/api/v1/audit/summary` | users.manage  | `summary` |
+| GET     | `/api/v1/audit`         | users.manage  | `list`    |
 
 ```typescript
 summary(@CurrentUserId() actorId: string, @Query('actorId', new ParseUUIDPipe({ optional: true })) filterActorId?: string, @Query('entityType') entityType?: string, @Query('entityId') entityId?: string, @Query('action') action?: string, @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string, @Query('from') from?: string, @Query('to') to?: string,)
@@ -224,19 +126,19 @@ list(@CurrentUserId() actorId: string, @Query('limit') limit?: string, @Query('a
 
 [Controller source](../src/modules/dashboard/presentation/dashboard.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/dashboard/exports/receivables.csv` | sales.read | `exportReceivablesCsv` |
-| GET | `/api/v1/dashboard/exports/store-sales.csv` | sales.read | `exportStoreSalesCsv` |
-| GET | `/api/v1/dashboard/exports/stock-valuation.csv` | sales.read | `exportStockValuationCsv` |
-| GET | `/api/v1/dashboard/stock-valuation` | sales.read | `stockValuation` |
-| GET | `/api/v1/dashboard/procurement` | sales.read | `procurement` |
-| GET | `/api/v1/dashboard/store-sales` | sales.read | `storeSales` |
-| GET | `/api/v1/dashboard/recent-activity` | sales.read | `recentActivity` |
-| GET | `/api/v1/dashboard/receivables` | sales.read | `receivables` |
-| GET | `/api/v1/dashboard/monthly-revenue` | sales.read | `monthlyRevenue` |
-| GET | `/api/v1/dashboard/top-products` | sales.read | `topProducts` |
-| GET | `/api/v1/dashboard/overview` | sales.read | `overview` |
+| Méthode | Route                                           | Accès déclaré | Handler                   |
+| ------- | ----------------------------------------------- | ------------- | ------------------------- |
+| GET     | `/api/v1/dashboard/exports/receivables.csv`     | sales.read    | `exportReceivablesCsv`    |
+| GET     | `/api/v1/dashboard/exports/store-sales.csv`     | sales.read    | `exportStoreSalesCsv`     |
+| GET     | `/api/v1/dashboard/exports/stock-valuation.csv` | sales.read    | `exportStockValuationCsv` |
+| GET     | `/api/v1/dashboard/stock-valuation`             | sales.read    | `stockValuation`          |
+| GET     | `/api/v1/dashboard/procurement`                 | sales.read    | `procurement`             |
+| GET     | `/api/v1/dashboard/store-sales`                 | sales.read    | `storeSales`              |
+| GET     | `/api/v1/dashboard/recent-activity`             | sales.read    | `recentActivity`          |
+| GET     | `/api/v1/dashboard/receivables`                 | sales.read    | `receivables`             |
+| GET     | `/api/v1/dashboard/monthly-revenue`             | sales.read    | `monthlyRevenue`          |
+| GET     | `/api/v1/dashboard/top-products`                | sales.read    | `topProducts`             |
+| GET     | `/api/v1/dashboard/overview`                    | sales.read    | `overview`                |
 
 ```typescript
 exportReceivablesCsv(@CurrentUserId() actorId: string)
@@ -256,17 +158,17 @@ overview(@CurrentUserId() actorId: string)
 
 [Controller source](../src/modules/expenses/presentation/expenses.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/expenses/categories` | sales.read | `categories` |
-| POST | `/api/v1/expenses/categories` | sales.manage | `createCategory` |
-| GET | `/api/v1/expenses/summary` | sales.read | `summary` |
-| GET | `/api/v1/expenses` | sales.read | `list` |
-| POST | `/api/v1/expenses` | sales.manage | `create` |
-| POST | `/api/v1/expenses/:id/approve` | sales.manage | `approve` |
-| POST | `/api/v1/expenses/:id/pay` | sales.manage | `pay` |
-| POST | `/api/v1/expenses/:id/cancel` | sales.manage | `cancel` |
-| POST | `/api/v1/expenses/:id/refund` | sales.manage | `refund` |
+| Méthode | Route                          | Accès déclaré | Handler          |
+| ------- | ------------------------------ | ------------- | ---------------- |
+| GET     | `/api/v1/expenses/categories`  | sales.read    | `categories`     |
+| POST    | `/api/v1/expenses/categories`  | sales.manage  | `createCategory` |
+| GET     | `/api/v1/expenses/summary`     | sales.read    | `summary`        |
+| GET     | `/api/v1/expenses`             | sales.read    | `list`           |
+| POST    | `/api/v1/expenses`             | sales.manage  | `create`         |
+| POST    | `/api/v1/expenses/:id/approve` | sales.manage  | `approve`        |
+| POST    | `/api/v1/expenses/:id/pay`     | sales.manage  | `pay`            |
+| POST    | `/api/v1/expenses/:id/cancel`  | sales.manage  | `cancel`         |
+| POST    | `/api/v1/expenses/:id/refund`  | sales.manage  | `refund`         |
 
 ```typescript
 categories(@CurrentUserId() actor: string)
@@ -327,12 +229,12 @@ class ReasonDto {
 
 [Controller source](../src/modules/media/presentation/image.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| POST | `/api/v1/media/company/logo` | users.manage | `logo` |
-| POST | `/api/v1/media/products/:id/photo` | products.manage | `photo` |
-| GET | `/api/v1/media/products/:id/photo` | products.read | `latest` |
-| GET | `/api/v1/media/images/:id` | Authentifié | `get` |
+| Méthode | Route                              | Accès déclaré   | Handler  |
+| ------- | ---------------------------------- | --------------- | -------- |
+| POST    | `/api/v1/media/company/logo`       | users.manage    | `logo`   |
+| POST    | `/api/v1/media/products/:id/photo` | products.manage | `photo`  |
+| GET     | `/api/v1/media/products/:id/photo` | products.read   | `latest` |
+| GET     | `/api/v1/media/images/:id`         | Authentifié     | `get`    |
 
 ```typescript
 logo(@CurrentUserId() actorId: string, @UploadedFile() file?: UploadedImage)
@@ -345,12 +247,12 @@ get(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string)
 
 [Controller source](../src/modules/notifications/presentation/notifications.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/notifications` | Authentifié | `list` |
-| GET (SSE) | `/api/v1/notifications/stream` | Authentifié | `stream` |
-| POST | `/api/v1/notifications/read-all` | Authentifié | `readAll` |
-| POST | `/api/v1/notifications/:id/read` | Authentifié | `read` |
+| Méthode   | Route                            | Accès déclaré | Handler   |
+| --------- | -------------------------------- | ------------- | --------- |
+| GET       | `/api/v1/notifications`          | Authentifié   | `list`    |
+| GET (SSE) | `/api/v1/notifications/stream`   | Authentifié   | `stream`  |
+| POST      | `/api/v1/notifications/read-all` | Authentifié   | `readAll` |
+| POST      | `/api/v1/notifications/:id/read` | Authentifié   | `read`    |
 
 ```typescript
 list(@CurrentUserId() actorId: string, @Query() query: NotificationQueryDto)
@@ -373,10 +275,10 @@ class NotificationQueryDto extends PageQueryDto {
 
 [Controller source](../src/modules/settings/presentation/company-settings.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/settings/company` | users.manage | `get` |
-| PUT | `/api/v1/settings/company` | users.manage | `save` |
+| Méthode | Route                      | Accès déclaré | Handler |
+| ------- | -------------------------- | ------------- | ------- |
+| GET     | `/api/v1/settings/company` | users.manage  | `get`   |
+| PUT     | `/api/v1/settings/company` | users.manage  | `save`  |
 
 ```typescript
 get(@CurrentUserId() actorId: string)
@@ -411,17 +313,17 @@ class CompanySettingsDto implements CompanySettingsInput {
 
 [Controller source](../src/modules/treasury/presentation/treasury.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/treasury/registers` | sales.read | `list` |
-| POST | `/api/v1/treasury/registers` | sales.manage | `create` |
-| POST | `/api/v1/treasury/registers/:id/open` | sales.manage | `open` |
-| POST | `/api/v1/treasury/sessions/:id/movements` | sales.manage | `move` |
-| GET | `/api/v1/treasury/sessions/:id/summary` | sales.read | `summary` |
-| POST | `/api/v1/treasury/sessions/:id/transfer` | sales.manage | `transfer` |
-| POST | `/api/v1/treasury/movements/:id/reverse` | sales.manage | `reverse` |
-| POST | `/api/v1/treasury/sessions/:id/reconcile` | sales.manage | `reconcile` |
-| POST | `/api/v1/treasury/sessions/:id/close` | sales.manage | `close` |
+| Méthode | Route                                     | Accès déclaré | Handler     |
+| ------- | ----------------------------------------- | ------------- | ----------- |
+| GET     | `/api/v1/treasury/registers`              | sales.read    | `list`      |
+| POST    | `/api/v1/treasury/registers`              | sales.manage  | `create`    |
+| POST    | `/api/v1/treasury/registers/:id/open`     | sales.manage  | `open`      |
+| POST    | `/api/v1/treasury/sessions/:id/movements` | sales.manage  | `move`      |
+| GET     | `/api/v1/treasury/sessions/:id/summary`   | sales.read    | `summary`   |
+| POST    | `/api/v1/treasury/sessions/:id/transfer`  | sales.manage  | `transfer`  |
+| POST    | `/api/v1/treasury/movements/:id/reverse`  | sales.manage  | `reverse`   |
+| POST    | `/api/v1/treasury/sessions/:id/reconcile` | sales.manage  | `reconcile` |
+| POST    | `/api/v1/treasury/sessions/:id/close`     | sales.manage  | `close`     |
 
 ```typescript
 list(@CurrentUserId() actor: string)

@@ -1,45 +1,32 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, finalize, forkJoin, switchMap } from 'rxjs';
+import { finalize, map, of, switchMap } from 'rxjs';
 import { errorMessage } from '../../../../core/api/http-error';
 import { FeedbackComponent } from '../../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
+import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
 import { formatMoney } from '../../../dashboard/domain/dashboard.contract';
-import {
-  sourceLabel,
-  type parseAutomation,
-  type parseBalance,
-  type parseEntries,
-  type parsePending,
-  type parseSetup,
-  type parseStatements,
-} from '../domain/ledger.contract';
+import { sourceLabel, type parseEntries, type parseWorkspace } from '../domain/ledger.contract';
 import { LedgerApi } from '../infrastructure/ledger.api';
-
-interface Overview {
-  balance: ReturnType<typeof parseBalance>;
-  statements: ReturnType<typeof parseStatements>;
-  automation: ReturnType<typeof parseAutomation>;
-  pending: ReturnType<typeof parsePending>;
-}
 
 @Component({
   selector: 'app-ledger-page',
-  imports: [DatePipe, FeedbackComponent, PageHeaderComponent],
+  imports: [DatePipe, FeedbackComponent, UiIconComponent],
   templateUrl: './ledger.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LedgerPage {
   private readonly api = inject(LedgerApi);
   private readonly destroy = inject(DestroyRef);
-  readonly setup = signal<ReturnType<typeof parseSetup> | null>(null);
-  readonly overview = signal<Overview | null>(null);
+  readonly workspace = signal<ReturnType<typeof parseWorkspace> | null>(null);
+  readonly overview = signal<ReturnType<typeof parseWorkspace>['overview']>(null);
   readonly entries = signal<ReturnType<typeof parseEntries> | null>(null);
   readonly periodId = signal('');
   readonly accountId = signal('');
   readonly loading = signal(false);
+  readonly exporting = signal<'pdf' | 'xlsx' | null>(null);
   readonly error = signal('');
+  readonly exportError = signal('');
   readonly money = formatMoney;
   readonly source = sourceLabel;
   readonly view = signal<'summary' | 'balance' | 'entries' | 'pending'>('summary');
@@ -49,30 +36,25 @@ export class LedgerPage {
     this.load();
   }
 
-  load(): void {
+  load(refresh = false, requestedPeriodId?: string): void {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.setup.set(null);
-    this.overview.set(null);
     this.entries.set(null);
+    this.cursors = [undefined];
+    const periodId = requestedPeriodId ?? (this.periodId() || undefined);
     this.api
-      .setup()
+      .workspace(periodId, refresh)
       .pipe(
         switchMap((data) => {
-          this.setup.set(data);
-          const selected = data.periods.find((item) => item.id === this.periodId()) ?? data.periods[0];
-          if (!selected) {
-            this.periodId.set('');
-            return EMPTY;
-          }
-          this.periodId.set(selected.id);
-          this.accountId.set('');
-          this.cursors = [undefined];
-          return forkJoin({
-            overview: this.api.overview(selected.id),
-            entries: this.api.entries(selected.id),
-          });
+          this.workspace.set(data);
+          this.periodId.set(data.selectedPeriodId ?? '');
+          const overview = data.overview;
+          if (!overview || this.view() !== 'entries' || !data.selectedPeriodId)
+            return of({ overview, entries: null as ReturnType<typeof parseEntries> | null });
+          return this.api
+            .entries(data.selectedPeriodId, this.accountId() || undefined)
+            .pipe(map((entries) => ({ overview, entries })));
         }),
         takeUntilDestroyed(this.destroy),
         finalize(() => this.loading.set(false)),
@@ -80,37 +62,31 @@ export class LedgerPage {
       .subscribe({
         next: ({ overview, entries }) => {
           this.overview.set(overview);
-          this.entries.set(entries);
+          if (entries) this.entries.set(entries);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
   }
 
   select(id: string): void {
-    if (this.loading() || !this.setup()?.periods.some((period) => period.id === id)) return;
+    if (this.loading() || !this.workspace()?.periods.some((period) => period.id === id)) return;
     this.periodId.set(id);
     this.accountId.set('');
     this.cursors = [undefined];
     this.overview.set(null);
     this.entries.set(null);
-    this.error.set('');
-    this.loading.set(true);
-    forkJoin({ overview: this.api.overview(id), entries: this.api.entries(id) })
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
-      )
-      .subscribe({
-        next: ({ overview, entries }) => {
-          this.overview.set(overview);
-          this.entries.set(entries);
-        },
-        error: (error: unknown) => this.error.set(errorMessage(error)),
-      });
+    this.view.set('summary');
+    this.load(false, id);
+  }
+
+  setView(view: 'summary' | 'balance' | 'entries' | 'pending'): void {
+    if (this.loading()) return;
+    this.view.set(view);
+    if (view === 'entries' && !this.entries()) this.readEntries([undefined]);
   }
 
   filter(accountId: string): void {
-    if (this.loading() || (accountId && !this.setup()?.accounts.some((item) => item.id === accountId)))
+    if (this.loading() || (accountId && !this.workspace()?.accounts.some((item) => item.id === accountId)))
       return;
     this.accountId.set(accountId);
     this.readEntries([undefined]);
@@ -127,6 +103,30 @@ export class LedgerPage {
 
   get pageNumber(): number {
     return this.cursors.length;
+  }
+
+  download(format: 'pdf' | 'xlsx'): void {
+    const periodId = this.periodId();
+    if (!periodId || this.exporting()) return;
+    this.exporting.set(format);
+    this.exportError.set('');
+    this.api
+      .export(periodId, format)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.exporting.set(null)),
+      )
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = `dossier-comptable-${periodId}.${format}`;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+        error: (error: unknown) => this.exportError.set(errorMessage(error)),
+      });
   }
 
   private readEntries(cursors: (string | undefined)[]): void {

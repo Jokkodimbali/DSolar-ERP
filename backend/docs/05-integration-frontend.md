@@ -22,33 +22,37 @@ Le menu se construit à partir des permissions et du rôle ; les guards Angular 
 Les endpoints conservent leurs objets/réponses métier d'origine. Il n'existe pas d'enveloppe globale `success/data` obligatoire. Les mutations réussies transmettent un en-tête `X-Success-Message` encodé avec encodeURIComponent ; décoder côté client avec decodeURIComponent après vérification de sa présence. CORS expose cet en-tête. Certaines réponses comprennent également un champ message.
 
 ```json
-{"statusCode":400,"message":["Le champ « adresse électronique » doit être une adresse électronique valide."]}
+{
+  "statusCode": 400,
+  "message": ["Le champ « adresse électronique » doit être une adresse électronique valide."]
+}
 ```
 
 Le champ message peut être une chaîne ou un tableau de chaînes. Afficher les erreurs de champ à proximité des inputs quand le rapprochement est fiable, et conserver un message général accessible. Ne pas afficher un toast de succès avant le retour HTTP.
 
-| Code | Comportement frontend recommandé |
-| --- | --- |
-| 400 | Corriger les entrées |
-| 401 | Renouveler une seule fois ou reconnecter |
-| 403 | Afficher l'accès refusé |
-| 404 | Ressource indisponible dans le périmètre |
-| 409 | Recharger les données et inviter à résoudre le conflit |
-| 413 / 415 | Vérifier taille et format |
-| 429 | Espacer les tentatives |
-| 5xx | Message technique générique et possibilité de réessayer prudemment |
+| Code      | Comportement frontend recommandé                                   |
+| --------- | ------------------------------------------------------------------ |
+| 400       | Corriger les entrées                                               |
+| 401       | Renouveler une seule fois ou reconnecter                           |
+| 403       | Afficher l'accès refusé                                            |
+| 404       | Ressource indisponible dans le périmètre                           |
+| 409       | Recharger les données et inviter à résoudre le conflit             |
+| 413 / 415 | Vérifier taille et format                                          |
+| 429       | Espacer les tentatives                                             |
+| 5xx       | Message technique générique et possibilité de réessayer prudemment |
 
 ## 3. Pagination et recherche
 
 Les nouvelles listes paginées acceptent généralement page (1 à 100000), limit (1 à 100), search (120 caractères au maximum), selon PageQueryDto. Le frontend ne doit pas télécharger l'ensemble de la table pour la filtrer. Une page normale retourne :
 
 ```json
-{"items":[],"pagination":{"page":1,"limit":25,"total":0,"pages":0}}
+{ "items": [], "pagination": { "page": 1, "limit": 25, "total": 0, "pages": 0 } }
 ```
 
 Les notifications ajoutent enabled et unread ; leur limite par défaut est 50. Les anciennes routes non paginées et certains historiques par curseur restent disponibles : ne pas supposer un format unique pour tous les GET.
 
 Exemples de listes :
+
 - GET /products/search?page=1&limit=25&search=panneau&active=true
 - GET /customers/search?page=1&limit=25&search=client
 - GET /sales-orders/search?page=1&limit=25&status=CONFIRMED
@@ -66,7 +70,7 @@ Les contrats actuels mêlent chaînes décimales (paiements, comptabilité, quan
 Pour un règlement, POST /sales-orders/:orderId/payments avec :
 
 ```json
-{"amount":"100.00","method":"CASH","idempotencyKey":"reglement-exemple-0001"}
+{ "amount": "100.00", "method": "CASH", "idempotencyKey": "reglement-exemple-0001" }
 ```
 
 La clé est propre à une intention de paiement et doit être conservée pour une relance identique, pas réutilisée pour un autre paiement. Lire GET /sales-orders/:orderId/payments/summary avant d'afficher le formulaire. Les valeurs du résumé sont la référence nette des avoirs. Le bouton de confirmation doit être désactivé pendant la requête, sans considérer cette protection UI comme une garantie transactionnelle.
@@ -78,6 +82,7 @@ POST /media/company/logo ou POST /media/products/:id/photo avec multipart/form-d
 Pour le logo, téléverser puis utiliser l'URL interne retournée dans PUT /settings/company. GET /settings/company fournit la révision ; envoyer expectedRevision (0 lors de la première version). Un conflit 409 implique relecture des paramètres. Les champs texte du DTO sont requis sauf timeZone optionnel ; utiliser une chaîne vide pour les champs facultatifs métier.
 
 Téléchargements PDF :
+
 - GET /proformas/:id/pdf
 - GET /invoices/:id/pdf
 - GET /sales-orders/:orderId/deliveries/:id/pdf
@@ -102,7 +107,7 @@ Sources : [DTO pagination](../src/infrastructure/http/page-query.dto.ts), [contr
 ## 8. Modules transversaux et comptabilité automatique
 
 - /comptabilite : consultation des écritures validées, états financiers, balance, anomalies et pièces en attente.
-- /comptabilite/parametres : référentiels comptables, classifications, périodes, règles, relance des pièces réelles et clôture. Aucune saisie d’écriture manuelle.
+- /comptabilite/parametres : ancienne route redirigée vers la vue d’ensemble ; le référentiel, les imputations, les périodes, le traitement des pièces et la clôture sont gérés par le système.
 - /banque : rapprochement des relevés importés, sans initiation de paiements.
 - /parametres : paramètres versionnés de l’entreprise, logo et préférences.
 - /audit : journal en lecture seule, filtres exacts et pagination par curseur, sans payload d’audit.

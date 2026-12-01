@@ -26,7 +26,7 @@ integration('Comptabilité PostgreSQL', () => {
           roles: { create: { roleId: role.id } },
         },
       });
-      await expect(repo.setup(randomUUID())).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(repo.workspace(randomUUID())).rejects.toBeInstanceOf(ForbiddenException);
       const cash = await repo.account('57-' + suffix, 'Caisse', admin.id);
       const income = await repo.account('70-' + suffix, 'Produits', admin.id);
       const journal = await repo.journal('VE-' + suffix, 'Ventes', admin.id);

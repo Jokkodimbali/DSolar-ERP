@@ -1,76 +1,22 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { IsString, IsUUID, MaxLength } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
-import { ACCOUNT_CLASSES, AccountClass } from '../domain/financial-statements';
-import { SOURCE_TYPES, SourceType } from '../domain/source-types';
 import { AccountingService } from '../application/accounting.service';
-
-class AccountingCodeDto {
-  @IsString()
-  @MaxLength(30)
-  @SwaggerField({ type: String, maxLength: 30 })
-  code!: string;
-  @IsString()
-  @MaxLength(160)
-  @SwaggerField({ type: String, maxLength: 160 })
-  name!: string;
-}
-class AccountingClassificationDto {
-  @IsIn([...ACCOUNT_CLASSES])
-  @SwaggerField({ enum: [...ACCOUNT_CLASSES] })
-  category!: AccountClass;
-}
-class AccountingAutomationDto {
-  @IsBoolean()
-  @SwaggerField({ type: Boolean })
-  enabled!: boolean;
-}
-class AccountingPeriodDto {
-  @IsString()
-  @MaxLength(100)
-  @SwaggerField({ type: String, maxLength: 100 })
-  name!: string;
-  @IsString()
-  @MaxLength(10)
-  @SwaggerField({ type: String, maxLength: 10 })
-  start!: string;
-  @IsString()
-  @MaxLength(10)
-  @SwaggerField({ type: String, maxLength: 10 })
-  end!: string;
-}
-class AccountingRuleDto {
-  @IsString()
-  @MaxLength(120)
-  @SwaggerField({ type: String, maxLength: 120 })
-  key!: string;
-  @IsUUID()
-  @SwaggerField({ type: String, format: 'uuid' })
-  journalId!: string;
-  @IsUUID()
-  @SwaggerField({ type: String, format: 'uuid' })
-  debitAccountId!: string;
-  @IsUUID()
-  @SwaggerField({ type: String, format: 'uuid' })
-  creditAccountId!: string;
-  @IsOptional()
-  @IsUUID()
-  @SwaggerField({ required: false, type: String, format: 'uuid' })
-  taxAccountId?: string;
-}
-
-class AccountingSourceDto {
-  @IsIn([...SOURCE_TYPES])
-  @SwaggerField({ enum: [...SOURCE_TYPES] })
-  type!: SourceType;
-  @IsUUID()
-  @SwaggerField({ type: String, format: 'uuid' })
-  id!: string;
-}
+import { AccountingExportRenderer } from '../infrastructure/accounting-export.renderer';
 
 class AccountingReverseDto {
   @IsUUID()
@@ -95,76 +41,34 @@ class AccountingReverseDto {
 @RequirePermissions('users.manage')
 @Controller('accounting')
 export class AccountingController {
-  constructor(private readonly service: AccountingService) {}
+  constructor(
+    private readonly service: AccountingService,
+    private readonly exportRenderer: AccountingExportRenderer,
+  ) {}
 
   @Get('setup')
   setup(@CurrentUserId() actor: string) {
     return this.service.setup(actor);
   }
-  @Post('rules')
-  @SuccessMessage('Règle de comptabilisation enregistrée.')
-  rule(@Body() dto: AccountingRuleDto, @CurrentUserId() actor: string) {
-    return this.service.rule(dto, actor);
-  }
-  @Post('sources')
-  @SuccessMessage('Comptabilisation de la source effectuée.')
-  source(@Body() dto: AccountingSourceDto, @CurrentUserId() actor: string) {
-    return this.service.postSource(dto.type, dto.id, actor);
-  }
-  @Post('accounts')
-  @SuccessMessage('Compte comptable créé.')
-  account(@Body() dto: AccountingCodeDto, @CurrentUserId() actor: string) {
-    return this.service.account(dto.code, dto.name, actor);
-  }
-  @Post('accounts/:id/classify')
-  @SuccessMessage('Classification du compte enregistrée.')
-  classify(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AccountingClassificationDto,
+
+  @Get('workspace')
+  workspace(
     @CurrentUserId() actor: string,
+    @Query('periodId', new ParseUUIDPipe({ optional: true })) periodId?: string,
   ) {
-    return this.service.classify(id, dto.category, actor);
+    return this.service.workspace(actor, periodId);
   }
   @Get('periods/:id/statements')
   statements(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
     return this.service.statements(id, actor);
   }
-  @Post('journals')
-  @SuccessMessage('Journal comptable créé.')
-  journal(@Body() dto: AccountingCodeDto, @CurrentUserId() actor: string) {
-    return this.service.journal(dto.code, dto.name, actor);
-  }
-  @Post('periods')
-  @SuccessMessage('Période comptable créée.')
-  period(@Body() dto: AccountingPeriodDto, @CurrentUserId() actor: string) {
-    return this.service.period(dto.name, dto.start, dto.end, actor);
-  }
   @Get('periods/:id/automation')
   automation(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
     return this.service.automation(id, actor);
   }
-  @Post('periods/:id/automation')
-  @SuccessMessage('Paramètres de comptabilisation automatique enregistrés.')
-  configureAutomation(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AccountingAutomationDto,
-    @CurrentUserId() actor: string,
-  ) {
-    return this.service.configureAutomation(id, dto.enabled, actor);
-  }
   @Get('periods/:id/pending')
   pending(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
     return this.service.pending(id, actor);
-  }
-  @Post('periods/:id/post-pending')
-  @SuccessMessage('Traitement des écritures en attente terminé. Consultez le bilan du traitement.')
-  postPending(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
-    return this.service.postPending(id, actor);
-  }
-  @Post('periods/:id/close')
-  @SuccessMessage('Période comptable clôturée.')
-  close(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
-    return this.service.close(id, actor);
   }
   @Post('entries/:id/reverse')
   @SuccessMessage('Écriture comptable contrepassée.')
@@ -187,5 +91,31 @@ export class AccountingController {
   @Get('periods/:id/trial-balance')
   balance(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
     return this.service.trialBalance(id, actor);
+  }
+
+  @Get('periods/:id/export/pdf')
+  @ApiProduces('application/pdf')
+  async exportPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actor: string,
+  ): Promise<StreamableFile> {
+    const report = await this.service.exportData(id, actor);
+    return new StreamableFile(this.exportRenderer.pdf(report), {
+      type: 'application/pdf',
+      disposition: `attachment; filename="dossier-comptable-${id}.pdf"`,
+    });
+  }
+
+  @Get('periods/:id/export/xlsx')
+  @ApiProduces('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  async exportXlsx(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actor: string,
+  ): Promise<StreamableFile> {
+    const report = await this.service.exportData(id, actor);
+    return new StreamableFile(this.exportRenderer.xlsx(report), {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="dossier-comptable-${id}.xlsx"`,
+    });
   }
 }

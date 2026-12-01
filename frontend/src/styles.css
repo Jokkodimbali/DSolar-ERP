@@ -845,8 +845,6 @@ h2 {
     app-activity-page,
     app-stock-alerts-page,
     app-ledger-page,
-    app-ledger-settings,
-    app-bank-page,
     app-audit-page,
     app-expenses-page,
     app-notifications-page,
@@ -876,44 +874,9 @@ h2 {
   display: block;
   min-width: 0;
 }
-.workspace-main .page:has(app-ledger-page) .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-}
-.workspace-main .page:has(app-ledger-page) > app-ledger-page > section.panel:first-of-type {
-  border-left: 3px solid var(--accent);
-}
-.workspace-main .page:has(app-ledger-page) .ui-toolbar[role='group'] {
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  flex-wrap: wrap;
-  padding: 5px;
-  border-radius: 12px;
-  background: #f1f0ed;
-}
-.workspace-main .page:has(app-ledger-page) .ui-toolbar[role='group'] button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 16%, white);
-  background: white;
-  box-shadow: 0 2px 5px #101c330d;
-}
-.workspace-main .page:has(app-ledger-page) .panel h3 {
-  padding-top: 14px;
-  margin: 16px 0 10px;
-  border-top: 1px solid #edf0f3;
-  font-size: 0.95rem;
-}
-.workspace-main .page:has(app-ledger-settings) .ui-toolbar {
-  background: #f8f7f5;
-}
-.workspace-main .page:has(app-ledger-settings) .panel h2,
 .workspace-main .page:has(app-company-settings) .panel h2 {
   padding-bottom: 12px;
   border-bottom: 1px solid #edf0f3;
-}
-.workspace-main .page:has(app-ledger-settings) .panel > form.ui-toolbar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
 .workspace-main .page:has(app-company-settings) form > fieldset > section.panel .ui-toolbar {
   display: grid;
@@ -1104,8 +1067,7 @@ h2 {
   margin-top: 16px;
   border-top: 1px solid #edf0f3;
 }
-.workspace-main .page:has(app-purchase-orders-page) .ui-table caption,
-.workspace-main .page:has(app-ledger-page) .ui-table caption {
+.workspace-main .page:has(app-purchase-orders-page) .ui-table caption {
   padding: 12px;
   color: var(--muted);
   background: #faf9f7;
@@ -1124,7 +1086,6 @@ h2 {
 .workspace-main .page:has(app-treasury-page) section.panel:has(form.ui-toolbar) {
   border-top: 2px solid color-mix(in srgb, var(--accent) 45%, white);
 }
-.workspace-main .page:has(app-bank-page) .ui-table tfoot,
 .workspace-main .page:has(app-ledger-page) .ui-table tfoot {
   background: #f7f6f4;
   font-weight: 700;
@@ -1344,18 +1305,10 @@ h2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
-.workspace-main .page:has(app-bank-page) section.panel > .page-heading,
 .workspace-main .page:has(app-treasury-page) section.panel > .page-heading {
   align-items: center;
   padding-bottom: 12px;
   border-bottom: 1px solid #edf0f3;
-}
-.workspace-main .page:has(app-ledger-page) .panel:has(.metrics) > .muted {
-  max-width: 90ch;
-  padding: 12px 14px;
-  border-left: 2px solid #d6d9df;
-  background: #faf9f7;
-  font-size: 0.84rem;
 }
 .workspace-main .page:has(app-notifications-page) .notification-item {
   display: flex;
@@ -1614,12 +1567,6 @@ h2 {
     display: none;
   }
 }
-.workspace-main .page:has(app-bank-page) section.panel:has(.ui-table) {
-  min-width: 0;
-}
-.workspace-main .page:has(app-bank-page) section.panel:has(.ui-table) > .ui-toolbar {
-  align-items: end;
-}
 .workspace-main .page:has(app-goods-receipts-page) section.panel:has(.ui-table),
 .workspace-main .page:has(app-purchase-orders-page) section.panel:has(.ui-table),
 .workspace-main .page:has(app-supplier-returns-page) section.panel:has(.ui-table) {
@@ -1670,12 +1617,6 @@ h2 {
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-table,
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
     grid-column: auto;
-  }
-  .workspace-main .page:has(app-ledger-page) .ui-toolbar[role='group'] {
-    width: 100%;
-  }
-  .workspace-main .page:has(app-ledger-page) .ui-toolbar[role='group'] button {
-    flex: 1 1 40%;
   }
   .workspace-main .page:has(app-stores-page) .store-list-panel .ui-toolbar,
   .workspace-main .page:has(app-users-page) .user-list-panel .ui-toolbar,
