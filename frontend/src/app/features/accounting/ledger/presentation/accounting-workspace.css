@@ -1711,6 +1711,14 @@
   gap: 13px;
 }
 
+.finance-search-status {
+  align-self: center;
+  color: var(--muted, #667085);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .finance-filter-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;

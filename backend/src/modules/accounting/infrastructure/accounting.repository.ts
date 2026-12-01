@@ -123,7 +123,7 @@ export class AccountingRepository implements AccountingPort {
     const startsAt = calendarDate(`${year}-01-01`);
     const endsAt = calendarDate(`${year}-12-31`);
     // The database lock and transaction retry keep multiple Render instances idempotent.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${621882000n + BigInt(year)})`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${621882000n + BigInt(year)}::bigint)::text AS lock_result`;
     const periods = await tx.ledgerPeriod.findMany({
       where: { startsAt: { lte: endsAt }, endsAt: { gte: startsAt } },
       orderBy: [{ startsAt: 'asc' }, { endsAt: 'asc' }],

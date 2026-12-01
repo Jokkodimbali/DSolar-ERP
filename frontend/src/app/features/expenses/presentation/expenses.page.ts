@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, forkJoin } from 'rxjs';
+import { debounceTime, finalize, forkJoin, Subject, type Subscription } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -87,6 +87,14 @@ export class ExpensesPage {
   readonly actions = expenseActions;
   readonly allowed = computed(() => this.session.can('users.manage', 'sales.manage'));
   readonly activeStores = computed(() => this.stores().filter((store) => store.status === 'ACTIVE'));
+  private readonly searchInput = new Subject<void>();
+  private resultsRequest?: Subscription;
+  private summaryRequest?: Subscription;
+  private resultsRequestId = 0;
+  private summaryRequestId = 0;
+  private summaryScope = '';
+  private summaryLoaded = false;
+  private summaryPending = false;
 
   summaryCount(...statuses: ExpenseStatus[]): number {
     return this.summary()
@@ -106,6 +114,9 @@ export class ExpensesPage {
   private storage: string | null = null;
 
   constructor() {
+    this.searchInput
+      .pipe(debounceTime(250), takeUntilDestroyed(this.destroy))
+      .subscribe(() => this.load(this.result()?.page ?? 1, false, false));
     const actor = this.session.user()?.id;
     if (actor && this.allowed()) {
       try {
@@ -119,30 +130,59 @@ export class ExpensesPage {
     }
     this.load();
   }
-  load(page = this.result()?.page ?? 1): void {
-    if (this.loading() || this.busy() || this.confirmation()) return;
+  load(page = this.result()?.page ?? 1, refreshSummary = true, clearSelection = true): void {
+    if (this.busy() || this.confirmation()) return;
+    const requestId = ++this.resultsRequestId;
+    this.resultsRequest?.unsubscribe();
     this.loading.set(true);
-    this.listReady.set(false);
-    this.selected.set(null);
-    this.result.set(null);
-    this.summary.set([]);
+    this.error.set('');
+    if (clearSelection) this.selected.set(null);
     const store = this.filterStore() || undefined;
     if (!this.ready() && !this.supportLoading()) this.loadSupportData();
-    forkJoin({
-      result: this.api.search(page, this.filterStore(), this.filterStatus(), this.query()),
-      summary: this.api.summary(store),
-    })
+    this.loadSummary(store, refreshSummary);
+    this.resultsRequest = this.api
+      .search(page, this.filterStore(), this.filterStatus(), this.query())
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          if (requestId === this.resultsRequestId) this.loading.set(false);
+        }),
       )
       .subscribe({
-        next: ({ result, summary }) => {
+        next: (result) => {
           this.result.set(result);
-          this.summary.set(summary);
           this.listReady.set(true);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  private loadSummary(store: string | undefined, force: boolean): void {
+    const scope = store ?? '';
+    if (!force && scope === this.summaryScope && (this.summaryLoaded || this.summaryPending)) return;
+    const requestId = ++this.summaryRequestId;
+    this.summaryRequest?.unsubscribe();
+    this.summaryScope = scope;
+    this.summaryLoaded = false;
+    this.summaryPending = true;
+    this.summary.set([]);
+    this.summaryRequest = this.api
+      .summary(store)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          if (requestId === this.summaryRequestId) this.summaryPending = false;
+        }),
+      )
+      .subscribe({
+        next: (summary) => {
+          if (requestId !== this.summaryRequestId) return;
+          this.summary.set(summary);
+          this.summaryLoaded = true;
+        },
+        error: (error: unknown) => {
+          if (requestId === this.summaryRequestId) this.error.set(errorMessage(error));
+        },
       });
   }
 
@@ -167,12 +207,19 @@ export class ExpensesPage {
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
   }
-  filter(store: string, status: string, query: string): void {
-    if (this.loading() || this.busy() || this.confirmation()) return;
+  setStoreFilter(store: string): void {
+    if (store === this.filterStore()) return;
     this.filterStore.set(store);
+    this.load(this.result()?.page ?? 1, true, false);
+  }
+  setStatusFilter(status: string): void {
+    if (status === this.filterStatus()) return;
     this.filterStatus.set(status);
-    this.query.set(query.trim());
-    this.load(1);
+    this.load(this.result()?.page ?? 1, false, false);
+  }
+  searchTextChanged(query: string): void {
+    this.query.set(query);
+    this.searchInput.next();
   }
   categoryName(id: string): string {
     return this.categories().find((item) => item.id === id)?.name ?? id;

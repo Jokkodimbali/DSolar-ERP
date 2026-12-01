@@ -36,11 +36,21 @@ export class LedgerAutomationWorker implements OnModuleInit, OnModuleDestroy {
         nextDelay = LedgerAutomationWorker.errorDelayMs;
         const code = error instanceof Prisma.PrismaClientKnownRequestError ? ` (Prisma ${error.code})` : '';
         const detail =
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2028' &&
-          typeof error.meta?.error === 'string'
-            ? ` — ${error.meta.error.replace(/\s+/g, ' ').slice(0, 500)}`
-            : '';
+          error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2010'
+            ? [
+                typeof error.meta?.code === 'string' ? `SQLSTATE ${error.meta.code}` : '',
+                typeof error.meta?.message === 'string'
+                  ? error.meta.message.replace(/[\r\n\s]+/g, ' ').slice(0, 300)
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(': ')
+                .replace(/^/, ' — ')
+            : error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === 'P2028' &&
+                typeof error.meta?.error === 'string'
+              ? ` — ${error.meta.error.replace(/\s+/g, ' ').slice(0, 500)}`
+              : '';
         this.logger.error('Échec du cycle comptable automatique.' + code + detail);
       })
       .finally(() => {

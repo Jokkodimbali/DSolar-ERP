@@ -49,13 +49,9 @@
   </header>
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
-  @if (loading()) {
+  @if (!listReady() && (loading() || supportLoading())) {
   <div class="accounting-loading" role="status">
     <span class="accounting-loading-indicator"></span><span>Chargement des dépenses…</span>
-  </div>
-  } @if (supportLoading() && !ready()) {
-  <div class="accounting-loading" role="status">
-    <span class="accounting-loading-indicator"></span><span>Chargement des options de saisie…</span>
   </div>
   } @if (!selected() && listReady()) {
   <section class="accounting-panel finance-panel finance-search-panel">
@@ -66,12 +62,9 @@
         <p>Affinez la liste par magasin, statut ou description.</p>
       </div>
     </div>
-    <form
-      class="finance-filter-bar finance-expense-filter-bar"
-      (submit)="$event.preventDefault(); filter(storeFilter.value, state.value, term.value)"
-    >
+    <div class="finance-filter-bar finance-expense-filter-bar">
       <label class="ui-field"
-        >Magasin<select #storeFilter [value]="filterStore()">
+        >Magasin<select #storeFilter [value]="filterStore()" (change)="setStoreFilter(storeFilter.value)">
           <option value="">Tous les magasins</option>
           @for (item of stores(); track item.id) {
           <option [value]="item.id">{{ item.name }}</option>
@@ -79,7 +72,7 @@
         </select></label
       >
       <label class="ui-field"
-        >Statut<select #state [value]="filterStatus()">
+        >Statut<select #state [value]="filterStatus()" (change)="setStatusFilter(state.value)">
           <option value="">Tous les statuts</option>
           @for (key of statuses; track key) {
           <option [value]="key">{{ labels[key] }}</option>
@@ -93,15 +86,12 @@
           placeholder="Ex. transport, facture…"
           [value]="query()"
           maxlength="120"
+          (input)="searchTextChanged(term.value)"
       /></label>
-      <button
-        class="primary finance-search-submit"
-        type="submit"
-        [disabled]="loading() || busy() || !!confirmation()"
-      >
-        <app-ui-icon name="search" /> Rechercher
-      </button>
-    </form>
+      @if (loading()) {
+      <span class="finance-search-status" role="status">Mise à jour des résultats…</span>
+      }
+    </div>
   </section>
   } @if (listReady() && !selected()) {
   <section class="accounting-kpi-grid finance-kpi-grid" aria-label="Synthèse des dépenses">
@@ -495,7 +485,7 @@
       [page]="result()?.page ?? 1"
       [pages]="result()?.pages || 1"
       [disabled]="busy() || !!confirmation()"
-      (change)="load($event)"
+      (change)="load($event, false)"
     />
   </section>
   } @if (confirmation(); as action) {
