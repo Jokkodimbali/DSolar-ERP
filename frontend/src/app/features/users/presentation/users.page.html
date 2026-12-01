@@ -135,15 +135,36 @@
           <td>
             <div class="ui-actions">
               @if (user.status === 'ACTIVE') {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="edit(user)">
+              <button
+                type="button"
+                class="secondary table-action table-action--edit table-action--icon"
+                title="Modifier les accès"
+                aria-label="Modifier les accès"
+                [disabled]="busy()"
+                (click)="edit(user)"
+              >
                 <app-ui-icon name="edit" /> Modifier les accès
               </button>
               @if (user.id !== session.user()?.id) {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="askDisable(user)">
+              <button
+                type="button"
+                class="secondary table-action table-action--danger table-action--icon"
+                title="Désactiver l’utilisateur"
+                aria-label="Désactiver l’utilisateur"
+                [disabled]="busy()"
+                (click)="askDisable(user)"
+              >
                 <app-ui-icon name="alert" /> Désactiver
               </button>
               } } @else {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="askEnable(user)">
+              <button
+                type="button"
+                class="secondary table-action table-action--success table-action--icon"
+                title="Réactiver l’utilisateur"
+                aria-label="Réactiver l’utilisateur"
+                [disabled]="busy()"
+                (click)="askEnable(user)"
+              >
                 <app-ui-icon name="check" /> Réactiver
               </button>
               }

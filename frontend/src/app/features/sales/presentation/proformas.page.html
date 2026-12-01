@@ -171,22 +171,32 @@
             <div class="ui-actions">
               <button
                 type="button"
-                class="secondary table-action"
+                class="secondary table-action table-action--view table-action--icon"
                 [disabled]="busy() || !!pending()"
+                title="Voir les détails du devis"
+                aria-label="Voir les détails du devis"
                 (click)="open(item.id)"
               >
                 <app-ui-icon name="eye" /> Détails
               </button>
               @if (item.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
               'stores.read')) {
-              <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
+              <a
+                class="secondary table-action table-action--edit table-action--icon"
+                title="Modifier le devis"
+                aria-label="Modifier le devis"
+                [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
                 ><app-ui-icon name="edit" /> Modifier</a
               >
               } @if (session.can('sales.manage')) { @for (action of actions(item); track action) {
               <button
                 type="button"
-                class="secondary table-action"
+                class="secondary table-action table-action--icon"
                 [disabled]="busy() || !!pending()"
+                [class.table-action--danger]="action === 'cancel'"
+                [class.table-action--success]="action !== 'cancel'"
+                [attr.title]="actionLabels[action]"
+                [attr.aria-label]="actionLabels[action]"
                 (click)="askItem(item, action)"
               >
                 <app-ui-icon [name]="action === 'cancel' ? 'trash' : 'check'" /> {{ actionLabels[action] }}

@@ -100,33 +100,41 @@
           <td>{{ storeName(item.storeId) }}</td>
           <td>{{ item.open ? 'Ouverte' : 'Fermée' }}</td>
           <td>
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="loading() || busy() || !!confirmation()"
-              (click)="select(item)"
-            >
-              <app-ui-icon name="eye" /> Historique
-            </button>
-            @if (item.open; as open) {
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="loading() || busy() || !!confirmation()"
-              (click)="inspect(open)"
-            >
-              <app-ui-icon name="eye" /> Session ouverte
-            </button>
-            } @else if (allowed() && !pending() && !blocked()) {
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="loading() || busy() || !!confirmation()"
-              (click)="openSessionCreation(item)"
-            >
-              <app-ui-icon name="check" /> Ouvrir une session
-            </button>
-            }
+            <div class="ui-actions">
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Consulter l’historique de la caisse"
+                aria-label="Consulter l’historique de la caisse"
+                [disabled]="loading() || busy() || !!confirmation()"
+                (click)="select(item)"
+              >
+                <app-ui-icon name="eye" /> Historique
+              </button>
+              @if (item.open; as open) {
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Consulter la session ouverte"
+                aria-label="Consulter la session ouverte"
+                [disabled]="loading() || busy() || !!confirmation()"
+                (click)="inspect(open)"
+              >
+                <app-ui-icon name="eye" /> Session ouverte
+              </button>
+              } @else if (allowed() && !pending() && !blocked()) {
+              <button
+                type="button"
+                class="secondary table-action table-action--success"
+                title="Ouvrir une session de caisse"
+                aria-label="Ouvrir une session de caisse"
+                [disabled]="loading() || busy() || !!confirmation()"
+                (click)="openSessionCreation(item)"
+              >
+                <app-ui-icon name="check" /> Ouvrir une session
+              </button>
+              }
+            </div>
           </td>
         </tr>
         } @empty {
@@ -161,11 +169,13 @@
           <td>
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--view table-action--icon"
+              title="Consulter la session"
+              aria-label="Consulter la session"
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="inspect(row)"
             >
-              Consulter
+              <app-ui-icon name="eye" /> Consulter
             </button>
           </td>
         </tr>
@@ -350,7 +360,9 @@
             @if (!summary()?.closedAt && row.reversible && allowed() && !pending() && !blocked()) {
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--danger table-action--icon"
+              title="Contrepasser le mouvement"
+              aria-label="Contrepasser le mouvement"
               [disabled]="busy() || !!confirmation()"
               (click)="reversingMovement.set(row)"
             >
@@ -428,7 +440,7 @@
           <td>
             @if (allowed() && !pending() && !blocked()) {
             <button
-              class="primary"
+              class="primary table-action table-action--success"
               type="button"
               [disabled]="busy() || !!confirmation()"
               (click)="askReconcile(row)"

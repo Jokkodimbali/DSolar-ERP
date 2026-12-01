@@ -26,8 +26,17 @@ const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
+  const documentRequests = [];
+  const productSearchRequests = [];
   page.setDefaultTimeout(20000);
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests.push(request.url());
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === '/api/v1/products/search') {
+      productSearchRequests.push(request.url());
+    }
+  });
   await page.goto('http://localhost:4200/connexion');
   await page.locator('#email').fill(process.env.ADMIN_EMAIL);
   await page.locator('#password').fill(process.env.ADMIN_PASSWORD);
@@ -171,6 +180,32 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+  const firstProductSearch = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/v1/products/search',
+  );
+  await page.goto('http://localhost:4200/produits');
+  await page.getByRole('heading', { level: 1, name: 'Produits', exact: true }).waitFor();
+  await firstProductSearch;
+  await page.evaluate(() => {
+    window.__productsPageBeforeNavigation = document.querySelector('app-products-page');
+  });
+  const documentRequestsBeforeNavigation = documentRequests.length;
+  const productSearchRequestsBeforeNavigation = productSearchRequests.length;
+  await page.getByRole('link', { name: 'Magasins' }).first().click();
+  await page.getByRole('heading', { level: 1, name: 'Magasins', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Produits' }).first().click();
+  await page.getByRole('heading', { level: 1, name: 'Produits', exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() => window.__productsPageBeforeNavigation === document.querySelector('app-products-page')),
+    true,
+    'retour sur Produits : le composant doit être réutilisé',
+  );
+  assert.equal(documentRequests.length, documentRequestsBeforeNavigation, 'navigation interne : aucun rechargement du document');
+  assert.equal(
+    productSearchRequests.length,
+    productSearchRequestsBeforeNavigation,
+    'retour sur Produits : aucune nouvelle requête de liste',
+  );
   await page.goto('http://localhost:4200/approvisionnements/fournisseurs');
   await page.getByRole('button', { name: 'Nouveau fournisseur' }).click();
   await page.locator('input[formControlName="name"]').fill('Fournisseur navigateur CI');

@@ -270,7 +270,14 @@
           <td>{{ (receipt.receivedAt | date:'dd/MM/yyyy') || '—' }}</td>
           <td>{{ receipt.lines.length }}</td>
           <td>
-            <button class="secondary" type="button" [disabled]="busy()" (click)="open(receipt.id)">
+            <button
+              class="secondary table-action table-action--view table-action--icon"
+              type="button"
+              title="Voir les détails de la réception"
+              aria-label="Voir les détails de la réception"
+              [disabled]="busy()"
+              (click)="open(receipt.id)"
+            >
               <app-ui-icon name="eye" /> Détails
             </button>
           </td>

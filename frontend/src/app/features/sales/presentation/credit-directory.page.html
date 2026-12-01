@@ -41,12 +41,17 @@
           <td>{{ note.reason }}</td>
           <td>{{ money(note.amount) }}</td>
           <td>
-            <a class="secondary" [routerLink]="['/ventes/factures', note.invoiceId, 'avoirs']"
-              ><app-ui-icon name="eye" /> Consulter la facture</a
-            ><app-sales-document-button
-              [document]="{ kind: 'credit', id: note.id }"
-              label="Télécharger l’avoir PDF"
-            />
+            <div class="ui-actions">
+              <a
+                class="secondary table-action table-action--view"
+                [routerLink]="['/ventes/factures', note.invoiceId, 'avoirs']"
+                ><app-ui-icon name="eye" /> Consulter la facture</a
+              ><app-sales-document-button
+                [document]="{ kind: 'credit', id: note.id }"
+                label="Télécharger l’avoir PDF"
+                [compact]="true"
+              />
+            </div>
           </td>
         </tr>
         } @empty {

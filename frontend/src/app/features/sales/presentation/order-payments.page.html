@@ -136,20 +136,23 @@
           <td>{{ payment.receivedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
           <td>{{ payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé' }}</td>
           <td>
-            <app-sales-document-button
-              [document]="{ kind: 'payment', id: payment.id, orderId: orderId() }"
-              label="Reçu PDF"
-            />
-            @if (session.can('sales.manage') && canReverse(data, payment) && !pending()) {
-            <button
-              type="button"
-              class="secondary"
-              [disabled]="busy() || !!confirmation() || !!reversal()"
-              (click)="openReversal(payment)"
-            >
-              <app-ui-icon name="refresh" /> Contrepasser
-            </button>
-            }
+            <div class="ui-actions">
+              <app-sales-document-button
+                [document]="{ kind: 'payment', id: payment.id, orderId: orderId() }"
+                label="Reçu PDF"
+                [compact]="true"
+              />
+              @if (session.can('sales.manage') && canReverse(data, payment) && !pending()) {
+              <button
+                type="button"
+                class="secondary table-action table-action--danger"
+                [disabled]="busy() || !!confirmation() || !!reversal()"
+                (click)="openReversal(payment)"
+              >
+                <app-ui-icon name="refresh" /> Contrepasser
+              </button>
+              }
+            </div>
           </td>
         </tr>
         } @empty {

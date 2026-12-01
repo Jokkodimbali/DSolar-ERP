@@ -152,7 +152,9 @@
             <div class="ui-actions">
               <button
                 type="button"
-                class="secondary"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Voir les détails du client"
+                aria-label="Voir les détails du client"
                 [disabled]="busy() || !!editing()"
                 (click)="view(customer.id)"
               >
@@ -161,7 +163,9 @@
               @if (session.can('sales.manage')) {
               <button
                 type="button"
-                class="secondary"
+                class="secondary table-action table-action--edit table-action--icon"
+                title="Modifier le client"
+                aria-label="Modifier le client"
                 [disabled]="busy() || !!editing()"
                 (click)="view(customer.id, true)"
               >

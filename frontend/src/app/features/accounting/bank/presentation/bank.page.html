@@ -82,7 +82,8 @@
           <td>
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--view"
+              title="Consulter les relevés bancaires"
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="select(bank)"
             >
@@ -186,7 +187,8 @@
           <td>
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--view"
+              title="Consulter le relevé"
               [disabled]="loading() || busy() || !!confirmation()"
               (click)="inspect(item)"
             >
@@ -296,7 +298,7 @@
             @if (!data.statement.closedAt && !pending() && !blocked()) {
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--danger"
               [disabled]="busy() || loading() || !!confirmation()"
               (click)="askUnmatch(line)"
             >
@@ -312,7 +314,7 @@
               {{ candidate.date }} — {{ candidate.description }} — {{ money(candidate.amount) }}
               <button
                 type="button"
-                class="secondary"
+                class="secondary table-action table-action--view"
                 [disabled]="busy() || loading() || !!confirmation()"
                 (click)="askMatch(line, candidate.id)"
               >
@@ -332,7 +334,7 @@
             >
             <button
               type="button"
-              class="primary"
+              class="primary table-action table-action--success"
               [disabled]="loading() || busy() || !!confirmation() || !candidates(line).length"
               (click)="askMatch(line, ledger.value)"
             >

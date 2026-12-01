@@ -135,23 +135,28 @@
                 }
               </td>
               <td>
-                <app-sales-document-button
-                  [document]="{ kind: 'delivery', id: note.id, orderId: orderId() }"
-                  label="Télécharger le bon PDF"
-                  [disabled]="busy() || !!action()"
-                />
-                @if (session.can('sales.manage') && note.status === 'DRAFT') {
-                  <div class="ui-actions">
+                <div class="ui-actions">
+                  <app-sales-document-button
+                    [document]="{ kind: 'delivery', id: note.id, orderId: orderId() }"
+                    label="Télécharger le bon PDF"
+                    [compact]="true"
+                    [disabled]="busy() || !!action()"
+                  />
+                  @if (session.can('sales.manage') && note.status === 'DRAFT') {
                     <a
-                      class="secondary table-action"
+                      class="secondary table-action table-action--edit table-action--icon"
+                      title="Modifier le bon de livraison"
+                      aria-label="Modifier le bon de livraison"
                       [routerLink]="['/ventes/nouvelle', 'delivery', note.id, orderId()]"
                       ><app-ui-icon name="edit" /> Modifier</a
                     >
                     @if (progress()?.status === 'CONFIRMED' || progress()?.status === 'PARTIALLY_DELIVERED') {
                       <button
                         type="button"
-                        class="primary table-action"
+                        class="primary table-action table-action--success table-action--icon"
                         [disabled]="busy() || !!pending() || !!action()"
+                        title="Confirmer le bon de livraison"
+                        aria-label="Confirmer le bon de livraison"
                         (click)="ask(note, 'confirm')"
                       >
                         <app-ui-icon name="check" /> Confirmer
@@ -159,14 +164,16 @@
                     }
                     <button
                       type="button"
-                      class="secondary table-action"
+                      class="secondary table-action table-action--danger table-action--icon"
                       [disabled]="busy() || !!pending() || !!action()"
+                      title="Annuler le bon de livraison"
+                      aria-label="Annuler le bon de livraison"
                       (click)="ask(note, 'cancel')"
                     >
                       <app-ui-icon name="trash" /> Annuler
                     </button>
-                  </div>
-                }
+                  }
+                </div>
               </td>
             </tr>
           } @empty {

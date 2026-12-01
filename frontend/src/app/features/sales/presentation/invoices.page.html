@@ -187,8 +187,10 @@
           <td>
             <div class="ui-actions">
               <button
-                class="secondary table-action"
+                class="secondary table-action table-action--view table-action--icon"
                 type="button"
+                title="Voir les détails de la facture"
+                aria-label="Voir les détails de la facture"
                 [disabled]="busy() || !!pending()"
                 (click)="open(invoice.id)"
               >
@@ -196,12 +198,18 @@
               </button>
               @if (invoice.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
               'stores.read')) {
-              <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'invoice', invoice.id]"
+              <a
+                class="secondary table-action table-action--edit table-action--icon"
+                title="Modifier la facture"
+                aria-label="Modifier la facture"
+                [routerLink]="['/ventes/nouvelle', 'invoice', invoice.id]"
                 ><app-ui-icon name="edit" /> Modifier</a
               >
               <button
-                class="secondary table-action"
+                class="secondary table-action table-action--danger table-action--icon"
                 type="button"
+                title="Annuler le brouillon"
+                aria-label="Annuler le brouillon"
                 [disabled]="busy() || !!pending()"
                 (click)="askItem(invoice, 'cancel')"
               >

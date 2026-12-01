@@ -91,7 +91,7 @@
               @if (line.serialized) {
               <button
                 type="button"
-                class="secondary"
+                class="secondary table-action table-action--view"
                 [disabled]="busy() || serialLoading() || +line.maximum < 1"
                 (click)="pickSerials(line.receiptLineId)"
               >
@@ -102,12 +102,13 @@
                 {{ serial.serial }}
                 <button
                   type="button"
-                  class="secondary"
+                  class="secondary table-action table-action--danger table-action--icon"
                   [disabled]="busy() || serialLoading()"
+                  [attr.title]="'Retirer ' + serial.serial"
                   [attr.aria-label]="'Retirer ' + serial.serial"
                   (click)="removeSerial(line.receiptLineId, serial.id)"
                 >
-                  Retirer
+                  <app-ui-icon name="trash" /> Retirer
                 </button>
               </div>
               } } @else {
@@ -378,8 +379,10 @@
           <td>
             <button
               type="button"
-              class="secondary"
+              class="secondary table-action table-action--view table-action--icon"
               [disabled]="busy() || !!action() || creating() || !!pendingCreation()"
+              title="Voir les détails du retour"
+              aria-label="Voir les détails du retour"
               (click)="open(item.id)"
             >
               <app-ui-icon name="eye" /> Détails

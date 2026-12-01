@@ -149,7 +149,11 @@
           </td>
           <td>{{ order.createdAt }}</td>
           <td>
-            <a class="ui-text-action" [routerLink]="['/ventes/commandes', order.id]"
+            <a
+              class="secondary table-action table-action--view table-action--icon"
+              title="Voir la commande"
+              aria-label="Voir la commande"
+              [routerLink]="['/ventes/commandes', order.id]"
               ><app-ui-icon name="eye" /> Voir</a
             >
           </td>

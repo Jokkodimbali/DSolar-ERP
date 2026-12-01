@@ -23,6 +23,7 @@ export const routes: Routes = [
     path: '',
     canActivate: [authenticatedGuard],
     canActivateChild: [authenticatedGuard],
+    data: { reuse: true },
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     children: [
       {

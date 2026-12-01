@@ -13,6 +13,7 @@ import {
   type Observable,
 } from 'rxjs';
 import { AuthApi } from '../infrastructure/auth.api';
+import { DetachedPageCacheService } from '../../../core/routing/detached-page-cache.service';
 import {
   type BrowserAuthResult,
   type LoginInput,
@@ -25,6 +26,7 @@ import {
 export class SessionService {
   private readonly api = inject(AuthApi);
   private readonly router = inject(Router);
+  private readonly detachedPages = inject(DetachedPageCacheService, { optional: true });
   private readonly session = signal<BrowserAuthResult | null>(null);
   private readonly sessionEpoch = signal(0);
   private readonly closing = signal(false);
@@ -46,6 +48,7 @@ export class SessionService {
   }
 
   private invalidate(): number {
+    this.detachedPages?.setSessionActive(false);
     this.restored = true;
     this.sessionEpoch.update((epoch) => epoch + 1);
     this.session.set(null);
@@ -60,6 +63,7 @@ export class SessionService {
       map((result) => {
         if (epoch !== this.sessionEpoch() || this.closing()) return false;
         this.session.set(result);
+        this.detachedPages?.setSessionActive(true);
         return true;
       }),
       catchError((error: unknown) => {
@@ -84,6 +88,7 @@ export class SessionService {
       tap((result) => {
         if (epoch !== this.sessionEpoch() || this.closing()) throw new Error('Connexion annulée.');
         this.session.set(result);
+        this.detachedPages?.setSessionActive(true);
       }),
     );
   }
@@ -95,6 +100,7 @@ export class SessionService {
       this.expire();
       return false;
     }
+    this.detachedPages?.clear();
     this.session.set({ ...current, utilisateur: identity });
     return true;
   }

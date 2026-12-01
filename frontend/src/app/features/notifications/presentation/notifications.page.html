@@ -54,7 +54,13 @@
           <td>{{ item.read ? 'Lue' : 'Non lue' }}</td>
           <td>
             @if (!item.read) {
-            <button type="button" class="secondary" [disabled]="busy()" (click)="mark(item.id)">
+            <button
+              type="button"
+              class="secondary table-action table-action--success"
+              title="Marquer comme lue"
+              [disabled]="busy()"
+              (click)="mark(item.id)"
+            >
               <app-ui-icon name="check" /> Marquer comme lue
             </button>
             }

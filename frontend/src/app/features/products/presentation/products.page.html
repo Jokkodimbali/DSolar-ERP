@@ -280,13 +280,22 @@
           <td>
             @if (session.can('products.manage')) {
             <div class="ui-actions">
-              <button class="secondary" type="button" [disabled]="busy()" (click)="rename(kind, reference)">
+              <button
+                class="secondary table-action table-action--edit table-action--icon"
+                type="button"
+                title="Modifier la référence"
+                aria-label="Modifier la référence"
+                [disabled]="busy()"
+                (click)="rename(kind, reference)"
+              >
                 <app-ui-icon name="edit" /> Modifier
               </button>
               @if (kind !== 'tax-regimes') {
               <button
-                class="secondary"
+                class="secondary table-action table-action--danger table-action--icon"
                 type="button"
+                title="Supprimer la référence"
+                aria-label="Supprimer la référence"
                 [disabled]="busy()"
                 (click)="askDelete(kind, reference)"
               >
@@ -410,12 +419,35 @@
           <td><app-status-badge [active]="product.active" /></td>
           <td>
             <div class="ui-actions">
-              <button class="secondary" type="button" [disabled]="busy()" (click)="detail(product)">
+              <button
+                class="secondary table-action table-action--view table-action--icon"
+                type="button"
+                title="Voir les détails du produit"
+                aria-label="Voir les détails du produit"
+                [disabled]="busy()"
+                (click)="detail(product)"
+              >
                 <app-ui-icon name="eye" /> Détails</button
               >@if (session.can('products.manage')) {
-              <button class="secondary" type="button" [disabled]="busy()" (click)="edit(product)">
+              <button
+                class="secondary table-action table-action--edit table-action--icon"
+                type="button"
+                title="Modifier le produit"
+                aria-label="Modifier le produit"
+                [disabled]="busy()"
+                (click)="edit(product)"
+              >
                 <app-ui-icon name="edit" /> Modifier</button
-              ><button class="secondary" type="button" [disabled]="busy()" (click)="askStatus(product)">
+              ><button
+                class="secondary table-action table-action--icon"
+                [class.table-action--danger]="product.active"
+                [class.table-action--success]="!product.active"
+                type="button"
+                [attr.title]="product.active ? 'Désactiver le produit' : 'Activer le produit'"
+                [attr.aria-label]="product.active ? 'Désactiver le produit' : 'Activer le produit'"
+                [disabled]="busy()"
+                (click)="askStatus(product)"
+              >
                 <app-ui-icon [name]="product.active ? 'alert' : 'check'" /> {{ product.active ? 'Désactiver' :
                 'Activer' }}
               </button>

@@ -3061,8 +3061,8 @@ app-dashboard-page app-page-header .muted {
   gap: 6px;
   margin: 0;
 }
-.workspace-main .page .ui-table td .ui-actions button,
-.workspace-main .page .ui-table td .ui-actions a {
+.workspace-main .page .ui-table td .ui-actions button:not(.table-action--icon),
+.workspace-main .page .ui-table td .ui-actions a:not(.table-action--icon) {
   min-height: 36px;
   padding: 7px 10px;
   font-size: 0.78rem;

@@ -243,8 +243,10 @@
           <td>
             <div class="ui-actions">
               <button
-                class="secondary"
+                class="secondary table-action table-action--view table-action--icon"
                 type="button"
+                title="Voir les détails du stock"
+                aria-label="Voir les détails du stock"
                 [disabled]="busy() || editing()"
                 (click)="showBalance(row)"
               >
@@ -252,8 +254,9 @@
               </button>
               @if (session.can('inventory.manage', 'products.read')) {
               <button
-                class="secondary"
+                class="secondary table-action table-action--edit"
                 type="button"
+                title="Ajuster le stock"
                 [disabled]="editing() || busy()"
                 (click)="openAdjustment(row)"
               >

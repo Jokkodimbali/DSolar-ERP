@@ -262,12 +262,92 @@
   background: #faf8f6;
 }
 .workspace-main .page .ui-table .ui-actions {
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: 100%;
+  white-space: nowrap;
   gap: 6px;
 }
-.workspace-main .page .ui-table .ui-actions .secondary {
+.workspace-main .page .ui-table td :is(button, a).table-action {
   min-height: 34px;
-  padding: 5px 9px;
+  min-width: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--table-action-border, #e2e8f0);
+  border-radius: 9px;
+  background: var(--table-action-bg, #f8fafc);
+  color: var(--table-action-color, #475569);
   font-size: 0.76rem;
+  font-weight: 700;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+.workspace-main .page .ui-table td :is(button, a).table-action:hover:not(:disabled) {
+  background: var(--table-action-hover, #f1f5f9);
+  border-color: var(--table-action-border-hover, #cbd5e1);
+  color: var(--table-action-color-hover, #334155);
+  box-shadow: 0 2px 5px #0f172a12;
+  transform: translateY(-1px);
+}
+.workspace-main .page .ui-table td .table-action--view {
+  --table-action-bg: #eff6ff;
+  --table-action-border: #bfdbfe;
+  --table-action-color: #1d4ed8;
+  --table-action-hover: #dbeafe;
+  --table-action-border-hover: #93c5fd;
+  --table-action-color-hover: #1e40af;
+}
+.workspace-main .page .ui-table td .table-action--edit {
+  --table-action-bg: #fffbeb;
+  --table-action-border: #fde68a;
+  --table-action-color: #a16207;
+  --table-action-hover: #fef3c7;
+  --table-action-border-hover: #fcd34d;
+  --table-action-color-hover: #854d0e;
+}
+.workspace-main .page .ui-table td .table-action--success {
+  --table-action-bg: #f0fdf4;
+  --table-action-border: #bbf7d0;
+  --table-action-color: #15803d;
+  --table-action-hover: #dcfce7;
+  --table-action-border-hover: #86efac;
+  --table-action-color-hover: #166534;
+}
+.workspace-main .page .ui-table td .table-action--danger {
+  --table-action-bg: #fff1f2;
+  --table-action-border: #fecdd3;
+  --table-action-color: #be123c;
+  --table-action-hover: #ffe4e6;
+  --table-action-border-hover: #fda4af;
+  --table-action-color-hover: #9f1239;
+}
+.workspace-main .page .ui-table td .table-action--info {
+  --table-action-bg: #f5f3ff;
+  --table-action-border: #ddd6fe;
+  --table-action-color: #6d28d9;
+  --table-action-hover: #ede9fe;
+  --table-action-border-hover: #c4b5fd;
+  --table-action-color-hover: #5b21b6;
+}
+.workspace-main .page .ui-table td .table-action.table-action--icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+}
+.workspace-main .page .ui-table td .table-action.table-action--icon app-ui-icon {
+  width: 17px;
+  height: 17px;
+}
+.workspace-main .page .ui-table td .table-action.table-action--icon app-ui-icon svg {
+  width: 17px;
+  height: 17px;
 }
 .workspace-main .page .ui-status {
   border: 0;

@@ -129,12 +129,14 @@
             </td>
             <td>
               <button
-                class="secondary"
+                class="secondary table-action table-action--danger table-action--icon"
                 type="button"
+                title="Retirer le produit de la commande"
+                aria-label="Retirer le produit de la commande"
                 [disabled]="busy()"
                 (click)="removeLine(line.productId)"
               >
-                Retirer
+                <app-ui-icon name="trash" /> Retirer
               </button>
             </td>
           </tr>
@@ -279,7 +281,14 @@
           </td>
           <td>{{ order.lines.length }}</td>
           <td>
-            <button class="secondary" type="button" [disabled]="busy()" (click)="open(order.id)">
+            <button
+              class="secondary table-action table-action--view table-action--icon"
+              type="button"
+              title="Voir les détails de la commande"
+              aria-label="Voir les détails de la commande"
+              [disabled]="busy()"
+              (click)="open(order.id)"
+            >
               <app-ui-icon name="eye" /> Détails
             </button>
           </td>

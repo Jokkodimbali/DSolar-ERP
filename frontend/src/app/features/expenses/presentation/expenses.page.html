@@ -296,8 +296,10 @@
           <td>{{ labels[expense.status] }}</td>
           <td>
             <button
-              class="secondary"
+              class="secondary table-action table-action--view table-action--icon"
               type="button"
+              title="Voir les détails de la dépense"
+              aria-label="Voir les détails de la dépense"
               [disabled]="busy() || !!confirmation()"
               (click)="open(expense)"
             >

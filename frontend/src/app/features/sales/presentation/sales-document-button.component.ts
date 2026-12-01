@@ -17,6 +17,11 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
     <button
       type="button"
       class="secondary"
+      [class.table-action]="compact()"
+      [class.table-action--view]="compact()"
+      [class.table-action--icon]="compact()"
+      [attr.title]="compact() ? (busy() ? 'Téléchargement du document' : label()) : null"
+      [attr.aria-label]="compact() ? (busy() ? 'Téléchargement du document' : label()) : null"
       [disabled]="busy() || disabled() || !session.can('sales.read')"
       (click)="download()"
     >
@@ -28,6 +33,7 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
 export class SalesDocumentButtonComponent {
   readonly document = input.required<SalesDocument>();
   readonly label = input('Télécharger le PDF');
+  readonly compact = input(false);
   readonly disabled = input(false);
   readonly session = inject(SessionService);
   readonly busy = signal(false);

@@ -84,7 +84,14 @@
             >
           </td>
           <td>
-            <button class="secondary" type="button" [disabled]="busy()" (click)="open(row.id)">
+            <button
+              class="secondary table-action table-action--view table-action--icon"
+              type="button"
+              title="Voir les détails"
+              aria-label="Voir les détails"
+              [disabled]="busy()"
+              (click)="open(row.id)"
+            >
               <app-ui-icon name="eye" /> Détails
             </button>
           </td>
@@ -119,7 +126,14 @@
             >
           </td>
           <td>
-            <button class="secondary" type="button" [disabled]="busy()" (click)="open(row.id)">
+            <button
+              class="secondary table-action table-action--view table-action--icon"
+              type="button"
+              title="Voir les détails"
+              aria-label="Voir les détails"
+              [disabled]="busy()"
+              (click)="open(row.id)"
+            >
               <app-ui-icon name="eye" /> Détails
             </button>
           </td>
@@ -205,8 +219,10 @@
             </td>
             <td>
               <button
-                class="secondary"
+                class="secondary table-action table-action--danger table-action--icon"
                 type="button"
+                title="Retirer cette ligne"
+                aria-label="Retirer cette ligne"
                 [disabled]="!!draft() || busy() || lines().length <= 1"
                 (click)="removeLine(i)"
               >
@@ -445,7 +461,7 @@
             <td>
               @if (manageable() && target.status === 'DRAFT') {
               <button
-                class="secondary"
+                class="secondary table-action table-action--success"
                 type="button"
                 [disabled]="busy()"
                 (click)="recordLine(line.productId)"

@@ -154,19 +154,48 @@
           <td><app-status-badge [active]="store.status === 'ACTIVE'" /></td>
           <td>
             <div class="ui-actions">
-              <button type="button" class="secondary" [disabled]="busy()" (click)="view(store)">
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Voir les détails du magasin"
+                aria-label="Voir les détails du magasin"
+                [disabled]="busy()"
+                (click)="view(store)"
+              >
                 <app-ui-icon name="eye" /> Détails
               </button>
               @if (session.can('stores.manage')) {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="edit(store)">
+              <button
+                type="button"
+                class="secondary table-action table-action--edit table-action--icon"
+                title="Modifier le magasin"
+                aria-label="Modifier le magasin"
+                [disabled]="busy()"
+                (click)="edit(store)"
+              >
                 <app-ui-icon name="edit" /> Modifier
               </button>
-              <button type="button" class="secondary" [disabled]="busy()" (click)="askStatus(store)">
+              <button
+                type="button"
+                class="secondary table-action table-action--icon"
+                [class.table-action--danger]="store.status === 'ACTIVE'"
+                [class.table-action--success]="store.status !== 'ACTIVE'"
+                [attr.title]="store.status === 'ACTIVE' ? 'Désactiver le magasin' : 'Activer le magasin'"
+                [attr.aria-label]="store.status === 'ACTIVE' ? 'Désactiver le magasin' : 'Activer le magasin'"
+                [disabled]="busy()"
+                (click)="askStatus(store)"
+              >
                 <app-ui-icon [name]="store.status === 'ACTIVE' ? 'alert' : 'check'" />
                 {{ store.status === 'ACTIVE' ? 'Désactiver' : 'Activer' }}
               </button>
               @if (session.can('users.manage')) {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="assignments(store)">
+              <button
+                type="button"
+                class="secondary table-action table-action--info"
+                title="Gérer les affectations"
+                [disabled]="busy()"
+                (click)="assignments(store)"
+              >
                 <app-ui-icon name="user" /> Affectations
               </button>
               } }
