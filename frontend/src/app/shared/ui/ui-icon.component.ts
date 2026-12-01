@@ -22,7 +22,8 @@ export type UiIcon =
   | 'trash'
   | 'check'
   | 'plus'
-  | 'download';
+  | 'download'
+  | 'chevron-left';
 
 const paths: Record<UiIcon, string> = {
   home: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
@@ -47,6 +48,7 @@ const paths: Record<UiIcon, string> = {
   check: 'm5 12 4 4L19 6',
   plus: 'M12 5v14 M5 12h14',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 21h16',
+  'chevron-left': 'm15 18-6-6 6-6 M20 12H9',
 };
 
 @Component({

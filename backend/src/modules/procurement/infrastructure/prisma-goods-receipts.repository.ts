@@ -276,6 +276,7 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
             (received.get(line.productId) ?? new Prisma.Decimal(0)).plus(line.quantity),
           );
         }
+        const receivedAt = new Date();
         for (const line of [...receipt.lines].sort((a, b) => a.productId.localeCompare(b.productId))) {
           await tx.storeStock.upsert({
             where: { storeId_productId: { storeId: receipt.storeId, productId: line.productId } },
@@ -292,6 +293,7 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
               referenceId: receipt.id,
               operationKey: `goods-receipt:${receipt.id}:${line.productId}`,
               actorId,
+              createdAt: receivedAt,
             },
           });
         }
@@ -304,7 +306,7 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
         });
         const confirmed = await tx.goodsReceipt.update({
           where: { id },
-          data: { status: ReceiptStatus.CONFIRMED, receivedAt: new Date() },
+          data: { status: ReceiptStatus.CONFIRMED, receivedAt },
           include: { lines: true },
         });
         await tx.auditLog.create({

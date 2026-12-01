@@ -1,333 +1,510 @@
-<app-page-header
-  eyebrow="FINANCES"
-  heading="Dépenses"
-  description="Gérez les dépenses internes par magasin, de leur saisie à leur règlement ou remboursement."
->
-  @if (allowed() && ready()) {
-  <button
-    class="primary"
-    type="button"
-    [disabled]="busy() || loading() || !!pending()"
-    (click)="creationKind.set('expense')"
-  >
-    <app-ui-icon name="plus" /> Nouvelle dépense
-  </button>
-  <button
-    class="secondary"
-    type="button"
-    [disabled]="busy() || loading()"
-    (click)="creationKind.set('category')"
-  >
-    <app-ui-icon name="plus" /> Nouvelle catégorie
-  </button>
-  }
-  <button
-    type="button"
-    class="secondary"
-    [disabled]="loading() || supportLoading() || busy() || !!confirmation()"
-    (click)="load()"
-  >
-    Actualiser
-  </button>
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-@if (loading()) {
-<p role="status">Chargement des dépenses…</p>
-} @if (supportLoading() && !ready()) {
-<p class="muted small" role="status">Chargement des options de saisie…</p>
-} @if (pending(); as input) {
-<section class="panel">
-  <h2>Dépense en attente</h2>
-  <p>{{ input.description }} — {{ money(input.amount) }}</p>
-  <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
-    Reprendre la dépense
-  </button>
-</section>
-} @if (listReady()) {
-<section class="panel">
-  <h2>Synthèse par catégorie et statut</h2>
-  <div class="ui-table" role="region" aria-label="Synthèse des dépenses" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Catégorie</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Nombre</th>
-          <th scope="col">Montant</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of summary(); track row.status + row.categoryId) {
-        <tr>
-          <td>{{ categoryName(row.categoryId) }}</td>
-          <td>{{ labels[row.status] }}</td>
-          <td>{{ row.count }}</td>
-          <td>{{ money(row.amount) }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucune dépense.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
+<main class="accounting-page finance-page finance-expenses-page">
+  <header class="accounting-page-heading finance-page-heading">
+    <div>
+      <span class="accounting-section-label">PILOTAGE FINANCIER</span>
+      <h2>{{ selected() ? 'Dossier de dépense' : 'Dépenses' }}</h2>
+      <p>
+        {{ selected() ? 'Consultez la pièce et réalisez son suivi dans un espace dédié.' : 'Suivez les charges
+        de chaque magasin, de leur validation à leur règlement.' }}
+      </p>
+    </div>
+    <div class="accounting-header-actions">
+      @if (selected()) {
+      <button
+        class="finance-back-button"
+        type="button"
+        [disabled]="busy() || !!confirmation()"
+        (click)="closeDetails()"
+      >
+        <app-ui-icon name="chevron-left" /> Retour à la liste des dépenses
+      </button>
+      } @else { @if (allowed() && ready()) {
+      <button
+        class="accounting-create-button"
+        type="button"
+        [disabled]="busy() || loading() || !!pending()"
+        (click)="creationKind.set('expense')"
+      >
+        <app-ui-icon name="plus" /> Nouvelle dépense
+      </button>
+      <button
+        class="accounting-create-button"
+        type="button"
+        [disabled]="busy() || loading()"
+        (click)="creationKind.set('category')"
+      >
+        <app-ui-icon name="plus" /> Nouvelle catégorie
+      </button>
+      }
+      <button
+        class="accounting-refresh-button"
+        type="button"
+        [disabled]="loading() || supportLoading() || busy() || !!confirmation()"
+        (click)="load()"
+      >
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
+      }
+    </div>
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (loading()) {
+  <div class="accounting-loading" role="status">
+    <span class="accounting-loading-indicator"></span><span>Chargement des dépenses…</span>
   </div>
-</section>
-} @if (ready() && allowed() && !pending() && !blocked() && creationKind() === 'category') {
-<app-modal label="Nouvelle catégorie de dépense" (closed)="creationKind.set(null)">
-  <section class="panel">
-    <h2>Nouvelle catégorie de dépense</h2>
-    <form class="ui-form-grid" (submit)="$event.preventDefault(); createCategory(categoryNameInput.value)">
-      <label class="ui-field ui-form-span">Nom<input #categoryNameInput maxlength="100" required /></label>
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
-          Créer la catégorie
-        </button>
-        <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
-          Annuler
-        </button>
+  } @if (supportLoading() && !ready()) {
+  <div class="accounting-loading" role="status">
+    <span class="accounting-loading-indicator"></span><span>Chargement des options de saisie…</span>
+  </div>
+  } @if (!selected() && listReady()) {
+  <section class="accounting-panel finance-panel finance-search-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">RECHERCHE ET FILTRES</span>
+        <h2>Retrouver une dépense</h2>
+        <p>Affinez la liste par magasin, statut ou description.</p>
       </div>
-    </form>
-  </section>
-</app-modal>
-} @if (ready() && allowed() && !pending() && !blocked() && creationKind() === 'expense') {
-<app-modal label="Nouvelle dépense" (closed)="creationKind.set(null)">
-  <section class="panel">
-    <h2>Enregistrer une dépense</h2>
+    </div>
     <form
-      class="ui-form-grid"
-      (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value)"
+      class="finance-filter-bar finance-expense-filter-bar"
+      (submit)="$event.preventDefault(); filter(storeFilter.value, state.value, term.value)"
     >
       <label class="ui-field"
-        >Magasin<select #store required>
-          <option value="">Sélectionner</option>
-          @for (item of activeStores(); track item.id) {
+        >Magasin<select #storeFilter [value]="filterStore()">
+          <option value="">Tous les magasins</option>
+          @for (item of stores(); track item.id) {
           <option [value]="item.id">{{ item.name }}</option>
           }
         </select></label
       >
       <label class="ui-field"
-        >Catégorie<select #category required>
-          <option value="">Sélectionner</option>
-          @for (item of categories(); track item.id) {
-          <option [value]="item.id">{{ item.name }}</option>
+        >Statut<select #state [value]="filterStatus()">
+          <option value="">Tous les statuts</option>
+          @for (key of statuses; track key) {
+          <option [value]="key">{{ labels[key] }}</option>
           }
         </select></label
       >
-      <label class="ui-field">Description<input #description maxlength="500" required /></label>
-      <label class="ui-field"
-        >Montant (FCFA)<input #amount inputmode="decimal" maxlength="19" required
+      <label class="ui-field finance-expense-search-field"
+        >Description ou référence<input
+          #term
+          type="search"
+          placeholder="Ex. transport, facture…"
+          [value]="query()"
+          maxlength="120"
       /></label>
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
-          Enregistrer la dépense
-        </button>
-        <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
-          Annuler
-        </button>
-      </div>
+      <button
+        class="primary finance-search-submit"
+        type="submit"
+        [disabled]="loading() || busy() || !!confirmation()"
+      >
+        <app-ui-icon name="search" /> Rechercher
+      </button>
     </form>
   </section>
-</app-modal>
-} @if (selected(); as expense) {
-<section class="panel">
-  <div class="page-heading">
-    <h2>{{ expense.description }}</h2>
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || !!confirmation()"
-      (click)="selected.set(null)"
-    >
-      Fermer
+  } @if (listReady() && !selected()) {
+  <section class="accounting-kpi-grid finance-kpi-grid" aria-label="Synthèse des dépenses">
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-teal"><app-ui-icon name="cart" /></span>
+      <div>
+        <span class="accounting-kpi-label">Dépenses suivies</span><strong>{{ result()?.total ?? 0 }}</strong
+        ><small>Résultats de la recherche</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="clock" /></span>
+      <div>
+        <span class="accounting-kpi-label">À régler</span
+        ><strong>{{ money(summaryAmount('APPROVED')) }}</strong
+        ><small>{{ summaryCount('APPROVED') }} dépense(s) approuvée(s)</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-green"><app-ui-icon name="check" /></span>
+      <div>
+        <span class="accounting-kpi-label">Réglées</span><strong>{{ money(summaryAmount('PAID')) }}</strong
+        ><small>{{ summaryCount('PAID') }} paiement(s) enregistré(s)</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="refresh" /></span>
+      <div>
+        <span class="accounting-kpi-label">Remboursées</span
+        ><strong>{{ money(summaryAmount('REFUNDED')) }}</strong
+        ><small>{{ summaryCount('REFUNDED') }} remboursement(s)</small>
+      </div>
+    </article>
+  </section>
+  } @if (pending(); as input) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">À REPRENDRE</span>
+        <h2>Dépense en attente</h2>
+        <p>La demande conserve sa clé d’opération pour éviter un doublon.</p>
+      </div>
+    </div>
+    <p>{{ input.description }} — {{ money(input.amount) }}</p>
+    <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
+      Reprendre la dépense
     </button>
-  </div>
-  <dl class="metrics">
-    <div>
-      <dt>Montant</dt>
-      <dd>{{ money(expense.amount) }}</dd>
-    </div>
-    <div>
-      <dt>Statut</dt>
-      <dd>{{ labels[expense.status] }}</dd>
-    </div>
-    <div>
-      <dt>Mode de règlement</dt>
-      <dd>{{ expense.method ? methods[expense.method] : '—' }}</dd>
-    </div>
-    <div>
-      <dt>Référence</dt>
-      <dd>{{ expense.reference || '—' }}</dd>
-    </div>
-    <div>
-      <dt>Motif de fin</dt>
-      <dd>{{ expense.endReason || '—' }}</dd>
-    </div>
-  </dl>
-  @if (allowed() && !pending()) { @if (expense.status === 'DRAFT') {
-  <button class="primary" type="button" [disabled]="busy() || !!confirmation()" (click)="ask('approve')">
-    Approuver
-  </button>
-  } @if (expense.status === 'APPROVED') {
-  <button
-    class="primary"
-    type="button"
-    [disabled]="busy() || !!confirmation()"
-    (click)="paymentFormOpen.set(true)"
-  >
-    Enregistrer le règlement
-  </button>
-  } @if (actions(expense.status).includes('cancel') || actions(expense.status).includes('refund')) {
-  <button
-    class="secondary"
-    type="button"
-    [disabled]="busy() || !!confirmation()"
-    (click)="endFormOpen.set(true)"
-  >
-    {{ expense.status === 'PAID' ? 'Enregistrer le remboursement' : 'Annuler la dépense' }}
-  </button>
-  } }
-</section>
-@if (paymentFormOpen()) {
-<app-modal label="Enregistrer le règlement de la dépense" (closed)="paymentFormOpen.set(false)">
-  <section class="panel">
-    <h2>Enregistrer le règlement</h2>
-    <form
-      class="ui-form-grid"
-      (submit)="$event.preventDefault(); submitPayment(paymentMode.value, cash.value, reference.value)"
-    >
-      <label class="ui-field"
-        >Mode de règlement<select #paymentMode [value]="mode()" (change)="mode.set(paymentMode.value)">
-          @for (key of methodKeys; track key) {
-          <option [value]="key">{{ methods[key] }}</option>
-          }
-        </select></label
-      >
-      <label class="ui-field" [hidden]="mode() !== 'CASH'"
-        >Caisse ouverte<select #cash [required]="mode() === 'CASH'">
-          <option value="">Sélectionner</option>
-          @for (item of selected() ? cashSessions(selected()!) : []; track item.id) {
-          <option [value]="item.id">{{ item.name }}</option>
-          }
-        </select></label
-      >
-      <label class="ui-field" [hidden]="mode() === 'CASH'"
-        >Référence externe<input #reference maxlength="200" [required]="mode() !== 'CASH'"
-      /></label>
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
-          Vérifier le règlement</button
-        ><button type="button" class="secondary" [disabled]="busy()" (click)="paymentFormOpen.set(false)">
-          Annuler
-        </button>
-      </div>
-    </form>
   </section>
-</app-modal>
-} @if (endFormOpen()) { @if (selected(); as expense) {
-<app-modal
-  [label]="expense.status === 'PAID' ? 'Enregistrer un remboursement' : 'Annuler la dépense'"
-  (closed)="endFormOpen.set(false)"
->
-  <section class="panel">
-    <h2>{{ expense.status === 'PAID' ? 'Enregistrer un remboursement' : 'Annuler la dépense' }}</h2>
-    <p class="muted">{{ expense.description }} — {{ money(expense.amount) }}</p>
-    <form class="ui-form-grid" (submit)="$event.preventDefault(); submitEnd(expense, reason.value)">
-      <label class="ui-field ui-form-span">Motif<textarea #reason maxlength="500" required></textarea></label>
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">Continuer</button
-        ><button type="button" class="secondary" [disabled]="busy()" (click)="endFormOpen.set(false)">
-          Annuler
-        </button>
+  } @if (listReady() && !selected()) {
+  <details class="finance-summary-disclosure">
+    <summary>Voir la répartition par catégorie et statut</summary>
+    <section class="accounting-panel finance-panel">
+      <div class="accounting-panel-heading finance-panel-heading">
+        <div>
+          <span class="accounting-section-label">RÉPARTITION</span>
+          <h2>Synthèse par catégorie et statut</h2>
+          <p>Montants regroupés par catégorie pour le magasin sélectionné.</p>
+        </div>
+        <span class="accounting-state-pill">{{ summary().length }} groupe(s)</span>
       </div>
-    </form>
+      <div
+        class="ui-table accounting-table finance-table"
+        role="region"
+        aria-label="Synthèse des dépenses"
+        tabindex="0"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Catégorie</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Montant</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of summary(); track row.status + row.categoryId) {
+            <tr>
+              <td>{{ categoryName(row.categoryId) }}</td>
+              <td>
+                <span
+                  class="finance-status-badge"
+                  [class.finance-status-draft]="row.status === 'DRAFT'"
+                  [class.finance-status-approved]="row.status === 'APPROVED'"
+                  [class.finance-status-paid]="row.status === 'PAID'"
+                  [class.finance-status-cancelled]="row.status === 'CANCELLED'"
+                  [class.finance-status-refunded]="row.status === 'REFUNDED'"
+                  >{{ labels[row.status] }}</span
+                >
+              </td>
+              <td>{{ row.count }}</td>
+              <td>{{ money(row.amount) }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="4">Aucune dépense.</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </details>
+  } @if (ready() && allowed() && !pending() && !blocked() && !selected() && creationKind() === 'category') {
+  <app-modal label="Nouvelle catégorie de dépense" (closed)="creationKind.set(null)">
+    <section class="accounting-panel finance-panel">
+      <h2>Nouvelle catégorie de dépense</h2>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); createCategory(categoryNameInput.value)"
+      >
+        <label class="ui-field ui-form-span">Nom<input #categoryNameInput maxlength="100" required /></label>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
+            Créer la catégorie
+          </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } @if (ready() && allowed() && !pending() && !blocked() && !selected() && creationKind() === 'expense') {
+  <app-modal label="Nouvelle dépense" (closed)="creationKind.set(null)">
+    <section class="accounting-panel finance-panel">
+      <h2>Enregistrer une dépense</h2>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value)"
+      >
+        <label class="ui-field"
+          >Magasin<select #store required>
+            <option value="">Sélectionner</option>
+            @for (item of activeStores(); track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field"
+          >Catégorie<select #category required>
+            <option value="">Sélectionner</option>
+            @for (item of categories(); track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field">Description<input #description maxlength="500" required /></label>
+        <label class="ui-field"
+          >Montant (FCFA)<input #amount inputmode="decimal" maxlength="19" required
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
+            Enregistrer la dépense
+          </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } @if (selected(); as expense) {
+  <nav class="finance-breadcrumb" aria-label="Emplacement actuel">
+    <span>Comptabilité</span><span aria-hidden="true">›</span><span>Dépenses</span>
+    <span aria-hidden="true">›</span><strong>{{ expense.description }}</strong>
+  </nav>
+  <section class="accounting-panel finance-panel finance-record-workspace">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">DOSSIER DE DÉPENSE</span>
+        <h2>{{ expense.description }}</h2>
+        <p>Pièce suivie du brouillon jusqu’au règlement ou au remboursement.</p>
+      </div>
+      <span
+        class="finance-status-badge"
+        [class.finance-status-draft]="expense.status === 'DRAFT'"
+        [class.finance-status-approved]="expense.status === 'APPROVED'"
+        [class.finance-status-paid]="expense.status === 'PAID'"
+        [class.finance-status-cancelled]="expense.status === 'CANCELLED'"
+        [class.finance-status-refunded]="expense.status === 'REFUNDED'"
+      >
+        {{ labels[expense.status] }}
+      </span>
+    </div>
+    <dl class="accounting-value-list finance-detail-grid">
+      <div>
+        <dt>Montant</dt>
+        <dd>{{ money(expense.amount) }}</dd>
+      </div>
+      <div>
+        <dt>Magasin</dt>
+        <dd>{{ storeName(expense.storeId) }}</dd>
+      </div>
+      <div>
+        <dt>Catégorie</dt>
+        <dd>{{ categoryName(expense.categoryId) }}</dd>
+      </div>
+      <div>
+        <dt>Créée le</dt>
+        <dd>{{ expense.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+      </div>
+      <div>
+        <dt>Approuvée le</dt>
+        <dd>{{ expense.approvedAt ? (expense.approvedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+      </div>
+      <div>
+        <dt>Réglée le</dt>
+        <dd>{{ expense.paidAt ? (expense.paidAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+      </div>
+      <div>
+        <dt>Mode de règlement</dt>
+        <dd>{{ expense.method ? methods[expense.method] : '—' }}</dd>
+      </div>
+      <div>
+        <dt>Référence</dt>
+        <dd>{{ expense.reference || '—' }}</dd>
+      </div>
+      <div>
+        <dt>Motif de fin</dt>
+        <dd>{{ expense.endReason || '—' }}</dd>
+      </div>
+      <div>
+        <dt>Terminée le</dt>
+        <dd>{{ expense.endedAt ? (expense.endedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+      </div>
+    </dl>
+    @if (allowed() && !pending()) {
+    <div class="finance-action-toolbar" role="group" aria-label="Actions sur la dépense">
+      <div>
+        <span class="accounting-section-label">PROCHAINE ÉTAPE</span>
+        <p>Choisissez une action pour faire avancer cette pièce.</p>
+      </div>
+      @if (expense.status === 'DRAFT') {
+      <button
+        class="primary finance-action-approve"
+        type="button"
+        [disabled]="busy() || !!confirmation()"
+        (click)="ask('approve')"
+      >
+        <app-ui-icon name="check" /> Approuver la dépense
+      </button>
+      } @if (expense.status === 'APPROVED') {
+      <button
+        class="primary finance-action-pay"
+        type="button"
+        [disabled]="busy() || !!confirmation()"
+        (click)="paymentFormOpen.set(true)"
+      >
+        <app-ui-icon name="wallet" /> Saisir le règlement
+      </button>
+      } @if (actions(expense.status).includes('cancel') || actions(expense.status).includes('refund')) {
+      <button
+        class="secondary finance-action-danger"
+        type="button"
+        [disabled]="busy() || !!confirmation()"
+        (click)="endFormOpen.set(true)"
+      >
+        <app-ui-icon name="alert" />
+        {{ expense.status === 'PAID' ? 'Enregistrer le remboursement' : 'Annuler la dépense' }}
+      </button>
+      }
+    </div>
+    }
   </section>
-</app-modal>
-} } }
-<section class="panel">
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); filter(storeFilter.value, state.value, term.value)"
+  @if (paymentFormOpen()) {
+  <app-modal label="Enregistrer le règlement de la dépense" (closed)="paymentFormOpen.set(false)">
+    <section class="accounting-panel finance-panel">
+      <h2>Enregistrer le règlement</h2>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); submitPayment(paymentMode.value, cash.value, reference.value)"
+      >
+        <label class="ui-field"
+          >Mode de règlement<select #paymentMode [value]="mode()" (change)="mode.set(paymentMode.value)">
+            @for (key of methodKeys; track key) {
+            <option [value]="key">{{ methods[key] }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field" [hidden]="mode() !== 'CASH'"
+          >Caisse ouverte<select #cash [required]="mode() === 'CASH'">
+            <option value="">Sélectionner</option>
+            @for (item of selected() ? cashSessions(selected()!) : []; track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select></label
+        >
+        <label class="ui-field" [hidden]="mode() === 'CASH'"
+          >Référence externe<input #reference maxlength="200" [required]="mode() !== 'CASH'"
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
+            Vérifier le règlement</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="paymentFormOpen.set(false)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } @if (endFormOpen()) { @if (selected(); as expense) {
+  <app-modal
+    [label]="expense.status === 'PAID' ? 'Enregistrer un remboursement' : 'Annuler la dépense'"
+    (closed)="endFormOpen.set(false)"
   >
-    <label class="ui-field"
-      >Magasin<select #storeFilter [value]="filterStore()">
-        <option value="">Tous</option>
-        @for (item of stores(); track item.id) {
-        <option [value]="item.id">{{ item.name }}</option>
-        }
-      </select></label
+    <section class="accounting-panel finance-panel">
+      <h2>{{ expense.status === 'PAID' ? 'Enregistrer un remboursement' : 'Annuler la dépense' }}</h2>
+      <p class="muted">{{ expense.description }} — {{ money(expense.amount) }}</p>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); submitEnd(expense, reason.value)"
+      >
+        <label class="ui-field ui-form-span"
+          >Motif<textarea #reason maxlength="500" required></textarea>
+        </label>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">Continuer</button
+          ><button type="button" class="secondary" [disabled]="busy()" (click)="endFormOpen.set(false)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } } } @if (!selected()) {
+  <section class="accounting-panel finance-panel">
+    <p class="accounting-page-hint finance-result-note">
+      {{ result()?.total ?? 0 }} dépense(s) trouvée(s). La synthèse couvre tous les statuts du magasin
+      sélectionné.
+    </p>
+    <div
+      class="ui-table accounting-table finance-table"
+      role="region"
+      aria-label="Liste des dépenses"
+      tabindex="0"
     >
-    <label class="ui-field"
-      >Statut<select #state [value]="filterStatus()">
-        <option value="">Tous</option>
-        @for (key of statuses; track key) {
-        <option [value]="key">{{ labels[key] }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field">Rechercher<input #term type="search" [value]="query()" maxlength="120" /></label>
-    <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">Filtrer</button>
-  </form>
-  <p class="muted small">
-    {{ result()?.total ?? 0 }} dépense(s). La synthèse couvre tous les statuts du magasin sélectionné.
-  </p>
-  <div class="ui-table" role="region" aria-label="Liste des dépenses" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Description</th>
-          <th scope="col">Magasin</th>
-          <th scope="col">Catégorie</th>
-          <th scope="col">Montant</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (expense of result()?.items ?? []; track expense.id) {
-        <tr>
-          <td>{{ expense.createdAt | date:'dd/MM/yyyy' }}</td>
-          <td>{{ expense.description }}</td>
-          <td>{{ storeName(expense.storeId) }}</td>
-          <td>{{ categoryName(expense.categoryId) }}</td>
-          <td>{{ money(expense.amount) }}</td>
-          <td>{{ labels[expense.status] }}</td>
-          <td>
-            <button
-              class="secondary table-action table-action--view table-action--icon"
-              type="button"
-              title="Voir les détails de la dépense"
-              aria-label="Voir les détails de la dépense"
-              [disabled]="busy() || !!confirmation()"
-              (click)="open(expense)"
-            >
-              <app-ui-icon name="eye" /> Détails
-            </button>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="7">Aucune dépense correspondante.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="result()?.page ?? 1"
-    [pages]="result()?.pages || 1"
-    [disabled]="busy() || !!confirmation()"
-    (change)="load($event)"
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col">Magasin</th>
+            <th scope="col">Catégorie</th>
+            <th scope="col">Montant</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (expense of result()?.items ?? []; track expense.id) {
+          <tr>
+            <td>{{ expense.createdAt | date:'dd/MM/yyyy' }}</td>
+            <td>{{ expense.description }}</td>
+            <td>{{ storeName(expense.storeId) }}</td>
+            <td>{{ categoryName(expense.categoryId) }}</td>
+            <td>{{ money(expense.amount) }}</td>
+            <td>
+              <span
+                class="finance-status-badge"
+                [class.finance-status-draft]="expense.status === 'DRAFT'"
+                [class.finance-status-approved]="expense.status === 'APPROVED'"
+                [class.finance-status-paid]="expense.status === 'PAID'"
+                [class.finance-status-cancelled]="expense.status === 'CANCELLED'"
+                [class.finance-status-refunded]="expense.status === 'REFUNDED'"
+                >{{ labels[expense.status] }}</span
+              >
+            </td>
+            <td>
+              <button
+                class="secondary table-action table-action--view table-action--icon"
+                type="button"
+                title="Ouvrir le dossier de la dépense"
+                aria-label="Ouvrir le dossier de la dépense"
+                [disabled]="busy() || !!confirmation()"
+                (click)="open(expense)"
+              >
+                <app-ui-icon name="eye" /> Ouvrir le dossier
+              </button>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="7">Aucune dépense correspondante.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="result()?.page ?? 1"
+      [pages]="result()?.pages || 1"
+      [disabled]="busy() || !!confirmation()"
+      (change)="load($event)"
+    />
+  </section>
+  } @if (confirmation(); as action) {
+  <app-confirm
+    heading="Confirmer l’opération sur la dépense ?"
+    [description]="action.expense.description + ' — ' + money(action.expense.amount) + '. Aucun paiement externe n’est déclenché.'"
+    [busy]="busy()"
+    (confirmed)="apply()"
+    (cancelled)="confirmation.set(null)"
   />
-</section>
-@if (confirmation(); as action) {
-<app-confirm
-  heading="Confirmer l’opération sur la dépense ?"
-  [description]="action.expense.description + ' — ' + money(action.expense.amount) + '. Aucun paiement externe n’est déclenché.'"
-  [busy]="busy()"
-  (confirmed)="apply()"
-  (cancelled)="confirmation.set(null)"
-/>
-}
+  }
+</main>

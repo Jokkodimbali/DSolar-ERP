@@ -4028,6 +4028,36 @@ app-dashboard-page app-page-header .muted {
   box-shadow: 0 28px 90px rgb(15 23 42 / 24%);
 }
 
+.ui-modal-close {
+  position: sticky;
+  z-index: 3;
+  top: 10px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin: 10px 10px -48px auto;
+  place-items: center;
+  border: 1px solid #d8e3df;
+  border-radius: 50%;
+  background: #fff;
+  color: #244d49;
+  box-shadow: 0 3px 12px rgb(23 52 60 / 10%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.ui-modal-close:hover {
+  border-color: #9fc7b6;
+  background: #f1f8f4;
+}
+
+.ui-modal-close:focus-visible {
+  outline: 3px solid #bde3d4;
+  outline-offset: 2px;
+}
+
 .ui-modal-shell::backdrop {
   background: rgb(15 23 42 / 48%);
   backdrop-filter: blur(3px);

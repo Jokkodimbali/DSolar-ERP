@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, of, switchMap } from 'rxjs';
 import { errorMessage } from '../../../../core/api/http-error';
 import { FeedbackComponent } from '../../../../shared/ui/feedback.component';
+import { ModalComponent } from '../../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
 import { formatMoney } from '../../../dashboard/domain/dashboard.contract';
 import { sourceLabel, type parseEntries, type parseWorkspace } from '../domain/ledger.contract';
@@ -11,7 +12,7 @@ import { LedgerApi } from '../infrastructure/ledger.api';
 
 @Component({
   selector: 'app-ledger-page',
-  imports: [DatePipe, FeedbackComponent, UiIconComponent],
+  imports: [DatePipe, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './ledger.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -26,7 +27,10 @@ export class LedgerPage {
   readonly loading = signal(false);
   readonly exporting = signal<'pdf' | 'xlsx' | null>(null);
   readonly error = signal('');
+  readonly success = signal('');
   readonly exportError = signal('');
+  readonly stockImportOpen = signal(false);
+  readonly stockImportBusy = signal(false);
   readonly money = formatMoney;
   readonly source = sourceLabel;
   readonly view = signal<'summary' | 'balance' | 'entries' | 'pending'>('summary');
@@ -99,6 +103,53 @@ export class LedgerPage {
 
   previous(): void {
     if (this.cursors.length > 1) this.readEntries(this.cursors.slice(0, -1));
+  }
+
+  importOpeningStock(reference: string, rawLines: string): void {
+    const status = this.workspace()?.stockOpening;
+    if (!status?.canImport || !status.effectiveAt || this.loading() || this.stockImportBusy()) return;
+    const lines = rawLines
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .filter((line, index) => !(index === 0 && /^magasin\s*;/i.test(line)))
+      .map((line) => line.split(';').map((cell) => cell.trim()));
+    if (
+      !reference.trim() ||
+      !lines.length ||
+      lines.some((line) => line.length !== 4 || line.some((cell) => !cell))
+    ) {
+      this.error.set('Renseignez une référence et des lignes au format magasin;produit;quantité;valeur.');
+      return;
+    }
+    this.error.set('');
+    this.success.set('');
+    this.stockImportBusy.set(true);
+    this.api
+      .importOpeningStock(
+        status.effectiveAt,
+        reference.trim(),
+        lines.map((line) => ({
+          storeCode: line[0] ?? '',
+          productSku: line[1] ?? '',
+          quantity: line[2] ?? '',
+          value: line[3] ?? '',
+        })),
+      )
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.stockImportBusy.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.stockImportOpen.set(false);
+          this.success.set(
+            'Valorisation initiale importée. La contrepartie est conservée en compte d’attente et doit être rapprochée avant clôture.',
+          );
+          this.load(true);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
   }
 
   get pageNumber(): number {

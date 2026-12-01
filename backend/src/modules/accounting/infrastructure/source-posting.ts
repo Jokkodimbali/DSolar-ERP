@@ -306,5 +306,82 @@ export async function buildSourcePosting(
         item.amount.abs(),
       );
     }
+    case 'CASH_VARIANCE': {
+      const session = await tx.cashSession.findUnique({ where: { id } });
+      if (!session || !session.closedAt || session.counted === null || session.expected === null)
+        throw new ConflictException('Écart de caisse clôturé et compté obligatoire.');
+      const difference = session.counted.minus(session.expected);
+      if (difference.isZero())
+        throw new ConflictException('La session ne présente aucun écart à comptabiliser.');
+      const [cash, shortage, surplus, journal] = await Promise.all([
+        tx.ledgerAccount.findUnique({ where: { code: '571000' } }),
+        tx.ledgerAccount.findUnique({ where: { code: '658800' } }),
+        tx.ledgerAccount.findUnique({ where: { code: '758800' } }),
+        tx.ledgerJournal.findUnique({ where: { code: 'CA' } }),
+      ]);
+      if (!cash || !shortage || !surplus || !journal)
+        throw new ConflictException('Référentiel de comptabilisation des écarts de caisse indisponible.');
+      const amount = difference.abs().toFixed(2);
+      return {
+        date: session.closedAt,
+        description: `Écart de caisse ${difference.gt(0) ? 'excédentaire' : 'déficitaire'} ${id}`,
+        journalId: journal.id,
+        lines: difference.gt(0)
+          ? [
+              { accountId: cash.id, debit: amount, credit: '0' },
+              { accountId: surplus.id, debit: '0', credit: amount },
+            ]
+          : [
+              { accountId: shortage.id, debit: amount, credit: '0' },
+              { accountId: cash.id, debit: '0', credit: amount },
+            ],
+      };
+    }
+    case 'CASH_SESSION_OPENING': {
+      const session = await tx.cashSession.findUnique({ where: { id }, include: { register: true } });
+      if (!session) throw new NotFoundException('Session de caisse introuvable.');
+      const previous = await tx.cashSession.findFirst({
+        where: {
+          registerId: session.registerId,
+          id: { not: id },
+          closedAt: { not: null },
+          openedAt: { lt: session.openedAt },
+        },
+        orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
+        select: { counted: true },
+      });
+      if (previous && previous.counted === null)
+        throw new ConflictException(
+          'Le comptage de la session précédente manque pour reprendre le fond initial.',
+        );
+      const difference = session.opening.minus(previous?.counted ?? 0);
+      if (difference.isZero())
+        throw new ConflictException('Le fond initial ne présente aucune variation à comptabiliser.');
+      const [cash, suspense, journal] = await Promise.all([
+        tx.ledgerAccount.findUnique({ where: { code: '571000' } }),
+        tx.ledgerAccount.findUnique({ where: { code: '471000' } }),
+        tx.ledgerJournal.findUnique({ where: { code: 'CA' } }),
+      ]);
+      if (!cash || !suspense || !journal)
+        throw new ConflictException('Référentiel du fond initial de caisse indisponible.');
+      const amount = difference.abs().toFixed(2);
+      return {
+        date: session.openedAt,
+        description: `Variation du fond initial de caisse — ${session.register.name}`,
+        journalId: journal.id,
+        lines: difference.gt(0)
+          ? [
+              { accountId: cash.id, debit: amount, credit: '0' },
+              { accountId: suspense.id, debit: '0', credit: amount },
+            ]
+          : [
+              { accountId: suspense.id, debit: amount, credit: '0' },
+              { accountId: cash.id, debit: '0', credit: amount },
+            ],
+      };
+    }
+    case 'STOCK_PERIODIC_VALUATION':
+    case 'STOCK_OPENING_VALUATION':
+      throw new ConflictException('Cette valorisation est traitée par le service comptable spécialisé.');
   }
 }

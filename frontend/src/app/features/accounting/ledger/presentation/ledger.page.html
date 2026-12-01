@@ -1,4 +1,4 @@
-<div class="accounting-page accounting-ledger-page">
+<div class="accounting-page accounting-ledger-page finance-page">
   <header class="accounting-page-heading">
     <div>
       <span class="accounting-section-label">PILOTAGE</span>
@@ -33,6 +33,7 @@
   </header>
 
   <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
   <app-feedback [message]="exportError()" kind="error" />
 
   @if (loading()) {
@@ -122,7 +123,8 @@
     suivies automatiquement sur cette page.
   </p>
   @if (!data.statements.coverage.checked || data.statements.coverage.unvaluedStockItems !== '0' ||
-  data.statements.coverage.cashVarianceSessions !== '0') {
+  data.statements.coverage.cashVarianceSessions !== '0' ||
+  workspace()?.stockOpening?.requiresOpeningBalanceReconciliation) {
   <div class="accounting-coverage-warning" role="alert">
     @if (!data.statements.coverage.checked) {
     <strong>Contrôle de couverture comptable indisponible.</strong>
@@ -135,17 +137,71 @@
     } @if (data.statements.coverage.unvaluedStockItems !== '0') {
     <span>
       {{ data.statements.coverage.unvaluedStockItems }} élément(s) de stock — mouvements et soldes sans
-      historique — nécessitent une valorisation de clôture au CMP. Cette valorisation automatique n’est pas
-      encore disponible.
+      valorisation de clôture au CMP.
     </span>
-    } @if (data.statements.coverage.cashVarianceSessions !== '0') {
+    @if (workspace()?.stockOpening?.canImport) {
+    <button
+      type="button"
+      class="accounting-create-button"
+      [disabled]="loading() || stockImportBusy()"
+      (click)="stockImportOpen.set(true)"
+    >
+      <app-ui-icon name="download" /> Importer le stock initial
+    </button>
+    } } @if (data.statements.coverage.cashVarianceSessions !== '0') {
     <span>
       {{ data.statements.coverage.cashVarianceSessions }} session(s) de caisse présentent un écart de comptage
-      qui n’a pas encore été comptabilisé.
+      en attente de comptabilisation automatique.
+    </span>
+    } @if (workspace()?.stockOpening?.requiresOpeningBalanceReconciliation) {
+    <span>
+      Le stock initial est importé, mais sa contrepartie figure dans le compte d’attente 471000 : les soldes
+      d’ouverture doivent être rapprochés avant une clôture définitive.
     </span>
     }
   </div>
-  }
+  } @if (stockImportOpen()) { @if (workspace()?.stockOpening; as opening) {
+  <app-modal label="Importer la valorisation initiale du stock" (closed)="stockImportOpen.set(false)">
+    <section class="accounting-panel finance-panel">
+      <span class="accounting-section-label">BASE DE VALORISATION CMP</span>
+      <h2>Importer le stock initial</h2>
+      <p>
+        Valeurs constatées au {{ opening.effectiveAt | date:'dd/MM/yyyy' }}. Chaque ligne suit le format
+        magasin;référence produit;quantité;valeur totale en FCFA. Le CMP est calculé par produit sur
+        l’ensemble des magasins, avec contrôle des quantités pour chaque magasin.
+      </p>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); importOpeningStock(reference.value, rows.value)"
+      >
+        <label class="ui-field ui-form-span"
+          >Référence du document d’inventaire<input #reference maxlength="100" required
+        /></label>
+        <label class="ui-field ui-form-span"
+          >Lignes CSV<textarea
+            #rows
+            rows="8"
+            required
+            placeholder="Magasin;Référence produit;Quantité;Valeur totale&#10;MAG01;SOL-200;10;125000.00"
+          ></textarea>
+        </label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="stockImportBusy() || loading()">
+            {{ stockImportBusy() ? 'Vérification et import…' : 'Vérifier et importer' }}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="stockImportBusy()"
+            (click)="stockImportOpen.set(false)"
+          >
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } }
 
   <nav class="accounting-view-switch" role="group" aria-label="Vues comptables">
     <button

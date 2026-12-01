@@ -10,7 +10,12 @@ import {
 } from '@nestjs/common';
 import { Prisma, type LedgerPeriod } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { AccountingExportData, AccountingPort, PostingInput } from '../application/accounting.port';
+import {
+  AccountingExportData,
+  AccountingPort,
+  PostingInput,
+  StockOpeningLineInput,
+} from '../application/accounting.port';
 import { AccountClass, buildFinancialStatements, StatementAccount } from '../domain/financial-statements';
 import { aggregateCents, assertBalanced, calendarDate, moneyText } from '../domain/ledger-policy';
 import { PostingRuleInput, SourceType, validRuleKey } from '../domain/source-types';
@@ -19,6 +24,7 @@ import { lockSource } from './source-lock';
 import { pendingSources } from './pending-sources';
 import { ensureSystemAccounting } from './system-accounting';
 import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
+import { calculateWeightedAverageStock } from '../domain/stock-cmp';
 
 const DEFAULT_LOGO = readFileSync(join(__dirname, '../../sales/infrastructure/assets/d-solar-and-agri.png'));
 
@@ -34,6 +40,8 @@ const DEFAULT_COMPANY = {
   website: 'https://www.d-solarandagri.com/',
   footer: 'Capital social : 1 million FCFA',
 } as const;
+
+type PostedLedgerEntry = Prisma.LedgerEntryGetPayload<{ include: { lines: true } }>;
 
 function dakarDate(): Date {
   const parts = Object.fromEntries(
@@ -197,12 +205,30 @@ export class AccountingRepository implements AccountingPort {
           periods.find((period) => !period.closedAt) ??
           periods[0]);
       if (periodId && !selectedPeriod) throw new NotFoundException('Période introuvable.');
+      const firstOpenPeriod = [...periods]
+        .filter((period) => !period.closedAt)
+        .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime())[0];
+      const openingBatch = await tx.stockOpeningValuationBatch.findFirst({
+        orderBy: { createdAt: 'asc' },
+        select: { reference: true, effectiveAt: true, createdAt: true, entryId: true },
+      });
+      const stockOpening = {
+        canImport: !openingBatch && !!firstOpenPeriod,
+        effectiveAt:
+          !openingBatch && firstOpenPeriod
+            ? new Date(firstOpenPeriod.startsAt.getTime() - 86400000).toISOString().slice(0, 10)
+            : null,
+        imported: !!openingBatch,
+        reference: openingBatch?.reference ?? null,
+        importedAt: openingBatch?.createdAt ?? null,
+        requiresOpeningBalanceReconciliation: !!openingBatch?.entryId,
+      };
       if (!selectedPeriod) {
         const accounts = await tx.ledgerAccount.findMany({
           select: { id: true, code: true, name: true },
           orderBy: { code: 'asc' },
         });
-        return { accounts, periods, selectedPeriodId: null, overview: null };
+        return { accounts, periods, selectedPeriodId: null, overview: null, stockOpening };
       }
 
       const [snapshot, configuration, failures, pendingItems] = await Promise.all([
@@ -228,6 +254,7 @@ export class AccountingRepository implements AccountingPort {
         accounts: snapshot.balance.rows.map(({ id, code, name }) => ({ id, code, name })),
         periods,
         selectedPeriodId: selectedPeriod.id,
+        stockOpening,
         overview: {
           balance: snapshot.balance,
           statements: snapshot.statements,
@@ -285,6 +312,18 @@ export class AccountingRepository implements AccountingPort {
     });
   }
 
+  postSource(
+    type: Exclude<SourceType, 'STOCK_PERIODIC_VALUATION'>,
+    id: string,
+    actor: string,
+    scope?: { periodId: string; revision?: number },
+  ): Promise<PostedLedgerEntry>;
+  postSource(
+    type: SourceType,
+    id: string,
+    actor: string,
+    scope?: { periodId: string; revision?: number },
+  ): Promise<PostedLedgerEntry | null>;
   postSource(type: SourceType, id: string, actor: string, scope?: { periodId: string; revision?: number }) {
     return this.transaction(actor, async (tx) => {
       if (scope?.revision !== undefined) {
@@ -299,6 +338,8 @@ export class AccountingRepository implements AccountingPort {
         )
           throw new ConflictException('Automatisation désactivée ou configuration modifiée.');
       }
+      if (type === 'STOCK_PERIODIC_VALUATION')
+        return this.postStockPeriodValuation(tx, id, actor, scope?.periodId);
       const previous = await tx.ledgerEntry.findUnique({
         where: { sourceType_sourceId: { sourceType: type, sourceId: id } },
         include: { lines: true },
@@ -336,6 +377,264 @@ export class AccountingRepository implements AccountingPort {
         { sourceType: type, sourceId: id },
       );
     });
+  }
+
+  private async postStockPeriodValuation(
+    tx: Prisma.TransactionClient,
+    periodId: string,
+    actor: string,
+    scopedPeriodId?: string,
+  ): Promise<PostedLedgerEntry | null> {
+    const period = await tx.ledgerPeriod.findUnique({ where: { id: periodId } });
+    if (!period || period.closedAt || (scopedPeriodId && scopedPeriodId !== periodId))
+      throw new ConflictException('Période de valorisation invalide ou clôturée.');
+    const existing = await tx.ledgerStockPeriodValuation.findUnique({ where: { periodId } });
+    if (existing)
+      return existing.entryId
+        ? tx.ledgerEntry.findUnique({ where: { id: existing.entryId }, include: { lines: true } })
+        : null;
+    if (period.endsAt >= dakarDate())
+      throw new ConflictException('La valorisation CMP attend la fin de période.');
+
+    const otherSources = await tx.$queryRaw<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM "LedgerPendingSource"
+      WHERE date >= ${period.startsAt}::date AND date < (${period.endsAt}::date + 1)
+        AND type <> 'STOCK_PERIODIC_VALUATION'
+    `;
+    if (Number(otherSources[0]?.count ?? '0') > 0)
+      throw new ConflictException(
+        'Les autres pièces de la période doivent être comptabilisées avant le stock.',
+      );
+    if (await tx.ledgerEntry.count({ where: { periodId, postedAt: null } }))
+      throw new ConflictException('Les écritures brouillon doivent être traitées avant le stock.');
+    if (await tx.ledgerPeriod.count({ where: { endsAt: { lt: period.startsAt }, closedAt: null } }))
+      throw new ConflictException(
+        'Les périodes précédentes doivent être traitées avant la valorisation CMP.',
+      );
+
+    const priorDay = calendarDate(new Date(period.startsAt.getTime() - 86400000).toISOString().slice(0, 10));
+    const previousPeriod = await tx.ledgerPeriod.findFirst({
+      where: { endsAt: { lt: period.startsAt } },
+      orderBy: { endsAt: 'desc' },
+    });
+    let openingBatchId: string | null = null;
+    let openingLines: { productId: string; quantity: Prisma.Decimal; value: Prisma.Decimal }[] = [];
+    if (
+      previousPeriod &&
+      new Date(previousPeriod.endsAt.getTime() + 86400000).getTime() === period.startsAt.getTime()
+    ) {
+      const previousValuation = await tx.ledgerStockPeriodValuation.findUnique({
+        where: { periodId: previousPeriod.id },
+        include: { lines: true },
+      });
+      if (!previousValuation)
+        throw new ConflictException('La valorisation CMP de la période précédente est absente.');
+      openingBatchId = previousValuation.openingBatchId;
+      openingLines = previousValuation.lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.closingQuantity,
+        value: line.closingValue,
+      }));
+    } else {
+      const batch = await tx.stockOpeningValuationBatch.findFirst({
+        where: { effectiveAt: priorDay },
+        include: { lines: true },
+      });
+      if (!batch) throw new ConflictException('Importez la valorisation initiale avant le calcul CMP.');
+      openingBatchId = batch.id;
+      openingLines = batch.lines.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        value: line.totalValue,
+      }));
+    }
+
+    const afterPeriod = new Date(period.endsAt.getTime() + 86400000);
+    const [receipts, returns, periodMovements, currentStocks, laterMovements] = await Promise.all([
+      tx.goodsReceiptLine.findMany({
+        where: { receipt: { status: 'CONFIRMED', receivedAt: { gte: period.startsAt, lt: afterPeriod } } },
+        select: { productId: true, quantity: true, unitCost: true },
+      }),
+      tx.supplierReturnLine.findMany({
+        where: {
+          supplierReturn: { status: 'CONFIRMED', confirmedAt: { gte: period.startsAt, lt: afterPeriod } },
+        },
+        select: { receiptLine: { select: { productId: true } }, quantity: true, total: true },
+      }),
+      tx.stockMovement.findMany({
+        where: { createdAt: { gte: period.startsAt, lt: afterPeriod } },
+        select: { productId: true, quantity: true },
+      }),
+      tx.storeStock.findMany({ select: { productId: true, quantity: true } }),
+      tx.stockMovement.findMany({
+        where: { createdAt: { gte: afterPeriod } },
+        select: { productId: true, quantity: true },
+      }),
+    ]);
+    type Amounts = {
+      openingQuantity: Prisma.Decimal;
+      openingValue: Prisma.Decimal;
+      purchaseQuantity: Prisma.Decimal;
+      purchaseValue: Prisma.Decimal;
+      returnQuantity: Prisma.Decimal;
+      returnValue: Prisma.Decimal;
+      periodMovement: Prisma.Decimal;
+      closingQuantity: Prisma.Decimal;
+      currentQuantity: Prisma.Decimal;
+      laterMovement: Prisma.Decimal;
+    };
+    const byProduct = new Map<string, Amounts>();
+    const zero = () => new Prisma.Decimal(0);
+    const product = (productId: string): Amounts => {
+      let row = byProduct.get(productId);
+      if (!row) {
+        row = {
+          openingQuantity: zero(),
+          openingValue: zero(),
+          purchaseQuantity: zero(),
+          purchaseValue: zero(),
+          returnQuantity: zero(),
+          returnValue: zero(),
+          periodMovement: zero(),
+          closingQuantity: zero(),
+          currentQuantity: zero(),
+          laterMovement: zero(),
+        };
+        byProduct.set(productId, row);
+      }
+      return row;
+    };
+    for (const line of openingLines) {
+      const row = product(line.productId);
+      row.openingQuantity = row.openingQuantity.plus(line.quantity);
+      row.openingValue = row.openingValue.plus(line.value);
+    }
+    for (const line of receipts) {
+      const row = product(line.productId);
+      row.purchaseQuantity = row.purchaseQuantity.plus(line.quantity);
+      row.purchaseValue = row.purchaseValue.plus(
+        line.quantity.mul(line.unitCost).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+      );
+    }
+    for (const line of returns) {
+      const row = product(line.receiptLine.productId);
+      row.returnQuantity = row.returnQuantity.plus(line.quantity);
+      row.returnValue = row.returnValue.plus(line.total);
+    }
+    for (const movement of periodMovements)
+      product(movement.productId).periodMovement = product(movement.productId).periodMovement.plus(
+        movement.quantity,
+      );
+    for (const stock of currentStocks)
+      product(stock.productId).currentQuantity = product(stock.productId).currentQuantity.plus(
+        stock.quantity,
+      );
+    for (const movement of laterMovements)
+      product(movement.productId).laterMovement = product(movement.productId).laterMovement.plus(
+        movement.quantity,
+      );
+
+    const valuationLines: {
+      productId: string;
+      openingQuantity: Prisma.Decimal;
+      openingValue: Prisma.Decimal;
+      purchaseQuantity: Prisma.Decimal;
+      purchaseValue: Prisma.Decimal;
+      returnQuantity: Prisma.Decimal;
+      returnValue: Prisma.Decimal;
+      closingQuantity: Prisma.Decimal;
+      averageCost: Prisma.Decimal;
+      closingValue: Prisma.Decimal;
+    }[] = [];
+    let openingValue = zero();
+    let purchaseValue = zero();
+    let returnValue = zero();
+    let closingValue = zero();
+    for (const [productId, row] of [...byProduct].sort(([left], [right]) => left.localeCompare(right))) {
+      const closingQuantity = row.currentQuantity.minus(row.laterMovement);
+      if (!closingQuantity.eq(row.openingQuantity.plus(row.periodMovement)))
+        throw new ConflictException(
+          'Le stock physique de clôture ne correspond pas aux mouvements enregistrés.',
+        );
+      const cmp = calculateWeightedAverageStock({
+        openingQuantity: row.openingQuantity,
+        openingValue: row.openingValue,
+        purchaseQuantity: row.purchaseQuantity,
+        purchaseValue: row.purchaseValue,
+        returnQuantity: row.returnQuantity,
+        returnValue: row.returnValue,
+        closingQuantity,
+      });
+      if (!cmp.ok) throw new ConflictException(cmp.error);
+      const averageCost = cmp.averageCost;
+      const productClosingValue = cmp.closingValue;
+      openingValue = openingValue.plus(row.openingValue);
+      purchaseValue = purchaseValue.plus(row.purchaseValue);
+      returnValue = returnValue.plus(row.returnValue);
+      closingValue = closingValue.plus(productClosingValue);
+      valuationLines.push({
+        productId,
+        openingQuantity: row.openingQuantity.toDecimalPlaces(3),
+        openingValue: row.openingValue.toDecimalPlaces(2),
+        purchaseQuantity: row.purchaseQuantity.toDecimalPlaces(3),
+        purchaseValue: row.purchaseValue.toDecimalPlaces(2),
+        returnQuantity: row.returnQuantity.toDecimalPlaces(3),
+        returnValue: row.returnValue.toDecimalPlaces(2),
+        closingQuantity: closingQuantity.toDecimalPlaces(3),
+        averageCost,
+        closingValue: productClosingValue,
+      });
+    }
+    const adjustment = closingValue.minus(openingValue).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    let entry: PostedLedgerEntry | null = null;
+    if (!adjustment.isZero()) {
+      const [stockAccount, variationAccount, journal] = await Promise.all([
+        tx.ledgerAccount.findUnique({ where: { code: '311000' } }),
+        tx.ledgerAccount.findUnique({ where: { code: '603100' } }),
+        tx.ledgerJournal.findUnique({ where: { code: 'OD' } }),
+      ]);
+      if (!stockAccount || !variationAccount || !journal)
+        throw new ConflictException('Comptes de valorisation CMP indisponibles.');
+      const amount = adjustment.abs().toFixed(2);
+      entry = await this.write(
+        tx,
+        {
+          journalId: journal.id,
+          periodId,
+          date: period.endsAt.toISOString().slice(0, 10),
+          description: `Variation de stock au CMP — ${period.name}`,
+          operationKey: randomUUID(),
+          lines: adjustment.gt(0)
+            ? [
+                { accountId: stockAccount.id, debit: amount, credit: '0' },
+                { accountId: variationAccount.id, debit: '0', credit: amount },
+              ]
+            : [
+                { accountId: variationAccount.id, debit: amount, credit: '0' },
+                { accountId: stockAccount.id, debit: '0', credit: amount },
+              ],
+        },
+        actor,
+        undefined,
+        { sourceType: 'STOCK_PERIODIC_VALUATION', sourceId: periodId },
+      );
+    }
+    await tx.ledgerStockPeriodValuation.create({
+      data: {
+        periodId,
+        openingBatchId,
+        entryId: entry?.id ?? null,
+        openingValue: openingValue.toDecimalPlaces(2),
+        purchaseValue: purchaseValue.toDecimalPlaces(2),
+        returnValue: returnValue.toDecimalPlaces(2),
+        closingValue: closingValue.toDecimalPlaces(2),
+        adjustment,
+        lineCount: valuationLines.length,
+        lines: { create: valuationLines },
+      },
+    });
+    await this.audit(tx, actor, 'LEDGER_STOCK_PERIOD_VALUED', periodId);
+    return entry;
   }
 
   automation(periodId: string, actor: string) {
@@ -489,6 +788,152 @@ export class AccountingRepository implements AccountingPort {
     });
   }
 
+  importOpeningStock(effectiveAt: string, reference: string, lines: StockOpeningLineInput[], actor: string) {
+    return this.transaction(actor, async (tx) => {
+      const effectiveDate = calendarDate(effectiveAt);
+      const period = await tx.ledgerPeriod.findFirst({
+        where: { closedAt: null },
+        orderBy: [{ startsAt: 'asc' }, { endsAt: 'asc' }],
+      });
+      if (!period) throw new ConflictException('Aucune période ouverte pour importer le stock initial.');
+      const previousDay = calendarDate(
+        new Date(period.startsAt.getTime() - 86400000).toISOString().slice(0, 10),
+      );
+      if (effectiveDate.getTime() !== previousDay.getTime())
+        throw new ConflictException(
+          'La date de valorisation doit précéder d’un jour la première période ouverte.',
+        );
+      if (await tx.stockOpeningValuationBatch.findFirst())
+        throw new ConflictException(
+          'Une valorisation initiale existe déjà. Elle ne peut pas être remplacée.',
+        );
+      await tx.$queryRaw`SELECT id FROM "LedgerPeriod" WHERE id = ${period.id}::uuid FOR UPDATE`;
+
+      const storeCodes = [...new Set(lines.map((line) => line.storeCode.trim()))];
+      const productSkus = [...new Set(lines.map((line) => line.productSku.trim()))];
+      const [stores, products] = await Promise.all([
+        tx.store.findMany({ where: { code: { in: storeCodes } }, select: { id: true, code: true } }),
+        tx.product.findMany({ where: { sku: { in: productSkus } }, select: { id: true, sku: true } }),
+      ]);
+      const storesByCode = new Map(stores.map((store) => [store.code, store.id]));
+      const productsBySku = new Map(products.map((product) => [product.sku, product.id]));
+      if (storesByCode.size !== storeCodes.length || productsBySku.size !== productSkus.length)
+        throw new ConflictException('Un code magasin ou une référence produit de l’import est introuvable.');
+
+      const imported = new Map<
+        string,
+        { storeId: string; productId: string; quantity: Prisma.Decimal; value: Prisma.Decimal }
+      >();
+      let totalValue = new Prisma.Decimal(0);
+      for (const line of lines) {
+        const storeId = storesByCode.get(line.storeCode.trim());
+        const productId = productsBySku.get(line.productSku.trim());
+        if (!storeId || !productId) throw new ConflictException('Ligne d’import invalide.');
+        const key = `${storeId}:${productId}`;
+        if (imported.has(key))
+          throw new ConflictException('Un produit ne peut apparaître qu’une fois par magasin.');
+        const quantity = new Prisma.Decimal(line.quantity);
+        const value = new Prisma.Decimal(line.value);
+        if (!quantity.isFinite() || quantity.lt(0) || !value.isFinite() || value.lt(0))
+          throw new ConflictException('Quantité ou valeur de stock négative ou invalide.');
+        if (quantity.gt(0) && value.isZero())
+          throw new ConflictException('Un stock positif doit avoir une valeur totale documentée.');
+        imported.set(key, { storeId, productId, quantity, value });
+        totalValue = totalValue.plus(value);
+      }
+      if (totalValue.gte('10000000000000000'))
+        throw new ConflictException('La valeur totale dépasse la capacité comptable.');
+
+      // Reconstruct the physical quantity on the import date from current stock and later signed movements.
+      const afterOpening = new Date(effectiveAt + 'T00:00:00.000Z');
+      afterOpening.setUTCDate(afterOpening.getUTCDate() + 1);
+      const [currentStocks, laterMovements] = await Promise.all([
+        tx.storeStock.findMany({ select: { storeId: true, productId: true, quantity: true } }),
+        tx.stockMovement.findMany({
+          where: { createdAt: { gte: afterOpening } },
+          select: { storeId: true, productId: true, quantity: true },
+        }),
+      ]);
+      const expected = new Map<string, Prisma.Decimal>();
+      for (const stock of currentStocks) {
+        const key = `${stock.storeId}:${stock.productId}`;
+        expected.set(key, (expected.get(key) ?? new Prisma.Decimal(0)).plus(stock.quantity));
+      }
+      for (const movement of laterMovements) {
+        const key = `${movement.storeId}:${movement.productId}`;
+        expected.set(key, (expected.get(key) ?? new Prisma.Decimal(0)).minus(movement.quantity));
+      }
+      const allKeys = new Set([...expected.keys(), ...imported.keys()]);
+      for (const key of allKeys) {
+        const quantityAtOpening = expected.get(key) ?? new Prisma.Decimal(0);
+        const importedQuantity = imported.get(key)?.quantity ?? new Prisma.Decimal(0);
+        if (quantityAtOpening.lt(0) || !quantityAtOpening.eq(importedQuantity))
+          throw new ConflictException(
+            'Les quantités importées ne correspondent pas aux mouvements de stock à cette date.',
+          );
+      }
+
+      await ensureSystemAccounting(tx, actor);
+      const batch = await tx.stockOpeningValuationBatch.create({
+        data: {
+          reference: reference.trim(),
+          effectiveAt: effectiveDate,
+          createdBy: actor,
+          lineCount: imported.size,
+          lines: {
+            create: [...imported.values()].map((line) => ({
+              storeId: line.storeId,
+              productId: line.productId,
+              quantity: line.quantity,
+              totalValue: line.value,
+            })),
+          },
+        },
+      });
+
+      let openingEntryId: string | null = null;
+      if (totalValue.gt(0)) {
+        const [stockAccount, suspenseAccount, journal] = await Promise.all([
+          tx.ledgerAccount.findUnique({ where: { code: '311000' } }),
+          tx.ledgerAccount.findUnique({ where: { code: '471000' } }),
+          tx.ledgerJournal.findUnique({ where: { code: 'OD' } }),
+        ]);
+        if (!stockAccount || !suspenseAccount || !journal)
+          throw new ConflictException('Comptes d’ouverture du stock indisponibles.');
+        const entry = await this.write(
+          tx,
+          {
+            journalId: journal.id,
+            periodId: period.id,
+            date: period.startsAt.toISOString().slice(0, 10),
+            description: `Import initial du stock — ${reference.trim()}`,
+            operationKey: randomUUID(),
+            lines: [
+              { accountId: stockAccount.id, debit: totalValue.toFixed(2), credit: '0' },
+              { accountId: suspenseAccount.id, debit: '0', credit: totalValue.toFixed(2) },
+            ],
+          },
+          actor,
+          undefined,
+          { sourceType: 'STOCK_OPENING_VALUATION', sourceId: batch.id },
+        );
+        openingEntryId = entry.id;
+        await tx.stockOpeningValuationBatch.update({ where: { id: batch.id }, data: { entryId: entry.id } });
+      }
+      await this.audit(tx, actor, 'LEDGER_STOCK_OPENING_IMPORTED', batch.id);
+      return {
+        id: batch.id,
+        reference: batch.reference,
+        effectiveAt: batch.effectiveAt,
+        lineCount: imported.size,
+        totalValue: totalValue.toFixed(2),
+        openingEntryId,
+        offsetAccount: totalValue.gt(0) ? '471000' : null,
+        requiresOpeningBalanceReconciliation: totalValue.gt(0),
+      };
+    });
+  }
+
   async postPending(periodId: string, actor: string) {
     const pending = await this.pending(periodId, actor);
     if (pending.closed) throw new ConflictException('Période clôturée.');
@@ -498,7 +943,7 @@ export class AccountingRepository implements AccountingPort {
       try {
         if (!item.date) throw new ConflictException('Date comptable manquante sur la pièce.');
         const entry = await this.postSource(item.type, item.id, actor, { periodId });
-        results.push({ type: item.type, id: item.id, entryId: entry.id });
+        results.push({ type: item.type, id: item.id, ...(entry ? { entryId: entry.id } : {}) });
       } catch (error) {
         if (!(error instanceof HttpException) || ![404, 409].includes(error.getStatus())) throw error;
         results.push({ type: item.type, id: item.id, error: error.message });
@@ -592,17 +1037,26 @@ export class AccountingRepository implements AccountingPort {
           WHERE date <= ${period.endsAt}::date AND "postedAt" IS NULL) AS "unpostedEntries",
         (SELECT count(*)::text FROM "LedgerPeriod"
           WHERE "endsAt" < ${period.startsAt}::date AND "closedAt" IS NULL) AS "priorOpenPeriods",
-        ((SELECT count(*) FROM "StockMovement"
-          WHERE "createdAt" < (${period.endsAt}::date + 1))
-          + (SELECT count(*) FROM "StoreStock" stock
-            WHERE stock.quantity > 0 AND NOT EXISTS (
-              SELECT 1 FROM "StockMovement" movement
-              WHERE movement."storeId" = stock."storeId" AND movement."productId" = stock."productId"
-                AND movement."createdAt" < (${period.endsAt}::date + 1)
-            )))::text AS "unvaluedStockItems",
-        (SELECT count(*)::text FROM "CashSession"
-          WHERE "closedAt" IS NOT NULL AND "closedAt"::date <= ${period.endsAt}::date
-            AND ("counted" IS NULL OR "expected" IS NULL OR "counted" <> "expected"))
+        (SELECT count(*)::text FROM (
+          SELECT movement."storeId", movement."productId" FROM "StockMovement" movement
+          WHERE movement."createdAt" < (${period.endsAt}::date + 1)
+          UNION
+          SELECT stock."storeId", stock."productId" FROM "StoreStock" stock
+          WHERE stock.quantity > 0 AND NOT EXISTS (
+            SELECT 1 FROM "StockMovement" movement
+            WHERE movement."storeId" = stock."storeId" AND movement."productId" = stock."productId"
+              AND movement."createdAt" >= (${period.endsAt}::date + 1)
+          )
+          UNION
+          SELECT line."storeId", line."productId" FROM "StockOpeningValuationLine" line
+          JOIN "StockOpeningValuationBatch" batch ON batch.id = line."batchId"
+          WHERE batch."effectiveAt" <= ${period.endsAt}::date AND line.quantity > 0
+        ) tracked
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "LedgerStockPeriodValuation" valuation WHERE valuation."periodId" = ${period.id}::uuid
+        )) AS "unvaluedStockItems",
+        (SELECT count(*)::text FROM "LedgerPendingSource"
+          WHERE type = 'CASH_VARIANCE' AND date <= ${period.endsAt}::date)
           AS "cashVarianceSessions"
     `;
     const snapshotStatus = status[0];

@@ -30,6 +30,21 @@ function account(value: unknown) {
 
 export function parseWorkspace(value: unknown) {
   const data = record(value);
+  const openingData = record(data['stockOpening']);
+  const stockOpening = {
+    canImport: flag(openingData['canImport']),
+    effectiveAt: openingData['effectiveAt'] === null ? null : calendarDate(openingData['effectiveAt']),
+    imported: flag(openingData['imported']),
+    reference: openingData['reference'] === null ? null : text(openingData['reference']),
+    importedAt: openingData['importedAt'] === null ? null : timestamp(openingData['importedAt']),
+    requiresOpeningBalanceReconciliation: flag(openingData['requiresOpeningBalanceReconciliation']),
+  };
+  if (
+    (stockOpening.canImport && stockOpening.imported) ||
+    stockOpening.imported !== (stockOpening.reference !== null && stockOpening.importedAt !== null) ||
+    stockOpening.canImport !== (stockOpening.effectiveAt !== null)
+  )
+    return invalid();
   const periods = unique(
     array(data['periods']).map((raw) => {
       const period = record(raw);
@@ -67,7 +82,7 @@ export function parseWorkspace(value: unknown) {
             pending: parsePending(value['pending'], selectedPeriodId!),
           };
         })();
-  return { accounts, periods, selectedPeriodId, overview };
+  return { accounts, periods, selectedPeriodId, overview, stockOpening };
 }
 
 export function parseSetup(value: unknown) {
@@ -294,6 +309,9 @@ const sourceLabels: Record<string, string> = {
   GOODS_RECEIPT: 'Réception fournisseur',
   SUPPLIER_RETURN: 'Retour fournisseur',
   CASH_MOVEMENT: 'Mouvement de caisse',
+  CASH_VARIANCE: 'Écart de clôture de caisse',
+  CASH_SESSION_OPENING: 'Variation du fond initial de caisse',
+  STOCK_PERIODIC_VALUATION: 'Valorisation périodique du stock au CMP',
 };
 export function sourceLabel(type: string | null): string {
   return type ? (sourceLabels[type] ?? type) : 'Historique / correction';

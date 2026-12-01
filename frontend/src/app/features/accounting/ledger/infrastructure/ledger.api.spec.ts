@@ -24,7 +24,20 @@ describe('Chargement de l’espace comptable', () => {
   }
 
   it('partage la requête en cours et sert ensuite le cache sans nouvel appel HTTP', () => {
-    const response = { accounts: [], periods: [], selectedPeriodId: null, overview: null };
+    const response = {
+      accounts: [],
+      periods: [],
+      selectedPeriodId: null,
+      overview: null,
+      stockOpening: {
+        canImport: false,
+        effectiveAt: null,
+        imported: false,
+        reference: null,
+        importedAt: null,
+        requiresOpeningBalanceReconciliation: false,
+      },
+    };
     const request = new Subject<unknown>();
     const get = vi.fn(() => request.asObservable());
     const { injector } = setup(get);
@@ -45,7 +58,20 @@ describe('Chargement de l’espace comptable', () => {
   });
 
   it('force une lecture serveur à la demande après le cache', () => {
-    const response = { accounts: [], periods: [], selectedPeriodId: null, overview: null };
+    const response = {
+      accounts: [],
+      periods: [],
+      selectedPeriodId: null,
+      overview: null,
+      stockOpening: {
+        canImport: false,
+        effectiveAt: null,
+        imported: false,
+        reference: null,
+        importedAt: null,
+        requiresOpeningBalanceReconciliation: false,
+      },
+    };
     const get = vi.fn(() => new Subject<unknown>().asObservable());
     const { injector } = setup(get);
     const api = injector.get(LedgerApi);
@@ -66,7 +92,20 @@ describe('Chargement de l’espace comptable', () => {
   });
 
   it('isole le cache entre deux sessions', () => {
-    const response = { accounts: [], periods: [], selectedPeriodId: null, overview: null };
+    const response = {
+      accounts: [],
+      periods: [],
+      selectedPeriodId: null,
+      overview: null,
+      stockOpening: {
+        canImport: false,
+        effectiveAt: null,
+        imported: false,
+        reference: null,
+        importedAt: null,
+        requiresOpeningBalanceReconciliation: false,
+      },
+    };
     const first = new Subject<unknown>();
     const get = vi.fn(() => first.asObservable());
     const { injector, epoch } = setup(get);

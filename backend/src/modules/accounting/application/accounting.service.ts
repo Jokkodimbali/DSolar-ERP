@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { calendarDate } from '../domain/ledger-policy';
-import { ACCOUNTING, AccountingPort } from './accounting.port';
+import { ACCOUNTING, AccountingPort, StockOpeningLineInput } from './accounting.port';
 
 @Injectable()
 export class AccountingService {
@@ -57,5 +57,20 @@ export class AccountingService {
 
   exportData(periodId: string, actor: string) {
     return this.repository.exportData(periodId, actor);
+  }
+
+  importOpeningStock(effectiveAt: string, reference: string, lines: StockOpeningLineInput[], actor: string) {
+    this.validate(() => {
+      calendarDate(effectiveAt);
+      if (!Array.isArray(lines) || lines.length < 1 || lines.length > 10000)
+        throw new Error('L’import doit contenir entre 1 et 10 000 lignes.');
+      for (const line of lines) {
+        this.text(line.storeCode, 30);
+        this.text(line.productSku, 80);
+        if (!/^\d{1,15}(\.\d{1,3})?$/.test(line.quantity)) throw new Error('Quantité invalide.');
+        if (!/^\d{1,16}(\.\d{1,2})?$/.test(line.value)) throw new Error('Valeur invalide.');
+      }
+    });
+    return this.repository.importOpeningStock(effectiveAt, this.text(reference, 100), lines, actor);
   }
 }

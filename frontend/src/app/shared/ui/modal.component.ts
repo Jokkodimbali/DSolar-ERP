@@ -21,6 +21,15 @@ import {
       (cancel)="requestClose($event)"
       (click)="closeFromBackdrop($event)"
     >
+      <button
+        class="ui-modal-close"
+        type="button"
+        aria-label="Fermer la fenêtre"
+        title="Fermer"
+        (click)="closed.emit()"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
       <ng-content />
     </dialog>
   `,

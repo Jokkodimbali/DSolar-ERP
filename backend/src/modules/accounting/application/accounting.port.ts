@@ -12,6 +12,13 @@ export interface PostingInput {
   lines: PostingLine[];
 }
 
+export interface StockOpeningLineInput {
+  storeCode: string;
+  productSku: string;
+  quantity: string;
+  value: string;
+}
+
 export interface AccountingExportData {
   period: { id: string; name: string; startsAt: Date; endsAt: Date; closedAt: Date | null };
   company: {
@@ -72,4 +79,10 @@ export interface AccountingPort {
   entries(periodId: string, actor: string, accountId?: string, cursor?: string): Promise<unknown>;
   trialBalance(periodId: string, actor: string): Promise<unknown>;
   exportData(periodId: string, actor: string): Promise<AccountingExportData>;
+  importOpeningStock(
+    effectiveAt: string,
+    reference: string,
+    lines: StockOpeningLineInput[],
+    actor: string,
+  ): Promise<unknown>;
 }

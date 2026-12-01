@@ -29,8 +29,18 @@ export async function lockSource(tx: Prisma.TransactionClient, type: SourceType,
     case 'CASH_MOVEMENT':
       await tx.$queryRaw`SELECT id FROM "CashMovement" WHERE id = ${id}::uuid FOR UPDATE`;
       break;
+    case 'CASH_VARIANCE':
+    case 'CASH_SESSION_OPENING':
+      await tx.$queryRaw`SELECT id FROM "CashSession" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
     case 'CASH_TRANSFER':
       await tx.$queryRaw`SELECT id FROM "CashMovement" WHERE "transferKey" = ${id}::uuid ORDER BY id FOR UPDATE`;
+      break;
+    case 'STOCK_PERIODIC_VALUATION':
+      await tx.$queryRaw`SELECT id FROM "LedgerPeriod" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
+    case 'STOCK_OPENING_VALUATION':
+      await tx.$queryRaw`SELECT id FROM "StockOpeningValuationBatch" WHERE id = ${id}::uuid FOR UPDATE`;
       break;
   }
 }

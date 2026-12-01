@@ -41,6 +41,7 @@ model Store {
   salesLines SalesOrderLine[]
   cashRegisters CashRegister[]
   expenses Expense[]
+  openingValuations StockOpeningValuationLine[]
 }
 
 model Product {
@@ -71,6 +72,8 @@ model Product {
   invoiceLines InvoiceLine[]
   serials SerialNumber[]
   isSolarPlant Boolean @default(false)
+  openingValuations StockOpeningValuationLine[]
+  ledgerStockValuations LedgerStockPeriodValuationLine[]
 }
 
 model StoreStock {
@@ -102,6 +105,7 @@ model User {
   auditLogs AuditLog[]
   payments Payment[]
   notificationReads NotificationRead[]
+  stockOpeningImports StockOpeningValuationBatch[]
 }
 
 model Role {
@@ -270,6 +274,34 @@ model StockMovement {
   @@index([storeId,productId,createdAt])
   @@index([storeId,createdAt])
   @@index([referenceType,referenceId])
+}
+
+model StockOpeningValuationBatch {
+  id String @id @default(uuid()) @db.Uuid
+  reference String @unique @db.VarChar(100)
+  effectiveAt DateTime @unique @db.Date
+  createdBy String @db.Uuid
+  creator User @relation(fields:[createdBy],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  lineCount Int
+  entryId String? @unique @db.Uuid
+  entry LedgerEntry? @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  lines StockOpeningValuationLine[]
+  periodValuations LedgerStockPeriodValuation[]
+}
+
+model StockOpeningValuationLine {
+  id String @id @default(uuid()) @db.Uuid
+  batchId String @db.Uuid
+  storeId String @db.Uuid
+  productId String @db.Uuid
+  quantity Decimal @db.Decimal(18,3)
+  totalValue Decimal @db.Decimal(18,2)
+  batch StockOpeningValuationBatch @relation(fields:[batchId],references:[id],onDelete:Restrict)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@unique([storeId,productId])
+  @@index([batchId])
 }
 model SerialNumber {
   id String @id @default(uuid()) @db.Uuid
@@ -813,6 +845,7 @@ model LedgerPeriod {
   closedBy String? @db.Uuid
   automation LedgerAutomation?
   entries LedgerEntry[]
+  stockValuation LedgerStockPeriodValuation?
 }
 
 model LedgerEntry {
@@ -833,9 +866,48 @@ model LedgerEntry {
   sourceType String? @db.VarChar(40)
   sourceId String? @db.Uuid
   lines LedgerLine[]
+  stockValuation LedgerStockPeriodValuation?
+  stockOpeningValuation StockOpeningValuationBatch?
   @@unique([sourceType, sourceId])
   @@index([periodId, date, id])
   @@index([journalId, date])
+}
+
+model LedgerStockPeriodValuation {
+  id String @id @default(uuid()) @db.Uuid
+  periodId String @unique @db.Uuid
+  openingBatchId String? @db.Uuid
+  openingBatch StockOpeningValuationBatch? @relation(fields:[openingBatchId],references:[id],onDelete:Restrict)
+  entryId String? @unique @db.Uuid
+  openingValue Decimal @db.Decimal(18,2)
+  purchaseValue Decimal @db.Decimal(18,2)
+  returnValue Decimal @db.Decimal(18,2)
+  closingValue Decimal @db.Decimal(18,2)
+  adjustment Decimal @db.Decimal(18,2)
+  lineCount Int
+  createdAt DateTime @default(now())
+  period LedgerPeriod @relation(fields:[periodId],references:[id],onDelete:Restrict)
+  entry LedgerEntry? @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  lines LedgerStockPeriodValuationLine[]
+}
+
+model LedgerStockPeriodValuationLine {
+  id String @id @default(uuid()) @db.Uuid
+  valuationId String @db.Uuid
+  productId String @db.Uuid
+  openingQuantity Decimal @db.Decimal(18,3)
+  openingValue Decimal @db.Decimal(18,2)
+  purchaseQuantity Decimal @db.Decimal(18,3)
+  purchaseValue Decimal @db.Decimal(18,2)
+  returnQuantity Decimal @db.Decimal(18,3)
+  returnValue Decimal @db.Decimal(18,2)
+  closingQuantity Decimal @db.Decimal(18,3)
+  averageCost Decimal @db.Decimal(18,6)
+  closingValue Decimal @db.Decimal(18,2)
+  valuation LedgerStockPeriodValuation @relation(fields:[valuationId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@unique([valuationId,productId])
+  @@index([productId])
 }
 
 model LedgerLine {

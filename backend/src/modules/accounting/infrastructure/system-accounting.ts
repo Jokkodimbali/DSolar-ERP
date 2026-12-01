@@ -4,6 +4,7 @@ const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'BANK_TRANSFER', 'CHEQUE', 'MO
 
 const SYSTEM_ACCOUNTS: { code: string; name: string }[] = [
   { code: '101000', name: 'Capital social' },
+  { code: '311000', name: 'Stocks de marchandises' },
   { code: '401000', name: 'Fournisseurs' },
   { code: '411000', name: 'Clients' },
   { code: '445600', name: 'TVA déductible' },
@@ -14,12 +15,14 @@ const SYSTEM_ACCOUNTS: { code: string; name: string }[] = [
   { code: '552000', name: 'Monnaie électronique' },
   { code: '571000', name: 'Caisse' },
   { code: '601000', name: 'Achats de marchandises' },
+  { code: '603100', name: 'Variation des stocks de marchandises' },
   { code: '605500', name: 'Fournitures non stockables' },
   { code: '605900', name: 'Eau, électricité et énergie' },
   { code: '618100', name: 'Transports et déplacements' },
   { code: '624300', name: 'Entretien et maintenance' },
   { code: '658800', name: 'Autres charges diverses' },
   { code: '701000', name: 'Ventes de marchandises' },
+  { code: '758800', name: 'Écarts de caisse excédentaires' },
 ];
 
 const SYSTEM_JOURNALS = [

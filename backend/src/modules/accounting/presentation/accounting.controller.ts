@@ -1,4 +1,5 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
 import {
   Body,
@@ -12,11 +13,55 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
-import { IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { AccountingService } from '../application/accounting.service';
 import { AccountingExportRenderer } from '../infrastructure/accounting-export.renderer';
+
+class StockOpeningLineDto {
+  @IsString()
+  @MaxLength(30)
+  storeCode!: string;
+
+  @IsString()
+  @MaxLength(80)
+  productSku!: string;
+
+  @IsString()
+  @Matches(/^\d{1,15}(\.\d{1,3})?$/)
+  quantity!: string;
+
+  @IsString()
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/)
+  value!: string;
+}
+
+class StockOpeningDto {
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  effectiveAt!: string;
+
+  @IsString()
+  @MaxLength(100)
+  reference!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10000)
+  @ValidateNested({ each: true })
+  @Type(() => StockOpeningLineDto)
+  lines!: StockOpeningLineDto[];
+}
 
 class AccountingReverseDto {
   @IsUUID()
@@ -49,6 +94,12 @@ export class AccountingController {
   @Get('setup')
   setup(@CurrentUserId() actor: string) {
     return this.service.setup(actor);
+  }
+
+  @Post('stock/opening-valuation')
+  @SuccessMessage('Valorisation initiale du stock importée et tracée.')
+  importOpeningStock(@Body() dto: StockOpeningDto, @CurrentUserId() actor: string) {
+    return this.service.importOpeningStock(dto.effectiveAt, dto.reference, dto.lines, actor);
   }
 
   @Get('workspace')

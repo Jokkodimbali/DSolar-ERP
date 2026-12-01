@@ -79,6 +79,14 @@ describe('Consultation comptable', () => {
       accounts: [{ id, code: '411000', name: 'Clients' }],
       periods: [{ id, name: 'Exercice 2026', startsAt: '2026-01-01', endsAt: '2026-12-31', closedAt: null }],
       selectedPeriodId: id,
+      stockOpening: {
+        canImport: false,
+        effectiveAt: null,
+        imported: false,
+        reference: null,
+        importedAt: null,
+        requiresOpeningBalanceReconciliation: false,
+      },
       overview: {
         balance: {
           rows: [{ id, code: '411000', name: 'Clients', debit: '0', credit: '0', balance: '0' }],
@@ -119,7 +127,20 @@ describe('Consultation comptable', () => {
 
   it('refuse un espace qui mélange les périodes sélectionnées', () => {
     expect(() =>
-      parseWorkspace({ accounts: [], periods: [], selectedPeriodId: other, overview: null }),
+      parseWorkspace({
+        accounts: [],
+        periods: [],
+        selectedPeriodId: other,
+        overview: null,
+        stockOpening: {
+          canImport: false,
+          effectiveAt: null,
+          imported: false,
+          reference: null,
+          importedAt: null,
+          requiresOpeningBalanceReconciliation: false,
+        },
+      }),
     ).toThrow();
   });
 });

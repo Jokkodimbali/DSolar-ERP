@@ -13,6 +13,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
   };
   const systemAccounts = [
     ['101000', 'Capital social', 'EQUITY'],
+    ['311000', 'Stocks de marchandises', 'ASSET'],
     ['401000', 'Fournisseurs', 'LIABILITY'],
     ['411000', 'Clients', 'ASSET'],
     ['445600', 'TVA déductible', 'ASSET'],
@@ -23,12 +24,14 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     ['552000', 'Monnaie électronique', 'ASSET'],
     ['571000', 'Caisse', 'ASSET'],
     ['601000', 'Achats de marchandises', 'EXPENSE'],
+    ['603100', 'Variation des stocks de marchandises', 'EXPENSE'],
     ['605500', 'Fournitures non stockables', 'EXPENSE'],
     ['605900', 'Eau, électricité et énergie', 'EXPENSE'],
     ['618100', 'Transports et déplacements', 'EXPENSE'],
     ['624300', 'Entretien et maintenance', 'EXPENSE'],
     ['658800', 'Autres charges diverses', 'EXPENSE'],
     ['701000', 'Ventes de marchandises', 'REVENUE'],
+    ['758800', 'Écarts de caisse excédentaires', 'REVENUE'],
   ] as const;
   const tx = {
     user: { findFirst: jest.fn() },
@@ -65,6 +68,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
       count: jest.fn(),
       create: jest.fn(),
     },
+    stockOpeningValuationBatch: { findFirst: jest.fn() },
     ledgerEntry: { findUnique: jest.fn(), count: jest.fn() },
     ledgerAutomationFailure: { findMany: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
     auditLog: { create: jest.fn(), createMany: jest.fn() },
@@ -134,6 +138,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
       actorId: item.actorId,
     });
     tx.ledgerPeriod.findUnique.mockResolvedValue({ id: item.periodId, closedAt: null });
+    tx.stockOpeningValuationBatch.findFirst.mockResolvedValue(null);
     tx.ledgerEntry.findUnique.mockResolvedValue(null);
     tx.ledgerEntry.count.mockResolvedValue(0);
     tx.ledgerAutomationFailure.findMany.mockResolvedValue([]);

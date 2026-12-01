@@ -64,6 +64,10 @@ function sourceLabel(value: string | null): string {
     GOODS_RECEIPT: 'Réception fournisseur',
     SUPPLIER_RETURN: 'Retour fournisseur',
     CASH_MOVEMENT: 'Mouvement de caisse',
+    CASH_VARIANCE: 'Écart de clôture de caisse',
+    CASH_SESSION_OPENING: 'Variation du fond initial de caisse',
+    STOCK_PERIODIC_VALUATION: 'Valorisation périodique du stock au CMP',
+    STOCK_OPENING_VALUATION: 'Import initial du stock',
   };
   return value ? (labels[value] ?? value) : 'Correction / historique';
 }

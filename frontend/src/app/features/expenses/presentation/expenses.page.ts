@@ -7,7 +7,6 @@ import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
@@ -20,6 +19,7 @@ import {
   expenseMethods,
   expensePayment,
   expenseStorageKey,
+  cents,
   parseNewExpense,
   type Expense,
   type ExpenseStatus,
@@ -44,7 +44,6 @@ type Action = {
     DatePipe,
     ConfirmComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
     ModalComponent,
     UiIconComponent,
@@ -88,6 +87,21 @@ export class ExpensesPage {
   readonly actions = expenseActions;
   readonly allowed = computed(() => this.session.can('users.manage', 'sales.manage'));
   readonly activeStores = computed(() => this.stores().filter((store) => store.status === 'ACTIVE'));
+
+  summaryCount(...statuses: ExpenseStatus[]): number {
+    return this.summary()
+      .filter((item) => statuses.includes(item.status))
+      .reduce((count, item) => count + item.count, 0);
+  }
+
+  summaryAmount(...statuses: ExpenseStatus[]): string {
+    const total = this.summary()
+      .filter((item) => statuses.includes(item.status))
+      .reduce((sum, item) => sum + cents(item.amount), 0n);
+    const whole = total / 100n;
+    const fraction = String(total % 100n).padStart(2, '0');
+    return `${whole}.${fraction}`;
+  }
 
   private storage: string | null = null;
 
@@ -276,6 +290,13 @@ export class ExpensesPage {
     this.endFormOpen.set(false);
     this.mode.set('CASH');
     this.selected.set(expense);
+  }
+
+  closeDetails(): void {
+    if (this.busy() || this.confirmation()) return;
+    this.paymentFormOpen.set(false);
+    this.endFormOpen.set(false);
+    this.selected.set(null);
   }
 
   submitPayment(mode: string, sessionId: string, reference: string): void {

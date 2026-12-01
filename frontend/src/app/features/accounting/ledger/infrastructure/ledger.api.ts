@@ -7,6 +7,13 @@ import { SessionService } from '../../../auth/application/session.service';
 import { storeId } from '../../../stores/domain/store.contract';
 import { parseEntries, parseWorkspace } from '../domain/ledger.contract';
 
+export interface StockOpeningImportLine {
+  storeCode: string;
+  productSku: string;
+  quantity: string;
+  value: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LedgerApi {
   private readonly http = inject(HttpClient);
@@ -61,6 +68,10 @@ export class LedgerApi {
     return this.http
       .get<unknown>(this.period(id) + '/entries', { params })
       .pipe(map((value) => parseEntries(value, id)));
+  }
+
+  importOpeningStock(effectiveAt: string, reference: string, lines: StockOpeningImportLine[]) {
+    return this.http.post<unknown>(this.base + '/stock/opening-valuation', { effectiveAt, reference, lines });
   }
 
   export(id: string, format: 'pdf' | 'xlsx') {

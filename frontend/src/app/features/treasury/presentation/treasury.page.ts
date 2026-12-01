@@ -6,7 +6,6 @@ import { finalize, forkJoin, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
@@ -35,6 +34,7 @@ type Action =
   | CashCommand
   | { kind: 'close'; session: CashSession; amount: string }
   | { kind: 'open'; register: CashRegister; amount: string };
+type SessionSection = 'situation' | 'movements' | 'reconciliation';
 
 @Component({
   selector: 'app-treasury-page',
@@ -43,7 +43,6 @@ type Action =
     RouterLink,
     ConfirmComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
     ModalComponent,
     UiIconComponent,
@@ -57,10 +56,14 @@ export class TreasuryPage {
   private readonly destroy = inject(DestroyRef);
   private readonly auth = inject(SessionService);
   readonly allowed = computed(() => this.auth.can('users.manage', 'sales.manage'));
+  readonly openRegisterCount = computed(() => this.registers().filter((item) => item.open !== null).length);
+  readonly idleRegisterCount = computed(() => this.registers().filter((item) => item.open === null).length);
+  readonly coveredStoreCount = computed(() => new Set(this.registers().map((item) => item.storeId)).size);
   readonly registers = signal<CashRegister[]>([]);
   readonly stores = signal<ReturnType<typeof parseStores>>([]);
   readonly activeStores = computed(() => this.stores().filter((item) => item.status === 'ACTIVE'));
   readonly register = signal<CashRegister | null>(null);
+  readonly sessionSection = signal<SessionSection>('situation');
   readonly registerFormOpen = signal(false);
   readonly openingRegister = signal<CashRegister | null>(null);
   readonly cashOperation = signal<'move' | 'transfer' | 'close' | null>(null);
@@ -105,6 +108,11 @@ export class TreasuryPage {
     return this.stores().find((store) => store.id === id)?.name ?? id;
   }
 
+  selectedStoreName(): string {
+    const storeId = this.register()?.storeId;
+    return storeId ? this.storeName(storeId) : 'Magasin';
+  }
+
   load(): void {
     if (this.loading() || this.busy() || this.confirmation()) return;
     this.ready.set(false);
@@ -129,11 +137,38 @@ export class TreasuryPage {
 
   private clearSession(): void {
     this.session.set(null);
+    this.sessionSection.set('situation');
     this.summary.set(null);
     this.movements.set(null);
     this.candidates.set(null);
     this.movementSearch.set('');
     this.candidateSearch.set('');
+  }
+
+  refreshCurrent(): void {
+    const session = this.session();
+    if (session) {
+      this.details(this.movements()?.page ?? 1, this.candidates()?.page ?? 1);
+      return;
+    }
+    const register = this.register();
+    if (register) {
+      this.select(register, this.sessions()?.page ?? 1);
+      return;
+    }
+    this.load();
+  }
+
+  backToRegisters(): void {
+    if (this.loading() || this.busy() || this.confirmation()) return;
+    this.register.set(null);
+    this.sessions.set(null);
+    this.clearSession();
+  }
+
+  backToSessions(): void {
+    if (!this.register() || this.loading() || this.busy() || this.confirmation()) return;
+    this.clearSession();
   }
 
   select(register: CashRegister, page = 1): void {
@@ -158,7 +193,22 @@ export class TreasuryPage {
     if (this.loading() || this.busy() || this.confirmation()) return;
     this.clearSession();
     this.session.set(session);
+    this.sessionSection.set('situation');
     this.details();
+  }
+
+  searchSession(term: string): void {
+    if (this.loading() || this.busy() || this.confirmation()) return;
+    const query = term.trim();
+    if (this.sessionSection() === 'movements') {
+      this.movementSearch.set(query);
+      this.details(1, this.candidates()?.page ?? 1);
+      return;
+    }
+    if (this.sessionSection() === 'reconciliation') {
+      this.candidateSearch.set(query);
+      this.details(this.movements()?.page ?? 1, 1);
+    }
   }
 
   details(movementPage = 1, candidatePage = 1): void {
@@ -370,7 +420,7 @@ export class TreasuryPage {
           try {
             if (this.storage) sessionStorage.removeItem(this.storage);
             this.pending.set(null);
-            this.complete('Mouvement enregistré et vérifié.');
+            this.complete('Mouvement enregistré et vérifié.', true);
           } catch {
             this.error.set('Mouvement enregistré, mais demande locale non effacée.');
           }
@@ -383,7 +433,7 @@ export class TreasuryPage {
       });
   }
 
-  private complete(message: string): void {
+  private complete(message: string, keepSession = false): void {
     this.busy.set(false);
     this.registerFormOpen.set(false);
     this.openingRegister.set(null);
@@ -391,7 +441,8 @@ export class TreasuryPage {
     this.reversingMovement.set(null);
     this.confirmation.set(null);
     this.success.set(message);
-    this.load();
+    if (keepSession && this.session()) this.refreshCurrent();
+    else this.load();
   }
 
   private failed(error: unknown): void {

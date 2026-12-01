@@ -1,476 +1,672 @@
-<app-page-header
-  eyebrow="FINANCES"
-  heading="Trésorerie et caisses"
-  description="Suivez les espèces, les sessions, les mouvements et les rapprochements par magasin."
->
-  @if (allowed() && ready()) {
-  <button
-    type="button"
-    class="primary"
-    [disabled]="busy() || loading() || !!pending()"
-    (click)="openRegisterCreation()"
-  >
-    <app-ui-icon name="plus" /> Nouvelle caisse
-  </button>
-  }
-  <button
-    type="button"
-    class="secondary"
-    [disabled]="loading() || busy() || !!confirmation()"
-    (click)="load()"
-  >
-    Actualiser les caisses
-  </button>
-</app-page-header>
-@if (registerFormOpen()) {
-<app-modal label="Créer une caisse" (closed)="registerFormOpen.set(false)">
-  <section class="panel">
-    <h2>Créer une caisse</h2>
-    <form class="ui-form-grid" (submit)="$event.preventDefault(); create(store.value, name.value)">
-      <label class="ui-field"
-        >Magasin<select #store required>
-          <option value="">Sélectionner</option>
-          @for (item of activeStores(); track item.id) {
-          <option [value]="item.id">{{ item.name }}</option>
-          }
-        </select></label
+<main class="accounting-page finance-page finance-treasury-page">
+  <header class="accounting-page-heading finance-page-heading">
+    <div>
+      <span class="accounting-section-label">PILOTAGE FINANCIER</span>
+      <h2>{{ session() ? 'Suivi de session' : register() ? 'Dossier de caisse' : 'Trésorerie' }}</h2>
+      <p>
+        {{ session() ? register()?.name + ' · ' + selectedStoreName() : register() ? selectedStoreName() :
+        'Suivez les caisses, contrôlez les sessions et rapprochez les encaissements par magasin.' }}
+      </p>
+    </div>
+    <div class="accounting-header-actions">
+      @if (session()) {
+      <button
+        type="button"
+        class="finance-back-button"
+        [disabled]="loading() || busy() || !!confirmation()"
+        (click)="backToSessions()"
       >
-      <label class="ui-field">Nom de la caisse<input #name maxlength="100" required /></label>
-      <div class="ui-actions ui-form-span">
-        <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
-          Créer une caisse
-        </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="registerFormOpen.set(false)">
-          Annuler
-        </button>
-      </div>
-    </form>
-  </section>
-</app-modal>
-} @if (openingRegister(); as target) {
-<app-modal [label]="'Ouvrir une session — ' + target.name" (closed)="openingRegister.set(null)">
-  <section class="panel">
-    <h2>Ouvrir une session — {{ target.name }}</h2>
-    <form class="ui-form-grid" (submit)="$event.preventDefault(); submitOpenSession(target, opening.value)">
-      <label class="ui-field ui-form-span"
-        >Fond de caisse (FCFA)<input #opening inputmode="decimal" maxlength="19" required
-      /></label>
-      <div class="ui-actions ui-form-span">
-        <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
-          Ouvrir la caisse
-        </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="openingRegister.set(null)">
-          Annuler
-        </button>
-      </div>
-    </form>
-  </section>
-</app-modal>
-}
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-@if (loading()) {
-<p role="status">Chargement de la trésorerie…</p>
-} @if (pending(); as command) {
-<section class="panel">
-  <h2>Mouvement en attente</h2>
-  <p>{{ money(command.amount) }}</p>
-  <p>La même clé d’opération sera réutilisée pour éviter un double mouvement.</p>
-  <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
-    Reprendre le mouvement
-  </button>
-</section>
-} @if (ready()) {
-<section class="panel">
-  <h2>Caisses par magasin</h2>
-  <div class="ui-table" role="region" aria-label="Liste des caisses" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Caisse</th>
-          <th scope="col">Magasin</th>
-          <th scope="col">Session</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of registers(); track item.id) {
-        <tr>
-          <td>{{ item.name }}</td>
-          <td>{{ storeName(item.storeId) }}</td>
-          <td>{{ item.open ? 'Ouverte' : 'Fermée' }}</td>
-          <td>
-            <div class="ui-actions">
-              <button
-                type="button"
-                class="secondary table-action table-action--view table-action--icon"
-                title="Consulter l’historique de la caisse"
-                aria-label="Consulter l’historique de la caisse"
-                [disabled]="loading() || busy() || !!confirmation()"
-                (click)="select(item)"
-              >
-                <app-ui-icon name="eye" /> Historique
-              </button>
-              @if (item.open; as open) {
-              <button
-                type="button"
-                class="secondary table-action table-action--view table-action--icon"
-                title="Consulter la session ouverte"
-                aria-label="Consulter la session ouverte"
-                [disabled]="loading() || busy() || !!confirmation()"
-                (click)="inspect(open)"
-              >
-                <app-ui-icon name="eye" /> Session ouverte
-              </button>
-              } @else if (allowed() && !pending() && !blocked()) {
-              <button
-                type="button"
-                class="secondary table-action table-action--success"
-                title="Ouvrir une session de caisse"
-                aria-label="Ouvrir une session de caisse"
-                [disabled]="loading() || busy() || !!confirmation()"
-                (click)="openSessionCreation(item)"
-              >
-                <app-ui-icon name="check" /> Ouvrir une session
-              </button>
-              }
-            </div>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucune caisse.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
-@if (register(); as item) {
-<section class="panel">
-  <h2>Sessions — {{ item.name }}</h2>
-  @if (sessions(); as data) {
-  <div class="ui-table" role="region" aria-label="Historique des sessions" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Ouverture</th>
-          <th scope="col">Clôture</th>
-          <th scope="col">Fond de caisse</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of data.items; track row.id) {
-        <tr>
-          <td>{{ row.openedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ (row.closedAt | date:'dd/MM/yyyy HH:mm') || 'Ouverte' }}</td>
-          <td>{{ money(row.opening) }}</td>
-          <td>
-            <button
-              type="button"
-              class="secondary table-action table-action--view table-action--icon"
-              title="Consulter la session"
-              aria-label="Consulter la session"
-              [disabled]="loading() || busy() || !!confirmation()"
-              (click)="inspect(row)"
-            >
-              <app-ui-icon name="eye" /> Consulter
-            </button>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucune session.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="data.page"
-    [pages]="data.pages || 1"
-    [disabled]="loading() || busy() || !!confirmation()"
-    (change)="select(item, $event)"
-  />
-  }
-</section>
-} @if (summary(); as data) {
-<section class="panel">
-  <h2>Situation de la session</h2>
-  <dl class="metrics">
-    <div>
-      <dt>Fond initial</dt>
-      <dd>{{ money(data.opening) }}</dd>
+        <app-ui-icon name="chevron-left" /> Retour aux sessions
+      </button>
+      } @else if (register()) {
+      <button
+        type="button"
+        class="finance-back-button"
+        [disabled]="loading() || busy() || !!confirmation()"
+        (click)="backToRegisters()"
+      >
+        <app-ui-icon name="chevron-left" /> Toutes les caisses
+      </button>
+      } @else if (allowed() && ready()) {
+      <button
+        type="button"
+        class="accounting-create-button"
+        [disabled]="busy() || loading() || !!pending()"
+        (click)="openRegisterCreation()"
+      >
+        <app-ui-icon name="plus" /> Nouvelle caisse
+      </button>
+      }
+      <button
+        type="button"
+        class="accounting-refresh-button"
+        [disabled]="loading() || busy() || !!confirmation()"
+        (click)="refreshCurrent()"
+      >
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
     </div>
-    <div>
-      <dt>Entrées</dt>
-      <dd>{{ money(data.entries) }}</dd>
-    </div>
-    <div>
-      <dt>Sorties</dt>
-      <dd>{{ money(data.exits) }}</dd>
-    </div>
-    <div>
-      <dt>Solde théorique</dt>
-      <dd data-testid="cash-balance">{{ money(data.expected) }}</dd>
-    </div>
-    <div>
-      <dt>Mouvements</dt>
-      <dd>{{ data.movementCount }}</dd>
-    </div>
-    <div>
-      <dt>Comptage</dt>
-      <dd>{{ data.counted === null ? '—' : money(data.counted) }}</dd>
-    </div>
-    <div>
-      <dt>Écart</dt>
-      <dd>{{ data.difference === null ? '—' : money(data.difference) }}</dd>
-    </div>
-  </dl>
-  @if (!data.closedAt && allowed() && !pending() && !blocked()) {
-  <div class="ui-actions">
-    <button
-      type="button"
-      class="primary"
-      [disabled]="busy() || !!confirmation()"
-      (click)="cashOperation.set('move')"
-    >
-      <app-ui-icon name="plus" /> Nouveau mouvement
-    </button>
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || !!confirmation() || !destinations().length"
-      (click)="cashOperation.set('transfer')"
-    >
-      <app-ui-icon name="refresh" /> Transférer entre caisses
-    </button>
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || !!confirmation()"
-      (click)="cashOperation.set('close')"
-    >
-      Clôturer la session
-    </button>
-  </div>
-  @if (cashOperation(); as operation) {
-  <app-modal
-    [label]="operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer entre caisses' : 'Clôturer la session'"
-    (closed)="cashOperation.set(null)"
-  >
-    <section class="panel">
-      <h2>
-        {{ operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer entre
-        caisses' : 'Clôturer la session' }}
-      </h2>
-      @if (operation === 'move') {
+  </header>
+  @if (registerFormOpen()) {
+  <app-modal label="Créer une caisse" (closed)="registerFormOpen.set(false)">
+    <section class="accounting-panel finance-panel">
+      <h2>Créer une caisse</h2>
       <form
-        class="ui-form-grid"
-        (submit)="$event.preventDefault(); submitCashMove(amount.value, reason.value)"
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); create(store.value, name.value)"
       >
         <label class="ui-field"
-          >Montant signé (FCFA)<input #amount inputmode="decimal" maxlength="20" required
-        /></label>
-        <label class="ui-field">Motif du mouvement<input #reason maxlength="200" required /></label>
-        <div class="ui-actions ui-form-span">
-          <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
-            Enregistrer le mouvement</button
-          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
-            Annuler
-          </button>
-        </div>
-      </form>
-      } @else if (operation === 'transfer') {
-      <form
-        class="ui-form-grid"
-        (submit)="$event.preventDefault(); submitCashTransfer(transferAmount.value, destination.value)"
-      >
-        <label class="ui-field"
-          >Caisse destinataire<select #destination required>
+          >Magasin<select #store required>
             <option value="">Sélectionner</option>
-            @for (item of destinations(); track item.id) {
-            <option [value]="item.open?.id">{{ item.name }} — {{ storeName(item.storeId) }}</option>
+            @for (item of activeStores(); track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
             }
           </select></label
         >
-        <label class="ui-field"
-          >Montant du transfert<input #transferAmount inputmode="decimal" maxlength="19" required
-        /></label>
+        <label class="ui-field">Nom de la caisse<input #name maxlength="100" required /></label>
         <div class="ui-actions ui-form-span">
-          <button
-            type="submit"
-            class="primary"
-            [disabled]="busy() || !!confirmation() || !destinations().length"
-          >
-            Transférer</button
-          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+          <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
+            Créer une caisse
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="registerFormOpen.set(false)">
             Annuler
           </button>
         </div>
       </form>
-      } @else {
-      <form class="ui-form-grid" (submit)="$event.preventDefault(); submitCashClose(counted.value)">
+    </section>
+  </app-modal>
+  } @if (openingRegister(); as target) {
+  <app-modal [label]="'Ouvrir une session — ' + target.name" (closed)="openingRegister.set(null)">
+    <section class="accounting-panel finance-panel">
+      <h2>Ouvrir une session — {{ target.name }}</h2>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); submitOpenSession(target, opening.value)"
+      >
         <label class="ui-field ui-form-span"
-          >Espèces réellement comptées (FCFA)<input #counted inputmode="decimal" maxlength="19" required
+          >Fond de caisse (FCFA)<input #opening inputmode="decimal" maxlength="19" required
+        /></label>
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
+            Ouvrir la caisse
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="openingRegister.set(null)">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  }
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (loading()) {
+  <div class="accounting-loading" role="status">
+    <span class="accounting-loading-indicator"></span><span>Chargement de la trésorerie…</span>
+  </div>
+  } @if (ready() && !register() && !session()) {
+  <section class="accounting-kpi-grid finance-kpi-grid" aria-label="Synthèse des caisses">
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-teal"><app-ui-icon name="wallet" /></span>
+      <div>
+        <span class="accounting-kpi-label">Caisses configurées</span><strong>{{ registers().length }}</strong
+        ><small>Dans les magasins autorisés</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-green"><app-ui-icon name="check" /></span>
+      <div>
+        <span class="accounting-kpi-label">Sessions ouvertes</span><strong>{{ openRegisterCount() }}</strong
+        ><small>À contrôler en temps réel</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="store" /></span>
+      <div>
+        <span class="accounting-kpi-label">Magasins couverts</span><strong>{{ coveredStoreCount() }}</strong
+        ><small>Avec au moins une caisse</small>
+      </div>
+    </article>
+    <article class="accounting-kpi-card">
+      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="clock" /></span>
+      <div>
+        <span class="accounting-kpi-label">Caisses à ouvrir</span><strong>{{ idleRegisterCount() }}</strong
+        ><small>Sans session de caisse active</small>
+      </div>
+    </article>
+  </section>
+  } @if (pending(); as command) {
+  <section class="accounting-panel finance-panel">
+    <h2>Mouvement en attente</h2>
+    <p>{{ money(command.amount) }}</p>
+    <p>La même clé d’opération sera réutilisée pour éviter un double mouvement.</p>
+    <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
+      Reprendre le mouvement
+    </button>
+  </section>
+  } @if (ready() && !register() && !session()) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">RÉSEAU DE CAISSES</span>
+        <h2>Caisses par magasin</h2>
+        <p>Ouverture, suivi et historique des sessions par point de vente.</p>
+      </div>
+      <span class="accounting-state-pill">{{ registers().length }} caisse(s)</span>
+    </div>
+    <div
+      class="ui-table accounting-table finance-table"
+      role="region"
+      aria-label="Liste des caisses"
+      tabindex="0"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Caisse</th>
+            <th scope="col">Magasin</th>
+            <th scope="col">Session</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of registers(); track item.id) {
+          <tr>
+            <td>{{ item.name }}</td>
+            <td>{{ storeName(item.storeId) }}</td>
+            <td>
+              <span
+                class="finance-status-badge"
+                [class.finance-status-open]="!!item.open"
+                [class.finance-status-closed]="!item.open"
+                >{{ item.open ? 'Session ouverte' : 'Fermée' }}</span
+              >
+            </td>
+            <td>
+              <div class="ui-actions">
+                <button
+                  type="button"
+                  class="secondary table-action table-action--view table-action--icon"
+                  title="Consulter l’historique de la caisse"
+                  aria-label="Consulter l’historique de la caisse"
+                  [disabled]="loading() || busy() || !!confirmation()"
+                  (click)="select(item)"
+                >
+                  <app-ui-icon name="eye" /> Voir les sessions
+                </button>
+                @if (item.open; as open) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--view table-action--icon"
+                  title="Consulter la session ouverte"
+                  aria-label="Consulter la session ouverte"
+                  [disabled]="loading() || busy() || !!confirmation()"
+                  (click)="inspect(open)"
+                >
+                  <app-ui-icon name="eye" /> Ouvrir le suivi
+                </button>
+                } @else if (allowed() && !pending() && !blocked()) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--success"
+                  title="Ouvrir une session de caisse"
+                  aria-label="Ouvrir une session de caisse"
+                  [disabled]="loading() || busy() || !!confirmation()"
+                  (click)="openSessionCreation(item)"
+                >
+                  <app-ui-icon name="check" /> Ouvrir une session
+                </button>
+                }
+              </div>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">Aucune caisse.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  } @if (register(); as item) { @if (!session()) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">DOSSIER DE CAISSE</span>
+        <h2>{{ item.name }}</h2>
+        <p>{{ storeName(item.storeId) }} · Sessions, fonds de caisse et clôtures.</p>
+      </div>
+    </div>
+    <div class="finance-context-note">
+      <span
+        class="finance-status-badge"
+        [class.finance-status-open]="!!item.open"
+        [class.finance-status-closed]="!item.open"
+        >{{ item.open ? 'Session active' : 'Aucune session active' }}</span
+      >
+      <p>Choisissez une session pour ouvrir son tableau de suivi complet.</p>
+    </div>
+    @if (sessions(); as data) {
+    <div
+      class="ui-table accounting-table finance-table"
+      role="region"
+      aria-label="Historique des sessions"
+      tabindex="0"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Ouverture</th>
+            <th scope="col">Clôture</th>
+            <th scope="col">Fond de caisse</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of data.items; track row.id) {
+          <tr>
+            <td>{{ row.openedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ (row.closedAt | date:'dd/MM/yyyy HH:mm') || 'Ouverte' }}</td>
+            <td>{{ money(row.opening) }}</td>
+            <td>
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Ouvrir le suivi de cette session"
+                aria-label="Ouvrir le suivi de cette session"
+                [disabled]="loading() || busy() || !!confirmation()"
+                (click)="inspect(row)"
+              >
+                <app-ui-icon name="eye" /> Ouvrir le suivi
+              </button>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">Aucune session.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="data.page"
+      [pages]="data.pages || 1"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (change)="select(item, $event)"
+    />
+    }
+  </section>
+  } } @if (session(); as currentSession) {
+  <section class="finance-context-header">
+    <div>
+      <nav class="finance-breadcrumb" aria-label="Emplacement actuel">
+        <span>Trésorerie</span><span aria-hidden="true">›</span><span>{{ register()?.name }}</span>
+        <span aria-hidden="true">›</span><strong>Session</strong>
+      </nav>
+      <span class="accounting-section-label">SUIVI DE SESSION</span>
+      <h2>{{ register()?.name }} · {{ currentSession.openedAt | date:'dd/MM/yyyy HH:mm' }}</h2>
+      <p>{{ selectedStoreName() }} · Fond initial {{ money(currentSession.opening) }}</p>
+    </div>
+  </section>
+  <nav
+    class="accounting-view-switch finance-session-navigation"
+    aria-label="Sections de la session"
+    role="group"
+  >
+    <button
+      type="button"
+      [class.is-active]="sessionSection() === 'situation'"
+      [attr.aria-pressed]="sessionSection() === 'situation'"
+      [disabled]="loading()"
+      (click)="sessionSection.set('situation')"
+    >
+      <app-ui-icon name="dashboard" /> Situation
+    </button>
+    <button
+      type="button"
+      [class.is-active]="sessionSection() === 'movements'"
+      [attr.aria-pressed]="sessionSection() === 'movements'"
+      [disabled]="loading()"
+      (click)="sessionSection.set('movements')"
+    >
+      <app-ui-icon name="refresh" /> Mouvements @if (movements(); as movementPage) {
+      <span>{{ movementPage.total }}</span> }
+    </button>
+    @if (!currentSession.closedAt) {
+    <button
+      type="button"
+      [class.is-active]="sessionSection() === 'reconciliation'"
+      [attr.aria-pressed]="sessionSection() === 'reconciliation'"
+      [disabled]="loading()"
+      (click)="sessionSection.set('reconciliation')"
+    >
+      <app-ui-icon name="check" /> Rapprochements @if (candidates(); as candidatePage) {
+      <span>{{ candidatePage.total }}</span> }
+    </button>
+    }
+  </nav>
+  @if (sessionSection() === 'movements' || sessionSection() === 'reconciliation') {
+  <section class="finance-search-panel" aria-label="Recherche de la session">
+    <form
+      class="finance-filter-bar finance-session-search"
+      (submit)="$event.preventDefault(); searchSession(term.value)"
+    >
+      <label class="ui-field"
+        >{{ sessionSection() === 'movements' ? 'Motif ou montant' : 'Référence de commande' }}<input
+          #term
+          type="search"
+          maxlength="120"
+          [placeholder]="sessionSection() === 'movements' ? 'Ex. règlement, dépense…' : 'Ex. CMD-…'"
+          [value]="sessionSection() === 'movements' ? movementSearch() : candidateSearch()"
+          [disabled]="loading() || busy()"
+      /></label>
+      <button
+        type="submit"
+        class="primary finance-search-submit"
+        [disabled]="loading() || busy() || !!confirmation()"
+      >
+        <app-ui-icon name="search" /> Rechercher
+      </button>
+    </form>
+  </section>
+  } @if (sessionSection() === 'situation') { @if (summary(); as data) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">CONTRÔLE DE CAISSE</span>
+        <h2>Situation de la session</h2>
+        <p>Le solde théorique est recalculé à partir du fond initial et des mouvements.</p>
+      </div>
+      <span
+        class="accounting-state-pill"
+        [class.is-warning]="data.difference !== null && data.difference !== '0.00'"
+        >{{ data.closedAt ? 'Session clôturée' : 'Session active' }}</span
+      >
+    </div>
+    <dl class="accounting-value-list finance-detail-grid">
+      <div>
+        <dt>Fond initial</dt>
+        <dd>{{ money(data.opening) }}</dd>
+      </div>
+      <div>
+        <dt>Entrées</dt>
+        <dd>{{ money(data.entries) }}</dd>
+      </div>
+      <div>
+        <dt>Sorties</dt>
+        <dd>{{ money(data.exits) }}</dd>
+      </div>
+      <div>
+        <dt>Solde théorique</dt>
+        <dd data-testid="cash-balance">{{ money(data.expected) }}</dd>
+      </div>
+      <div>
+        <dt>Mouvements</dt>
+        <dd>{{ data.movementCount }}</dd>
+      </div>
+      <div>
+        <dt>Comptage</dt>
+        <dd>{{ data.counted === null ? '—' : money(data.counted) }}</dd>
+      </div>
+      <div>
+        <dt>Écart</dt>
+        <dd>{{ data.difference === null ? '—' : money(data.difference) }}</dd>
+      </div>
+    </dl>
+    @if (!data.closedAt && allowed() && !pending() && !blocked()) {
+    <div class="ui-actions">
+      <button
+        type="button"
+        class="primary"
+        [disabled]="busy() || !!confirmation()"
+        (click)="cashOperation.set('move')"
+      >
+        <app-ui-icon name="plus" /> Nouveau mouvement
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        [disabled]="busy() || !!confirmation() || !destinations().length"
+        (click)="cashOperation.set('transfer')"
+      >
+        <app-ui-icon name="refresh" /> Transférer entre caisses
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        [disabled]="busy() || !!confirmation()"
+        (click)="cashOperation.set('close')"
+      >
+        Clôturer la session
+      </button>
+    </div>
+    @if (cashOperation(); as operation) {
+    <app-modal
+      [label]="operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer entre caisses' : 'Clôturer la session'"
+      (closed)="cashOperation.set(null)"
+    >
+      <section class="accounting-panel finance-panel">
+        <h2>
+          {{ operation === 'move' ? 'Nouveau mouvement de caisse' : operation === 'transfer' ? 'Transférer
+          entre caisses' : 'Clôturer la session' }}
+        </h2>
+        @if (operation === 'move') {
+        <form
+          class="ui-form-grid finance-form"
+          (submit)="$event.preventDefault(); submitCashMove(amount.value, reason.value)"
+        >
+          <label class="ui-field"
+            >Montant signé (FCFA)<input #amount inputmode="decimal" maxlength="20" required
+          /></label>
+          <label class="ui-field">Motif du mouvement<input #reason maxlength="200" required /></label>
+          <div class="ui-actions ui-form-span">
+            <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
+              Enregistrer le mouvement</button
+            ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+              Annuler
+            </button>
+          </div>
+        </form>
+        } @else if (operation === 'transfer') {
+        <form
+          class="ui-form-grid finance-form"
+          (submit)="$event.preventDefault(); submitCashTransfer(transferAmount.value, destination.value)"
+        >
+          <label class="ui-field"
+            >Caisse destinataire<select #destination required>
+              <option value="">Sélectionner</option>
+              @for (item of destinations(); track item.id) {
+              <option [value]="item.open?.id">{{ item.name }} — {{ storeName(item.storeId) }}</option>
+              }
+            </select></label
+          >
+          <label class="ui-field"
+            >Montant du transfert<input #transferAmount inputmode="decimal" maxlength="19" required
+          /></label>
+          <div class="ui-actions ui-form-span">
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="busy() || !!confirmation() || !destinations().length"
+            >
+              Transférer</button
+            ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+              Annuler
+            </button>
+          </div>
+        </form>
+        } @else {
+        <form
+          class="ui-form-grid finance-form"
+          (submit)="$event.preventDefault(); submitCashClose(counted.value)"
+        >
+          <label class="ui-field ui-form-span"
+            >Espèces réellement comptées (FCFA)<input #counted inputmode="decimal" maxlength="19" required
+          /></label>
+          <div class="ui-actions ui-form-span">
+            <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
+              Clôturer la session</button
+            ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+              Annuler
+            </button>
+          </div>
+        </form>
+        }
+      </section>
+    </app-modal>
+    } }
+  </section>
+  } } @if (sessionSection() === 'movements') { @if (movements(); as data) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">JOURNAL DES FLUX</span>
+        <h2>Mouvements de caisse</h2>
+        <p>Les mouvements liés aux règlements restent traçables jusqu’à leur pièce d’origine.</p>
+      </div>
+    </div>
+    <div
+      class="ui-table accounting-table finance-table"
+      role="region"
+      aria-label="Historique des mouvements de caisse"
+      tabindex="0"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Motif</th>
+            <th scope="col">Montant</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of data.items; track row.id) {
+          <tr>
+            <td>{{ row.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ row.reason }}</td>
+            <td>{{ money(row.amount) }}</td>
+            <td>
+              @if (!summary()?.closedAt && row.reversible && allowed() && !pending() && !blocked()) {
+              <button
+                type="button"
+                class="secondary table-action table-action--danger table-action--icon"
+                title="Contrepasser le mouvement"
+                aria-label="Contrepasser le mouvement"
+                [disabled]="busy() || !!confirmation()"
+                (click)="reversingMovement.set(row)"
+              >
+                <app-ui-icon name="refresh" /> Contrepasser
+              </button>
+              } @else { — }
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">Aucun mouvement correspondant.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="data.page"
+      [pages]="data.pages || 1"
+      [disabled]="busy() || !!confirmation()"
+      (change)="details($event, candidates()?.page ?? 1)"
+    />
+  </section>
+  } } @if (reversingMovement(); as movement) {
+  <app-modal label="Contrepasser un mouvement" (closed)="reversingMovement.set(null)">
+    <section class="accounting-panel finance-panel">
+      <h2>Contrepasser le mouvement</h2>
+      <p>{{ movement.reason }} · {{ money(movement.amount) }}</p>
+      <form
+        class="ui-form-grid finance-form"
+        (submit)="$event.preventDefault(); submitReverseMovement(movement, reason.value)"
+      >
+        <label class="ui-field ui-form-span"
+          >Motif de contrepassation<input #reason maxlength="200" required
         /></label>
         <div class="ui-actions ui-form-span">
           <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
-            Clôturer la session</button
-          ><button type="button" class="secondary" [disabled]="busy()" (click)="cashOperation.set(null)">
+            Confirmer la contrepassation
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="reversingMovement.set(null)">
             Annuler
           </button>
         </div>
       </form>
-      }
     </section>
   </app-modal>
-  } }
-</section>
-} @if (movements(); as data) {
-<section class="panel">
-  <h2>Mouvements de caisse</h2>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); movementSearch.set(term.value.trim()); details()"
-  >
-    <label class="ui-field"
-      >Rechercher un mouvement<input #term type="search" maxlength="120" [value]="movementSearch()"
-    /></label>
-    <button type="submit" class="secondary" [disabled]="busy() || !!confirmation()">Rechercher</button>
-  </form>
-  <div class="ui-table" role="region" aria-label="Historique des mouvements de caisse" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Motif</th>
-          <th scope="col">Montant</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of data.items; track row.id) {
-        <tr>
-          <td>{{ row.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ row.reason }}</td>
-          <td>{{ money(row.amount) }}</td>
-          <td>
-            @if (!summary()?.closedAt && row.reversible && allowed() && !pending() && !blocked()) {
-            <button
-              type="button"
-              class="secondary table-action table-action--danger table-action--icon"
-              title="Contrepasser le mouvement"
-              aria-label="Contrepasser le mouvement"
-              [disabled]="busy() || !!confirmation()"
-              (click)="reversingMovement.set(row)"
-            >
-              <app-ui-icon name="refresh" /> Contrepasser
-            </button>
-            } @else { — }
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucun mouvement correspondant.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="data.page"
-    [pages]="data.pages || 1"
-    [disabled]="busy() || !!confirmation()"
-    (change)="details($event, candidates()?.page ?? 1)"
-  />
-</section>
-} @if (reversingMovement(); as movement) {
-<app-modal label="Contrepasser un mouvement" (closed)="reversingMovement.set(null)">
-  <section class="panel">
-    <h2>Contrepasser le mouvement</h2>
-    <p>{{ movement.reason }} · {{ money(movement.amount) }}</p>
-    <form
-      class="ui-form-grid"
-      (submit)="$event.preventDefault(); submitReverseMovement(movement, reason.value)"
-    >
-      <label class="ui-field ui-form-span"
-        >Motif de contrepassation<input #reason maxlength="200" required
-      /></label>
-      <div class="ui-actions ui-form-span">
-        <button type="submit" class="primary" [disabled]="busy() || !!confirmation()">
-          Confirmer la contrepassation
-        </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="reversingMovement.set(null)">
-          Annuler
-        </button>
+  } @if (sessionSection() === 'reconciliation') { @if (candidates(); as data) {
+  <section class="accounting-panel finance-panel">
+    <div class="accounting-panel-heading finance-panel-heading">
+      <div>
+        <span class="accounting-section-label">RAPPROCHEMENT</span>
+        <h2>Encaissements à rapprocher</h2>
+        <p>Associez les paiements reçus à la bonne caisse.</p>
       </div>
-    </form>
+      <span class="accounting-state-pill">{{ candidates()?.total ?? 0 }} à traiter</span>
+    </div>
+    <div
+      class="ui-table accounting-table finance-table"
+      role="region"
+      aria-label="Encaissements à rapprocher"
+      tabindex="0"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Commande</th>
+            <th scope="col">Date</th>
+            <th scope="col">Montant</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of data.items; track row.id) {
+          <tr>
+            <td><a [routerLink]="['/ventes/reglements/commande', row.orderId]">{{ row.orderNumber }}</a></td>
+            <td>{{ row.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ money(row.amount) }}</td>
+            <td>
+              @if (allowed() && !pending() && !blocked()) {
+              <button
+                class="primary table-action table-action--success"
+                type="button"
+                [disabled]="busy() || !!confirmation()"
+                (click)="askReconcile(row)"
+              >
+                <app-ui-icon name="check" /> Rapprocher
+              </button>
+              }
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4">Aucun encaissement éligible.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [page]="data.page"
+      [pages]="data.pages || 1"
+      [disabled]="busy() || !!confirmation()"
+      (change)="details(movements()?.page ?? 1, $event)"
+    />
   </section>
-</app-modal>
-} @if (candidates(); as data) {
-<section class="panel">
-  <h2>Encaissements à rapprocher</h2>
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); candidateSearch.set(term.value.trim()); details()"
-  >
-    <label class="ui-field"
-      >Référence de commande<input #term type="search" maxlength="120" [value]="candidateSearch()"
-    /></label>
-    <button type="submit" class="secondary" [disabled]="busy() || !!confirmation()">Rechercher</button>
-  </form>
-  <div class="ui-table" role="region" aria-label="Encaissements à rapprocher" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Commande</th>
-          <th scope="col">Date</th>
-          <th scope="col">Montant</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of data.items; track row.id) {
-        <tr>
-          <td><a [routerLink]="['/ventes/reglements/commande', row.orderId]">{{ row.orderNumber }}</a></td>
-          <td>{{ row.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ money(row.amount) }}</td>
-          <td>
-            @if (allowed() && !pending() && !blocked()) {
-            <button
-              class="primary table-action table-action--success"
-              type="button"
-              [disabled]="busy() || !!confirmation()"
-              (click)="askReconcile(row)"
-            >
-              <app-ui-icon name="check" /> Rapprocher
-            </button>
-            }
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucun encaissement éligible.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="data.page"
-    [pages]="data.pages || 1"
-    [disabled]="busy() || !!confirmation()"
-    (change)="details(movements()?.page ?? 1, $event)"
+  } } } @if (confirmation(); as action) {
+  <app-confirm
+    heading="Confirmer l’opération de caisse ?"
+    [description]="money(action.amount) + ' — vérifiez le montant avant de confirmer.'"
+    [busy]="busy()"
+    (confirmed)="apply()"
+    (cancelled)="confirmation.set(null)"
   />
-</section>
-} } @if (confirmation(); as action) {
-<app-confirm
-  heading="Confirmer l’opération de caisse ?"
-  [description]="money(action.amount) + ' — vérifiez le montant avant de confirmer.'"
-  [busy]="busy()"
-  (confirmed)="apply()"
-  (cancelled)="confirmation.set(null)"
-/>
-}
+  }
+</main>

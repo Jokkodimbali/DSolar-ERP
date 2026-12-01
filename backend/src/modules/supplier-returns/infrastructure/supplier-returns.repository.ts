@@ -403,6 +403,7 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
       this.assertValuation(item);
       const store = await tx.store.findFirst({ where: { id: item.receipt.storeId, status: 'ACTIVE' } });
       if (!store) throw new ConflictException('Magasin inactif.');
+      const confirmedAt = new Date();
       for (const line of [...item.lines].sort((a, b) =>
         a.receiptLine.productId.localeCompare(b.receiptLine.productId),
       )) {
@@ -460,12 +461,13 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
             operationKey: 'supplier-return:' + id + ':' + line.id,
             actorId: actor,
             reason: item.reason,
+            createdAt: confirmedAt,
           },
         });
       }
       await tx.supplierReturn.update({
         where: { id },
-        data: { status: 'CONFIRMED', confirmedBy: actor, confirmedAt: new Date() },
+        data: { status: 'CONFIRMED', confirmedBy: actor, confirmedAt },
       });
       await this.audit(tx, actor, 'SUPPLIER_RETURN_CONFIRMED', id, store.id);
       return this.load(tx, id);

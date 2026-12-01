@@ -9,6 +9,10 @@ export const SOURCE_TYPES = [
   'GOODS_RECEIPT',
   'SUPPLIER_RETURN',
   'CASH_MOVEMENT',
+  'CASH_VARIANCE',
+  'CASH_SESSION_OPENING',
+  'STOCK_PERIODIC_VALUATION',
+  'STOCK_OPENING_VALUATION',
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
