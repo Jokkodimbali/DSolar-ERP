@@ -20,6 +20,7 @@ import { SuppliersApi } from '../infrastructure/suppliers.api';
   selector: 'app-supplier-purchases',
   imports: [FeedbackComponent],
   templateUrl: './supplier-purchases.component.html',
+  styleUrl: './supplier-purchases.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SupplierPurchasesComponent implements OnInit {
