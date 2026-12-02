@@ -1,0 +1,39 @@
+<section class="procurement-hub" aria-labelledby="procurement-hub-title">
+  <div class="procurement-hub-heading">
+    <div class="procurement-hub-brand">
+      <span class="procurement-hub-mark" aria-hidden="true"><app-ui-icon name="cart" /></span>
+      <div>
+        <p class="procurement-hub-eyebrow">PILOTAGE DES ACHATS</p>
+        <h1 id="procurement-hub-title">Approvisionnements</h1>
+        <p class="procurement-hub-description">
+          Des partenaires à la réception, retrouvez le suivi de vos flux fournisseurs.
+        </p>
+      </div>
+    </div>
+    <span class="procurement-hub-aside"><span></span> Espace de gestion</span>
+  </div>
+
+  <nav class="procurement-navigation" aria-label="Parcours des approvisionnements">
+    @for (destination of destinations(); track destination.path) {
+    <a
+      class="procurement-navigation-item"
+      [routerLink]="destination.path"
+      routerLinkActive="is-active"
+      [routerLinkActiveOptions]="{ exact: destination.exact ?? false }"
+      [ariaCurrentWhenActive]="'page'"
+    >
+      <span class="procurement-navigation-step">{{ destination.step }}</span>
+      <span class="procurement-navigation-icon"><app-ui-icon [name]="destination.icon" /></span>
+      <span class="procurement-navigation-copy">
+        <strong>{{ destination.label }}</strong>
+        <small>{{ destination.description }}</small>
+      </span>
+      <span class="procurement-navigation-arrow" aria-hidden="true">→</span>
+    </a>
+    }
+  </nav>
+</section>
+
+<div class="procurement-route-content">
+  <router-outlet />
+</div>

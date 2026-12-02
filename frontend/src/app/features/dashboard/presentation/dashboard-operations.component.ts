@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
@@ -26,15 +34,26 @@ export class DashboardOperationsComponent {
   readonly alerts = signal<StoreAlerts[] | null>(null);
   readonly orders = signal<RecentOrder[] | null>(null);
   readonly alertCount = computed(() => this.alerts()?.reduce((sum, store) => sum + store.items.length, 0));
-  readonly alertThreshold = computed(
-    () => this.alerts()?.[0]?.threshold ?? String(this.preferences.current().lowStockThreshold),
-  );
+  readonly alertThreshold = computed(() => String(this.preferences.current().lowStockThreshold));
+  private observedThreshold?: number;
+  private refreshAlertsAfterLoad = false;
   readonly alertsLoading = signal(false);
   readonly ordersLoading = signal(false);
   readonly alertsError = signal('');
   readonly ordersError = signal('');
 
   constructor() {
+    effect(() => {
+      const threshold = this.preferences.current().lowStockThreshold;
+      if (this.observedThreshold === undefined) {
+        this.observedThreshold = threshold;
+        return;
+      }
+      if (threshold === this.observedThreshold) return;
+      this.observedThreshold = threshold;
+      if (this.alertsLoading()) this.refreshAlertsAfterLoad = true;
+      else this.loadAlerts();
+    });
     this.loadAlerts();
     this.loadOrders();
   }
@@ -48,7 +67,13 @@ export class DashboardOperationsComponent {
       .alerts()
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.alertsLoading.set(false)),
+        finalize(() => {
+          this.alertsLoading.set(false);
+          if (this.refreshAlertsAfterLoad) {
+            this.refreshAlertsAfterLoad = false;
+            this.loadAlerts();
+          }
+        }),
       )
       .subscribe({
         next: (alerts) => this.alerts.set(alerts),

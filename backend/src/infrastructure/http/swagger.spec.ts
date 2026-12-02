@@ -36,13 +36,18 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(226);
+    expect(operations).toHaveLength(229);
     expect(doc.paths['/api/v1/accounting/setup']).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/bank/accounts']).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/bank/statements']).toBeUndefined();
     expect(doc.paths['/api/v1/search/bank-accounts']).toBeUndefined();
     expect(doc.paths['/api/v1/search/bank-statements']).toBeUndefined();
     expect(doc.paths['/api/v1/invoices/{id}']?.put).toBeDefined();
+    expect(doc.paths['/api/v1/suppliers/{id}/invoices']?.get).toBeDefined();
+    expect(doc.paths['/api/v1/suppliers/{id}/invoices']?.post?.requestBody).toMatchObject({
+      content: { 'multipart/form-data': expect.any(Object) },
+    });
+    expect(doc.paths['/api/v1/suppliers/{id}/invoices/{invoiceId}/download']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-orders/{orderId}/deliveries/{deliveryId}']?.put).toBeDefined();
     expect(doc.paths['/api/v1/accounting/entries']?.post).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/stock/opening-valuation']?.post).toBeDefined();

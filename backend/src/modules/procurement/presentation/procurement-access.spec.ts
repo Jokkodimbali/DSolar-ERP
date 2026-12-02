@@ -5,8 +5,18 @@ import { SuppliersController } from './suppliers.controller';
 import { ProcurementSearchController } from './procurement-search.controller';
 import { PurchaseOrdersController } from './purchase-orders.controller';
 import { GoodsReceiptsController } from './goods-receipts.controller';
+import { SupplierInvoicesController } from './supplier-invoices.controller';
 
 describe('Procurement endpoint authorization', () => {
+  it('protects all invoice archive endpoints with users.manage', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, SupplierInvoicesController)).toContain(AccessGuard);
+    expect(Reflect.getMetadata(REQUIRED_PERMISSIONS, SupplierInvoicesController)).toEqual(['users.manage']);
+    const prototype = SupplierInvoicesController.prototype as unknown as Record<string, unknown>;
+    for (const method of ['list', 'upload', 'download']) {
+      expect(typeof prototype[method]).toBe('function');
+    }
+  });
+
   const policies: Array<{
     controller: { prototype: object; name: string };
     read: string[];

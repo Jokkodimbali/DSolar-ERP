@@ -40,6 +40,10 @@ function date(value: Date, timeZone = 'Africa/Dakar'): string {
   }).format(value);
 }
 
+function companyContact(company: AccountingExportData['company']): string {
+  return [company.address, company.phone, company.email, company.website].filter(Boolean).join(' · ');
+}
+
 function amount(value: string): string {
   const [whole, decimals = '00'] = value.split('.');
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${decimals ? `,${decimals}` : ''} FCFA`;
@@ -181,7 +185,7 @@ export class AccountingExportRenderer {
       MUTED,
     );
     y -= 13;
-    text(`${data.company.address} · ${data.company.phone} · ${data.company.email}`, 38, y, 8, false, MUTED);
+    text(companyContact(data.company), 38, y, 8, false, MUTED);
     y -= 20;
     section('SYNTHÈSE FINANCIÈRE');
     const summaryRows = data.statements.complete
@@ -408,14 +412,10 @@ export class AccountingExportRenderer {
         '',
         '',
       ).map((cell, index) => ({ ...cell, style: index >= 2 ? 2 : 0 })),
-      stringRow(
-        '',
-        '',
-        `${data.company.address} · ${data.company.phone} · ${data.company.email}`,
-        '',
-        '',
-        '',
-      ).map((cell, index) => ({ ...cell, style: index >= 2 ? 2 : 0 })),
+      stringRow('', '', companyContact(data.company), '', '', '').map((cell, index) => ({
+        ...cell,
+        style: index >= 2 ? 2 : 0,
+      })),
       stringRow('', '', `Généré le ${date(new Date(), data.company.timeZone)}`, '', '', ''),
       [],
       [

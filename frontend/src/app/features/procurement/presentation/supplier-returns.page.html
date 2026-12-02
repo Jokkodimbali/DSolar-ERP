@@ -1,404 +1,422 @@
-<app-page-header
-  eyebrow="APPROVISIONNEMENTS"
-  heading="Retours fournisseurs"
-  description="Consultez les retours, les mouvements associés et les avoirs fournisseurs."
->
-  @if (session.can('users.manage', 'inventory.manage')) {
-  <button
-    type="button"
-    class="primary"
-    [disabled]="busy() || creating() || !!pendingCreation() || !!action()"
-    (click)="start()"
-  >
-    <app-ui-icon name="plus" /> Nouveau retour
-  </button>
-  }
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-@if (pendingCreation(); as command) {
-<section class="panel pending-operation">
-  <h2>Retour en attente</h2>
-  <p class="muted">La même clé d’opération est conservée pour éviter les doublons.</p>
-  <p>{{ command.reason }}</p>
-  <button type="button" class="primary" [disabled]="busy()" (click)="resumeCreation()">
-    Reprendre le retour
-  </button>
-</section>
-} @if (creating()) {
-<app-modal label="Nouveau retour fournisseur" (closed)="creating.set(false)" [wide]="true">
-  <section class="panel workflow-editor supplier-return-editor" data-editor-panel>
-    <div class="page-heading">
+<div class="procurement-view procurement-view--returns">
+  <header class="procurement-page-heading procurement-page-heading--returns">
+    <div class="procurement-page-heading-main">
+      <span class="procurement-page-icon"><app-ui-icon name="refresh" /></span>
       <div>
-        <p class="eyebrow">RETOUR FOURNISSEUR</p>
-        <h2>Nouveau retour fournisseur</h2>
-        <p class="muted small">
-          Sélectionnez une réception confirmée, choisissez les articles et indiquez le motif.
+        <p class="procurement-page-kicker">RETOURS ET AVOIRS · 04</p>
+        <h1>Retours fournisseurs</h1>
+        <p class="procurement-page-description">
+          Suivez les sorties de stock, les motifs de retour et les avoirs liés aux réceptions.
         </p>
       </div>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="creating.set(false)">
+    </div>
+    @if (session.can('users.manage', 'inventory.manage')) {
+    <button
+      type="button"
+      class="primary"
+      [disabled]="busy() || creating() || !!pendingCreation() || !!action()"
+      (click)="start()"
+    >
+      <app-ui-icon name="plus" /> Nouveau retour
+    </button>
+    }
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (pendingCreation(); as command) {
+  <section class="panel pending-operation">
+    <h2>Retour en attente</h2>
+    <p class="muted">La même clé d’opération est conservée pour éviter les doublons.</p>
+    <p>{{ command.reason }}</p>
+    <button type="button" class="primary" [disabled]="busy()" (click)="resumeCreation()">
+      Reprendre le retour
+    </button>
+  </section>
+  } @if (creating()) {
+  <app-modal label="Nouveau retour fournisseur" (closed)="creating.set(false)" [wide]="true">
+    <section class="panel workflow-editor supplier-return-editor" data-editor-panel>
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">RETOUR FOURNISSEUR</p>
+          <h2>Nouveau retour fournisseur</h2>
+          <p class="muted small">
+            Sélectionnez une réception confirmée, choisissez les articles et indiquez le motif.
+          </p>
+        </div>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="creating.set(false)">
+          Fermer
+        </button>
+      </div>
+      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)">
+        <label class="ui-field">
+          Rechercher une réception
+          <input #receiptQuery type="search" maxlength="120" />
+        </label>
+        <button type="submit" class="secondary" [disabled]="busy() || receiptLoading()">Rechercher</button>
+      </form>
+      @if (receipts(); as page) {
+      <label class="ui-field">
+        Réception confirmée
+        <select
+          #receiptSelect
+          aria-label="Réception confirmée"
+          [disabled]="busy() || receiptLoading() || serialLoading()"
+          [value]="options()?.receiptId ?? ''"
+          (change)="chooseReceipt(receiptSelect.value)"
+        >
+          <option value="">Sélectionner…</option>
+          @for (receipt of page.items; track receipt.id) { @if (receipt.purchaseOrderId) {
+          <option [value]="receipt.id">{{ receipt.number }} · {{ storeName(receipt.storeId) }}</option>
+          } }
+        </select>
+      </label>
+      <app-pagination
+        [page]="page.page"
+        [pages]="page.pages || 1"
+        [disabled]="busy() || receiptLoading()"
+        (change)="lookupReceipts(receiptSearch(), $event)"
+      />
+      } @if (options(); as selected) {
+      <p class="muted">{{ selected.number }} · {{ storeName(selected.storeId) }}</p>
+      <div class="ui-table" role="region" aria-label="Articles à retourner" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Reliquat</th>
+              <th>Stock disponible</th>
+              <th>Quantité à retourner</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of selected.lines; track line.receiptLineId) {
+            <tr>
+              <td>{{ line.name }} · {{ line.sku }}</td>
+              <td>{{ line.remaining }}</td>
+              <td>{{ line.available }}</td>
+              <td>
+                @if (line.serialized) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--view"
+                  [disabled]="busy() || serialLoading() || +line.maximum < 1"
+                  (click)="pickSerials(line.receiptLineId)"
+                >
+                  Choisir les séries ({{ selectedSerials()[line.receiptLineId]?.length || 0 }})
+                </button>
+                @for (serial of selectedSerials()[line.receiptLineId] || []; track serial.id) {
+                <div>
+                  {{ serial.serial }}
+                  <button
+                    type="button"
+                    class="secondary table-action table-action--danger table-action--icon"
+                    [disabled]="busy() || serialLoading()"
+                    [attr.title]="'Retirer ' + serial.serial"
+                    [attr.aria-label]="'Retirer ' + serial.serial"
+                    (click)="removeSerial(line.receiptLineId, serial.id)"
+                  >
+                    <app-ui-icon name="trash" /> Retirer
+                  </button>
+                </div>
+                } } @else {
+                <input
+                  #qty
+                  [attr.aria-label]="'Quantité à retourner ' + line.sku"
+                  inputmode="decimal"
+                  [disabled]="busy() || +line.maximum === 0"
+                  [value]="quantities()[line.receiptLineId] || ''"
+                  (input)="changeQuantity(line.receiptLineId, qty.value)"
+                />
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (serialLine()) {
+      <section class="panel" aria-label="Numéros de série disponibles">
+        <div class="page-heading">
+          <h3>Numéros de série disponibles</h3>
+          <button type="button" class="secondary" [disabled]="serialLoading()" (click)="serialLine.set('')">
+            Fermer la sélection
+          </button>
+        </div>
+        <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)">
+          <label class="ui-field">
+            Rechercher un numéro
+            <input #serialQuery type="search" maxlength="120" [value]="serialSearch()" />
+          </label>
+          <button type="submit" class="secondary" [disabled]="serialLoading()">Rechercher</button>
+        </form>
+        @if (serialLoading()) {
+        <p role="status">Chargement des séries…</p>
+        } @else if (serialPage(); as page) { @for (serial of page.items; track serial.id) {
+        <div class="ui-actions">
+          <span>{{ serial.serial }}</span>
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-pressed]="isSelected(serialLine(), serial.id)"
+            (click)="toggleSerial(serial)"
+          >
+            {{ isSelected(serialLine(), serial.id) ? 'Retirer' : 'Sélectionner' }}
+          </button>
+        </div>
+        } @empty {
+        <p class="muted">Aucun numéro de série disponible.</p>
+        }
+        <app-pagination
+          [page]="page.page"
+          [pages]="page.pages || 1"
+          [disabled]="serialLoading()"
+          (change)="lookupSerials(serialSearch(), $event)"
+        />
+        }
+      </section>
+      }
+      <label class="ui-field">
+        Motif du retour
+        <textarea
+          #returnReason
+          maxlength="500"
+          [disabled]="busy()"
+          [value]="reason()"
+          (input)="reason.set(returnReason.value)"
+        ></textarea>
+      </label>
+      <div class="ui-actions workflow-submit-actions">
+        <button
+          class="primary"
+          type="button"
+          [disabled]="busy() || serialLoading() || !reason().trim()"
+          (click)="save()"
+        >
+          Créer le retour
+        </button>
+      </div>
+      }
+    </section>
+  </app-modal>
+  } @if (detail(); as item) {
+  <section class="panel record-detail supplier-return-detail">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">DÉTAIL DU RETOUR</p>
+        <h2>{{ item.receiptNumber }}</h2>
+        <p class="muted small">{{ storeName(item.storeId) }} · {{ labels[item.status] }}</p>
+      </div>
+      <button class="secondary" type="button" [disabled]="busy() || !!action()" (click)="detail.set(null)">
         Fermer
       </button>
     </div>
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)">
-      <label class="ui-field">
-        Rechercher une réception
-        <input #receiptQuery type="search" maxlength="120" />
-      </label>
-      <button type="submit" class="secondary" [disabled]="busy() || receiptLoading()">Rechercher</button>
-    </form>
-    @if (receipts(); as page) {
-    <label class="ui-field">
-      Réception confirmée
-      <select
-        #receiptSelect
-        aria-label="Réception confirmée"
-        [disabled]="busy() || receiptLoading() || serialLoading()"
-        [value]="options()?.receiptId ?? ''"
-        (change)="chooseReceipt(receiptSelect.value)"
-      >
-        <option value="">Sélectionner…</option>
-        @for (receipt of page.items; track receipt.id) { @if (receipt.purchaseOrderId) {
-        <option [value]="receipt.id">{{ receipt.number }} · {{ storeName(receipt.storeId) }}</option>
-        } }
-      </select>
-    </label>
-    <app-pagination
-      [page]="page.page"
-      [pages]="page.pages || 1"
-      [disabled]="busy() || receiptLoading()"
-      (change)="lookupReceipts(receiptSearch(), $event)"
-    />
-    } @if (options(); as selected) {
-    <p class="muted">{{ selected.number }} · {{ storeName(selected.storeId) }}</p>
-    <div class="ui-table" role="region" aria-label="Articles à retourner" tabindex="0">
+    <dl class="metrics">
+      <div>
+        <dt>Magasin</dt>
+        <dd>{{ storeName(item.storeId) }}</dd>
+      </div>
+      <div>
+        <dt>Statut</dt>
+        <dd>{{ labels[item.status] }}</dd>
+      </div>
+      <div>
+        <dt>Montant du retour</dt>
+        <dd>{{ money(item.total) }}</dd>
+      </div>
+      <div>
+        <dt>Avoir fournisseur</dt>
+        <dd>{{ item.credit ? item.credit.reference : 'Non enregistré' }}</dd>
+      </div>
+    </dl>
+    <p>Motif : {{ item.reason }}</p>
+    <div class="ui-table" role="region" aria-label="Détail du retour" tabindex="0">
       <table>
         <thead>
           <tr>
             <th>Produit</th>
-            <th>Reliquat</th>
-            <th>Stock disponible</th>
-            <th>Quantité à retourner</th>
+            <th>Quantité</th>
+            <th>Coût d'origine</th>
+            <th>Montant</th>
+            <th>Numéros de série</th>
           </tr>
         </thead>
         <tbody>
-          @for (line of selected.lines; track line.receiptLineId) {
+          @for (line of item.lines; track line.id) {
           <tr>
-            <td>{{ line.name }} · {{ line.sku }}</td>
-            <td>{{ line.remaining }}</td>
-            <td>{{ line.available }}</td>
+            <td>{{ names()[line.productId || ''] || line.productId || line.receiptLineId }}</td>
+            <td>{{ line.quantity }}</td>
+            <td>{{ money(line.unitCost) }}</td>
+            <td>{{ money(line.total) }}</td>
             <td>
-              @if (line.serialized) {
-              <button
-                type="button"
-                class="secondary table-action table-action--view"
-                [disabled]="busy() || serialLoading() || +line.maximum < 1"
-                (click)="pickSerials(line.receiptLineId)"
-              >
-                Choisir les séries ({{ selectedSerials()[line.receiptLineId]?.length || 0 }})
-              </button>
-              @for (serial of selectedSerials()[line.receiptLineId] || []; track serial.id) {
-              <div>
-                {{ serial.serial }}
-                <button
-                  type="button"
-                  class="secondary table-action table-action--danger table-action--icon"
-                  [disabled]="busy() || serialLoading()"
-                  [attr.title]="'Retirer ' + serial.serial"
-                  [attr.aria-label]="'Retirer ' + serial.serial"
-                  (click)="removeSerial(line.receiptLineId, serial.id)"
-                >
-                  <app-ui-icon name="trash" /> Retirer
-                </button>
-              </div>
-              } } @else {
-              <input
-                #qty
-                [attr.aria-label]="'Quantité à retourner ' + line.sku"
-                inputmode="decimal"
-                [disabled]="busy() || +line.maximum === 0"
-                [value]="quantities()[line.receiptLineId] || ''"
-                (input)="changeQuantity(line.receiptLineId, qty.value)"
-              />
-              }
+              @for (serial of line.serials; track serial.id) {
+              <span>{{ serial.number || serial.id }} </span> } @empty { — }
             </td>
           </tr>
           }
         </tbody>
       </table>
     </div>
-    @if (serialLine()) {
-    <section class="panel" aria-label="Numéros de série disponibles">
-      <div class="page-heading">
-        <h3>Numéros de série disponibles</h3>
-        <button type="button" class="secondary" [disabled]="serialLoading()" (click)="serialLine.set('')">
-          Fermer la sélection
-        </button>
-      </div>
-      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)">
-        <label class="ui-field">
-          Rechercher un numéro
-          <input #serialQuery type="search" maxlength="120" [value]="serialSearch()" />
-        </label>
-        <button type="submit" class="secondary" [disabled]="serialLoading()">Rechercher</button>
-      </form>
-      @if (serialLoading()) {
-      <p role="status">Chargement des séries…</p>
-      } @else if (serialPage(); as page) { @for (serial of page.items; track serial.id) {
-      <div class="ui-actions">
-        <span>{{ serial.serial }}</span>
-        <button
-          type="button"
-          class="secondary"
-          [attr.aria-pressed]="isSelected(serialLine(), serial.id)"
-          (click)="toggleSerial(serial)"
-        >
-          {{ isSelected(serialLine(), serial.id) ? 'Retirer' : 'Sélectionner' }}
-        </button>
-      </div>
-      } @empty {
-      <p class="muted">Aucun numéro de série disponible.</p>
-      }
-      <app-pagination
-        [page]="page.page"
-        [pages]="page.pages || 1"
-        [disabled]="serialLoading()"
-        (change)="lookupSerials(serialSearch(), $event)"
-      />
-      }
-    </section>
-    }
-    <label class="ui-field">
-      Motif du retour
-      <textarea
-        #returnReason
-        maxlength="500"
-        [disabled]="busy()"
-        [value]="reason()"
-        (input)="reason.set(returnReason.value)"
-      ></textarea>
-    </label>
-    <div class="ui-actions workflow-submit-actions">
-      <button
-        class="primary"
-        type="button"
-        [disabled]="busy() || serialLoading() || !reason().trim()"
-        (click)="save()"
-      >
-        Créer le retour
+    @if (item.status === 'DRAFT' && session.can('inventory.manage', 'users.manage')) {
+    <div class="ui-actions">
+      <button type="button" class="primary" [disabled]="busy() || !!action()" (click)="ask('confirm')">
+        <app-ui-icon name="check" /> Confirmer le retour
       </button>
     </div>
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy() || !!action()"
+      (click)="openActionForm('cancel')"
+    >
+      <app-ui-icon name="trash" /> Motif et annulation
+    </button>
+    } @if (item.status === 'CONFIRMED' && !item.credit && +item.total > 0 && session.can('sales.manage',
+    'users.manage')) {
+    <button
+      type="button"
+      class="primary"
+      [disabled]="busy() || !!action()"
+      (click)="openActionForm('credit')"
+    >
+      <app-ui-icon name="plus" /> Enregistrer l’avoir fournisseur
+    </button>
     }
   </section>
-</app-modal>
-} @if (detail(); as item) {
-<section class="panel record-detail supplier-return-detail">
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow">DÉTAIL DU RETOUR</p>
-      <h2>{{ item.receiptNumber }}</h2>
-      <p class="muted small">{{ storeName(item.storeId) }} · {{ labels[item.status] }}</p>
-    </div>
-    <button class="secondary" type="button" [disabled]="busy() || !!action()" (click)="detail.set(null)">
-      Fermer
-    </button>
-  </div>
-  <dl class="metrics">
-    <div>
-      <dt>Magasin</dt>
-      <dd>{{ storeName(item.storeId) }}</dd>
-    </div>
-    <div>
-      <dt>Statut</dt>
-      <dd>{{ labels[item.status] }}</dd>
-    </div>
-    <div>
-      <dt>Montant du retour</dt>
-      <dd>{{ money(item.total) }}</dd>
-    </div>
-    <div>
-      <dt>Avoir fournisseur</dt>
-      <dd>{{ item.credit ? item.credit.reference : 'Non enregistré' }}</dd>
-    </div>
-  </dl>
-  <p>Motif : {{ item.reason }}</p>
-  <div class="ui-table" role="region" aria-label="Détail du retour" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Quantité</th>
-          <th>Coût d'origine</th>
-          <th>Montant</th>
-          <th>Numéros de série</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of item.lines; track line.id) {
-        <tr>
-          <td>{{ names()[line.productId || ''] || line.productId || line.receiptLineId }}</td>
-          <td>{{ line.quantity }}</td>
-          <td>{{ money(line.unitCost) }}</td>
-          <td>{{ money(line.total) }}</td>
-          <td>
-            @for (serial of line.serials; track serial.id) { <span>{{ serial.number || serial.id }} </span> }
-            @empty { — }
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  @if (item.status === 'DRAFT' && session.can('inventory.manage', 'users.manage')) {
-  <div class="ui-actions">
-    <button type="button" class="primary" [disabled]="busy() || !!action()" (click)="ask('confirm')">
-      <app-ui-icon name="check" /> Confirmer le retour
-    </button>
-  </div>
-  <button
-    type="button"
-    class="secondary"
-    [disabled]="busy() || !!action()"
-    (click)="openActionForm('cancel')"
-  >
-    <app-ui-icon name="trash" /> Motif et annulation
-  </button>
-  } @if (item.status === 'CONFIRMED' && !item.credit && +item.total > 0 && session.can('sales.manage',
-  'users.manage')) {
-  <button type="button" class="primary" [disabled]="busy() || !!action()" (click)="openActionForm('credit')">
-    <app-ui-icon name="plus" /> Enregistrer l’avoir fournisseur
-  </button>
-  }
-</section>
-} @if (action(); as pending) {
-<app-confirm
-  [heading]="pending.kind === 'confirm' ? 'Confirmer le retour ?' : pending.kind === 'cancel' ? 'Annuler le retour ?' : 'Enregistrer cet avoir ?'"
-  [description]="pending.kind === 'confirm' ? 'Cette opération diminue le stock disponible et enregistre un mouvement définitif.' : pending.kind === 'cancel' ? 'Le brouillon sera annulé sans modifier le stock.' : 'Le montant sera déterminé par le backend à partir du retour confirmé.'"
-  [busy]="busy()"
-  (confirmed)="apply()"
-  (cancelled)="cancelAction()"
-/>
-} @if (actionForm(); as kind) { @if (detail(); as item) {
-<app-modal
-  [label]="kind === 'cancel' ? 'Annuler le retour fournisseur' : 'Enregistrer l’avoir fournisseur'"
-  (closed)="closeActionForm()"
->
-  <section class="panel">
-    <h2>{{ kind === 'cancel' ? 'Annuler le retour fournisseur' : 'Enregistrer l’avoir fournisseur' }}</h2>
-    <p class="muted">{{ item.receiptNumber }} · {{ money(item.total) }}</p>
-    <form class="ui-form-grid" (submit)="$event.preventDefault(); ask(kind)">
-      @if (kind === 'cancel') {
-      <label class="ui-field ui-form-span"
-        >Motif d’annulation<textarea
-          #reason
-          maxlength="500"
-          required
-          [value]="actionText()"
-          (input)="actionText.set(reason.value)"
-        ></textarea>
-      </label>
-      } @else {
-      <label class="ui-field ui-form-span"
-        >Référence de l’avoir fournisseur<input
-          #creditRef
-          maxlength="100"
-          required
-          [value]="actionText()"
-          (input)="actionText.set(creditRef.value)"
-      /></label>
-      }
-      <div class="ui-actions ui-form-span">
-        <button type="submit" class="primary" [disabled]="busy() || !!action()">Continuer</button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="closeActionForm()">
-          Annuler
-        </button>
-      </div>
-    </form>
-  </section>
-</app-modal>
-} }
-<section class="panel supplier-return-list">
-  <form
-    class="ui-toolbar"
-    (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
-  >
-    <label class="ui-field"
-      >Recherche <input #query type="search" maxlength="120" placeholder="Réception, motif ou avoir"
-    /></label>
-    <label class="ui-field">
-      Statut
-      <select #state>
-        <option value="">Tous</option>
-        @for (item of statuses; track item) {
-        <option [value]="item">{{ labels[item] }}</option>
-        }
-      </select>
-    </label>
-    <label class="ui-field">
-      Magasin
-      <select #storeFilter>
-        <option value="">Tous les magasins</option>
-        @for (item of stores(); track item.id) {
-        <option [value]="item.id">{{ item.name }}</option>
-        }
-      </select>
-    </label>
-    <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
-    <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
-      Actualiser
-    </button>
-  </form>
-  @if (loading()) {
-  <p role="status">Chargement des retours…</p>
-  } @else if (result(); as data) {
-  <p class="muted small">{{ data.total }} retour(s)</p>
-  <div class="ui-table" role="region" aria-label="Liste des retours fournisseurs" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Réception</th>
-          <th>Magasin</th>
-          <th>Date</th>
-          <th>Statut</th>
-          <th>Montant</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of data.items; track item.id) {
-        <tr>
-          <td>{{ item.receiptNumber }}</td>
-          <td>{{ storeName(item.storeId) }}</td>
-          <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
-          <td>
-            <span class="ui-status" [class.ui-status-active]="item.status === 'CONFIRMED'"
-              >{{ labels[item.status] }}</span
-            >
-          </td>
-          <td>{{ money(item.total) }}</td>
-          <td>
-            <button
-              type="button"
-              class="secondary table-action table-action--view table-action--icon"
-              [disabled]="busy() || !!action() || creating() || !!pendingCreation()"
-              title="Voir les détails du retour"
-              aria-label="Voir les détails du retour"
-              (click)="open(item.id)"
-            >
-              <app-ui-icon name="eye" /> Détails
-            </button>
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  @if (!data.total) {
-  <app-empty-state
-    heading="Aucun retour fournisseur"
-    description="Modifiez les filtres pour consulter les retours enregistrés."
+  } @if (action(); as pending) {
+  <app-confirm
+    [heading]="pending.kind === 'confirm' ? 'Confirmer le retour ?' : pending.kind === 'cancel' ? 'Annuler le retour ?' : 'Enregistrer cet avoir ?'"
+    [description]="pending.kind === 'confirm' ? 'Cette opération diminue le stock disponible et enregistre un mouvement définitif.' : pending.kind === 'cancel' ? 'Le brouillon sera annulé sans modifier le stock.' : 'Le montant sera déterminé par le backend à partir du retour confirmé.'"
+    [busy]="busy()"
+    (confirmed)="apply()"
+    (cancelled)="cancelAction()"
   />
-  }
-  <app-pagination [page]="data.page" [pages]="data.pages || 1" [disabled]="busy()" (change)="load($event)" />
-  }
-</section>
+  } @if (actionForm(); as kind) { @if (detail(); as item) {
+  <app-modal
+    [label]="kind === 'cancel' ? 'Annuler le retour fournisseur' : 'Enregistrer l’avoir fournisseur'"
+    (closed)="closeActionForm()"
+  >
+    <section class="panel">
+      <h2>{{ kind === 'cancel' ? 'Annuler le retour fournisseur' : 'Enregistrer l’avoir fournisseur' }}</h2>
+      <p class="muted">{{ item.receiptNumber }} · {{ money(item.total) }}</p>
+      <form class="ui-form-grid" (submit)="$event.preventDefault(); ask(kind)">
+        @if (kind === 'cancel') {
+        <label class="ui-field ui-form-span"
+          >Motif d’annulation<textarea
+            #reason
+            maxlength="500"
+            required
+            [value]="actionText()"
+            (input)="actionText.set(reason.value)"
+          ></textarea>
+        </label>
+        } @else {
+        <label class="ui-field ui-form-span"
+          >Référence de l’avoir fournisseur<input
+            #creditRef
+            maxlength="100"
+            required
+            [value]="actionText()"
+            (input)="actionText.set(creditRef.value)"
+        /></label>
+        }
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy() || !!action()">Continuer</button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="closeActionForm()">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } }
+  <section class="panel supplier-return-list">
+    <form
+      class="ui-toolbar"
+      (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
+    >
+      <label class="ui-field"
+        >Recherche <input #query type="search" maxlength="120" placeholder="Réception, motif ou avoir"
+      /></label>
+      <label class="ui-field">
+        Statut
+        <select #state>
+          <option value="">Tous</option>
+          @for (item of statuses; track item) {
+          <option [value]="item">{{ labels[item] }}</option>
+          }
+        </select>
+      </label>
+      <label class="ui-field">
+        Magasin
+        <select #storeFilter>
+          <option value="">Tous les magasins</option>
+          @for (item of stores(); track item.id) {
+          <option [value]="item.id">{{ item.name }}</option>
+          }
+        </select>
+      </label>
+      <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
+      <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
+        Actualiser
+      </button>
+    </form>
+    @if (loading()) {
+    <p role="status">Chargement des retours…</p>
+    } @else if (result(); as data) {
+    <p class="muted small">{{ data.total }} retour(s)</p>
+    <div class="ui-table" role="region" aria-label="Liste des retours fournisseurs" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Réception</th>
+            <th>Magasin</th>
+            <th>Date</th>
+            <th>Statut</th>
+            <th>Montant</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of data.items; track item.id) {
+          <tr>
+            <td>{{ item.receiptNumber }}</td>
+            <td>{{ storeName(item.storeId) }}</td>
+            <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
+            <td>
+              <span class="ui-status" [class.ui-status-active]="item.status === 'CONFIRMED'"
+                >{{ labels[item.status] }}</span
+              >
+            </td>
+            <td>{{ money(item.total) }}</td>
+            <td>
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                [disabled]="busy() || !!action() || creating() || !!pendingCreation()"
+                title="Voir les détails du retour"
+                aria-label="Voir les détails du retour"
+                (click)="open(item.id)"
+              >
+                <app-ui-icon name="eye" /> Détails
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!data.total) {
+    <app-empty-state
+      heading="Aucun retour fournisseur"
+      description="Modifiez les filtres pour consulter les retours enregistrés."
+    />
+    }
+    <app-pagination
+      [page]="data.page"
+      [pages]="data.pages || 1"
+      [disabled]="busy()"
+      (change)="load($event)"
+    />
+    }
+  </section>
+</div>

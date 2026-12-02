@@ -1,29 +1,63 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { SectionTabsComponent, type SectionTab } from '../../../shared/ui/section-tabs.component';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { UiIconComponent, type UiIcon } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
+
+interface ProcurementDestination {
+  label: string;
+  description: string;
+  path: string;
+  icon: UiIcon;
+  step: string;
+  exact?: boolean;
+}
 
 @Component({
   selector: 'app-procurement-section',
-  imports: [RouterOutlet, SectionTabsComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-section-tabs label="Navigation fournisseurs" [tabs]="tabs()" />
-    <router-outlet />
-  `,
+  templateUrl: './procurement-section.html',
+  styleUrl: './procurement-section.css',
 })
 export class ProcurementSection {
   private readonly session = inject(SessionService);
-  readonly tabs = computed<SectionTab[]>(() => [
+  readonly destinations = computed<ProcurementDestination[]>(() => [
     ...(this.session.can('inventory.read')
       ? [
-          { label: 'Fournisseurs', path: '/approvisionnements/fournisseurs', exact: true },
-          { label: 'Commandes', path: '/approvisionnements/commandes' },
-          { label: 'Réceptions', path: '/approvisionnements/receptions' },
+          {
+            label: 'Fournisseurs',
+            description: 'Répertoire partenaires',
+            path: '/approvisionnements/fournisseurs',
+            icon: 'store' as const,
+            step: '01',
+            exact: true,
+          },
+          {
+            label: 'Commandes',
+            description: 'Préparation des achats',
+            path: '/approvisionnements/commandes',
+            icon: 'cart' as const,
+            step: '02',
+          },
+          {
+            label: 'Réceptions',
+            description: 'Entrées en stock',
+            path: '/approvisionnements/receptions',
+            icon: 'box' as const,
+            step: '03',
+          },
         ]
       : []),
     ...(this.session.can('users.manage', 'inventory.read')
-      ? [{ label: 'Retours', path: '/approvisionnements/retours' }]
+      ? [
+          {
+            label: 'Retours',
+            description: 'Retours et avoirs',
+            path: '/approvisionnements/retours',
+            icon: 'refresh' as const,
+            step: '04',
+          },
+        ]
       : []),
   ]);
 }

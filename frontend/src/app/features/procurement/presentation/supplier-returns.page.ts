@@ -9,7 +9,6 @@ import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { SessionService } from '../../auth/application/session.service';
@@ -49,11 +48,11 @@ import {
     UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './supplier-returns.page.html',
+  styleUrl: './procurement-pages.css',
 })
 export class SupplierReturnsPage {
   private readonly api = inject(SupplierReturnsApi);

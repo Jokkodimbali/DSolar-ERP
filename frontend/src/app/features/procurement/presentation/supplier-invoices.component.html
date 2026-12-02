@@ -1,0 +1,158 @@
+<section class="panel supplier-invoice-archive" aria-labelledby="supplier-invoice-archive-title">
+  <header class="supplier-invoice-heading">
+    <div>
+      <p class="supplier-invoice-kicker">PIÈCES COMPTABLES ORIGINALES</p>
+      <h2 id="supplier-invoice-archive-title">Factures fournisseurs</h2>
+      <p class="supplier-invoice-intro">
+        Archivez le PDF reçu et retrouvez-le à tout moment. Le fichier est conservé à l’identique, sans
+        modifier les écritures ni les montants d’achat.
+      </p>
+    </div>
+    <div class="supplier-invoice-count" aria-live="polite">
+      <strong>{{ data()?.total ?? 0 }}</strong>
+      <span>document(s) archivé(s)</span>
+    </div>
+  </header>
+
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+
+  <form class="supplier-invoice-upload" [formGroup]="form" (ngSubmit)="upload()">
+    <div class="supplier-invoice-form-heading">
+      <span class="supplier-invoice-form-mark"><app-ui-icon name="download" /></span>
+      <div>
+        <h3>Archiver une facture reçue</h3>
+        <p>Le document original sera lié à ce fournisseur et horodaté.</p>
+      </div>
+    </div>
+
+    <label class="ui-field">
+      Référence de la facture
+      <input formControlName="reference" maxlength="100" autocomplete="off" required />
+      @if (form.controls.reference.touched && form.controls.reference.invalid) {
+        <small class="supplier-invoice-field-error">Saisissez une référence (100 caractères maximum).</small>
+      }
+    </label>
+
+    <label class="ui-field">
+      Date de la facture
+      <input type="date" formControlName="issuedAt" required />
+      @if (form.controls.issuedAt.touched && form.controls.issuedAt.invalid) {
+        <small class="supplier-invoice-field-error">Indiquez la date figurant sur la facture.</small>
+      }
+    </label>
+
+    <label class="ui-field">
+      Montant indiqué (FCFA), facultatif
+      <input
+        type="text"
+        inputmode="decimal"
+        formControlName="amount"
+        placeholder="Ex. 125000,00"
+        autocomplete="off"
+      />
+      @if (form.controls.amount.touched && form.controls.amount.invalid) {
+        <small class="supplier-invoice-field-error"
+          >Utilisez un montant positif avec deux décimales maximum.</small
+        >
+      }
+    </label>
+
+    <label class="ui-field supplier-invoice-file-field">
+      Fichier PDF original
+      <input
+        #fileInput
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-describedby="supplier-invoice-file-help"
+        (change)="chooseFile(fileInput)"
+      />
+      <small id="supplier-invoice-file-help" class="supplier-invoice-file-help">
+        PDF uniquement · 8 Mo maximum · contenu vérifié avant envoi.
+      </small>
+      @if (checkingFile()) {
+        <small role="status" class="supplier-invoice-file-help">Vérification du document…</small>
+      } @else if (selectedFile(); as file) {
+        <small class="supplier-invoice-file-selected"
+          ><app-ui-icon name="check" /> {{ file.name }} · {{ formatBytes(file.size) }}</small
+        >
+      }
+    </label>
+
+    <div class="supplier-invoice-submit">
+      <button
+        class="primary"
+        type="submit"
+        [disabled]="busy() || loading() || checkingFile() || !selectedFile() || form.invalid"
+      >
+        <app-ui-icon [name]="busy() ? 'refresh' : 'plus'" />
+        {{ busy() ? 'Archivage…' : 'Archiver la facture' }}
+      </button>
+    </div>
+  </form>
+
+  <div class="supplier-invoice-history-heading">
+    <div>
+      <h3>Historique des documents</h3>
+      <p>Les archives ne peuvent pas être remplacées ou supprimées depuis cette page.</p>
+    </div>
+    <button type="button" class="secondary" [disabled]="loading() || busy()" (click)="load()">
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+  </div>
+
+  @if (loading()) {
+    <p class="supplier-invoice-loading" role="status">Chargement de l’historique…</p>
+  } @else if (data(); as archive) {
+    @if (archive.total) {
+      <div class="supplier-invoice-list">
+        @for (invoice of archive.items; track invoice.id) {
+          <article class="supplier-invoice-record">
+            <span class="supplier-invoice-record-icon"><app-ui-icon name="download" /></span>
+            <div class="supplier-invoice-record-main">
+              <h4>{{ invoice.reference }}</h4>
+              <div class="supplier-invoice-record-meta">
+                <span>Facture du {{ invoice.issuedAt | appDate: 'dd/MM/yyyy' }}</span>
+                @if (invoice.amount) {
+                  <span>{{ money(invoice.amount) }}</span>
+                }
+                <span>{{ formatBytes(invoice.sizeBytes) }} · PDF original</span>
+              </div>
+              <p class="supplier-invoice-integrity" [title]="'Empreinte SHA-256 : ' + invoice.sha256">
+                Empreinte SHA-256 · {{ invoice.sha256.slice(0, 12) }}…
+                <span
+                  >Archivée le {{ invoice.uploadedAt | appDate: 'dd/MM/yyyy HH:mm' }}
+                  @if (invoice.uploadedByName) {
+                    · par {{ invoice.uploadedByName }}
+                  }
+                </span>
+              </p>
+            </div>
+            <button
+              class="secondary supplier-invoice-download"
+              type="button"
+              [disabled]="busy() || !!downloading()"
+              [attr.aria-label]="'Télécharger la facture ' + invoice.reference"
+              (click)="download(invoice)"
+            >
+              <app-ui-icon name="download" />
+              {{ downloading() === invoice.id ? 'Vérification…' : 'Télécharger' }}
+            </button>
+          </article>
+        }
+      </div>
+      <app-pagination
+        [page]="archive.page"
+        [pages]="archive.pages || 1"
+        [disabled]="busy() || loading()"
+        (change)="load($event)"
+      />
+    } @else {
+      <div class="supplier-invoice-empty">
+        <span><app-ui-icon name="download" /></span>
+        <h4>Aucune facture fournisseur archivée</h4>
+        <p>Ajoutez le PDF original pour le retrouver dans l’historique de ce fournisseur.</p>
+      </div>
+    }
+  }
+</section>

@@ -1,4 +1,13 @@
-import { Component, ChangeDetectionStrategy, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  DestroyRef,
+  HostListener,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { GlobalSearchComponent } from '../features/search/presentation/global-search.component';
 import { NotificationsComponent } from '../features/notifications/presentation/notifications.component';
@@ -236,12 +245,27 @@ import { ApplicationPreferencesService } from '../features/settings/application/
 export class Shell {
   readonly session = inject(SessionService);
   private readonly preferences = inject(ApplicationPreferencesService);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroy = inject(DestroyRef);
   readonly menuOpen = signal(false);
   readonly collapsed = signal(false);
   readonly accountOpen = signal(false);
 
   constructor() {
     this.preferences.load();
+    const view = this.document.defaultView;
+    if (view) {
+      const refreshTimer = view.setInterval(() => {
+        if (!this.document.hidden) this.preferences.load();
+      }, 60_000);
+      this.destroy.onDestroy(() => view.clearInterval(refreshTimer));
+    }
+  }
+
+  @HostListener('window:focus')
+  @HostListener('document:visibilitychange')
+  refreshPreferencesWhenActive(): void {
+    if (!this.document.hidden) this.preferences.load();
   }
 
   dismissNavigation(reason: 'outside' | 'escape', trigger: HTMLButtonElement): void {

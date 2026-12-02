@@ -577,10 +577,26 @@
           </div>
         </header>
         <div class="paper-company-details">
-          <span>{{ company().address }}</span>
-          <span>{{ company().phone }} · {{ company().email }}</span>
-          <span>NINEA {{ company().taxId }} · RCCM {{ company().registrationNumber }}</span>
-          <span>{{ company().website }}</span>
+          @if (company().legalForm) { <span>{{ company().legalForm }}</span> } @if (company().address) {
+          <span>{{ company().address }}</span> } @if (company().phone || company().email) {
+          <span
+            >{{ company().phone }}{{ company().phone && company().email ? ' · ' : '' }}{{ company().email
+            }}</span
+          >
+          } @if (company().taxId || company().registrationNumber) {
+          <span>
+            {{ company().taxId ? 'NINEA ' + company().taxId : '' }}{{ company().taxId &&
+            company().registrationNumber ? ' · ' : '' }}{{ company().registrationNumber ? 'RCCM ' +
+            company().registrationNumber : '' }}
+          </span>
+          } @if (company().website) { <span>{{ company().website }}</span> } @if ((kind() === 'proforma' ||
+          kind() === 'invoice') && (company().bankName || company().bankAccount)) {
+          <span>
+            {{ company().bankName ? 'Banque : ' + company().bankName : '' }}{{ company().bankName &&
+            company().bankAccount ? ' · ' : '' }}{{ company().bankAccount ? 'Compte : ' +
+            company().bankAccount : '' }}
+          </span>
+          }
         </div>
         <div class="paper-rule"></div>
         @if (kind() === 'proforma') {
@@ -669,7 +685,9 @@
         }
         <footer class="paper-footer">
           <span>{{ company().legalName }}</span>
-          <span>{{ company().documentFooter || 'FCFA · Sénégal' }}</span>
+          @if (company().documentFooter) {
+          <span>{{ company().documentFooter }}</span>
+          }
         </footer>
       </article>
     </aside>

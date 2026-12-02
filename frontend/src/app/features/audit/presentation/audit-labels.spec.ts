@@ -11,6 +11,8 @@ describe('Libellés du journal d’audit', () => {
     ['PROFORMA_ACCEPTED', 'Devis pro forma accepté'],
     ['STORE_DEACTIVATED', 'Magasin désactivé'],
     ['SUPPLIER_ACTIVATED', 'Fournisseur activé'],
+    ['SUPPLIER_INVOICE_ARCHIVED', 'Facture fournisseur archivée'],
+    ['SUPPLIER_INVOICE_DOWNLOADED', 'Facture fournisseur téléchargée'],
     ['TRANSFER_CLOSED_WITH_DISCREPANCY', 'Transfert clôturé avec écart'],
     ['LOW_STOCK', 'Alerte de stock faible'],
   ])('traduit l’action %s', (action, expected) => {
@@ -21,6 +23,7 @@ describe('Libellés du journal d’audit', () => {
     ['CompanySettings', 'Paramètres de l’entreprise'],
     ['PaymentAllocation', 'Affectation de paiement'],
     ['StockTransfer', 'Transfert de stock'],
+    ['SupplierInvoice', 'Facture fournisseur'],
     ['UserStoreAccess', 'Accès utilisateur à un magasin'],
   ])('traduit le type %s', (entityType, expected) => {
     expect(auditEntityLabel(entityType)).toBe(expected);

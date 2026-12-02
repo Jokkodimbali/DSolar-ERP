@@ -1,9 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -12,7 +20,7 @@ import { NumericInputDirective } from '../../../shared/ui/numeric-input.directiv
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
-import { blankCompanyBrand, type CompanyBrand } from '../../settings/domain/company.contract';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 import { CompanySettingsApi } from '../../settings/infrastructure/company-settings.api';
 import {
   customerInput,
@@ -112,6 +120,7 @@ export class SalesDocumentBuilderPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly companyApi = inject(CompanySettingsApi);
+  private readonly preferences = inject(ApplicationPreferencesService);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
 
@@ -125,7 +134,7 @@ export class SalesDocumentBuilderPage {
   readonly products = signal<SaleOption[]>([]);
   readonly commercialProducts = signal<SaleOption[]>([]);
   readonly stores = signal<Store[]>([]);
-  readonly company = signal<CompanyBrand>(blankCompanyBrand());
+  readonly company = this.preferences.companyBrand;
   readonly companyLogo = signal('');
   readonly ordersPage = signal<ReturnType<typeof parseOrderPage> | null>(null);
   readonly order = signal<OrderDetail | null>(null);
@@ -159,6 +168,7 @@ export class SalesDocumentBuilderPage {
   readonly draft = signal({ customerId: '', lines: [] as LineDraft[] });
   readonly today = new Date();
   private companyLogoObjectUrl = '';
+  private companyLogoPath = '';
   private customerSearchTimer: ReturnType<typeof setTimeout> | null = null;
   private customerSearchRequest = 0;
   private customerOperationStorageKey = '';
@@ -267,6 +277,32 @@ export class SalesDocumentBuilderPage {
       if (this.companyLogoObjectUrl) URL.revokeObjectURL(this.companyLogoObjectUrl);
       if (this.customerSearchTimer) clearTimeout(this.customerSearchTimer);
     });
+    effect((onCleanup) => {
+      const logoUrl = this.company().logoUrl;
+      if (logoUrl === this.companyLogoPath) return;
+      this.companyLogoPath = logoUrl;
+      if (this.companyLogoObjectUrl) URL.revokeObjectURL(this.companyLogoObjectUrl);
+      this.companyLogoObjectUrl = '';
+      this.companyLogo.set('');
+      if (!logoUrl) return;
+      const subscription = this.companyApi
+        .image(logoUrl)
+        .pipe(catchError(() => of(null)))
+        .subscribe((blob) => {
+          if (!blob || !['image/png', 'image/jpeg'].includes(blob.type)) return;
+          const url = URL.createObjectURL(blob);
+          this.companyLogoObjectUrl = url;
+          this.companyLogo.set(url);
+        });
+      onCleanup(() => subscription.unsubscribe());
+    });
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        filter((event) => /^\/ventes\/nouvelle(?:\/|$)/.test(event.urlAfterRedirects.split('?')[0] ?? '')),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe(() => this.loadCompanyBrand());
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(() => this.draft.set(this.formSnapshot()));
@@ -274,7 +310,6 @@ export class SalesDocumentBuilderPage {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(() => this.draft.update((draft) => ({ ...draft })));
     this.loadReferences();
-    this.loadCompanyBrand();
     if (!this.edit()) this.restorePendingCustomer();
   }
 
@@ -324,21 +359,7 @@ export class SalesDocumentBuilderPage {
       )
       .subscribe((brand) => {
         if (!brand) return;
-        this.company.set(brand);
-        if (!brand.logoUrl) return;
-        this.companyApi
-          .image(brand.logoUrl)
-          .pipe(
-            takeUntilDestroyed(this.destroy),
-            catchError(() => of(null)),
-          )
-          .subscribe((blob) => {
-            if (!blob || !['image/png', 'image/jpeg'].includes(blob.type)) return;
-            const url = URL.createObjectURL(blob);
-            if (this.companyLogoObjectUrl) URL.revokeObjectURL(this.companyLogoObjectUrl);
-            this.companyLogoObjectUrl = url;
-            this.companyLogo.set(url);
-          });
+        this.preferences.updateBrand(brand);
       });
   }
 

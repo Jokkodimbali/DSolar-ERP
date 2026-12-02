@@ -9,7 +9,6 @@ import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { SessionService } from '../../auth/application/session.service';
 import { emptyFilters, type Product, type parseProductPage } from '../../products/domain/product.contract';
@@ -46,12 +45,11 @@ type DraftLine = PurchaseDraftLine & { label: string };
     UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-orders.page.html',
-  styleUrl: './purchase-orders.page.css',
+  styleUrls: ['./purchase-orders.page.css', './procurement-pages.css'],
 })
 export class PurchaseOrdersPage {
   private readonly api = inject(PurchaseOrdersApi);

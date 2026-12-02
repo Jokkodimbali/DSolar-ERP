@@ -35,6 +35,7 @@ export class NotificationsComponent {
     effect((cleanup) => {
       const epoch = this.session.sessionVersion();
       const authenticated = this.session.authenticated();
+      const preferencesReady = this.preferences.ready();
       const notificationsEnabled = this.preferences.current().notificationsEnabled;
       this.generation();
       if (!authenticated) {
@@ -42,6 +43,7 @@ export class NotificationsComponent {
         this.open.set(false);
         return;
       }
+      if (!preferencesReady) return;
       if (!notificationsEnabled) {
         this.feed.set({ enabled: false, unread: 0, items: [] });
         this.open.set(false);

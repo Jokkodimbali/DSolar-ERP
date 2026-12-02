@@ -1,6 +1,12 @@
-<section class="panel" aria-label="Synthèse des achats fournisseur">
+<section class="panel supplier-purchases" aria-label="Synthèse des achats fournisseur">
   <div class="page-heading">
-    <h2>Synthèse des achats</h2>
+    <div>
+      <p class="supplier-purchases-kicker">ACTIVITÉ FOURNISSEUR</p>
+      <h2>Synthèse des achats</h2>
+      <p class="supplier-purchases-description">
+        Volumes réceptionnés, retours et avoirs associés à ce partenaire.
+      </p>
+    </div>
     <button type="button" class="secondary" [disabled]="loading()" (click)="load()">
       Actualiser les achats
     </button>

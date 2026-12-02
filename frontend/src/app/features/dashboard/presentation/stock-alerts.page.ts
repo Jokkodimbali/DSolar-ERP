@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
@@ -59,11 +67,22 @@ export class StockAlertsPage {
   readonly alerts = signal<StoreAlerts[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
-  readonly threshold = computed(
-    () => this.alerts()[0]?.threshold ?? String(this.preferences.current().lowStockThreshold),
-  );
+  private observedThreshold?: number;
+  private refreshAfterLoad = false;
+  readonly threshold = computed(() => String(this.preferences.current().lowStockThreshold));
 
   constructor() {
+    effect(() => {
+      const threshold = this.preferences.current().lowStockThreshold;
+      if (this.observedThreshold === undefined) {
+        this.observedThreshold = threshold;
+        return;
+      }
+      if (threshold === this.observedThreshold) return;
+      this.observedThreshold = threshold;
+      if (this.loading()) this.refreshAfterLoad = true;
+      else this.load();
+    });
     this.load();
   }
 
@@ -76,7 +95,13 @@ export class StockAlertsPage {
       .alerts()
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          this.loading.set(false);
+          if (this.refreshAfterLoad) {
+            this.refreshAfterLoad = false;
+            this.load();
+          }
+        }),
       )
       .subscribe({
         next: (alerts) => this.alerts.set(alerts),

@@ -106,6 +106,7 @@ model User {
   payments Payment[]
   notificationReads NotificationRead[]
   stockOpeningImports StockOpeningValuationBatch[]
+  uploadedSupplierInvoices SupplierInvoice[]
 }
 
 model Role {
@@ -396,6 +397,29 @@ model Supplier {
   address String?
   active Boolean @default(true)
   orders PurchaseOrder[]
+  invoices SupplierInvoice[]
+}
+model SupplierInvoice {
+  id String @id @default(uuid()) @db.Uuid
+  supplierId String @db.Uuid
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  reference String @db.VarChar(100)
+  referenceKey String @db.VarChar(300)
+  issuedAt DateTime
+  amount Decimal? @db.Decimal(18,2)
+  currency String @default("XOF") @db.VarChar(3)
+  fileName String @db.VarChar(255)
+  mimeType String @default("application/pdf") @db.VarChar(50)
+  sizeBytes Int
+  sha256 String @db.Char(64)
+  data Bytes
+  uploadedBy String @db.Uuid
+  uploader User @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  uploadedByName String @db.VarChar(180)
+  uploadedAt DateTime @default(now())
+  @@unique([supplierId, sha256])
+  @@index([supplierId, referenceKey, issuedAt])
+  @@index([supplierId, issuedAt, uploadedAt])
 }
 model PurchaseOrder {
   id String @id @default(uuid()) @db.Uuid

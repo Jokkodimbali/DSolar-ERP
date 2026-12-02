@@ -104,6 +104,7 @@ describe('Exports des documents comptables', () => {
     const pdf = renderer.pdf(sample);
     expect(pdf.subarray(0, 8).toString('ascii').startsWith('%PDF-1.')).toBe(true);
     expect(pdf.toString('ascii')).toContain('/Subtype /Image');
+    expect(pdf.toString('ascii')).toContain(Buffer.from('https://example.test', 'latin1').toString('hex'));
     expect(pdf.toString('ascii')).toContain('%%EOF');
   });
 
@@ -111,6 +112,7 @@ describe('Exports des documents comptables', () => {
     const xlsx = readXlsx(renderer.xlsx(sample));
     expect(xlsx.get('xl/workbook.xml')?.toString()).toContain('Grand livre');
     expect(xlsx.get('xl/worksheets/sheet1.xml')?.toString()).toContain('SYNTHÈSE FINANCIÈRE');
+    expect(xlsx.get('xl/worksheets/sheet1.xml')?.toString()).toContain('https://example.test');
     expect(xlsx.get('xl/worksheets/sheet2.xml')?.toString()).toContain('Caisse');
     expect(xlsx.get('xl/worksheets/sheet3.xml')?.toString()).toContain('Vente comptant');
     expect(xlsx.get('xl/drawings/drawing1.xml')?.toString()).toContain('Logo de l’entreprise');

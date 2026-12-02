@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   inject,
   input,
   type OnInit,
@@ -15,6 +16,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { errorMessage } from '../../../core/api/http-error';
 import type { ReportDefinition, ReportView } from '../domain/dashboard-reports.contract';
 import { DashboardReportsApi } from '../infrastructure/dashboard-reports.api';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
   selector: 'app-dashboard-report',
@@ -27,6 +29,7 @@ export class DashboardReportComponent implements OnInit {
   readonly compact = input(false);
   private readonly api = inject(DashboardReportsApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly year = signal(Math.min(2100, Math.max(2000, new Date().getFullYear())));
   readonly years = Array.from({ length: this.year() - 1999 }, (_, index) => this.year() - index);
   readonly limit = signal(20);
@@ -35,6 +38,22 @@ export class DashboardReportComponent implements OnInit {
   readonly exporting = signal(false);
   readonly error = signal('');
   readonly exportError = signal('');
+  private observedTimeZone?: string;
+  private refreshAfterLoad = false;
+
+  constructor() {
+    effect(() => {
+      const timeZone = this.preferences.timeZone();
+      if (this.observedTimeZone === undefined) {
+        this.observedTimeZone = timeZone;
+        return;
+      }
+      if (timeZone === this.observedTimeZone) return;
+      this.observedTimeZone = timeZone;
+      if (this.loading()) this.refreshAfterLoad = true;
+      else this.load();
+    });
+  }
 
   ngOnInit(): void {
     if (this.definition().path === 'top-products') this.limit.set(10);
@@ -68,7 +87,13 @@ export class DashboardReportComponent implements OnInit {
       .report(this.definition(), this.year(), this.limit())
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          this.loading.set(false);
+          if (this.refreshAfterLoad) {
+            this.refreshAfterLoad = false;
+            this.load();
+          }
+        }),
       )
       .subscribe({
         next: (value) => this.data.set(value),

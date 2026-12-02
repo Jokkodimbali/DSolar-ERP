@@ -3,3 +3,169 @@
   gap: 14px;
   max-width: 560px;
 }
+
+.supplier-workspace {
+  display: grid;
+  gap: 18px;
+}
+
+.supplier-workspace-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(18px, 2.4vw, 26px);
+  border: 1px solid var(--line, #e2eae8);
+  border-top: 3px solid var(--brand-teal, #0d766e);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  box-shadow: 0 10px 26px rgb(22 55 57 / 5%);
+}
+
+.supplier-workspace-title {
+  min-width: 0;
+}
+
+.supplier-workspace-title h2 {
+  margin: 7px 0 0;
+  color: var(--ink, #17343c);
+  font-size: clamp(1.4rem, 2.5vw, 1.9rem);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.supplier-workspace-title .procurement-page-description {
+  margin: 7px 0 0;
+}
+
+.supplier-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 17px;
+}
+
+.supplier-back-button app-ui-icon,
+.supplier-workspace-actions app-ui-icon,
+.supplier-detail-navigation app-ui-icon {
+  display: inline-flex;
+  width: 17px;
+  height: 17px;
+}
+
+.supplier-invoice-shortcut {
+  flex: 0 0 35px;
+  width: 35px;
+  min-width: 35px;
+  height: 35px;
+  padding: 0;
+  border-color: #edc8d3;
+  background: #fff3f7;
+  color: var(--accent, #cf1751);
+}
+
+.supplier-invoice-shortcut app-ui-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.supplier-workspace-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.supplier-detail-navigation {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 0 5px;
+  border-bottom: 1px solid var(--line, #e2eae8);
+  scrollbar-width: thin;
+}
+
+.supplier-detail-navigation button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 15px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted, #60767a);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.supplier-detail-navigation button:hover,
+.supplier-detail-navigation button.is-active {
+  color: var(--brand-teal-dark, #075e58);
+}
+
+.supplier-detail-navigation button.is-active {
+  border-bottom-color: var(--accent, #cf1751);
+}
+
+.supplier-detail-navigation button:focus-visible,
+.supplier-back-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent, #cf1751) 34%, transparent);
+  outline-offset: 2px;
+}
+
+.supplier-workspace-content,
+.supplier-workspace-pane {
+  min-width: 0;
+}
+
+.supplier-workspace-pane[hidden] {
+  display: none !important;
+}
+
+.supplier-workspace .supplier-detail {
+  border-top-color: var(--accent, #cf1751);
+}
+
+.supplier-workspace .supplier-detail h3 {
+  margin: 0;
+  color: var(--ink, #17343c);
+  font-size: 1rem;
+}
+
+@media (max-width: 620px) {
+  .supplier-workspace-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 15px;
+    padding: 16px;
+  }
+
+  .supplier-back-button {
+    margin-bottom: 13px;
+  }
+
+  .supplier-workspace-actions {
+    justify-content: space-between;
+  }
+
+  .supplier-workspace-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .supplier-detail-navigation {
+    margin-inline: -4px;
+    padding-inline: 0;
+  }
+
+  .supplier-detail-navigation button {
+    min-height: 44px;
+    padding-inline: 11px;
+    font-size: 0.78rem;
+  }
+}

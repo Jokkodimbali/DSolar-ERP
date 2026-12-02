@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, of } from 'rxjs';
+import { catchError, filter, finalize, of, pairwise } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -108,6 +108,20 @@ export class CompanySettingsPage {
           : this.sections.find((item) => this.canViewSection(item.permission))?.id;
       if (selected) this.selectSection(selected, false);
     });
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        pairwise(),
+        filter(
+          ([previous, current]) =>
+            (previous.urlAfterRedirects.split('?')[0] ?? '') !== '/parametres' &&
+            (current.urlAfterRedirects.split('?')[0] ?? '') === '/parametres',
+        ),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe(() => {
+        if (this.saved() && !this.dirty() && !this.busy() && !this.pending()) this.load();
+      });
   }
 
   canViewSection(permission: Permission | null): boolean {
@@ -153,6 +167,7 @@ export class CompanySettingsPage {
         next: (value) => {
           this.saved.set(value);
           this.draft.set(value.input);
+          this.preferences.updateFromCompany(value.input);
           this.loadLogoPreview(value.input.logoUrl);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),

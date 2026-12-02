@@ -1,225 +1,348 @@
-<app-page-header
-  eyebrow="APPROVISIONNEMENTS"
-  heading="Fournisseurs"
-  description="Gérez les coordonnées et le statut de vos fournisseurs."
->
-  @if (session.can('inventory.manage')) {
-  <button class="primary" type="button" [disabled]="busy() || loading()" (click)="edit('new')">
-    <app-ui-icon [name]="pendingCreation() ? 'refresh' : 'plus'" />
-    {{ pendingCreation() ? 'Reprendre la création' : 'Nouveau fournisseur' }}
-  </button>
-  }
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-@if (detail(); as supplier) {
-<section class="panel record-detail supplier-detail">
-  <div class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">FICHE FOURNISSEUR</p>
-      <h2>{{ supplier.name }}</h2>
-      <p class="muted small">Coordonnées et activité d’approvisionnement</p>
-    </div>
-    <button type="button" class="secondary" (click)="close()">Fermer</button>
-  </div>
-  <dl class="metrics">
-    <div>
-      <dt>Identifiant fiscal</dt>
-      <dd>{{ supplier.taxId || 'Non renseigné' }}</dd>
-    </div>
-    <div>
-      <dt>Téléphone</dt>
-      <dd>{{ supplier.phone || 'Non renseigné' }}</dd>
-    </div>
-    <div>
-      <dt>Adresse e-mail</dt>
-      <dd>{{ supplier.email || 'Non renseignée' }}</dd>
-    </div>
-    <div>
-      <dt>Adresse</dt>
-      <dd>{{ supplier.address || 'Non renseignée' }}</dd>
-    </div>
-    <div>
-      <dt>Statut</dt>
-      <dd><app-status-badge [active]="supplier.active" /></dd>
-    </div>
-  </dl>
-</section>
-@if (session.can('users.manage')) { @for (id of [supplier.id]; track id) {
-<app-supplier-purchases [supplierId]="id" />
-} } } @if (editing(); as target) {
-<app-modal [label]="target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur'" (closed)="close()">
-  <section class="panel record-editor supplier-editor" data-editor-panel>
-    <div class="dashboard-report-heading">
+<div class="procurement-view procurement-view--suppliers">
+  <header class="procurement-page-heading procurement-page-heading--suppliers">
+    <div class="procurement-page-heading-main">
+      <span class="procurement-page-icon"><app-ui-icon name="store" /></span>
       <div>
-        <p class="eyebrow">{{ target === 'new' ? 'NOUVEAU PARTENAIRE' : 'MISE À JOUR' }}</p>
-        <h2>{{ target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur' }}</h2>
-        <p class="muted small">Les coordonnées servent au suivi des commandes et réceptions.</p>
+        <p class="procurement-page-kicker">PARTENAIRES · 01</p>
+        <h1>Fournisseurs</h1>
+        <p class="procurement-page-description">
+          Centralisez les coordonnées, statuts et achats de vos partenaires.
+        </p>
       </div>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-    @if (target === 'new' && pendingCreation()) {
-    <p role="status" class="muted">
-      Création en attente : réessayez avec les mêmes données pour éviter un doublon.
-    </p>
-    }
-    <form [formGroup]="form" (ngSubmit)="save()" class="supplier-form ui-form-grid">
-      <label class="ui-field"
-        >Nom du fournisseur
-        <input
-          formControlName="name"
-          [readonly]="target === 'new' && !!pendingCreation()"
-          maxlength="180"
-          required
-      /></label>
-      <label class="ui-field"
-        >Identifiant fiscal (NINEA)
-        <input formControlName="taxId" [readonly]="target === 'new' && !!pendingCreation()" maxlength="100"
-      /></label>
-      <label class="ui-field"
-        >Téléphone
-        <input
-          type="tel"
-          formControlName="phone"
-          [readonly]="target === 'new' && !!pendingCreation()"
-          maxlength="50"
-      /></label>
-      <label class="ui-field"
-        >Adresse e-mail
-        <input
-          type="email"
-          formControlName="email"
-          [readonly]="target === 'new' && !!pendingCreation()"
-          maxlength="254"
-      /></label>
-      <label class="ui-field"
-        >Adresse
-        <input formControlName="address" [readonly]="target === 'new' && !!pendingCreation()" maxlength="500"
-      /></label>
-      <div class="ui-actions">
-        <button type="submit" class="primary" [disabled]="busy() || loading()">
-          {{ target === 'new' && pendingCreation() ? 'Réessayer' : 'Enregistrer' }}
-        </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Annuler</button>
-      </div>
-    </form>
-  </section>
-</app-modal>
-} @if (pendingStatus(); as supplier) {
-<app-confirm
-  [heading]="(supplier.active ? 'Désactiver ' : 'Activer ') + supplier.name + ' ?'"
-  description="Cette action modifie le statut du fournisseur sans supprimer son historique."
-  [busy]="busy()"
-  (confirmed)="confirmStatus()"
-  (cancelled)="close()"
-/>
-}
-<section class="panel supplier-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); applyFilters()">
-    <label class="ui-field"
-      >Rechercher
-      <input
-        #query
-        type="search"
-        maxlength="120"
-        placeholder="Nom, NINEA ou coordonnées"
-        [value]="search()"
-        (input)="setSearch(query.value)"
-    /></label>
-    <label class="ui-field">
-      Statut
-      <select #filter [value]="status()" (change)="setStatus(filter.value)">
-        <option value="ALL">Tous</option>
-        <option value="ACTIVE">Actifs</option>
-        <option value="INACTIVE">Inactifs</option>
-      </select>
-    </label>
-    <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
-    <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
-      Actualiser
+    @if (!detail()) { @if (result(); as page) {
+    <div class="procurement-heading-count"><strong>{{ page.total }}</strong><span>partenaire(s)</span></div>
+    } @if (session.can('inventory.manage')) {
+    <button class="primary" type="button" [disabled]="busy() || loading()" (click)="edit('new')">
+      <app-ui-icon [name]="pendingCreation() ? 'refresh' : 'plus'" />
+      {{ pendingCreation() ? 'Reprendre la création' : 'Nouveau fournisseur' }}
     </button>
-  </form>
-  @if (loading()) {
-  <p role="status">Chargement des fournisseurs…</p>
-  } @else {
-  <div class="list-summary">
-    <strong>{{ result()?.total ?? 0 }}</strong><span>fournisseur(s) trouvé(s)</span>
-  </div>
-  <div class="ui-table" role="region" aria-label="Liste des fournisseurs" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Fournisseur</th>
-          <th scope="col">NINEA</th>
-          <th scope="col">Téléphone</th>
-          <th scope="col">Adresse e-mail</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (supplier of result()?.items ?? []; track supplier.id) {
-        <tr>
-          <td>{{ supplier.name }}</td>
-          <td>{{ supplier.taxId || '—' }}</td>
-          <td>{{ supplier.phone || '—' }}</td>
-          <td>{{ supplier.email || '—' }}</td>
-          <td><app-status-badge [active]="supplier.active" /></td>
-          <td>
-            <div class="ui-actions">
-              <button
-                type="button"
-                class="secondary table-action table-action--view table-action--icon"
-                title="Voir les détails du fournisseur"
-                aria-label="Voir les détails du fournisseur"
-                [disabled]="busy()"
-                (click)="view(supplier)"
-              >
-                <app-ui-icon name="eye" /> Détails
-              </button>
-              @if (session.can('inventory.manage')) {
-              <button
-                type="button"
-                class="secondary table-action table-action--edit table-action--icon"
-                title="Modifier le fournisseur"
-                aria-label="Modifier le fournisseur"
-                [disabled]="busy()"
-                (click)="edit(supplier)"
-              >
-                <app-ui-icon name="edit" /> Modifier
-              </button>
-              <button
-                type="button"
-                class="secondary table-action table-action--icon"
-                [class.table-action--danger]="supplier.active"
-                [class.table-action--success]="!supplier.active"
-                [attr.title]="supplier.active ? 'Désactiver le fournisseur' : 'Activer le fournisseur'"
-                [attr.aria-label]="supplier.active ? 'Désactiver le fournisseur' : 'Activer le fournisseur'"
-                [disabled]="busy()"
-                (click)="askStatus(supplier)"
-              >
-                <app-ui-icon [name]="supplier.active ? 'alert' : 'check'" />
-                {{ supplier.active ? 'Désactiver' : 'Activer' }}
-              </button>
-              }
-            </div>
-          </td>
-        </tr>
+    } }
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (detail(); as supplier) {
+  <section class="supplier-workspace" aria-labelledby="supplier-workspace-title">
+    <header class="supplier-workspace-heading">
+      <div class="supplier-workspace-title">
+        <button type="button" class="secondary supplier-back-button" (click)="close()">
+          <app-ui-icon name="chevron-left" /> Retour à la liste des fournisseurs
+        </button>
+        <p class="procurement-page-kicker">ESPACE FOURNISSEUR</p>
+        <h2 id="supplier-workspace-title">{{ supplier.name }}</h2>
+        <p class="procurement-page-description">
+          Consultez séparément la fiche, les achats et les factures archivées.
+        </p>
+      </div>
+      <div class="supplier-workspace-actions">
+        <app-status-badge [active]="supplier.active" />
+        @if (session.can('users.manage')) {
+        <button type="button" class="primary" (click)="selectDetailTab('invoices')">
+          <app-ui-icon name="plus" /> Ajouter une facture
+        </button>
         }
-      </tbody>
-    </table>
-  </div>
-  @if (!result()?.total && !error()) {
-  <app-empty-state
-    heading="Aucun fournisseur correspondant"
-    description="Modifiez les filtres ou créez un fournisseur si vous y êtes autorisé."
+      </div>
+    </header>
+
+    <nav class="supplier-detail-navigation" aria-label="Sections de la fiche fournisseur">
+      <button
+        type="button"
+        [class.is-active]="detailTab() === 'profile'"
+        [attr.aria-current]="detailTab() === 'profile' ? 'page' : null"
+        (click)="selectDetailTab('profile')"
+      >
+        <app-ui-icon name="store" /> Coordonnées
+      </button>
+      @if (session.can('users.manage')) {
+      <button
+        type="button"
+        [class.is-active]="detailTab() === 'purchases'"
+        [attr.aria-current]="detailTab() === 'purchases' ? 'page' : null"
+        (click)="selectDetailTab('purchases')"
+      >
+        <app-ui-icon name="cart" /> Activité d’achat
+      </button>
+      <button
+        type="button"
+        [class.is-active]="detailTab() === 'invoices'"
+        [attr.aria-current]="detailTab() === 'invoices' ? 'page' : null"
+        (click)="selectDetailTab('invoices')"
+      >
+        <app-ui-icon name="download" /> Factures fournisseurs
+      </button>
+      }
+    </nav>
+
+    <section class="supplier-workspace-content">
+      @if (detailTab() === 'profile') {
+      <section class="panel supplier-detail" aria-labelledby="supplier-profile-title">
+        <div class="dashboard-report-heading">
+          <div>
+            <p class="eyebrow">FICHE FOURNISSEUR</p>
+            <h3 id="supplier-profile-title">Coordonnées</h3>
+          </div>
+          @if (session.can('inventory.manage')) {
+          <button type="button" class="secondary" (click)="edit(supplier)">
+            <app-ui-icon name="edit" /> Modifier la fiche
+          </button>
+          }
+        </div>
+        <dl class="metrics">
+          <div>
+            <dt>Identifiant fiscal</dt>
+            <dd>{{ supplier.taxId || 'Non renseigné' }}</dd>
+          </div>
+          <div>
+            <dt>Téléphone</dt>
+            <dd>{{ supplier.phone || 'Non renseigné' }}</dd>
+          </div>
+          <div>
+            <dt>Adresse e-mail</dt>
+            <dd>{{ supplier.email || 'Non renseignée' }}</dd>
+          </div>
+          <div>
+            <dt>Adresse</dt>
+            <dd>{{ supplier.address || 'Non renseignée' }}</dd>
+          </div>
+        </dl>
+      </section>
+      } @if (session.can('users.manage') && detailTabReady().purchases) {
+      <div class="supplier-workspace-pane" [hidden]="detailTab() !== 'purchases'">
+        <app-supplier-purchases [supplierId]="supplier.id" />
+      </div>
+      } @if (session.can('users.manage') && detailTabReady().invoices) {
+      <div class="supplier-workspace-pane" [hidden]="detailTab() !== 'invoices'">
+        <app-supplier-invoices [supplierId]="supplier.id" />
+      </div>
+      }
+    </section>
+  </section>
+  } @else { @if (editing(); as target) {
+  <app-modal
+    [label]="target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur'"
+    (closed)="close()"
+  >
+    <section class="panel record-editor supplier-editor" data-editor-panel>
+      <div class="dashboard-report-heading">
+        <div>
+          <p class="eyebrow">{{ target === 'new' ? 'NOUVEAU PARTENAIRE' : 'MISE À JOUR' }}</p>
+          <h2>{{ target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur' }}</h2>
+          <p class="muted small">Les coordonnées servent au suivi des commandes et réceptions.</p>
+        </div>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
+      </div>
+      @if (target === 'new' && pendingCreation()) {
+      <p role="status" class="muted">
+        Création en attente : réessayez avec les mêmes données pour éviter un doublon.
+      </p>
+      }
+      <form [formGroup]="form" (ngSubmit)="save()" class="supplier-form ui-form-grid">
+        <label class="ui-field"
+          >Nom du fournisseur
+          <input
+            formControlName="name"
+            [readonly]="target === 'new' && !!pendingCreation()"
+            maxlength="180"
+            required
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+          />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+          <small class="supplier-field-error">Le nom du fournisseur est obligatoire.</small>
+          } @else if (form.controls.name.touched && form.controls.name.hasError('maxlength')) {
+          <small class="supplier-field-error">Le nom ne doit pas dépasser 180 caractères.</small>
+          }
+        </label>
+        <label class="ui-field"
+          >Identifiant fiscal (NINEA)
+          <input
+            formControlName="taxId"
+            [readonly]="target === 'new' && !!pendingCreation()"
+            maxlength="100"
+            [attr.aria-invalid]="form.controls.taxId.touched && form.controls.taxId.invalid"
+          />
+          @if (form.controls.taxId.touched && form.controls.taxId.hasError('maxlength')) {
+          <small class="supplier-field-error"
+            >L’identifiant fiscal ne doit pas dépasser 100 caractères.</small
+          >
+          }
+        </label>
+        <label class="ui-field"
+          >Téléphone
+          <input
+            type="tel"
+            formControlName="phone"
+            [readonly]="target === 'new' && !!pendingCreation()"
+            maxlength="50"
+            [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid"
+          />
+          @if (form.controls.phone.touched && form.controls.phone.hasError('maxlength')) {
+          <small class="supplier-field-error">Le téléphone ne doit pas dépasser 50 caractères.</small>
+          }
+        </label>
+        <label class="ui-field"
+          >Adresse e-mail
+          <input
+            type="email"
+            formControlName="email"
+            [readonly]="target === 'new' && !!pendingCreation()"
+            maxlength="254"
+            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          />
+          @if (form.controls.email.touched && form.controls.email.hasError('email')) {
+          <small class="supplier-field-error">Saisissez une adresse e-mail valide.</small>
+          } @else if (form.controls.email.touched && form.controls.email.hasError('maxlength')) {
+          <small class="supplier-field-error">L’adresse e-mail ne doit pas dépasser 254 caractères.</small>
+          }
+        </label>
+        <label class="ui-field ui-form-span"
+          >Adresse
+          <input
+            formControlName="address"
+            [readonly]="target === 'new' && !!pendingCreation()"
+            maxlength="500"
+            [attr.aria-invalid]="form.controls.address.touched && form.controls.address.invalid"
+          />
+          @if (form.controls.address.touched && form.controls.address.hasError('maxlength')) {
+          <small class="supplier-field-error">L’adresse ne doit pas dépasser 500 caractères.</small>
+          }
+        </label>
+        <div class="ui-actions">
+          <button type="submit" class="primary" [disabled]="busy() || loading()">
+            {{ target === 'new' && pendingCreation() ? 'Réessayer' : 'Enregistrer' }}
+          </button>
+          <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Annuler</button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+  } @if (pendingStatus(); as supplier) {
+  <app-confirm
+    [heading]="(supplier.active ? 'Désactiver ' : 'Activer ') + supplier.name + ' ?'"
+    description="Cette action modifie le statut du fournisseur sans supprimer son historique."
+    [busy]="busy()"
+    (confirmed)="confirmStatus()"
+    (cancelled)="close()"
   />
   }
-  <app-pagination
-    [page]="result()?.page ?? 1"
-    [pages]="result()?.pages || 1"
-    [disabled]="busy()"
-    (change)="movePage($event)"
-  />
+  <section class="panel supplier-list-panel">
+    <form class="ui-toolbar" (submit)="$event.preventDefault(); applyFilters()">
+      <label class="ui-field"
+        >Rechercher
+        <input
+          #query
+          type="search"
+          maxlength="120"
+          placeholder="Nom, NINEA ou coordonnées"
+          [value]="search()"
+          (input)="setSearch(query.value)"
+      /></label>
+      <label class="ui-field">
+        Statut
+        <select #filter [value]="status()" (change)="setStatus(filter.value)">
+          <option value="ALL">Tous</option>
+          <option value="ACTIVE">Actifs</option>
+          <option value="INACTIVE">Inactifs</option>
+        </select>
+      </label>
+      <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
+      <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
+        Actualiser
+      </button>
+    </form>
+    @if (loading()) {
+    <p role="status">Chargement des fournisseurs…</p>
+    } @else {
+    <div class="list-summary">
+      <strong>{{ result()?.total ?? 0 }}</strong><span>fournisseur(s) trouvé(s)</span>
+    </div>
+    <div class="ui-table" role="region" aria-label="Liste des fournisseurs" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Fournisseur</th>
+            <th scope="col">NINEA</th>
+            <th scope="col">Téléphone</th>
+            <th scope="col">Adresse e-mail</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (supplier of result()?.items ?? []; track supplier.id) {
+          <tr>
+            <td>{{ supplier.name }}</td>
+            <td>{{ supplier.taxId || '—' }}</td>
+            <td>{{ supplier.phone || '—' }}</td>
+            <td>{{ supplier.email || '—' }}</td>
+            <td><app-status-badge [active]="supplier.active" /></td>
+            <td>
+              <div class="ui-actions">
+                <button
+                  type="button"
+                  class="secondary table-action table-action--view table-action--icon"
+                  title="Voir les détails du fournisseur"
+                  aria-label="Voir les détails du fournisseur"
+                  [disabled]="busy()"
+                  (click)="view(supplier)"
+                >
+                  <app-ui-icon name="eye" /> Détails
+                </button>
+                @if (session.can('users.manage')) {
+                <button
+                  type="button"
+                  class="secondary table-action supplier-invoice-shortcut"
+                  [attr.title]="'Ajouter une facture pour ' + supplier.name"
+                  [attr.aria-label]="'Ajouter une facture pour ' + supplier.name"
+                  [disabled]="busy()"
+                  (click)="view(supplier, 'invoices')"
+                >
+                  <app-ui-icon name="plus" />
+                </button>
+                } @if (session.can('inventory.manage')) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--edit table-action--icon"
+                  title="Modifier le fournisseur"
+                  aria-label="Modifier le fournisseur"
+                  [disabled]="busy()"
+                  (click)="edit(supplier)"
+                >
+                  <app-ui-icon name="edit" /> Modifier
+                </button>
+                <button
+                  type="button"
+                  class="secondary table-action table-action--icon"
+                  [class.table-action--danger]="supplier.active"
+                  [class.table-action--success]="!supplier.active"
+                  [attr.title]="supplier.active ? 'Désactiver le fournisseur' : 'Activer le fournisseur'"
+                  [attr.aria-label]="supplier.active ? 'Désactiver le fournisseur' : 'Activer le fournisseur'"
+                  [disabled]="busy()"
+                  (click)="askStatus(supplier)"
+                >
+                  <app-ui-icon [name]="supplier.active ? 'alert' : 'check'" />
+                  {{ supplier.active ? 'Désactiver' : 'Activer' }}
+                </button>
+                }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!result()?.total && !error()) {
+    <app-empty-state
+      heading="Aucun fournisseur correspondant"
+      description="Modifiez les filtres ou créez un fournisseur si vous y êtes autorisé."
+    />
+    }
+    <app-pagination
+      [page]="result()?.page ?? 1"
+      [pages]="result()?.pages || 1"
+      [disabled]="busy()"
+      (change)="movePage($event)"
+    />
+    }
+  </section>
   }
-</section>
+</div>

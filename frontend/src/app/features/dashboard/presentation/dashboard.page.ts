@@ -4,6 +4,7 @@ import {
   inject,
   signal,
   DestroyRef,
+  effect,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -22,6 +23,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { errorMessage } from '../../../core/api/http-error';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 @Component({
   selector: 'app-dashboard-page',
   imports: [
@@ -153,6 +155,7 @@ import { errorMessage } from '../../../core/api/http-error';
 export class DashboardPage {
   private readonly api = inject(DashboardApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly data = signal<Overview | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
@@ -168,6 +171,8 @@ export class DashboardPage {
   readonly periodError = signal('');
   readonly activityReport = reports.find((report) => report.path === 'recent-activity');
   readonly otherReports = reports.filter((report) => report !== this.activityReport);
+  private observedTimeZone?: string;
+  private refreshPeriodAfterLoad = false;
   displayMoney(value: string | null | undefined): string {
     return value === undefined || value === null ? '—' : formatMoney(value);
   }
@@ -192,7 +197,13 @@ export class DashboardPage {
       .period(this.month())
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.periodLoading.set(false)),
+        finalize(() => {
+          this.periodLoading.set(false);
+          if (this.refreshPeriodAfterLoad) {
+            this.refreshPeriodAfterLoad = false;
+            this.loadPeriod();
+          }
+        }),
       )
       .subscribe({
         next: (value) => this.period.set(value),
@@ -201,6 +212,18 @@ export class DashboardPage {
   }
 
   constructor() {
+    effect(() => {
+      const timeZone = this.preferences.timeZone();
+      if (this.observedTimeZone === undefined) {
+        this.observedTimeZone = timeZone;
+        return;
+      }
+      if (timeZone === this.observedTimeZone) return;
+      this.observedTimeZone = timeZone;
+      if (this.periodLoading()) this.refreshPeriodAfterLoad = true;
+      else this.loadPeriod();
+      this.reportComponents().forEach((report) => report.load());
+    });
     this.load();
   }
   load(): void {

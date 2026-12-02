@@ -513,8 +513,9 @@ async function main() {
         id: id('invoice:001'),
         number: `DEMO-FACT-${demoYear}-001`,
         customerId: customers[0].id,
-        status: invoiceCanBeIssued ? 'ISSUED' : 'DRAFT',
-        ...(invoiceCanBeIssued ? { issuedAt: day } : {}),
+        // Invoice lines are immutable once issued; create their parent as a draft,
+        // then issue it below after its lines have been inserted.
+        status: 'DRAFT',
         totalHt: D('135000'),
         totalTax: D('24300'),
         totalTtc: D('159300'),

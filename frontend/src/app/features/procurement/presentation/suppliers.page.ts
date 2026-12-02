@@ -6,12 +6,12 @@ import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { SessionService } from '../../auth/application/session.service';
 import { type Supplier, type SupplierFilter, type parseSupplierPage } from '../domain/supplier.contract';
 import { SupplierPurchasesComponent } from './supplier-purchases.component';
+import { SupplierInvoicesComponent } from './supplier-invoices.component';
 import { SuppliersApi } from '../infrastructure/suppliers.api';
 import {
   parsePendingSupplierCreation,
@@ -22,6 +22,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 
+type SupplierDetailTab = 'profile' | 'purchases' | 'invoices';
+
 @Component({
   selector: 'app-suppliers-page',
   imports: [
@@ -31,14 +33,14 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
     UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
     StatusBadgeComponent,
     SupplierPurchasesComponent,
+    SupplierInvoicesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './suppliers.page.html',
-  styleUrl: './suppliers.page.css',
+  styleUrls: ['./suppliers.page.css', './procurement-pages.css'],
 })
 export class SuppliersPage {
   private readonly api = inject(SuppliersApi);
@@ -55,6 +57,8 @@ export class SuppliersPage {
   readonly appliedStatus = signal<SupplierFilter>('ALL');
   readonly editing = signal<Supplier | 'new' | null>(null);
   readonly detail = signal<Supplier | null>(null);
+  readonly detailTab = signal<SupplierDetailTab>('profile');
+  readonly detailTabReady = signal({ purchases: false, invoices: false });
   readonly pendingStatus = signal<Supplier | null>(null);
   readonly pendingCreation = signal<PendingSupplierCreation | null>(null);
   private storageKey: string | null = null;
@@ -154,7 +158,7 @@ export class SuppliersPage {
     if (Number.isInteger(page) && page >= 1 && page <= (this.result()?.pages ?? 0)) this.load(page);
   }
 
-  view(supplier: Supplier): void {
+  view(supplier: Supplier, tab: SupplierDetailTab = 'profile'): void {
     if (!this.session.can('inventory.read') || this.busy() || this.loading()) return;
     this.close();
     this.busy.set(true);
@@ -165,9 +169,19 @@ export class SuppliersPage {
         finalize(() => this.busy.set(false)),
       )
       .subscribe({
-        next: (value) => this.detail.set(value),
+        next: (value) => {
+          this.selectDetailTab(tab);
+          this.detail.set(value);
+        },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+
+  selectDetailTab(tab: SupplierDetailTab): void {
+    if (tab !== 'profile' && !this.session.can('users.manage')) return;
+    this.detailTab.set(tab);
+    if (tab === 'purchases') this.detailTabReady.update((ready) => ({ ...ready, purchases: true }));
+    if (tab === 'invoices') this.detailTabReady.update((ready) => ({ ...ready, invoices: true }));
   }
 
   edit(supplier: Supplier | 'new'): void {
@@ -204,7 +218,7 @@ export class SuppliersPage {
       name: name.trim(),
       taxId: taxId.trim() || null,
       phone: phone.trim() || null,
-      email: email.trim() || null,
+      email: email.trim().toLowerCase() || null,
       address: address.trim() || null,
     };
     if (target !== 'new') {
@@ -241,6 +255,8 @@ export class SuppliersPage {
     if (this.busy()) return;
     this.editing.set(null);
     this.detail.set(null);
+    this.detailTab.set('profile');
+    this.detailTabReady.set({ purchases: false, invoices: false });
     this.pendingStatus.set(null);
     this.error.set('');
     this.success.set('');

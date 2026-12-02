@@ -8,6 +8,8 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     store: { findMany: jest.fn() },
     userStoreAccess: { findMany: jest.fn() },
     proforma: { findFirst: jest.fn() },
+    invoice: { findFirst: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
     payment: { findFirst: jest.fn() },
     deliveryNote: { findFirst: jest.fn() },
     creditNote: { findFirst: jest.fn() },
@@ -19,6 +21,8 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
     tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store' }]);
     tx.proforma.findFirst.mockResolvedValue(null);
+    tx.invoice.findFirst.mockResolvedValue(null);
+    tx.companySettings.findFirst.mockResolvedValue(null);
     tx.payment.findFirst.mockResolvedValue(null);
     tx.deliveryNote.findFirst.mockResolvedValue(null);
   });
@@ -49,6 +53,60 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
         where: { id: 'proforma', lines: { some: {}, every: { storeId: { in: ['store'] } } } },
       }),
     );
+  });
+  it('utilise les réglages actuels pour un brouillon sans identité figée', async () => {
+    const company = {
+      legalName: 'Entreprise actuelle',
+      tradeName: 'Nom actuel',
+      taxId: '',
+      registrationNumber: '',
+      legalForm: '',
+      address: '',
+      phone: '',
+      email: '',
+      website: '',
+      bankName: '',
+      bankAccount: '',
+      documentFooter: 'Pied de page actuel',
+      logoUrl: '',
+      timeZone: 'Europe/Paris',
+    };
+    tx.proforma.findFirst.mockResolvedValue({
+      number: 'DEV-1',
+      status: 'DRAFT',
+      issuedAt: null,
+      expiresAt: null,
+      total: { toFixed: () => '100.00' },
+      customer: { name: 'Client', address: null, taxId: null, phone: null },
+      companySettings: null,
+      lines: [],
+    });
+    tx.companySettings.findFirst.mockResolvedValue(company);
+
+    const result = await repo.find('PROFORMA', 'proforma', 'actor');
+
+    expect(tx.companySettings.findFirst).toHaveBeenCalledWith({
+      orderBy: { revision: 'desc' },
+      select: expect.objectContaining({ legalName: true, timeZone: true }),
+    });
+    expect(result?.company).toEqual(company);
+  });
+  it('ne remplace pas l’identité manquante d’un document ancien déjà émis', async () => {
+    tx.proforma.findFirst.mockResolvedValue({
+      number: 'DEV-ANCIEN',
+      status: 'ISSUED',
+      issuedAt: new Date('2025-01-01T00:00:00.000Z'),
+      expiresAt: null,
+      total: { toFixed: () => '100.00' },
+      customer: { name: 'Client', address: null, taxId: null, phone: null },
+      companySettings: null,
+      lines: [],
+    });
+
+    const result = await repo.find('PROFORMA', 'proforma', 'actor');
+
+    expect(tx.companySettings.findFirst).not.toHaveBeenCalled();
+    expect(result?.company).toBeNull();
   });
   it('ne lit aucun devis sans magasin accessible', async () => {
     tx.userStoreAccess.findMany.mockResolvedValue([]);

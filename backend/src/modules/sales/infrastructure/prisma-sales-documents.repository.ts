@@ -4,24 +4,26 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-access';
 import { SalesDocument, SalesDocumentKind, SalesDocumentsPort } from '../application/sales-documents.port';
 
-const companySettings = {
-  select: {
-    legalName: true,
-    tradeName: true,
-    taxId: true,
-    registrationNumber: true,
-    legalForm: true,
-    address: true,
-    phone: true,
-    email: true,
-    website: true,
-    bankName: true,
-    bankAccount: true,
-    documentFooter: true,
-    logoUrl: true,
-    timeZone: true,
-  },
+const companySettingsFields = {
+  legalName: true,
+  tradeName: true,
+  taxId: true,
+  registrationNumber: true,
+  legalForm: true,
+  address: true,
+  phone: true,
+  email: true,
+  website: true,
+  bankName: true,
+  bankAccount: true,
+  documentFooter: true,
+  logoUrl: true,
+  timeZone: true,
 } as const;
+const companySettings = { select: companySettingsFields } as const;
+type CompanySettingsRecord = Prisma.CompanySettingsGetPayload<{
+  select: typeof companySettingsFields;
+}>;
 
 const customer = { select: { name: true, address: true, taxId: true, phone: true } } as const;
 const product = { select: { name: true, sku: true } } as const;
@@ -58,6 +60,18 @@ function documentLine(value: Line) {
 @Injectable()
 export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
   constructor(private readonly prisma: PrismaService) {}
+
+  private companyForDocument(
+    tx: Prisma.TransactionClient,
+    snapshot: CompanySettingsRecord | null,
+    status: string,
+  ): Promise<CompanySettingsRecord | null> {
+    if (snapshot || status !== 'DRAFT') return Promise.resolve(snapshot);
+    return tx.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: companySettingsFields,
+    });
+  }
 
   private async logo(tx: Prisma.TransactionClient, url: string | undefined) {
     if (
@@ -104,14 +118,15 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
             },
           });
           if (!item) return null;
+          const company = await this.companyForDocument(tx, item.companySettings, item.status);
           const status =
             item.status === 'ISSUED' && item.expiresAt && item.expiresAt <= new Date()
               ? 'EXPIRED'
               : item.status;
           return {
             kind,
-            logo: await this.logo(tx, item.companySettings?.logoUrl),
-            company: item.companySettings,
+            logo: await this.logo(tx, company?.logoUrl),
+            company,
             number: item.number,
             status,
             issuedAt: item.issuedAt,
@@ -138,10 +153,11 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
             },
           });
           if (!item) return null;
+          const company = await this.companyForDocument(tx, item.companySettings, item.status);
           return {
             kind,
-            logo: await this.logo(tx, item.companySettings?.logoUrl),
-            company: item.companySettings,
+            logo: await this.logo(tx, company?.logoUrl),
+            company,
             number: item.number,
             status: item.status,
             issuedAt: item.deliveredAt,
@@ -245,10 +261,11 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           },
         });
         if (!item) return null;
+        const company = await this.companyForDocument(tx, item.companySettings, item.status);
         return {
           kind,
-          logo: await this.logo(tx, item.companySettings?.logoUrl),
-          company: item.companySettings,
+          logo: await this.logo(tx, company?.logoUrl),
+          company,
           number: item.number,
           status: item.status,
           issuedAt: item.issuedAt,

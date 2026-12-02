@@ -9,7 +9,6 @@ import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
@@ -49,12 +48,12 @@ import {
     UiIconComponent,
     EmptyStateComponent,
     FeedbackComponent,
-    PageHeaderComponent,
     PaginationComponent,
     ReceiptSerialRegistrationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './goods-receipts.page.html',
+  styleUrl: './procurement-pages.css',
 })
 export class GoodsReceiptsPage {
   private readonly api = inject(GoodsReceiptsApi);
