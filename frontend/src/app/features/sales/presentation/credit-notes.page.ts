@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,7 +31,7 @@ import { InvoicesApi } from '../infrastructure/invoices.api';
 @Component({
   selector: 'app-credit-notes-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     ModalComponent,

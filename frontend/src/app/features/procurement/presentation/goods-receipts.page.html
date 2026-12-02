@@ -165,7 +165,7 @@
     </div>
     <div>
       <dt>Réception le</dt>
-      <dd>{{ (receipt.receivedAt | date:'dd/MM/yyyy HH:mm') || '—' }}</dd>
+      <dd>{{ (receipt.receivedAt | appDate:'dd/MM/yyyy HH:mm') || '—' }}</dd>
     </div>
   </dl>
   <div class="ui-table" role="region" aria-label="Détail de réception" tabindex="0">
@@ -267,7 +267,7 @@
               >{{ labels[receipt.status] }}</span
             >
           </td>
-          <td>{{ (receipt.receivedAt | date:'dd/MM/yyyy') || '—' }}</td>
+          <td>{{ (receipt.receivedAt | appDate:'dd/MM/yyyy') || '—' }}</td>
           <td>{{ receipt.lines.length }}</td>
           <td>
             <button

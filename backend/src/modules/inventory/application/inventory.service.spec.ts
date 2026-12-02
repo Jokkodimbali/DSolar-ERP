@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { InventoryRepository } from './inventory.port';
+import { CompanySettingsService } from '../../settings/application/company-settings.service';
 describe('InventoryService', () => {
   const repository: InventoryRepository = {
     movements: jest.fn(),
@@ -9,7 +10,11 @@ describe('InventoryService', () => {
     getBalance: jest.fn(),
     adjust: jest.fn(),
   };
-  const service = new InventoryService(repository);
+  const applicationPreferences = jest
+    .fn()
+    .mockResolvedValue({ timeZone: 'Africa/Dakar', lowStockThreshold: 5 });
+  const settings = { applicationPreferences } as unknown as CompanySettingsService;
+  const service = new InventoryService(repository, settings);
   const valid = {
     storeId: 's',
     productId: 'p',
@@ -59,14 +64,22 @@ describe('InventoryService', () => {
       { storeId: 's', productId: 'p2', quantity: '0.000', reserved: '0.000', available: '0.000' },
       { storeId: 's', productId: 'p3', quantity: '12.000', reserved: '0.000', available: '12.000' },
     ]);
-    const result = await service.stockAlerts('s', 'u', '5');
+    const result = await service.stockAlerts('s', 'u');
     expect(result.items).toHaveLength(2);
     expect(result.items.map((item) => item.severity)).toEqual(['LOW_STOCK', 'OUT_OF_STOCK']);
     expect(stock).toHaveBeenCalledWith('s', 'u');
   });
   it('refuse un seuil de stock malformé avant la lecture', async () => {
-    await expect(service.stockAlerts('s', 'u', '-1')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.stockAlerts('s', 'u', '1.0001')).rejects.toBeInstanceOf(BadRequestException);
+    applicationPreferences.mockResolvedValueOnce({
+      timeZone: 'Africa/Dakar',
+      lowStockThreshold: -1,
+    });
+    await expect(service.stockAlerts('s', 'u')).rejects.toBeInstanceOf(BadRequestException);
+    applicationPreferences.mockResolvedValueOnce({
+      timeZone: 'Africa/Dakar',
+      lowStockThreshold: 1.0001,
+    });
+    await expect(service.stockAlerts('s', 'u')).rejects.toBeInstanceOf(BadRequestException);
   });
   it('agrège les quantités, réservations et ruptures pour le tableau de bord', async () => {
     const stock = repository.listStoreStock as jest.Mock;
@@ -103,7 +116,8 @@ describe('InventoryService', () => {
       { productId: 'p1', quantity: '0.000', reserved: '0.250', available: '-0.250' },
       { productId: 'p2', quantity: '1.000', reserved: '0.000', available: '1.000' },
     ]);
-    const result = await service.stockAlerts('s', 'u', '0');
+    applicationPreferences.mockResolvedValueOnce({ timeZone: 'Africa/Dakar', lowStockThreshold: 0 });
+    const result = await service.stockAlerts('s', 'u');
     expect(result.items.map((item) => [item.productId, item.severity])).toEqual([['p1', 'OUT_OF_STOCK']]);
   });
 

@@ -583,7 +583,7 @@
         <div class="paper-client">
           <div class="paper-client-heading">
             <div><small>FACTURER À</small><strong>{{ proformaPreview().customer }}</strong></div>
-            <span class="paper-issued-date">Émis le {{ today | date:'dd/MM/yyyy' }}</span>
+            <span class="paper-issued-date">Émis le {{ today | appDate:'dd/MM/yyyy' }}</span>
           </div>
           <div class="paper-customer-details">
             @if (proformaPreview().customerAddress) { <span>{{ proformaPreview().customerAddress }}</span> }

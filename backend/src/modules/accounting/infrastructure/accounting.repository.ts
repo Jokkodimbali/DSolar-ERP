@@ -39,6 +39,7 @@ const DEFAULT_COMPANY = {
   email: 'd-solarandagri@outlook.com',
   website: 'https://www.d-solarandagri.com/',
   footer: 'Capital social : 1 million FCFA',
+  timeZone: 'Africa/Dakar',
 } as const;
 
 type PostedLedgerEntry = Prisma.LedgerEntryGetPayload<{ include: { lines: true } }>;
@@ -95,8 +96,15 @@ export class AccountingRepository implements AccountingPort {
   }
 
   private async ensureCurrentPeriod() {
+    const settings = await this.prisma.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: { timeZone: true },
+    });
     const year = Number(
-      new Intl.DateTimeFormat('en', { timeZone: 'Africa/Dakar', year: 'numeric' }).format(new Date()),
+      new Intl.DateTimeFormat('en', {
+        timeZone: settings?.timeZone || 'Africa/Dakar',
+        year: 'numeric',
+      }).format(new Date()),
     );
     const actor = await this.prisma.user.findFirst({
       where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
@@ -1421,6 +1429,7 @@ export class AccountingRepository implements AccountingPort {
           website: true,
           logoUrl: true,
           documentFooter: true,
+          timeZone: true,
         },
       });
       const logoId = settings?.logoUrl.match(
@@ -1432,6 +1441,21 @@ export class AccountingRepository implements AccountingPort {
             select: { data: true, mimeType: true },
           })
         : null;
+      const company = settings
+        ? {
+            name: settings.tradeName.trim() || settings.legalName.trim(),
+            legalName: settings.legalName.trim(),
+            legalForm: settings.legalForm.trim(),
+            taxId: settings.taxId.trim(),
+            registrationNumber: settings.registrationNumber.trim(),
+            address: settings.address.trim(),
+            phone: settings.phone.trim(),
+            email: settings.email.trim(),
+            website: settings.website.trim(),
+            footer: settings.documentFooter.trim(),
+            timeZone: settings.timeZone || DEFAULT_COMPANY.timeZone,
+          }
+        : DEFAULT_COMPANY;
 
       return {
         period: {
@@ -1442,16 +1466,7 @@ export class AccountingRepository implements AccountingPort {
           closedAt: period.closedAt,
         },
         company: {
-          name: settings?.tradeName.trim() || DEFAULT_COMPANY.name,
-          legalName: settings?.legalName.trim() || DEFAULT_COMPANY.legalName,
-          legalForm: settings?.legalForm.trim() || DEFAULT_COMPANY.legalForm,
-          taxId: settings?.taxId.trim() || DEFAULT_COMPANY.taxId,
-          registrationNumber: settings?.registrationNumber.trim() || DEFAULT_COMPANY.registrationNumber,
-          address: settings?.address.trim() || DEFAULT_COMPANY.address,
-          phone: settings?.phone.trim() || DEFAULT_COMPANY.phone,
-          email: settings?.email.trim() || DEFAULT_COMPANY.email,
-          website: settings?.website.trim() || DEFAULT_COMPANY.website,
-          footer: settings?.documentFooter.trim() || DEFAULT_COMPANY.footer,
+          ...company,
           logo: configuredLogo ?? { data: DEFAULT_LOGO, mimeType: 'image/png' },
         },
         statements,

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { finalize, map, of, switchMap, type Observable } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -41,7 +41,6 @@ function lineForm(line?: LineDraft) {
   selector: 'app-new-sale-page',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     PageHeaderComponent,
     FeedbackComponent,
     PaginationComponent,

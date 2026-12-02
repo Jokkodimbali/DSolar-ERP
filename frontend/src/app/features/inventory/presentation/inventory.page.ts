@@ -33,6 +33,7 @@ import {
   savePending,
 } from '../infrastructure/pending-stock-operation';
 import { InventoryApi } from '../infrastructure/inventory.api';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
   selector: 'app-inventory-page',
@@ -52,6 +53,7 @@ import { InventoryApi } from '../infrastructure/inventory.api';
 })
 export class InventoryPage {
   private readonly api = inject(InventoryApi);
+  private readonly preferences = inject(ApplicationPreferencesService);
   private readonly storesApi = inject(StoresApi);
   private readonly productsApi = inject(ProductsApi);
   private readonly destroy = inject(DestroyRef);
@@ -73,12 +75,12 @@ export class InventoryPage {
   readonly historyLoading = signal(false);
   readonly historyError = signal('');
   readonly historyQuery = signal('');
-  readonly newDate = (value: string) => new Date(value);
-  readonly historyDate = new Intl.DateTimeFormat('fr-SN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Africa/Dakar',
-  });
+  readonly historyDate = (value: string) =>
+    new Intl.DateTimeFormat('fr-SN', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+      timeZone: this.preferences.timeZone(),
+    }).format(new Date(value));
   readonly counters = signal<ReturnType<typeof parseStockSummary> | null>(null);
   readonly total = signal(0);
   readonly pages = signal(1);

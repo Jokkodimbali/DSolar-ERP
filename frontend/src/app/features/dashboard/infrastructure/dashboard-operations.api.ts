@@ -18,9 +18,7 @@ export class DashboardOperationsApi {
         return forkJoin(
           active.map((store) =>
             this.http
-              .get<unknown>(apiPath('/inventory/stores/' + store.id + '/alerts'), {
-                params: { threshold: '5' },
-              })
+              .get<unknown>(apiPath('/inventory/stores/' + store.id + '/alerts'))
               .pipe(map((value) => parseAlerts(value, store.id, store.name))),
           ),
         );

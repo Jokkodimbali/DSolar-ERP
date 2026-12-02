@@ -19,6 +19,7 @@ export type UiIcon =
   | 'calendar'
   | 'eye'
   | 'edit'
+  | 'settings'
   | 'trash'
   | 'check'
   | 'plus'
@@ -44,6 +45,7 @@ const paths: Record<UiIcon, string> = {
   wallet: 'M3 6h18v14H3z M3 6l15-3v3 M21 11h-7v4h7',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
   edit: 'm14 5 5 5 M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10z M13 20h8',
+  settings: 'M4 6h16 M7 6V4 M4 12h16 M16 12v-2 M4 18h16 M10 18v-2',
   trash: 'M3 6h18 M8 6V4h8v2 M19 6l-1 15H6L5 6 M10 11v6 M14 11v6',
   check: 'm5 12 4 4L19 6',
   plus: 'M12 5v14 M5 12h14',

@@ -3,7 +3,6 @@ import {
   authenticatedGuard,
   guestGuard,
   dashboardGuard,
-  storesGuard,
   saleCreationGuard,
   ordersReadGuard,
   stockAlertsGuard,
@@ -12,6 +11,8 @@ import {
   productsGuard,
   suppliersGuard,
   supplierReturnsGuard,
+  settingsGuard,
+  storesSettingsGuard,
 } from './features/auth/application/auth.guards';
 export const routes: Routes = [
   {
@@ -81,7 +82,7 @@ export const routes: Routes = [
           {
             path: 'parametres',
             pathMatch: 'full',
-            redirectTo: '',
+            redirectTo: '/parametres',
           },
           {
             path: 'banque',
@@ -113,7 +114,7 @@ export const routes: Routes = [
       },
       {
         path: 'parametres',
-        canActivate: [usersGuard],
+        canActivate: [settingsGuard],
         loadComponent: () =>
           import('./features/settings/presentation/company-settings.page').then((m) => m.CompanySettingsPage),
       },
@@ -125,8 +126,7 @@ export const routes: Routes = [
           {
             path: '',
             pathMatch: 'full',
-            canActivate: [usersGuard],
-            loadComponent: () => import('./features/users/presentation/users.page').then((m) => m.UsersPage),
+            redirectTo: '/parametres?section=users',
           },
           {
             path: 'mon-compte',
@@ -181,7 +181,8 @@ export const routes: Routes = [
       },
       {
         path: 'magasins',
-        canActivate: [storesGuard],
+        pathMatch: 'full',
+        canActivate: [storesSettingsGuard],
         loadComponent: () => import('./features/stores/presentation/stores.page').then((m) => m.StoresPage),
       },
       {

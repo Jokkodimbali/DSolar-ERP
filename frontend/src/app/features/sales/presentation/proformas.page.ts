@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -33,7 +33,7 @@ import {
 @Component({
   selector: 'app-proformas-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     EmptyStateComponent,

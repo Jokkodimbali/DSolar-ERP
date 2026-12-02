@@ -25,6 +25,7 @@ export interface ExpensePayment {
 export interface ExpensesPort {
   categories(actor: string): Promise<unknown>;
   createCategory(name: string, actor: string): Promise<unknown>;
+  renameCategory(id: string, name: string, actor: string): Promise<unknown>;
   list(actor: string, storeId?: string): Promise<unknown>;
   search(actor: string, query: ExpenseCriteria): Promise<unknown>;
   create(input: NewExpense, actor: string): Promise<unknown>;

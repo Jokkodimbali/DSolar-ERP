@@ -327,7 +327,7 @@
       <tbody>
         @for (row of data.items; track row.id) {
         <tr>
-          <td>{{ historyDate.format(newDate(row.createdAt)) }}</td>
+          <td>{{ historyDate(row.createdAt) }}</td>
           <td>
             {{ row.name }}
             <p class="muted small">{{ row.sku }}</p>

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -40,7 +40,7 @@ type DraftLine = PurchaseDraftLine & { label: string };
 @Component({
   selector: 'app-purchase-orders-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     ConfirmComponent,
     ModalComponent,
     UiIconComponent,

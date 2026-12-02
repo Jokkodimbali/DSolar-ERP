@@ -23,6 +23,7 @@ const sample: AccountingExportData = {
     email: 'compta@example.test',
     website: 'https://example.test',
     footer: 'Capital social',
+    timeZone: 'Africa/Dakar',
     logo: { data: logo, mimeType: 'image/png' },
   },
   statements: {

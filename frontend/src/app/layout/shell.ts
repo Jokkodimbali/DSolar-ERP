@@ -5,6 +5,7 @@ import { NotificationsComponent } from '../features/notifications/presentation/n
 import { UiIconComponent } from '../shared/ui/ui-icon.component';
 import { DismissOutsideDirective } from '../shared/ui/dismiss-outside.directive';
 import { SessionService } from '../features/auth/application/session.service';
+import { ApplicationPreferencesService } from '../features/settings/application/application-preferences.service';
 @Component({
   selector: 'app-shell',
   imports: [
@@ -96,15 +97,6 @@ import { SessionService } from '../features/auth/application/session.service';
             ><app-ui-icon name="box" /><span class="nav-text">Fournisseurs</span></a
           >
         }
-        @if (session.can('stores.read')) {
-          <a
-            routerLink="/magasins"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Magasins"
-            ><app-ui-icon name="store" /><span class="nav-text">Magasins</span></a
-          >
-        }
         @if (session.can('users.manage', 'sales.read')) {
           <a
             [routerLink]="session.can('users.manage') ? '/comptabilite' : '/comptabilite/tresorerie'"
@@ -114,7 +106,12 @@ import { SessionService } from '../features/auth/application/session.service';
             ><app-ui-icon name="layers" /><span class="nav-text">Comptabilité</span></a
           >
         }
-        @if (session.can('users.manage')) {
+        @if (
+          session.can('users.manage') ||
+          session.can('products.manage') ||
+          session.can('stores.manage') ||
+          session.can('sales.manage')
+        ) {
           <a
             routerLink="/audit"
             routerLinkActive="active"
@@ -129,14 +126,6 @@ import { SessionService } from '../features/auth/application/session.service';
             aria-label="Paramètres"
             ><app-ui-icon name="layers" /><span class="nav-text">Paramètres</span></a
           >
-          <a
-            routerLink="/utilisateurs"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Utilisateurs"
-          >
-            <app-ui-icon name="user" /><span class="nav-text">Utilisateurs</span>
-          </a>
         }
         <button
           type="button"
@@ -233,15 +222,6 @@ import { SessionService } from '../features/auth/application/session.service';
             ><app-ui-icon name="box" /><span class="nav-text">Stocks</span></a
           >
         }
-        @if (session.can('stores.read')) {
-          <a
-            routerLink="/magasins"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Magasins"
-            ><app-ui-icon name="store" /><span class="nav-text">Magasins</span></a
-          >
-        }
         <a
           routerLink="/utilisateurs/mon-compte"
           routerLinkActive="active"
@@ -255,9 +235,14 @@ import { SessionService } from '../features/auth/application/session.service';
 })
 export class Shell {
   readonly session = inject(SessionService);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly menuOpen = signal(false);
   readonly collapsed = signal(false);
   readonly accountOpen = signal(false);
+
+  constructor() {
+    this.preferences.load();
+  }
 
   dismissNavigation(reason: 'outside' | 'escape', trigger: HTMLButtonElement): void {
     this.menuOpen.set(false);

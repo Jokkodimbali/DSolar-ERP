@@ -54,16 +54,21 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
           ><span class="shortcut-arrow">→</span>
         </a>
       }
-      @if (session.can('stores.read')) {
-        <a class="panel ui-shortcut" routerLink="/magasins">
+      @if (session.can('stores.manage')) {
+        <a class="panel ui-shortcut" routerLink="/parametres?section=stores">
           <span class="ui-kpi-icon" data-tone="green"><app-ui-icon name="store" /></span>
           <span>
-            <strong>Magasins</strong>
-            <small>{{ session.user()?.magasinsAutorises?.length ?? 0 }} magasin(s) affecté(s)</small> </span
+            <strong>Configuration des magasins</strong>
+            <small>Informations, statuts et affectations</small> </span
           ><span class="shortcut-arrow">→</span>
         </a>
       }
-      @if (session.can('users.manage')) {
+      @if (
+        session.can('users.manage') ||
+        session.can('products.manage') ||
+        session.can('stores.manage') ||
+        session.can('sales.manage')
+      ) {
         <a class="panel ui-shortcut" routerLink="/comptabilite">
           <span class="ui-kpi-icon"><app-ui-icon name="layers" /></span>
           <span><strong>Comptabilité</strong><small>Écritures et états automatiques</small></span

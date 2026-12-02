@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -30,7 +30,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 @Component({
   selector: 'app-invoices-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     FeedbackComponent,

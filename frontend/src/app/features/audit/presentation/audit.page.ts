@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
@@ -14,6 +14,7 @@ import {
   type parseAuditSummary,
 } from '../domain/audit.contract';
 import { AuditApi } from '../infrastructure/audit.api';
+import { auditActionLabel, auditEntityLabel } from './audit-labels';
 import { UsersApi } from '../../users/infrastructure/users.api';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -21,7 +22,7 @@ import type { ManagedUser } from '../../users/domain/users.contract';
 
 @Component({
   selector: 'app-audit-page',
-  imports: [DatePipe, FeedbackComponent, UiIconComponent],
+  imports: [ApplicationDatePipe, FeedbackComponent, UiIconComponent],
   templateUrl: './audit.page.html',
   styleUrl: './audit.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,9 +42,15 @@ export class AuditPage {
   readonly pageNumber = signal(1);
   readonly users = signal<ManagedUser[]>([]);
   readonly stores = signal<Store[]>([]);
+  readonly filterFacets = signal<{ actions: string[]; entityTypes: string[] }>({
+    actions: [],
+    entityTypes: [],
+  });
   private cursors: (string | undefined)[] = [undefined];
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    this.destroy.onDestroy(() => this.clearSearchTimer());
     this.usersApi
       .list()
       .pipe(takeUntilDestroyed(this.destroy))
@@ -68,84 +75,48 @@ export class AuditPage {
   }
 
   actionLabel(value: string): string {
-    const labels: Record<string, string> = {
-      CREATE: 'Création',
-      CREATED: 'Création',
-      UPDATE: 'Modification',
-      UPDATED: 'Modification',
-      DELETE: 'Suppression',
-      DELETED: 'Suppression',
-      LOGIN: 'Connexion',
-      LOGOUT: 'Déconnexion',
-      CONFIRM: 'Confirmation',
-      CONFIRMED: 'Confirmée',
-      CANCEL: 'Annulation',
-      CANCELLED: 'Annulée',
-      DISABLE: 'Désactivation',
-      DISABLED: 'Désactivé',
-      ENABLE: 'Réactivation',
-      ENABLED: 'Réactivé',
-      ACTIVATE: 'Activation',
-      ACTIVATED: 'Activé',
-      RECEIVE: 'Réception',
-      RECEIVED: 'Réception',
-      RETURN: 'Retour',
-      RETURNED: 'Retour enregistré',
-      ADJUST: 'Ajustement',
-      APPROVED: 'Approuvé',
-      TRANSFER: 'Transfert',
-      LOW: 'Faible',
-      STOCK: 'Stock',
-      DELIVERY: 'Bon de livraison',
-      INVOICE: 'Facture',
-      PROFORMA: 'Devis pro forma',
-      PAYMENT: 'Paiement',
-      PAID: 'Paiement enregistré',
-    };
-    const normalized = value
-      .toUpperCase()
-      .split(/[.:_\s-]+/)
-      .filter(Boolean);
-    return normalized.map((part) => labels[part] ?? part.toLocaleLowerCase('fr')).join(' · ');
+    return auditActionLabel(value);
   }
 
   entityLabel(value: string): string {
-    const labels: Record<string, string> = {
-      USER: 'Utilisateur',
-      STORE: 'Magasin',
-      PRODUCT: 'Produit',
-      ORDER: 'Commande',
-      INVOICE: 'Facture',
-      DELIVERY_NOTE: 'Bon de livraison',
-      PROFORMA: 'Devis pro forma',
-      PURCHASE_ORDER: 'Commande fournisseur',
-      GOODS_RECEIPT: 'Réception fournisseur',
-      SUPPLIER_RETURN: 'Retour fournisseur',
-      STOCK: 'Stock',
-      STOCK_COUNT: 'Inventaire',
-      EXPENSE: 'Dépense',
-      PAYMENT: 'Paiement',
-    };
-    const normalized = value
-      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-      .replace(/[-\s]+/g, '_')
-      .toUpperCase();
-    return labels[normalized] ?? normalized.replace(/_/g, ' ').toLocaleLowerCase('fr');
+    return auditEntityLabel(value);
   }
 
   actionDescription(action: string, entityType: string): string {
     const operation = action.toUpperCase();
     const entity = this.entityLabel(entityType).toLocaleLowerCase('fr');
+    if (operation === 'PAYMENT_RECEIVED') return 'a reçu un paiement';
+    if (operation === 'CASH_PAYMENT_REVERSED' || operation === 'CASH_MOVEMENT_REVERSED')
+      return 'a annulé un mouvement de caisse';
+    if (operation === 'CASH_TRANSFER_CREDIT') return 'a crédité un transfert de caisse';
+    if (operation === 'CASH_TRANSFER_DEBIT') return 'a débité un transfert de caisse';
+    if (operation === 'SUPPLIER_RETURN_CREDIT_RECORDED') return 'a enregistré un avoir fournisseur';
+    if (operation.includes('GRANTED')) return `a accordé : ${entity}`;
+    if (operation.includes('REVOK')) return `a retiré : ${entity}`;
+    if (operation.includes('APPROVE')) return `a approuvé : ${entity}`;
+    if (operation.includes('ACCEPT')) return `a accepté : ${entity}`;
+    if (operation.includes('VALIDAT')) return `a validé : ${entity}`;
+    if (operation.includes('POSTED')) return `a comptabilisé : ${entity}`;
     if (operation.includes('DELETE')) return `a supprimé : ${entity}`;
     if (operation.includes('CANCEL')) return `a annulé : ${entity}`;
     if (operation.includes('CREATE') || operation.includes('REGISTER')) return `a créé : ${entity}`;
-    if (operation.includes('APPROVE') || operation.includes('CONFIRM')) return `a confirmé : ${entity}`;
+    if (operation.includes('CONFIRM')) return `a confirmé : ${entity}`;
+    if (operation.includes('REVERSE')) return `a contrepassé : ${entity}`;
+    if (operation.includes('REFUND')) return `a remboursé : ${entity}`;
+    if (operation.includes('ALLOCAT')) return `a affecté : ${entity}`;
     if (operation.includes('RECEIV')) return `a réceptionné : ${entity}`;
     if (operation.includes('RETURN')) return `a enregistré un retour : ${entity}`;
+    if (operation.includes('DEACTIVAT')) return `a désactivé : ${entity}`;
     if (operation.includes('DISABL')) return `a désactivé : ${entity}`;
     if (operation.includes('ENABL')) return `a réactivé : ${entity}`;
     if (operation.includes('ACTIVAT')) return `a activé : ${entity}`;
     if (operation.includes('LOW_STOCK')) return 'a reçu une alerte de stock bas';
+    if (operation.includes('ISSUED')) return `a émis : ${entity}`;
+    if (operation.includes('CLOSED')) return `a clôturé : ${entity}`;
+    if (operation.includes('OPENED')) return `a ouvert : ${entity}`;
+    if (operation.includes('RECONCIL')) return `a rapproché : ${entity}`;
+    if (operation.includes('PAID')) return `a réglé : ${entity}`;
+    if (operation.includes('REPAIRED')) return `a corrigé : ${entity}`;
     if (operation.includes('UPDATE') || operation.includes('ADJUST')) return `a modifié : ${entity}`;
     if (operation.includes('LOGIN')) return 's’est connecté';
     if (operation.includes('LOGOUT')) return 's’est déconnecté';
@@ -154,7 +125,10 @@ export class AuditPage {
   }
 
   update(key: keyof AuditFilters, value: string): void {
+    if (this.loading()) return;
     this.draft.update((filters) => ({ ...filters, [key]: value }));
+    this.error.set('');
+    this.scheduleSearch();
   }
 
   filterCount(): number {
@@ -164,9 +138,34 @@ export class AuditPage {
   actionTone(action: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
     const normalized = action.toUpperCase();
     if (normalized.includes('DELETE')) return 'danger';
-    if (normalized.includes('CANCEL') || normalized.includes('DISABL') || normalized.includes('REJECT'))
+    if (
+      normalized.includes('CANCEL') ||
+      normalized.includes('DISABL') ||
+      normalized.includes('DEACTIVAT') ||
+      normalized.includes('REJECT') ||
+      normalized.includes('REVOK') ||
+      normalized.includes('REVERS') ||
+      normalized.includes('EXPIRED') ||
+      normalized.includes('REFUND')
+    )
       return 'warning';
-    if (normalized.includes('CREATE') || normalized.includes('RECEIV') || normalized.includes('CONFIRM'))
+    if (
+      normalized.includes('CREATE') ||
+      normalized.includes('RECEIV') ||
+      normalized.includes('CONFIRM') ||
+      normalized.includes('APPROV') ||
+      normalized.includes('ISSUED') ||
+      normalized.includes('VALIDAT') ||
+      normalized.includes('POSTED') ||
+      normalized.includes('PAID') ||
+      normalized.includes('ALLOCAT') ||
+      normalized.includes('RECONCIL') ||
+      normalized.includes('RECORDED') ||
+      normalized.includes('ACTIVAT') ||
+      normalized.includes('ENABL') ||
+      normalized.includes('CLOSED') ||
+      normalized.includes('OPENED')
+    )
       return 'success';
     if (normalized.includes('LOGIN') || normalized.includes('LOGOUT')) return 'neutral';
     return 'info';
@@ -186,14 +185,43 @@ export class AuditPage {
 
   reset(): void {
     if (this.loading()) return;
+    this.clearSearchTimer();
     this.draft.set(blankFilters());
-    this.search();
+    this.error.set('');
+    this.applyDraft(false);
   }
 
   search(): void {
+    this.clearSearchTimer();
+    this.applyDraft(false);
+  }
+
+  refresh(): void {
+    this.clearSearchTimer();
+    this.applyDraft(true);
+  }
+
+  private scheduleSearch(): void {
+    this.clearSearchTimer();
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      this.applyDraft(false);
+    }, 350);
+  }
+
+  private clearSearchTimer(): void {
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+  }
+
+  private applyDraft(force: boolean): void {
     if (this.loading() || !this.session.can('users.manage')) return;
     try {
       const filters = normalizeFilters(this.draft());
+      this.error.set('');
+      if (!force && this.page() && this.summary() && this.sameFilters(filters, this.active())) return;
       this.active.set(filters);
       this.fetch([undefined]);
     } catch (error: unknown) {
@@ -231,8 +259,18 @@ export class AuditPage {
           this.pageNumber.set(cursors.length);
           this.page.set(page);
           this.summary.set(summary);
+          if (!Object.values(this.active()).some(Boolean)) {
+            this.filterFacets.set({
+              actions: summary.byAction.map((item) => item.label),
+              entityTypes: summary.byEntityType.map((item) => item.label),
+            });
+          }
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+
+  private sameFilters(left: AuditFilters, right: AuditFilters): boolean {
+    return (Object.keys(left) as (keyof AuditFilters)[]).every((key) => left[key] === right[key]);
   }
 }

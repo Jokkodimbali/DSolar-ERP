@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, of, switchMap } from 'rxjs';
@@ -12,7 +12,7 @@ import { LedgerApi } from '../infrastructure/ledger.api';
 
 @Component({
   selector: 'app-ledger-page',
-  imports: [DatePipe, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [ApplicationDatePipe, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './ledger.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -19,6 +19,10 @@ export class ExpensesService {
     return this.repository.createCategory(this.required(name, 100), actor);
   }
 
+  renameCategory(id: string, name: string, actor: string) {
+    return this.repository.renameCategory(id, this.required(name, 100), actor);
+  }
+
   list(actor: string, storeId?: string) {
     return this.repository.list(actor, storeId);
   }

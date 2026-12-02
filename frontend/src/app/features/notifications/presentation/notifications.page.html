@@ -50,7 +50,7 @@
         @for (item of current.items; track item.id) {
         <tr>
           <td>{{ item.title }}</td>
-          <td>{{ item.createdAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</td>
+          <td>{{ item.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
           <td>{{ item.read ? 'Lue' : 'Non lue' }}</td>
           <td>
             @if (!item.read) {

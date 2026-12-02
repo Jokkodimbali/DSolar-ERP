@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -38,7 +38,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 @Component({
   selector: 'app-order-deliveries',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     ModalComponent,

@@ -27,15 +27,6 @@
       >
         <app-ui-icon name="chevron-left" /> Toutes les caisses
       </button>
-      } @else if (allowed() && ready()) {
-      <button
-        type="button"
-        class="accounting-create-button"
-        [disabled]="busy() || loading() || !!pending()"
-        (click)="openRegisterCreation()"
-      >
-        <app-ui-icon name="plus" /> Nouvelle caisse
-      </button>
       }
       <button
         type="button"
@@ -47,35 +38,7 @@
       </button>
     </div>
   </header>
-  @if (registerFormOpen()) {
-  <app-modal label="Créer une caisse" (closed)="registerFormOpen.set(false)">
-    <section class="accounting-panel finance-panel">
-      <h2>Créer une caisse</h2>
-      <form
-        class="ui-form-grid finance-form"
-        (submit)="$event.preventDefault(); create(store.value, name.value)"
-      >
-        <label class="ui-field"
-          >Magasin<select #store required>
-            <option value="">Sélectionner</option>
-            @for (item of activeStores(); track item.id) {
-            <option [value]="item.id">{{ item.name }}</option>
-            }
-          </select></label
-        >
-        <label class="ui-field">Nom de la caisse<input #name maxlength="100" required /></label>
-        <div class="ui-actions ui-form-span">
-          <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
-            Créer une caisse
-          </button>
-          <button type="button" class="secondary" [disabled]="busy()" (click)="registerFormOpen.set(false)">
-            Annuler
-          </button>
-        </div>
-      </form>
-    </section>
-  </app-modal>
-  } @if (openingRegister(); as target) {
+  @if (openingRegister(); as target) {
   <app-modal [label]="'Ouvrir une session — ' + target.name" (closed)="openingRegister.set(null)">
     <section class="accounting-panel finance-panel">
       <h2>Ouvrir une session — {{ target.name }}</h2>
@@ -128,7 +91,7 @@
       </div>
     </article>
     <article class="accounting-kpi-card">
-      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="clock" /></span>
+      <span class="accounting-kpi-symbol accounting-symbol-rose"><app-ui-icon name="clock" /></span>
       <div>
         <span class="accounting-kpi-label">Caisses à ouvrir</span><strong>{{ idleRegisterCount() }}</strong
         ><small>Sans session de caisse active</small>
@@ -266,8 +229,8 @@
         <tbody>
           @for (row of data.items; track row.id) {
           <tr>
-            <td>{{ row.openedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-            <td>{{ (row.closedAt | date:'dd/MM/yyyy HH:mm') || 'Ouverte' }}</td>
+            <td>{{ row.openedAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ (row.closedAt | appDate:'dd/MM/yyyy HH:mm') || 'Ouverte' }}</td>
             <td>{{ money(row.opening) }}</td>
             <td>
               <button
@@ -306,7 +269,7 @@
         <span aria-hidden="true">›</span><strong>Session</strong>
       </nav>
       <span class="accounting-section-label">SUIVI DE SESSION</span>
-      <h2>{{ register()?.name }} · {{ currentSession.openedAt | date:'dd/MM/yyyy HH:mm' }}</h2>
+      <h2>{{ register()?.name }} · {{ currentSession.openedAt | appDate:'dd/MM/yyyy HH:mm' }}</h2>
       <p>{{ selectedStoreName() }} · Fond initial {{ money(currentSession.opening) }}</p>
     </div>
   </section>
@@ -545,7 +508,7 @@
         <tbody>
           @for (row of data.items; track row.id) {
           <tr>
-            <td>{{ row.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ row.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
             <td>{{ row.reason }}</td>
             <td>{{ money(row.amount) }}</td>
             <td>
@@ -630,7 +593,7 @@
           @for (row of data.items; track row.id) {
           <tr>
             <td><a [routerLink]="['/ventes/reglements/commande', row.orderId]">{{ row.orderNumber }}</a></td>
-            <td>{{ row.receivedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ row.receivedAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
             <td>{{ money(row.amount) }}</td>
             <td>
               @if (allowed() && !pending() && !blocked()) {

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -41,7 +41,7 @@ type Action = {
 @Component({
   selector: 'app-expenses-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     ConfirmComponent,
     FeedbackComponent,
     PaginationComponent,
@@ -67,7 +67,7 @@ export class ExpensesPage {
   readonly selected = signal<Expense | null>(null);
   readonly paymentFormOpen = signal(false);
   readonly endFormOpen = signal(false);
-  readonly creationKind = signal<'expense' | 'category' | null>(null);
+  readonly creationKind = signal<'expense' | null>(null);
   readonly mode = signal('CASH');
   readonly pending = signal<NewExpense | null>(null);
   readonly confirmation = signal<Action | null>(null);
@@ -229,37 +229,6 @@ export class ExpensesPage {
   }
   cashSessions(expense: Expense) {
     return this.sessions().filter((item) => item.storeId === expense.storeId);
-  }
-  createCategory(name: string): void {
-    if (!this.allowed() || !this.ready() || this.busy() || this.loading() || this.confirmation()) return;
-    const value = name.trim();
-    this.error.set('');
-    this.success.set('');
-    if (!value || value.length > 100) {
-      this.error.set('Nom de catégorie invalide.');
-      return;
-    }
-    if (this.categories().some((item) => item.name === value)) {
-      this.error.set('Cette catégorie existe déjà.');
-      return;
-    }
-    this.busy.set(true);
-    this.api
-      .createCategory(value)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (category) => {
-          this.busy.set(false);
-          this.creationKind.set(null);
-          this.success.set('Catégorie enregistrée : ' + category.name);
-          this.load();
-        },
-        error: (error: unknown) => {
-          this.busy.set(false);
-          this.error.set(errorMessage(error) + ' Vérifiez les catégories avant de réessayer.');
-          this.load();
-        },
-      });
   }
   save(storeId: string, categoryId: string, description: string, amount: string): void {
     if (

@@ -91,12 +91,25 @@
 .ui-status-active {
   color: var(--success);
 }
+
 .ui-empty {
   padding: 24px 12px;
   text-align: center;
 }
 .ui-empty p {
   margin: 8px 0 0;
+}
+.text-button {
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+.text-button:hover {
+  text-decoration: underline;
 }
 :where(button, a, input, select, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
@@ -128,12 +141,12 @@
   background: var(--accent-soft);
 }
 .ui-kpi-icon[data-tone='blue'] {
-  color: #245de8;
-  background: #e9efff;
+  color: var(--brand-teal-dark);
+  background: var(--brand-mint);
 }
 .ui-kpi-icon[data-tone='orange'] {
-  color: #a94708;
-  background: #fff0df;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .ui-kpi-icon[data-tone='green'] {
   color: var(--success);
@@ -159,8 +172,8 @@
 :root {
   --ui-radius: 14px;
   --ui-control-radius: 9px;
-  --ui-panel-border: #e9ebef;
-  --ui-panel-shadow: 0 2px 5px #101c3305;
+  --ui-panel-border: var(--line);
+  --ui-panel-shadow: 0 2px 5px #17343c08;
   --ui-gap: 12px;
 }
 .workspace-main .page app-page-header {
@@ -253,13 +266,13 @@
 }
 .workspace-main .page .ui-table td {
   font-size: 0.85rem;
-  border-color: #edf0f3;
+  border-color: var(--line);
 }
 .workspace-main .page .ui-table tbody tr:last-child td {
   border-bottom: 0;
 }
 .workspace-main .page .ui-table tbody tr:hover {
-  background: #faf8f6;
+  background: var(--canvas);
 }
 .workspace-main .page .ui-table .ui-actions {
   flex-wrap: nowrap;
@@ -293,20 +306,20 @@
   transform: translateY(-1px);
 }
 .workspace-main .page .ui-table td .table-action--view {
-  --table-action-bg: #eff6ff;
-  --table-action-border: #bfdbfe;
-  --table-action-color: #1d4ed8;
-  --table-action-hover: #dbeafe;
-  --table-action-border-hover: #93c5fd;
-  --table-action-color-hover: #1e40af;
+  --table-action-bg: var(--brand-mint);
+  --table-action-border: #b8dcd4;
+  --table-action-color: var(--brand-teal-dark);
+  --table-action-hover: #d6ebe5;
+  --table-action-border-hover: #8fc6ba;
+  --table-action-color-hover: #064b46;
 }
 .workspace-main .page .ui-table td .table-action--edit {
-  --table-action-bg: #fffbeb;
-  --table-action-border: #fde68a;
-  --table-action-color: #a16207;
-  --table-action-hover: #fef3c7;
-  --table-action-border-hover: #fcd34d;
-  --table-action-color-hover: #854d0e;
+  --table-action-bg: var(--accent-soft);
+  --table-action-border: #f1bdce;
+  --table-action-color: var(--accent);
+  --table-action-hover: #f8d7e2;
+  --table-action-border-hover: #e99bb3;
+  --table-action-color-hover: #a61240;
 }
 .workspace-main .page .ui-table td .table-action--success {
   --table-action-bg: #f0fdf4;
@@ -325,12 +338,12 @@
   --table-action-color-hover: #9f1239;
 }
 .workspace-main .page .ui-table td .table-action--info {
-  --table-action-bg: #f5f3ff;
-  --table-action-border: #ddd6fe;
-  --table-action-color: #6d28d9;
-  --table-action-hover: #ede9fe;
-  --table-action-border-hover: #c4b5fd;
-  --table-action-color-hover: #5b21b6;
+  --table-action-bg: var(--brand-mint);
+  --table-action-border: #b8dcd4;
+  --table-action-color: var(--brand-teal-dark);
+  --table-action-hover: #d6ebe5;
+  --table-action-border-hover: #8fc6ba;
+  --table-action-color-hover: #064b46;
 }
 .workspace-main .page .ui-table td .table-action.table-action--icon {
   display: inline-grid;

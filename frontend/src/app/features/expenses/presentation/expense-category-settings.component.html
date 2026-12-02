@@ -1,0 +1,76 @@
+<section class="panel settings-record-panel">
+  <header class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">CONFIGURATION FINANCIÈRE</p>
+      <h2>Catégories de dépenses</h2>
+      <p class="muted small">
+        Les catégories servent au classement et au suivi des dépenses dans les rapports.
+      </p>
+    </div>
+    <div class="ui-actions">
+      <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
+      <button class="primary" type="button" [disabled]="busy()" (click)="create()">
+        <app-ui-icon name="plus" /> Nouvelle catégorie
+      </button>
+    </div>
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (loading()) {
+    <p role="status">Chargement des catégories…</p>
+  } @else {
+    <div class="ui-table" role="region" aria-label="Catégories de dépenses" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (category of categories(); track category.id) {
+            <tr>
+              <td>{{ category.name }}</td>
+              <td>
+                <button
+                  class="secondary table-action table-action--edit table-action--icon"
+                  type="button"
+                  title="Modifier la catégorie"
+                  aria-label="Modifier la catégorie"
+                  [disabled]="busy()"
+                  (click)="edit(category)"
+                >
+                  <app-ui-icon name="edit" /> Modifier
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="2">Aucune catégorie enregistrée.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (editing(); as target) {
+  <app-modal [label]="target === 'new' ? 'Nouvelle catégorie' : 'Modifier une catégorie'" (closed)="close()">
+    <section class="panel">
+      <h2>{{ target === 'new' ? 'Nouvelle catégorie' : 'Modifier — ' + target.name }}</h2>
+      <form class="ui-form-grid" (submit)="$event.preventDefault(); save()">
+        <label class="ui-field ui-form-span">
+          Nom de la catégorie
+          <input [formControl]="name" maxlength="100" autocomplete="off" />
+        </label>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+}

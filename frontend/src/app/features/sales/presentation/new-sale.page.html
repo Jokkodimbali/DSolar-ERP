@@ -57,7 +57,9 @@
   <app-feedback
     message="Un client existant, un produit actif et un magasin actif affecté à votre compte sont nécessaires."
   />
-  <a routerLink="/magasins" class="secondary">Gérer mes affectations</a>
+  <p class="muted small">
+    Demandez à un administrateur de gérer votre affectation dans Paramètres → Utilisateurs et accès.
+  </p>
   } @if (!editId || original()) {
   <div class="ui-toolbar">
     <label class="ui-field">

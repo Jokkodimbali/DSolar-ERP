@@ -8,6 +8,7 @@ export interface TreasuryPort {
   movements(session: string, actor: string, query: ListCriteria): Promise<unknown>;
   candidates(session: string, actor: string, query: ListCriteria): Promise<unknown>;
   create(store: string, name: string, actor: string): Promise<unknown>;
+  rename(register: string, name: string, actor: string): Promise<unknown>;
   open(register: string, amount: string, actor: string): Promise<unknown>;
   move(session: string, amount: string, reason: string, key: string, actor: string): Promise<unknown>;
   transfer(from: string, to: string, amount: string, key: string, actor: string): Promise<unknown>;

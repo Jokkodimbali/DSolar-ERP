@@ -144,6 +144,16 @@ export class TreasuryRepository implements TreasuryPort {
     });
   }
 
+  rename(register: string, name: string, actor: string) {
+    return this.transaction(actor, async (tx) => {
+      const current = await tx.cashRegister.findUnique({ where: { id: register } });
+      if (!current) throw new NotFoundException('Caisse introuvable.');
+      const result = await tx.cashRegister.update({ where: { id: register }, data: { name } });
+      await this.audit(tx, actor, current.storeId, 'CASH_REGISTER_UPDATED', result.id);
+      return result;
+    });
+  }
+
   open(register: string, amount: string, actor: string) {
     return this.transaction(actor, async (tx) => {
       if (!validCashAmount(amount)) throw new ConflictException('Montant d’ouverture invalide.');

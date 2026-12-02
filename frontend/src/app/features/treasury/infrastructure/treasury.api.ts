@@ -14,6 +14,7 @@ import {
   verifyCashCommand,
   cents,
   type CashCommand,
+  type CashRegister,
   type CashSession,
 } from '../domain/treasury.contract';
 
@@ -35,6 +36,16 @@ export class TreasuryApi {
       map((value) => {
         const item = parseRegister(value);
         if (item.storeId !== store || item.name !== name) throw new Error('Caisse créée incohérente.');
+        return item;
+      }),
+    );
+  }
+  rename(register: CashRegister, name: string) {
+    return this.http.patch<unknown>(this.register(register.id), { name }).pipe(
+      map((value) => {
+        const item = parseRegister(value);
+        if (item.id !== register.id || item.storeId !== register.storeId || item.name !== name)
+          throw new Error('Caisse modifiée de façon incohérente.');
         return item;
       }),
     );

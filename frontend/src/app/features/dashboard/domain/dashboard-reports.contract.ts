@@ -138,7 +138,7 @@ function invalid(): never {
   throw new Error('Rapport serveur invalide.');
 }
 
-function cell(value: unknown, kind: Kind): string {
+function cell(value: unknown, kind: Kind, timeZone: string): string {
   if (kind === 'count') {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return invalid();
     return String(value);
@@ -161,19 +161,24 @@ function cell(value: unknown, kind: Kind): string {
     return new Intl.DateTimeFormat('fr-SN', {
       dateStyle: 'short',
       timeStyle: 'short',
-      timeZone: 'Africa/Dakar',
+      timeZone,
     }).format(date);
   }
   return value;
 }
 
-export function parseReport(value: unknown, definition: ReportDefinition, year: number): ReportView {
+export function parseReport(
+  value: unknown,
+  definition: ReportDefinition,
+  year: number,
+  timeZone = 'Africa/Dakar',
+): ReportView {
   if (!isRecord(value)) return invalid();
   if (definition.currency && value['currency'] !== 'XOF') return invalid();
   if (definition.basis && value['basis'] !== definition.basis) return invalid();
   const metrics = (definition.metrics ?? []).map(([key, label, kind]) => ({
     label,
-    value: cell(value[key], kind),
+    value: cell(value[key], kind, timeZone),
   }));
   const fields = definition.rows;
   if (!fields) return { metrics, headers: [], rows: [] };
@@ -186,7 +191,7 @@ export function parseReport(value: unknown, definition: ReportDefinition, year: 
   }
   const rows = items.map((item: unknown) => {
     if (!isRecord(item)) return invalid();
-    return fields.fields.map(([key, , kind]) => cell(item[key], kind));
+    return fields.fields.map(([key, , kind]) => cell(item[key], kind, timeZone));
   });
   const headers = fields.fields.map(([, label]) => label);
   if (definition.path !== 'monthly-revenue') return { metrics, headers, rows };

@@ -1,0 +1,167 @@
+<section class="panel settings-record-panel">
+  <header class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">CONFIGURATION DU CATALOGUE</p>
+      <h2>Référentiels produits</h2>
+      <p class="muted small">
+        Ces valeurs sont utilisées lors de la création et de la mise à jour des produits.
+      </p>
+    </div>
+    <button type="button" class="secondary" [disabled]="loading() || busy()" (click)="load()">
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (loading()) {
+    <p role="status">Chargement des référentiels…</p>
+  }
+
+  <div class="settings-reference-grid">
+    @for (group of referenceGroups; track group.kind) {
+      <section class="settings-reference-group">
+        <header class="dashboard-report-heading">
+          <h3>{{ group.label }}</h3>
+          <button class="primary" type="button" [disabled]="busy()" (click)="openReference(group.kind)">
+            <app-ui-icon name="plus" /> Ajouter
+          </button>
+        </header>
+        @if (group.kind === 'tax-regimes') {
+          <p class="muted small">
+            Les taux restent historisés ; ajoutez un régime pour appliquer un nouveau taux.
+          </p>
+        }
+        <div class="ui-table" role="region" [attr.aria-label]="'Liste : ' + group.label" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>Nom</th>
+                <th>Code</th>
+                @if (group.kind === 'tax-regimes') {
+                  <th>Taux</th>
+                }
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (reference of referencesFor(group.kind); track reference.id) {
+                <tr>
+                  <td>{{ reference.name }}</td>
+                  <td>{{ reference.code ?? '—' }}</td>
+                  @if (group.kind === 'tax-regimes') {
+                    <td>{{ reference.rate ?? '—' }} %</td>
+                  }
+                  <td>
+                    <div class="ui-actions">
+                      <button
+                        class="secondary table-action table-action--edit table-action--icon"
+                        type="button"
+                        title="Modifier la référence"
+                        aria-label="Modifier la référence"
+                        [disabled]="busy()"
+                        (click)="rename(group.kind, reference)"
+                      >
+                        <app-ui-icon name="edit" /> Modifier
+                      </button>
+                      @if (group.kind !== 'tax-regimes') {
+                        <button
+                          class="secondary table-action table-action--danger table-action--icon"
+                          type="button"
+                          title="Supprimer la référence"
+                          aria-label="Supprimer la référence"
+                          [disabled]="busy()"
+                          (click)="askDelete(group.kind, reference)"
+                        >
+                          <app-ui-icon name="trash" /> Supprimer
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="group.kind === 'tax-regimes' ? 4 : 3">Aucune référence enregistrée.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </div>
+</section>
+
+@if (referenceKind(); as kind) {
+  <app-modal
+    [label]="
+      kind === 'categories'
+        ? 'Nouvelle catégorie'
+        : kind === 'brands'
+          ? 'Nouvelle marque'
+          : 'Nouveau régime fiscal'
+    "
+    (closed)="close()"
+  >
+    <section class="panel product-references">
+      <h2>
+        {{
+          kind === 'categories'
+            ? 'Nouvelle catégorie'
+            : kind === 'brands'
+              ? 'Nouvelle marque'
+              : 'Nouveau régime fiscal'
+        }}
+      </h2>
+      <form [formGroup]="referenceForm" class="ui-form-grid" (ngSubmit)="saveReference()">
+        <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
+        @if (kind !== 'brands') {
+          <label class="ui-field">Code <input formControlName="code" maxlength="60" /></label>
+        }
+        @if (kind === 'categories') {
+          <label class="ui-field">
+            Catégorie parente
+            <select formControlName="parentId">
+              <option value="">Aucune</option>
+              @for (ref of categories(); track ref.id) {
+                <option [value]="ref.id">{{ ref.name }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (kind === 'tax-regimes') {
+          <label class="ui-field">Taux (%) <input formControlName="rate" inputmode="decimal" /></label>
+          <label class="ui-field">Base légale <input formControlName="legalBasis" /></label>
+          <p class="muted small ui-form-span">Le taux doit être validé selon le régime fiscal applicable.</p>
+        }
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+}
+@if (renameTarget(); as target) {
+  <app-modal [label]="'Modifier ' + target.reference.name" (closed)="close()">
+    <section class="panel">
+      <h2>Modifier — {{ target.reference.name }}</h2>
+      <form class="ui-form-grid" (submit)="$event.preventDefault(); saveRename()">
+        <label class="ui-field">Libellé <input [formControl]="renameName" maxlength="200" /></label>
+        <p class="muted small ui-form-span">Le code, la hiérarchie et les taux fiscaux restent inchangés.</p>
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+}
+@if (deleteTarget(); as target) {
+  <app-confirm
+    [heading]="'Supprimer ' + target.reference.name + ' ?'"
+    description="Seule une référence inutilisée, sans produit ni sous-catégorie, peut être supprimée."
+    [busy]="busy()"
+    (confirmed)="deleteReference()"
+    (cancelled)="close()"
+  />
+}

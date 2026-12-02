@@ -27,6 +27,9 @@ export class ExpensesApi {
   createCategory(name: string) {
     return this.http.post<unknown>(this.base + '/categories', { name }).pipe(map(category));
   }
+  renameCategory(id: string, name: string) {
+    return this.http.patch<unknown>(this.base + '/categories/' + storeId(id), { name }).pipe(map(category));
+  }
   search(page: number, store: string, status: string, search: string) {
     return this.http
       .get<unknown>(this.base + '/search', {

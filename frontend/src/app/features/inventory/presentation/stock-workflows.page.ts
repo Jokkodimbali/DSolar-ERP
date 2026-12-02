@@ -20,6 +20,7 @@ import {
   savePending,
 } from '../infrastructure/pending-stock-operation';
 import { StockWorkflowsApi } from '../infrastructure/stock-workflows.api';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 import { isZero, quantityInput, type StockItem } from '../domain/stock.contract';
 import {
   labels,
@@ -48,6 +49,7 @@ import {
 })
 export class StockWorkflowsPage {
   private readonly api = inject(StockWorkflowsApi);
+  private readonly preferences = inject(ApplicationPreferencesService);
   private readonly storesApi = inject(StoresApi);
   private readonly inventory = inject(InventoryApi);
   private readonly destroy = inject(DestroyRef);
@@ -83,7 +85,7 @@ export class StockWorkflowsPage {
     new Intl.DateTimeFormat('fr-SN', {
       dateStyle: 'short',
       timeStyle: 'short',
-      timeZone: 'Africa/Dakar',
+      timeZone: this.preferences.timeZone(),
     }).format(new Date(value));
   readonly countReady = computed(() => {
     const target = this.count();

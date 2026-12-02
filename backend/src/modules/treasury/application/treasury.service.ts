@@ -38,6 +38,11 @@ export class TreasuryService {
     return this.repository.create(store, name.trim(), actor);
   }
 
+  rename(register: string, name: string, actor: string) {
+    if (!name.trim() || name.trim().length > 100) throw new BadRequestException('Nom invalide.');
+    return this.repository.rename(register, name.trim(), actor);
+  }
+
   open(register: string, amount: string, actor: string) {
     return this.repository.open(register, this.money(amount), actor);
   }

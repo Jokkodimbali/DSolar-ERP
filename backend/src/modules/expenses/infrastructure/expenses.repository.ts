@@ -51,6 +51,16 @@ export class ExpensesRepository implements ExpensesPort {
     });
   }
 
+  renameCategory(id: string, name: string, actor: string) {
+    return this.transaction(actor, async (tx) => {
+      const current = await tx.expenseCategory.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException('Catégorie de dépense introuvable.');
+      const category = await tx.expenseCategory.update({ where: { id }, data: { name } });
+      await this.audit(tx, actor, 'EXPENSE_CATEGORY_UPDATED', category.id);
+      return category;
+    });
+  }
+
   list(actor: string, storeId?: string) {
     return this.transaction(actor, (tx) =>
       tx.expense.findMany({

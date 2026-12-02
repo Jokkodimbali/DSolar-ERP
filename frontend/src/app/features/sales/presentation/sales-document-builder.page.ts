@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -106,7 +106,7 @@ function lineForm(line?: Partial<LineDraft>) {
 @Component({
   selector: 'app-sales-document-builder',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     ReactiveFormsModule,
     RouterLink,
     PageHeaderComponent,

@@ -25,20 +25,22 @@ const DEFAULT_LOGO = readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.pn
 
 function companyIdentity(document: SalesDocument): CompanyDocumentIdentity {
   const configured = document.company;
+  if (!configured) return DEFAULT_COMPANY;
+  const legalName = configured.legalName.trim();
   return {
-    legalName: configured?.legalName?.trim() || DEFAULT_COMPANY.legalName,
-    tradeName: configured?.tradeName?.trim() || DEFAULT_COMPANY.tradeName,
-    taxId: configured?.taxId?.trim() || DEFAULT_COMPANY.taxId,
-    registrationNumber: configured?.registrationNumber?.trim() || DEFAULT_COMPANY.registrationNumber,
-    legalForm: configured?.legalForm?.trim() || DEFAULT_COMPANY.legalForm,
-    address: configured?.address?.trim() || DEFAULT_COMPANY.address,
-    phone: configured?.phone?.trim() || DEFAULT_COMPANY.phone,
-    email: configured?.email?.trim() || DEFAULT_COMPANY.email,
-    website: configured?.website?.trim() || DEFAULT_COMPANY.website,
-    bankName: configured?.bankName?.trim() || DEFAULT_COMPANY.bankName,
-    bankAccount: configured?.bankAccount?.trim() || DEFAULT_COMPANY.bankAccount,
-    documentFooter: configured?.documentFooter?.trim() || DEFAULT_COMPANY.documentFooter,
-    timeZone: configured?.timeZone?.trim() || DEFAULT_COMPANY.timeZone,
+    legalName,
+    tradeName: configured.tradeName.trim() || legalName,
+    taxId: configured.taxId.trim(),
+    registrationNumber: configured.registrationNumber.trim(),
+    legalForm: configured.legalForm.trim(),
+    address: configured.address.trim(),
+    phone: configured.phone.trim(),
+    email: configured.email.trim(),
+    website: configured.website.trim(),
+    bankName: configured.bankName.trim(),
+    bankAccount: configured.bankAccount.trim(),
+    documentFooter: configured.documentFooter.trim(),
+    timeZone: configured.timeZone?.trim() || DEFAULT_COMPANY.timeZone,
   };
 }
 

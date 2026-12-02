@@ -16,9 +16,6 @@ export const guestGuard: CanActivateFn = () => {
 };
 export const dashboardGuard: CanActivateFn = () =>
   inject(SessionService).can('sales.read', 'users.manage') || inject(Router).createUrlTree(['/acces-refuse']);
-export const storesGuard: CanActivateFn = () =>
-  inject(SessionService).can('stores.read') || inject(Router).createUrlTree(['/acces-refuse']);
-
 export const saleCreationGuard: CanActivateFn = () =>
   inject(SessionService).can('sales.manage', 'sales.read', 'products.read', 'stores.read') ||
   inject(Router).createUrlTree(['/acces-refuse']);
@@ -34,6 +31,26 @@ export const expensesGuard: CanActivateFn = () =>
 
 export const usersGuard: CanActivateFn = () =>
   inject(SessionService).can('users.manage') || inject(Router).createUrlTree(['/acces-refuse']);
+
+export const settingsGuard: CanActivateFn = () => {
+  const session = inject(SessionService);
+  const router = inject(Router);
+  const settingsPermissions = ['users.manage', 'products.manage', 'stores.manage', 'sales.manage'] as const;
+  return (
+    settingsPermissions.some((permission) => session.can(permission)) ||
+    router.createUrlTree(['/acces-refuse'])
+  );
+};
+
+export const storesSettingsGuard: CanActivateFn = () => {
+  const session = inject(SessionService);
+  const router = inject(Router);
+  if (session.can('stores.manage'))
+    return router.createUrlTree(['/parametres'], { queryParams: { section: 'stores' } });
+  if (session.can('users.manage'))
+    return router.createUrlTree(['/parametres'], { queryParams: { section: 'users' } });
+  return session.can('stores.read') || router.createUrlTree(['/acces-refuse']);
+};
 
 export const productsGuard: CanActivateFn = () =>
   inject(SessionService).can('products.read') || inject(Router).createUrlTree(['/acces-refuse']);

@@ -9,6 +9,7 @@ describe('TreasuryService', () => {
     movements: jest.fn(),
     candidates: jest.fn(),
     create: jest.fn(),
+    rename: jest.fn(),
     open: jest.fn(),
     move: jest.fn(),
     close: jest.fn(),

@@ -5,6 +5,7 @@ import { PrismaStockCountRepository } from './infrastructure/prisma-stock-count.
 import { StockCountController } from './presentation/stock-count.controller';
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { IdentityModule } from '../identity/identity.module';
+import { SettingsModule } from '../settings/settings.module';
 import { TransfersService } from './application/transfers.service';
 import { TRANSFER_REPOSITORY } from './application/transfers.port';
 import { PrismaTransfersRepository } from './infrastructure/prisma-transfers.repository';
@@ -14,7 +15,7 @@ import { INVENTORY_REPOSITORY } from './application/inventory.port';
 import { PrismaInventoryRepository } from './infrastructure/prisma-inventory.repository';
 import { InventoryController } from './presentation/inventory.controller';
 @Module({
-  imports: [PrismaModule, IdentityModule],
+  imports: [PrismaModule, IdentityModule, SettingsModule],
   controllers: [InventoryController, TransfersController, StockCountController],
   providers: [
     InventoryService,

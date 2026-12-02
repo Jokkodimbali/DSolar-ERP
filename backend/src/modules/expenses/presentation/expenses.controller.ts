@@ -1,6 +1,6 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
@@ -88,6 +88,17 @@ export class ExpensesController {
   @SuccessMessage('Catégorie de dépense créée.')
   createCategory(@Body() dto: ExpensesCategoryDto, @CurrentUserId() actor: string) {
     return this.service.createCategory(dto.name, actor);
+  }
+
+  @Patch('categories/:id')
+  @RequirePermissions('sales.manage')
+  @SuccessMessage('Catégorie de dépense modifiée.')
+  renameCategory(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ExpensesCategoryDto,
+    @CurrentUserId() actor: string,
+  ) {
+    return this.service.renameCategory(id, dto.name, actor);
   }
 
   @Get('search')

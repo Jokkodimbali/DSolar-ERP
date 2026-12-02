@@ -238,8 +238,8 @@ app-dashboard-page .dashboard-primary .ui-table td {
   display: inline-block;
   padding: 4px 8px;
   border-radius: 20px;
-  color: #92400e;
-  background: #fff4df;
+  color: var(--accent);
+  background: var(--accent-soft);
   font-size: 0.72rem;
 }
 .dashboard-payment.paid {

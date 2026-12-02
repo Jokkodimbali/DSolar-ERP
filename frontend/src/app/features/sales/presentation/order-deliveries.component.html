@@ -124,7 +124,7 @@
             <tr>
               <td>{{ note.number }}</td>
               <td>{{ labels[note.status] }}</td>
-              <td>{{ (note.deliveredAt | date: 'dd/MM/yyyy HH:mm') || '—' }}</td>
+              <td>{{ (note.deliveredAt | appDate: 'dd/MM/yyyy HH:mm') || '—' }}</td>
               <td>
                 @for (line of note.lines; track line.id) {
                   @for (reference of progress()?.lines || []; track key(reference)) {

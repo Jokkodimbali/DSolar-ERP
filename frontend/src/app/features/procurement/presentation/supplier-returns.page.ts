@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -43,7 +43,7 @@ import {
 @Component({
   selector: 'app-supplier-returns-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     ConfirmComponent,
     ModalComponent,
     UiIconComponent,

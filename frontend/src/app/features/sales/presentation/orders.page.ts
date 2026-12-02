@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -27,6 +28,7 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
     PageHeaderComponent,
     FeedbackComponent,
     RouterLink,
+    ApplicationDatePipe,
     ConfirmComponent,
     PaginationComponent,
     UiIconComponent,

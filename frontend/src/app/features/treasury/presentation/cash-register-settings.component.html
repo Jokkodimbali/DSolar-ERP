@@ -1,0 +1,96 @@
+<section class="panel settings-record-panel">
+  <header class="dashboard-report-heading">
+    <div>
+      <p class="eyebrow">CONFIGURATION DE LA TRÉSORERIE</p>
+      <h2>Caisses</h2>
+      <p class="muted small">
+        Créez les caisses des magasins et modifiez leur nom sans toucher à leur historique.
+      </p>
+    </div>
+    <div class="ui-actions">
+      <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
+      <button
+        class="primary"
+        type="button"
+        [disabled]="busy() || !activeStores().length"
+        (click)="openCreate()"
+      >
+        <app-ui-icon name="plus" /> Nouvelle caisse
+      </button>
+    </div>
+  </header>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (loading()) {
+    <p role="status">Chargement des caisses…</p>
+  } @else {
+    <div class="ui-table" role="region" aria-label="Caisses enregistrées" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Caisse</th>
+            <th>Magasin</th>
+            <th>État</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (register of registers(); track register.id) {
+            <tr>
+              <td>{{ register.name }}</td>
+              <td>{{ storeName(register.storeId) }}</td>
+              <td>{{ register.open ? 'Session ouverte' : 'Aucune session ouverte' }}</td>
+              <td>
+                <button
+                  class="secondary table-action table-action--edit table-action--icon"
+                  type="button"
+                  title="Modifier le nom de la caisse"
+                  aria-label="Modifier le nom de la caisse"
+                  [disabled]="busy()"
+                  (click)="edit(register)"
+                >
+                  <app-ui-icon name="edit" /> Modifier
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">Aucune caisse enregistrée.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (editing(); as target) {
+  <app-modal [label]="target === 'new' ? 'Nouvelle caisse' : 'Modifier une caisse'" (closed)="close()">
+    <section class="panel">
+      <h2>{{ target === 'new' ? 'Nouvelle caisse' : 'Modifier — ' + target.name }}</h2>
+      <form class="ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
+        <label class="ui-field">
+          Magasin
+          <select formControlName="storeId">
+            <option value="">Sélectionner un magasin actif</option>
+            @for (store of activeStores(); track store.id) {
+              <option [value]="store.id">{{ store.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">Nom de la caisse <input formControlName="name" maxlength="100" /></label>
+        @if (target !== 'new') {
+          <p class="muted small ui-form-span">
+            Le magasin et l’historique des sessions restent associés à cette caisse.
+          </p>
+        }
+        <div class="ui-actions ui-form-span">
+          <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+        </div>
+      </form>
+    </section>
+  </app-modal>
+}

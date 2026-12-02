@@ -13,6 +13,7 @@ export interface StockAlert {
 export interface StoreAlerts {
   readonly storeId: string;
   readonly storeName: string;
+  readonly threshold: string;
   readonly items: readonly StockAlert[];
 }
 export interface RecentOrder {
@@ -38,7 +39,8 @@ export function parseAlerts(value: unknown, id: string, name: string): StoreAler
   if (
     !isRecord(value) ||
     value['storeId'] !== id ||
-    value['threshold'] !== '5' ||
+    typeof value['threshold'] !== 'string' ||
+    !/^(?:0|[1-9]\d{0,6})$/.test(value['threshold']) ||
     !Array.isArray(value['items'])
   )
     return invalid();
@@ -58,7 +60,7 @@ export function parseAlerts(value: unknown, id: string, name: string): StoreAler
     };
   });
   if (new Set(items.map((item) => item.productId)).size !== items.length) return invalid();
-  return { storeId: id, storeName: name, items };
+  return { storeId: id, storeName: name, threshold: value['threshold'], items };
 }
 
 const orderStatuses: Record<string, string> = {
@@ -91,10 +93,7 @@ export function parseRecentOrders(value: unknown, limit = 5): RecentOrder[] {
       total: formatMoney(text(item['total'])),
       status: orderStatuses[status] ?? invalid(),
       paymentStatus: paymentStatuses[paymentStatus] ?? invalid(),
-      createdAt: new Intl.DateTimeFormat('fr-SN', {
-        dateStyle: 'short',
-        timeZone: 'Africa/Dakar',
-      }).format(new Date(createdAt)),
+      createdAt,
     };
   });
 }

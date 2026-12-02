@@ -1,11 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
+import type { Permission } from '../../auth/domain/auth.contract';
 import { SessionService } from '../../auth/application/session.service';
+import { UsersPage } from '../../users/presentation/users.page';
+import { StoresPage } from '../../stores/presentation/stores.page';
+import { ProductReferenceSettingsComponent } from '../../products/presentation/product-reference-settings.component';
+import { ExpenseCategorySettingsComponent } from '../../expenses/presentation/expense-category-settings.component';
+import { CashRegisterSettingsComponent } from '../../treasury/presentation/cash-register-settings.component';
+import { ApplicationPreferencesService } from '../application/application-preferences.service';
 import {
   blankCompany,
   companyFields,
@@ -15,16 +23,31 @@ import {
 } from '../domain/company.contract';
 import { CompanySettingsApi } from '../infrastructure/company-settings.api';
 
+type SettingsSection = 'company' | 'catalogue' | 'users' | 'stores' | 'expenses' | 'cash-registers';
+
 @Component({
   selector: 'app-company-settings',
-  imports: [ConfirmComponent, FeedbackComponent, PageHeaderComponent],
+  imports: [
+    ConfirmComponent,
+    FeedbackComponent,
+    ProductReferenceSettingsComponent,
+    UsersPage,
+    StoresPage,
+    ExpenseCategorySettingsComponent,
+    CashRegisterSettingsComponent,
+    UiIconComponent,
+  ],
   templateUrl: './company-settings.page.html',
+  styleUrl: './company-settings.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CompanySettingsPage {
   private readonly api = inject(CompanySettingsApi);
   private readonly destroy = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly saved = signal<CompanySettings | null>(null);
   readonly draft = signal(blankCompany());
   readonly logoPreview = signal('/d-solar-and-agri.svg');
@@ -34,25 +57,79 @@ export class CompanySettingsPage {
   readonly error = signal('');
   readonly success = signal('');
   readonly dirty = computed(() => JSON.stringify(this.saved()?.input) !== JSON.stringify(this.draft()));
+  readonly activeSection = signal<SettingsSection>('company');
+  readonly sections = [
+    { id: 'company', label: 'Entreprise', permission: 'users.manage' },
+    { id: 'catalogue', label: 'Catalogue', permission: 'products.manage' },
+    { id: 'users', label: 'Utilisateurs et accès', permission: 'users.manage' },
+    { id: 'stores', label: 'Magasins', permission: 'stores.manage' },
+    { id: 'expenses', label: 'Dépenses', permission: 'sales.manage' },
+    { id: 'cash-registers', label: 'Caisses', permission: 'sales.manage' },
+  ] as const;
   readonly groups = [
     {
+      id: 'identity',
       label: 'Identité de l’entreprise',
+      description: 'Raison sociale, logo et identifiants officiels.',
       fields: companyFields.filter((field) => field.group === 'identity'),
     },
-    { label: 'Coordonnées', fields: companyFields.filter((field) => field.group === 'contact') },
-    { label: 'Documents commerciaux', fields: companyFields.filter((field) => field.group === 'documents') },
-    { label: 'Préférences', fields: companyFields.filter((field) => field.group === 'preferences') },
+    {
+      id: 'contact',
+      label: 'Coordonnées',
+      description: 'Informations utilisées pour joindre votre entreprise.',
+      fields: companyFields.filter((field) => field.group === 'contact'),
+    },
+    {
+      id: 'documents',
+      label: 'Documents commerciaux',
+      description: 'Mentions et coordonnées qui apparaissent sur vos documents.',
+      fields: companyFields.filter((field) => field.group === 'documents'),
+    },
+    {
+      id: 'preferences',
+      label: 'Préférences',
+      description: 'Paramètres régionaux et seuils de stock.',
+      fields: companyFields.filter((field) => field.group === 'preferences'),
+    },
   ];
-  readonly mainGroups = this.groups.slice(0, 2);
-  readonly documentGroup = this.groups[2]!;
-  readonly preferenceGroup = this.groups[3]!;
   private logoObjectUrl = '';
 
   constructor() {
     this.destroy.onDestroy(() => {
       if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
     });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      const section = params.get('section');
+      const requested = this.isSettingsSection(section) ? section : null;
+      const selected =
+        requested && this.canViewSection(this.sections.find((item) => item.id === requested)!.permission)
+          ? requested
+          : this.sections.find((item) => this.canViewSection(item.permission))?.id;
+      if (selected) this.selectSection(selected, false);
+    });
     this.load();
+  }
+
+  canViewSection(permission: Permission | null): boolean {
+    return permission === null || this.session.can(permission);
+  }
+
+  selectSection(section: SettingsSection, updateUrl = true): void {
+    const configuration = this.sections.find((item) => item.id === section);
+    if (!configuration || !this.canViewSection(configuration.permission)) return;
+    this.activeSection.set(section);
+    if (updateUrl) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { section },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
+  }
+
+  private isSettingsSection(value: string | null): value is SettingsSection {
+    return this.sections.some((section) => section.id === value);
   }
 
   load(): void {
@@ -175,7 +252,8 @@ export class CompanySettingsPage {
           this.saved.set(saved);
           this.draft.set(saved.input);
           this.pending.set(null);
-          this.success.set('Paramètres de l’entreprise enregistrés.');
+          this.preferences.updateFromCompany(saved.input);
+          this.success.set('Configuration de l’application enregistrée.');
         },
         error: (error: unknown) => {
           this.pending.set(null);

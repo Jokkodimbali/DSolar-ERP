@@ -105,7 +105,7 @@ export class AccountingExportRenderer {
       text(data.company.legalName, 205, 787, 10, false, 'DCE9E7');
       text('DOSSIER COMPTABLE', 205, 767, 12, true, 'FFFFFF');
       text(
-        `${data.period.name}  |  ${date(data.period.startsAt)} - ${date(data.period.endsAt)}`,
+        `${data.period.name}  |  ${date(data.period.startsAt, data.company.timeZone)} - ${date(data.period.endsAt, data.company.timeZone)}`,
         205,
         750,
         8,
@@ -159,7 +159,7 @@ export class AccountingExportRenderer {
 
     startPage();
     text(
-      `Émis le ${date(new Date())} · ${data.period.closedAt ? 'Période clôturée' : 'Période ouverte'}`,
+      `Émis le ${date(new Date(), data.company.timeZone)} · ${data.period.closedAt ? 'Période clôturée' : 'Période ouverte'}`,
       38,
       y,
       9,
@@ -253,7 +253,7 @@ export class AccountingExportRenderer {
     section('GRAND LIVRE · ÉCRITURES VALIDÉES');
     const ledgerRows = data.entries.flatMap((entry) =>
       entry.lines.map((line) => [
-        date(entry.date),
+        date(entry.date, data.company.timeZone),
         entry.journalCode,
         line.accountCode,
         `${entry.description} · ${line.accountName}`,
@@ -384,9 +384,14 @@ export class AccountingExportRenderer {
         ...cell,
         style: index >= 2 ? 2 : 0,
       })),
-      stringRow('', '', `${date(data.period.startsAt)} au ${date(data.period.endsAt)}`, '', '', '').map(
-        (cell, index) => ({ ...cell, style: index >= 2 ? 2 : 0 }),
-      ),
+      stringRow(
+        '',
+        '',
+        `${date(data.period.startsAt, data.company.timeZone)} au ${date(data.period.endsAt, data.company.timeZone)}`,
+        '',
+        '',
+        '',
+      ).map((cell, index) => ({ ...cell, style: index >= 2 ? 2 : 0 })),
       stringRow(
         '',
         '',
@@ -403,7 +408,7 @@ export class AccountingExportRenderer {
         '',
         '',
       ).map((cell, index) => ({ ...cell, style: index >= 2 ? 2 : 0 })),
-      stringRow('', '', `Généré le ${date(new Date())}`, '', '', ''),
+      stringRow('', '', `Généré le ${date(new Date(), data.company.timeZone)}`, '', '', ''),
       [],
       [
         { value: 'SYNTHÈSE FINANCIÈRE', style: 2 },
@@ -467,7 +472,13 @@ export class AccountingExportRenderer {
         { value: '', style: 1 },
       ],
       stringRow('', data.period.name, '', '', ''),
-      stringRow('', `${date(data.period.startsAt)} au ${date(data.period.endsAt)}`, '', '', ''),
+      stringRow(
+        '',
+        `${date(data.period.startsAt, data.company.timeZone)} au ${date(data.period.endsAt, data.company.timeZone)}`,
+        '',
+        '',
+        '',
+      ),
       [],
       headerRow('Compte', 'Intitulé', 'Débit (FCFA)', 'Crédit (FCFA)', 'Solde net (FCFA)'),
       ...data.balance.rows.map((row) => [
@@ -498,7 +509,16 @@ export class AccountingExportRenderer {
         { value: '', style: 1 },
       ],
       stringRow('', data.period.name, '', '', '', '', '', ''),
-      stringRow('', `${date(data.period.startsAt)} au ${date(data.period.endsAt)}`, '', '', '', '', '', ''),
+      stringRow(
+        '',
+        `${date(data.period.startsAt, data.company.timeZone)} au ${date(data.period.endsAt, data.company.timeZone)}`,
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ),
       [],
       headerRow(
         'Date',
@@ -512,7 +532,7 @@ export class AccountingExportRenderer {
       ),
       ...data.entries.flatMap((entry) =>
         entry.lines.map((line) => [
-          { value: date(entry.date) },
+          { value: date(entry.date, data.company.timeZone) },
           { value: `${entry.journalCode} · ${entry.journalName}` },
           { value: sourceLabel(entry.sourceType) },
           { value: entry.description },

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -39,7 +39,7 @@ type SessionSection = 'situation' | 'movements' | 'reconciliation';
 @Component({
   selector: 'app-treasury-page',
   imports: [
-    DatePipe,
+    ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     FeedbackComponent,
@@ -64,7 +64,6 @@ export class TreasuryPage {
   readonly activeStores = computed(() => this.stores().filter((item) => item.status === 'ACTIVE'));
   readonly register = signal<CashRegister | null>(null);
   readonly sessionSection = signal<SessionSection>('situation');
-  readonly registerFormOpen = signal(false);
   readonly openingRegister = signal<CashRegister | null>(null);
   readonly cashOperation = signal<'move' | 'transfer' | 'close' | null>(null);
   readonly reversingMovement = signal<CashMovement | null>(null);
@@ -243,30 +242,6 @@ export class TreasuryPage {
       });
   }
 
-  create(store: string, name: string): void {
-    if (!this.canAct() || !this.ready()) return;
-    const value = name.trim();
-    if (!this.activeStores().some((item) => item.id === store) || !value || value.length > 100) {
-      this.error.set('Magasin actif et nom de caisse obligatoires.');
-      return;
-    }
-    this.busy.set(true);
-    this.error.set('');
-    this.success.set('');
-    this.api
-      .create(store, value)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => this.complete('Caisse créée.'),
-        error: (error: unknown) => this.failed(error),
-      });
-  }
-
-  openRegisterCreation(): void {
-    if (!this.canAct() || !this.activeStores().length) return;
-    this.registerFormOpen.set(true);
-  }
-
   openSessionCreation(register: CashRegister): void {
     if (
       !this.canAct() ||
@@ -435,7 +410,6 @@ export class TreasuryPage {
 
   private complete(message: string, keepSession = false): void {
     this.busy.set(false);
-    this.registerFormOpen.set(false);
     this.openingRegister.set(null);
     this.cashOperation.set(null);
     this.reversingMovement.set(null);

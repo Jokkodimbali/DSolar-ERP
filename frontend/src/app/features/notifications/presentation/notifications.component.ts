@@ -10,6 +10,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import type { NotificationFeed } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
   selector: 'app-notifications',
@@ -19,6 +20,7 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
 })
 export class NotificationsComponent {
   private readonly api = inject(NotificationsApi);
+  private readonly preferences = inject(ApplicationPreferencesService);
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   readonly feed = signal<NotificationFeed | null>(null);
@@ -73,7 +75,7 @@ export class NotificationsComponent {
     return new Intl.DateTimeFormat('fr-SN', {
       dateStyle: 'short',
       timeStyle: 'short',
-      timeZone: 'Africa/Dakar',
+      timeZone: this.preferences.timeZone(),
     }).format(new Date(value));
   }
 

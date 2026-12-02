@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -8,16 +7,19 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
 import type { StoreAlerts } from '../domain/dashboard-operations.contract';
 import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.api';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
   selector: 'app-stock-alerts-page',
-  imports: [PageHeaderComponent, FeedbackComponent, ProductThumbnailComponent, RouterLink],
+  imports: [PageHeaderComponent, FeedbackComponent, ProductThumbnailComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
       eyebrow="STOCKS"
       heading="Alertes de stock"
-      description="Disponibilité actuelle par magasin actif. Seuil : 5 unités."
+      [description]="
+        'Disponibilité actuelle par magasin actif. Seuil configuré : ' + threshold() + ' unité(s).'
+      "
     >
       <button type="button" class="secondary" [disabled]="loading()" (click)="load()">Actualiser</button>
     </app-page-header>
@@ -44,8 +46,7 @@ import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.a
     } @empty {
       @if (!loading() && !error()) {
         <section class="panel">
-          <p>Aucun magasin actif.</p>
-          <a routerLink="/magasins" class="dashboard-see-all">Consulter les magasins</a>
+          <p>Aucun magasin actif accessible pour afficher les alertes.</p>
         </section>
       }
     }
@@ -54,9 +55,13 @@ import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.a
 export class StockAlertsPage {
   private readonly api = inject(DashboardOperationsApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly alerts = signal<StoreAlerts[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly threshold = computed(
+    () => this.alerts()[0]?.threshold ?? String(this.preferences.current().lowStockThreshold),
+  );
 
   constructor() {
     this.load();

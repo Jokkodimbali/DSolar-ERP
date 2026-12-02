@@ -29,6 +29,17 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
     });
   }
 
+  async applicationPreferences() {
+    const settings = await this.prisma.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: { timeZone: true, lowStockThreshold: true },
+    });
+    return {
+      timeZone: settings?.timeZone || 'Africa/Dakar',
+      lowStockThreshold: settings?.lowStockThreshold ?? 5,
+    };
+  }
+
   private async authorize(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
     const admin = await tx.user.findFirst({
       where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },

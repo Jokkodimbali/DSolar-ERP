@@ -48,6 +48,12 @@ class CompanySettingsCompanySettingsDto implements CompanySettingsInput {
 export class CompanySettingsController {
   constructor(private readonly service: CompanySettingsService) {}
 
+  @Get('application')
+  @RequirePermissions()
+  applicationPreferences() {
+    return this.service.applicationPreferences();
+  }
+
   @Get()
   get(@CurrentUserId() actorId: string) {
     return this.service.current(actorId);

@@ -9,10 +9,12 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import type { RecentOrder, StoreAlerts } from '../domain/dashboard-operations.contract';
 import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.api';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
   selector: 'app-dashboard-operations',
-  imports: [FeedbackComponent, UiIconComponent, RouterLink, ProductThumbnailComponent],
+  imports: [FeedbackComponent, UiIconComponent, RouterLink, ProductThumbnailComponent, ApplicationDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-operations.component.html',
 })
@@ -20,9 +22,13 @@ export class DashboardOperationsComponent {
   private readonly api = inject(DashboardOperationsApi);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
+  private readonly preferences = inject(ApplicationPreferencesService);
   readonly alerts = signal<StoreAlerts[] | null>(null);
   readonly orders = signal<RecentOrder[] | null>(null);
   readonly alertCount = computed(() => this.alerts()?.reduce((sum, store) => sum + store.items.length, 0));
+  readonly alertThreshold = computed(
+    () => this.alerts()?.[0]?.threshold ?? String(this.preferences.current().lowStockThreshold),
+  );
   readonly alertsLoading = signal(false);
   readonly ordersLoading = signal(false);
   readonly alertsError = signal('');

@@ -93,7 +93,7 @@
       </div>
     </article>
     <article class="accounting-kpi-card">
-      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="alert" /></span>
+      <span class="accounting-kpi-symbol accounting-symbol-rose"><app-ui-icon name="alert" /></span>
       <div>
         <span class="accounting-kpi-label">Anomalies</span>
         <strong
@@ -167,7 +167,7 @@
       <span class="accounting-section-label">BASE DE VALORISATION CMP</span>
       <h2>Importer le stock initial</h2>
       <p>
-        Valeurs constatées au {{ opening.effectiveAt | date:'dd/MM/yyyy' }}. Chaque ligne suit le format
+        Valeurs constatées au {{ opening.effectiveAt | appDate:'dd/MM/yyyy' }}. Chaque ligne suit le format
         magasin;référence produit;quantité;valeur totale en FCFA. Le CMP est calculé par produit sur
         l’ensemble des magasins, avec contrôle des quantités pour chaque magasin.
       </p>
@@ -287,7 +287,7 @@
       </article>
       <article class="accounting-statement-card">
         <div class="accounting-statement-card-heading">
-          <span class="accounting-card-index accounting-index-sand">B</span>
+          <span class="accounting-card-index accounting-index-rose">B</span>
           <div>
             <span class="accounting-mini-label">SITUATION</span>
             <h3>Bilan</h3>
@@ -408,7 +408,7 @@
       <header class="accounting-entry-heading">
         <div class="accounting-entry-meta">
           <span>{{ entry.journal.code }}</span><span>{{ source(entry.sourceType) }}</span
-          ><time>{{ entry.date | date:'dd/MM/yyyy' }}</time>
+          ><time>{{ entry.date | appDate:'dd/MM/yyyy' }}</time>
         </div>
         <h3>{{ entry.description }}</h3>
       </header>
@@ -497,7 +497,7 @@
               <tr>
                 <td>{{ source(item.type) }}</td>
                 <td>{{ item.id }}</td>
-                <td>{{ item.date ? (item.date | date:'dd/MM/yyyy') : 'Date manquante' }}</td>
+                <td>{{ item.date ? (item.date | appDate:'dd/MM/yyyy') : 'Date manquante' }}</td>
               </tr>
               } @empty {
               <tr>
@@ -510,7 +510,7 @@
       </article>
       <article>
         <div class="accounting-exception-heading">
-          <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="alert" /></span>
+          <span class="accounting-kpi-symbol accounting-symbol-rose"><app-ui-icon name="alert" /></span>
           <div>
             <h3>Anomalies d’automatisation</h3>
             <p>{{ data.automation.failures.length }} anomalie(s) recensée(s)</p>
@@ -532,7 +532,7 @@
                 <td>{{ source(item.type) }} — {{ item.id }}</td>
                 <td>{{ item.attempts }}</td>
                 <td>{{ item.error }}</td>
-                <td>{{ item.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ item.nextAttemptAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
               </tr>
               } @empty {
               <tr>

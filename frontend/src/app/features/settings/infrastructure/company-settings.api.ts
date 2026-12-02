@@ -4,6 +4,7 @@ import { map } from 'rxjs';
 import { apiPath } from '../../../core/api/api-contract';
 import {
   companyInput,
+  parseApplicationPreferences,
   parseCompany,
   parseCompanyBrand,
   parseLogo,
@@ -17,6 +18,10 @@ export class CompanySettingsApi {
 
   current() {
     return this.http.get<unknown>(this.path).pipe(map(parseCompany));
+  }
+
+  applicationPreferences() {
+    return this.http.get<unknown>(this.path + '/application').pipe(map(parseApplicationPreferences));
   }
 
   documentBrand() {

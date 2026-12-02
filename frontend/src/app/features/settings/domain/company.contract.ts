@@ -27,6 +27,31 @@ export interface CompanySettings {
   input: CompanyInput;
 }
 
+export interface ApplicationPreferences {
+  timeZone: string;
+  lowStockThreshold: number;
+}
+
+export function parseApplicationPreferences(value: unknown): ApplicationPreferences {
+  if (!isRecord(value)) return invalid();
+  const timeZone = value['timeZone'];
+  const lowStockThreshold = value['lowStockThreshold'];
+  if (
+    typeof timeZone !== 'string' ||
+    typeof lowStockThreshold !== 'number' ||
+    !Number.isInteger(lowStockThreshold) ||
+    lowStockThreshold < 0 ||
+    lowStockThreshold > 1_000_000
+  )
+    return invalid();
+  try {
+    new Intl.DateTimeFormat('fr-SN', { timeZone });
+  } catch {
+    return invalid();
+  }
+  return { timeZone, lowStockThreshold };
+}
+
 export type CompanyBrand = Pick<
   CompanyInput,
   | 'legalName'

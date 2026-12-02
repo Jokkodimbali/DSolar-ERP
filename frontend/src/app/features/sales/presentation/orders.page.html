@@ -39,7 +39,7 @@
     </div>
     <div>
       <dt>Date</dt>
-      <dd>{{ order.createdAt }}</dd>
+      <dd>{{ order.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</dd>
     </div>
   </dl>
   <div class="ui-table" tabindex="0" role="region" aria-label="Lignes de commande">
@@ -147,7 +147,7 @@
               >{{ order.paymentStatus }}</span
             >
           </td>
-          <td>{{ order.createdAt }}</td>
+          <td>{{ order.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
           <td>
             <a
               class="secondary table-action table-action--view table-action--icon"

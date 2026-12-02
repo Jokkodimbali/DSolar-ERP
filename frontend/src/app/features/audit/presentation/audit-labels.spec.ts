@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { auditActionLabel, auditEntityLabel } from './audit-labels';
+
+describe('Libellés du journal d’audit', () => {
+  it.each([
+    ['COMPANY_SETTINGS_UPDATED', 'Paramètres de l’entreprise modifiés'],
+    ['CASH_EXPENSE_PAID', 'Dépense réglée en caisse'],
+    ['LEDGER_AUTOMATION_DISABLED', 'Automatisation comptable désactivée'],
+    ['LEDGER_SYSTEM_RULE_REPAIRED', 'Règle comptable système corrigée'],
+    ['LEDGER_SYSTEM_RULE_REMOVED', 'Règle comptable système retirée'],
+    ['PROFORMA_ACCEPTED', 'Devis pro forma accepté'],
+    ['STORE_DEACTIVATED', 'Magasin désactivé'],
+    ['SUPPLIER_ACTIVATED', 'Fournisseur activé'],
+    ['TRANSFER_CLOSED_WITH_DISCREPANCY', 'Transfert clôturé avec écart'],
+    ['LOW_STOCK', 'Alerte de stock faible'],
+  ])('traduit l’action %s', (action, expected) => {
+    expect(auditActionLabel(action)).toBe(expected);
+  });
+
+  it.each([
+    ['CompanySettings', 'Paramètres de l’entreprise'],
+    ['PaymentAllocation', 'Affectation de paiement'],
+    ['StockTransfer', 'Transfert de stock'],
+    ['UserStoreAccess', 'Accès utilisateur à un magasin'],
+  ])('traduit le type %s', (entityType, expected) => {
+    expect(auditEntityLabel(entityType)).toBe(expected);
+  });
+
+  it('garde des libellés français pour les actions et types encore inconnus', () => {
+    expect(auditActionLabel('EXTERNAL_JOB_FINISHED')).toBe('Action non répertoriée');
+    expect(auditEntityLabel('ExternalResource')).toBe('Élément non répertorié');
+  });
+});

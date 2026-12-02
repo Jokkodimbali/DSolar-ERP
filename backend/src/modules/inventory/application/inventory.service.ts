@@ -1,6 +1,7 @@
 import type { ListCriteria } from '../../../shared/pagination';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { INVENTORY_REPOSITORY, InventoryRepository, StockAdjustment, StockSearch } from './inventory.port';
+import { CompanySettingsService } from '../../settings/application/company-settings.service';
 
 const toMilliunits = (value: string): bigint => {
   const negative = value.startsWith('-');
@@ -18,7 +19,10 @@ const formatMilliunits = (value: bigint): string => {
 
 @Injectable()
 export class InventoryService {
-  constructor(@Inject(INVENTORY_REPOSITORY) private readonly repository: InventoryRepository) {}
+  constructor(
+    @Inject(INVENTORY_REPOSITORY) private readonly repository: InventoryRepository,
+    private readonly settings: CompanySettingsService,
+  ) {}
   movements(storeId: string, actorId: string, query: ListCriteria) {
     return this.repository.movements(storeId, actorId, query);
   }
@@ -43,7 +47,9 @@ export class InventoryService {
       totalAvailable: formatMilliunits(totalAvailable),
     };
   }
-  async stockAlerts(storeId: string, actorId: string, threshold = '5') {
+  async stockAlerts(storeId: string, actorId: string) {
+    const { lowStockThreshold } = await this.settings.applicationPreferences();
+    const threshold = String(lowStockThreshold);
     if (!/^(?:0|[1-9]\d{0,12})(?:\.\d{1,3})?$/.test(threshold)) {
       throw new BadRequestException('Seuil de stock invalide : trois décimales maximum.');
     }

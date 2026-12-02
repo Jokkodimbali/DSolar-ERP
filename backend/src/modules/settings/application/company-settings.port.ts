@@ -45,6 +45,7 @@ export type CompanyDocumentBrand = Pick<
 
 export interface CompanySettingsPort {
   current(actorId: string): Promise<CompanySettingsRevision | null>;
+  applicationPreferences(): Promise<{ timeZone: string; lowStockThreshold: number }>;
   documentBrand(): Promise<CompanyDocumentBrand | null>;
   save(
     actorId: string,

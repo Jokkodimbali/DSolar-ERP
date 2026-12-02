@@ -16,7 +16,9 @@
           <app-ui-icon name="refresh" />
         </button>
       </div>
-      <p class="muted small">Seuil : 5 unités disponibles par référence et magasin.</p>
+      <p class="muted small">
+        Seuil configuré : {{ alertThreshold() }} unité(s) disponible(s) par référence et magasin.
+      </p>
       <app-feedback [message]="alertsLoading() ? 'Chargement des alertes…' : ''" />
       <app-feedback [message]="alertsError()" kind="error" />
       @if (alerts(); as stores) {
@@ -95,7 +97,7 @@
                         order.paymentStatus
                       }}</span>
                     </td>
-                    <td>{{ order.createdAt }}</td>
+                    <td>{{ order.createdAt | appDate: 'shortDate' }}</td>
                     <td>
                       <a
                         class="dashboard-see-all"

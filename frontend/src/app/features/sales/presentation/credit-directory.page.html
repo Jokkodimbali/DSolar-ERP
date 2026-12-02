@@ -37,7 +37,7 @@
         @for (note of data.items; track note.id) {
         <tr>
           <td>{{ note.number }}</td>
-          <td>{{ (note.issuedAt | date:'dd/MM/yyyy HH:mm') || '—' }}</td>
+          <td>{{ (note.issuedAt | appDate:'dd/MM/yyyy HH:mm') || '—' }}</td>
           <td>{{ note.reason }}</td>
           <td>{{ money(note.amount) }}</td>
           <td>

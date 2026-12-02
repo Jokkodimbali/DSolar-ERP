@@ -181,7 +181,7 @@
     </div>
     <div>
       <dt>Date</dt>
-      <dd>{{ order.orderedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+      <dd>{{ order.orderedAt | appDate:'dd/MM/yyyy HH:mm' }}</dd>
     </div>
   </dl>
   <div class="ui-table" role="region" aria-label="Détail des lignes" tabindex="0">
@@ -271,7 +271,7 @@
         <tr>
           <td>{{ order.number }}</td>
           <td>{{ order.supplier.name }}</td>
-          <td>{{ order.orderedAt | date:'dd/MM/yyyy' }}</td>
+          <td>{{ order.orderedAt | appDate:'dd/MM/yyyy' }}</td>
           <td>
             <span
               class="ui-status"

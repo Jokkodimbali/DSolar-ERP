@@ -1,109 +1,86 @@
-<div class="accounting-workspace">
-  <div class="accounting-page finance-page audit-page">
-    <header class="accounting-masthead">
-      <div class="accounting-masthead-top">
-        <div class="accounting-identity">
-          <span class="accounting-brand-mark"><app-ui-icon name="eye" /></span>
-          <div>
-            <p class="accounting-overline">CONTRÔLE INTERNE</p>
-            <h1>Journal d’audit</h1>
-            <p class="accounting-tagline">Traçabilité des opérations et des accès à l’application.</p>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <header class="accounting-page-heading finance-page-heading audit-page-heading">
-      <div>
-        <span class="accounting-section-label">SUPERVISION</span>
-        <h2>Activité enregistrée</h2>
-        <p>Recherchez une trace par auteur, périmètre ou période. Cette consultation est en lecture seule.</p>
-      </div>
-      <button
-        type="button"
-        class="accounting-refresh-button"
-        [disabled]="loading()"
-        (click)="search()"
-        aria-label="Actualiser le journal d’audit"
-      >
-        <app-ui-icon name="refresh" />
-        {{ loading() ? 'Actualisation…' : 'Actualiser' }}
-      </button>
-    </header>
-
-    <app-feedback [message]="error()" kind="error" />
-
-    @if (loading()) {
-    <div class="accounting-integrity-note" role="status">
-      <span>Chargement du journal d’audit…</span>
+<div class="audit-console">
+  <header class="audit-header">
+    <div class="audit-title-block">
+      <p class="audit-kicker"><span aria-hidden="true"></span> CONTRÔLE INTERNE</p>
+      <h1>Journal d’audit</h1>
+      <p>Une chronologie vérifiable des opérations et des accès à l’application.</p>
     </div>
-    } @if (summary(); as data) {
-    <section class="accounting-kpi-grid audit-kpi-grid" aria-label="Indicateurs du journal d’audit">
-      <article class="accounting-kpi-card">
-        <span class="accounting-kpi-symbol accounting-symbol-teal"><app-ui-icon name="layers" /></span>
-        <div>
-          <span class="accounting-kpi-label">Opérations correspondantes</span>
-          <strong>{{ data.total }}</strong>
-          <small
-            >{{ filterCount() ? 'Selon les filtres appliqués' : 'Toutes les opérations accessibles' }}</small
-          >
-        </div>
-      </article>
-      <article class="accounting-kpi-card">
-        <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="refresh" /></span>
-        <div>
-          <span class="accounting-kpi-label">Types d’action</span>
-          <strong>{{ data.byAction.length }}</strong>
-          <small>Actions recensées dans les résultats</small>
-        </div>
-      </article>
-      <article class="accounting-kpi-card">
-        <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="box" /></span>
-        <div>
-          <span class="accounting-kpi-label">Types d’élément</span>
-          <strong>{{ data.byEntityType.length }}</strong>
-          <small>Objets concernés par les opérations</small>
-        </div>
-      </article>
-    </section>
-    }
+    <button
+      type="button"
+      class="audit-refresh-button"
+      [disabled]="loading()"
+      (click)="refresh()"
+      aria-label="Actualiser le journal d’audit"
+    >
+      <app-ui-icon name="refresh" />
+      {{ loading() ? 'Actualisation…' : 'Actualiser le journal' }}
+    </button>
+  </header>
 
-    <section class="accounting-panel" aria-labelledby="audit-filter-title">
-      <div class="accounting-panel-heading">
-        <div class="accounting-numbered-heading">
-          <span>01</span>
-          <div>
-            <h2 id="audit-filter-title">Affiner la recherche</h2>
-            <p>Combinez les critères pour retrouver une trace précise.</p>
-          </div>
-        </div>
-        <span class="accounting-state-pill"> {{ filterCount() }} filtre(s) actif(s) </span>
+  <app-feedback [message]="error()" kind="error" />
+
+  @if (summary(); as data) {
+  <section class="audit-metrics" aria-label="Indicateurs du journal d’audit">
+    <div class="audit-metric audit-metric-total">
+      <span class="audit-metric-symbol"><app-ui-icon name="layers" /></span>
+      <div>
+        <span>Opérations correspondantes</span>
+        <strong>{{ data.total }}</strong>
+        <small>{{ filterCount() ? 'Après application des filtres' : 'Dans votre périmètre d’accès' }}</small>
       </div>
+    </div>
+    <div class="audit-metric">
+      <span>Actions recensées</span>
+      <strong>{{ data.byAction.length }}</strong>
+      <small>Types d’action différents</small>
+    </div>
+    <div class="audit-metric">
+      <span>Éléments concernés</span>
+      <strong>{{ data.byEntityType.length }}</strong>
+      <small>Types d’objet différents</small>
+    </div>
+  </section>
+  } @if (loading()) {
+  <div class="audit-loading" role="status">
+    <span class="audit-loading-mark" aria-hidden="true"></span>
+    <span>Actualisation des traces…</span>
+  </div>
+  }
+
+  <div class="audit-workbench">
+    <aside class="audit-filter-rail" aria-labelledby="audit-filter-title">
+      <header class="audit-filter-heading">
+        <span class="audit-filter-icon"><app-ui-icon name="search" /></span>
+        <div>
+          <h2 id="audit-filter-title">Filtrer l’historique</h2>
+          <p>{{ filterCount() }} critère(s) actif(s)</p>
+        </div>
+      </header>
 
       <form (submit)="$event.preventDefault(); search()">
-        <fieldset class="audit-filter-grid" [disabled]="loading()">
+        <fieldset class="audit-filter-fields" [disabled]="loading()">
           <label class="ui-field">
-            Action
+            <span>Action</span>
             <select #action [value]="draft().action" (change)="update('action', action.value)">
               <option value="">Toutes les actions</option>
-              @for (item of summary()?.byAction ?? []; track item.label) {
-              <option [value]="item.label">{{ actionLabel(item.label) }}</option>
+              @for (actionName of filterFacets().actions; track actionName) {
+              <option [value]="actionName">{{ actionLabel(actionName) }}</option>
               }
             </select>
           </label>
 
           <label class="ui-field">
-            Type d’élément
+            <span>Type d’élément</span>
             <select #entity [value]="draft().entityType" (change)="update('entityType', entity.value)">
               <option value="">Tous les éléments</option>
-              @for (item of summary()?.byEntityType ?? []; track item.label) {
-              <option [value]="item.label">{{ entityLabel(item.label) }}</option>
+              @for (entityType of filterFacets().entityTypes; track entityType) {
+              <option [value]="entityType">{{ entityLabel(entityType) }}</option>
               }
             </select>
           </label>
 
           <label class="ui-field">
-            Utilisateur
+            <span>Utilisateur</span>
             <select #actor [value]="draft().actorId" (change)="update('actorId', actor.value)">
               <option value="">Tous les utilisateurs</option>
               @for (user of users(); track user.id) {
@@ -113,7 +90,7 @@
           </label>
 
           <label class="ui-field">
-            Magasin
+            <span>Magasin</span>
             <select #store [value]="draft().storeId" (change)="update('storeId', store.value)">
               <option value="">Tous les magasins</option>
               @for (item of stores(); track item.id) {
@@ -123,12 +100,12 @@
           </label>
 
           <label class="ui-field">
-            Identifiant exact de l’élément
+            <span>Identifiant exact de l’élément</span>
             <input
               #entityId
               type="search"
               maxlength="120"
-              placeholder="Identifiant de l’élément"
+              placeholder="Saisir un identifiant"
               [value]="draft().entityId"
               (input)="update('entityId', entityId.value)"
             />
@@ -137,87 +114,42 @@
           <div class="audit-date-range">
             <span class="audit-date-label">Période</span>
             <label class="ui-field">
-              <span class="sr-only">Depuis</span>
-              <input
-                #from
-                type="date"
-                aria-label="Depuis"
-                [value]="draft().from"
-                (input)="update('from', from.value)"
-              />
+              <span>Depuis</span>
+              <input #from type="date" [value]="draft().from" (input)="update('from', from.value)" />
             </label>
-            <span class="audit-date-separator" aria-hidden="true">au</span>
             <label class="ui-field">
-              <span class="sr-only">Jusqu’au</span>
-              <input
-                #to
-                type="date"
-                aria-label="Jusqu’au"
-                [value]="draft().to"
-                (input)="update('to', to.value)"
-              />
+              <span>Jusqu’au</span>
+              <input #to type="date" [value]="draft().to" (input)="update('to', to.value)" />
             </label>
           </div>
         </fieldset>
 
-        <div class="audit-filter-actions">
-          <p>Les résultats sont triés du plus récent au plus ancien.</p>
-          <div>
-            <button
-              type="button"
-              class="secondary audit-reset-button"
-              [disabled]="loading()"
-              (click)="reset()"
-            >
-              Réinitialiser
-            </button>
-            <button type="submit" class="primary audit-search-button" [disabled]="loading()">
-              <app-ui-icon name="search" /> Rechercher
-            </button>
-          </div>
+        <div class="audit-filter-footer">
+          <p role="status">
+            La recherche se met à jour automatiquement. Les traces restent en lecture seule.
+          </p>
+          <button type="button" class="audit-clear-button" [disabled]="loading()" (click)="reset()">
+            Réinitialiser les filtres
+          </button>
         </div>
       </form>
-    </section>
+    </aside>
 
-    @if (summary(); as data) {
-    <section class="accounting-panel" aria-labelledby="audit-summary-title">
-      <div class="accounting-panel-heading">
-        <div class="accounting-numbered-heading">
-          <span>02</span>
-          <div>
-            <h2 id="audit-summary-title">Répartition des opérations</h2>
-            <p>Volume des actions présentes dans le résultat de recherche.</p>
-          </div>
+    <section class="audit-results" aria-labelledby="audit-history-title">
+      <header class="audit-results-header">
+        <div>
+          <p class="audit-results-kicker">FLUX CHRONOLOGIQUE</p>
+          <h2 id="audit-history-title">Opérations récentes</h2>
+          <p>Les événements sont présentés du plus récent au plus ancien.</p>
         </div>
-        <span class="accounting-state-pill">{{ data.total }} opération(s)</span>
-      </div>
-
-      <div class="audit-action-list" aria-label="Répartition des actions">
-        @for (item of data.byAction; track item.label) {
-        <article class="audit-action-item">
-          <div class="audit-action-meta">
-            <span>{{ actionLabel(item.label) }}</span>
-            <strong>{{ item.count }}</strong>
-          </div>
-        </article>
-        } @empty {
-        <p class="muted">Aucune action enregistrée pour ces critères.</p>
+        @if (page(); as currentPage) {
+        <span class="audit-page-count"
+          >{{ currentPage.items.length }} trace(s) · page {{ pageNumber() }}</span
+        >
         }
-      </div>
-    </section>
-    } @if (page(); as data) {
-    <section class="accounting-panel" aria-labelledby="audit-history-title">
-      <div class="accounting-panel-heading">
-        <div class="accounting-numbered-heading">
-          <span>03</span>
-          <div>
-            <h2 id="audit-history-title">Historique détaillé</h2>
-            <p>Page {{ pageNumber() }} · Les traces ne peuvent pas être modifiées depuis cette vue.</p>
-          </div>
-        </div>
-        <span class="accounting-state-pill">{{ data.items.length }} affichée(s)</span>
-      </div>
+      </header>
 
+      @if (page(); as data) {
       <div class="audit-event-list">
         @for (item of data.items; track item.id) {
         <article class="audit-event">
@@ -251,7 +183,7 @@
             </div>
           </div>
           <time [attr.datetime]="item.createdAt" class="audit-event-time">
-            {{ item.createdAt | date:'dd MMM yyyy, HH:mm' }}
+            {{ item.createdAt | appDate:'dd MMM yyyy, HH:mm' }}
           </time>
         </article>
         } @empty {
@@ -284,7 +216,13 @@
           </button>
         </div>
       </nav>
+      } @else if (!loading()) {
+      <div class="audit-empty">
+        <span><app-ui-icon name="search" /></span>
+        <strong>Aucune trace à afficher</strong>
+        <p>Actualisez la page pour charger le journal.</p>
+      </div>
+      }
     </section>
-    }
   </div>
 </div>

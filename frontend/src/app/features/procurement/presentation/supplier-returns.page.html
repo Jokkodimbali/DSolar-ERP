@@ -369,7 +369,7 @@
         <tr>
           <td>{{ item.receiptNumber }}</td>
           <td>{{ storeName(item.storeId) }}</td>
-          <td>{{ item.createdAt | date:'dd/MM/yyyy' }}</td>
+          <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
           <td>
             <span class="ui-status" [class.ui-status-active]="item.status === 'CONFIRMED'"
               >{{ labels[item.status] }}</span

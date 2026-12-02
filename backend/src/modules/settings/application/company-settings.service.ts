@@ -10,6 +10,10 @@ export class CompanySettingsService {
     return this.repository.current(actorId);
   }
 
+  applicationPreferences() {
+    return this.repository.applicationPreferences();
+  }
+
   documentBrand() {
     return this.repository.documentBrand();
   }

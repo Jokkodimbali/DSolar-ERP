@@ -1,6 +1,6 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsString, IsUUID, MaxLength } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
@@ -12,6 +12,12 @@ class TreasuryRegisterDto {
   @IsUUID()
   @SwaggerField({ type: String, format: 'uuid' })
   storeId!: string;
+  @IsString()
+  @MaxLength(100)
+  @SwaggerField({ type: String, maxLength: 100 })
+  name!: string;
+}
+class TreasuryRegisterNameDto {
   @IsString()
   @MaxLength(100)
   @SwaggerField({ type: String, maxLength: 100 })
@@ -109,6 +115,17 @@ export class TreasuryController {
   @SuccessMessage('Caisse créée.')
   create(@Body() dto: TreasuryRegisterDto, @CurrentUserId() actor: string) {
     return this.service.create(dto.storeId, dto.name, actor);
+  }
+
+  @Patch('registers/:id')
+  @RequirePermissions('sales.manage')
+  @SuccessMessage('Caisse modifiée.')
+  renameRegister(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TreasuryRegisterNameDto,
+    @CurrentUserId() actor: string,
+  ) {
+    return this.service.rename(id, dto.name, actor);
   }
 
   @Post('registers/:id/open')

@@ -3,15 +3,18 @@
 
 :root {
   --accent-soft: #fce7ed;
-  --shadow: 0 2px 8px #111d2c08;
-  --success: #166534;
+  --brand-teal: #0d766e;
+  --brand-teal-dark: #075e58;
+  --brand-mint: #e7f4f0;
+  --shadow: 0 2px 8px #17343c0a;
+  --success: #0d766e;
   color-scheme: light;
   --accent: #cf1751;
-  --ink: #161d2e;
+  --ink: #17343c;
   --surface: #fff;
-  --canvas: #f5f4ef;
-  --line: #e1e7ef;
-  --muted: #64748b;
+  --canvas: #f4f7f6;
+  --line: #e2eae8;
+  --muted: #526a70;
   --danger: #a81e36;
   font-family:
     Inter,
@@ -22,7 +25,7 @@
     sans-serif;
   color: var(--ink);
   background: var(--canvas);
-  font-size: 15px;
+  font-size: 16px;
 }
 * {
   box-sizing: border-box;
@@ -88,11 +91,11 @@ h2 {
   border: 1px solid transparent;
 }
 .primary {
-  background: var(--accent);
+  background: var(--brand-teal);
   color: #fff;
 }
 .primary:hover {
-  background: #ae1244;
+  background: var(--brand-teal-dark);
 }
 .secondary {
   background: white;
@@ -100,7 +103,7 @@ h2 {
   border-color: var(--line);
 }
 .secondary:hover {
-  background: #f1f4f7;
+  background: var(--canvas);
 }
 .field-error {
   color: var(--danger);
@@ -132,13 +135,13 @@ h2 {
 }
 .brand small,
 .sidebar-footer small {
-  color: #a7b2c3;
+  color: var(--muted);
   font-size: 0.72rem;
 }
 .nav-label {
   font-size: 0.68rem;
   font-weight: 700;
-  color: #a7b2c3;
+  color: var(--muted);
   letter-spacing: 0.1em;
   padding: 0 10px;
 }
@@ -156,17 +159,17 @@ h2 {
 }
 .sidebar nav a.active {
   box-shadow: inset 3px 0 0 var(--accent);
-  background: var(--accent);
+  background: var(--brand-teal);
   color: white;
   font-weight: 650;
 }
 .sidebar nav a:hover:not(.active) {
-  background: #283143;
+  background: var(--brand-mint);
 }
 .sidebar-footer {
   margin-top: auto;
   padding: 16px 10px;
-  border-top: 1px solid #364050;
+  border-top: 1px solid var(--line);
   line-height: 1.6;
 }
 .workspace-main {
@@ -175,7 +178,7 @@ h2 {
 .topbar {
   min-height: 76px;
   background: color-mix(in srgb, var(--surface) 94%, var(--canvas));
-  border-bottom: 1px solid #e8e9eb;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -301,7 +304,7 @@ h2 {
   align-items: end;
   gap: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #e8e9eb;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page app-page-header .page-heading > div:first-child {
   min-width: min(100%, 320px);
@@ -334,7 +337,7 @@ h2 {
 .workspace-main .page .panel {
   padding: clamp(18px, 2vw, 26px);
   margin-bottom: 20px;
-  border-color: #e8e9eb;
+  border-color: var(--line);
   border-radius: var(--ui-radius);
   box-shadow: 0 4px 14px #101c3306;
 }
@@ -351,7 +354,7 @@ h2 {
   height: 100%;
   padding: 18px;
   align-items: center;
-  border-color: #e8e9eb;
+  border-color: var(--line);
   border-radius: var(--ui-radius);
   box-shadow: 0 4px 12px #101c3305;
 }
@@ -372,7 +375,7 @@ h2 {
   min-width: 100px;
 }
 .workspace-main .page .ui-table {
-  border-color: #e8e9eb;
+  border-color: var(--line);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -520,316 +523,6 @@ h2 {
   }
 }
 
-/* Company settings: grouped form, visible brand preview, and compact save controls. */
-.workspace-main .page:has(app-company-settings) .company-settings-form {
-  margin-top: 20px;
-}
-.workspace-main .page:has(app-company-settings) .company-settings-form > fieldset {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-.company-settings-loading {
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  color: var(--muted);
-  background: var(--surface);
-}
-.company-settings-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.8fr);
-  align-items: start;
-  gap: 18px;
-}
-.company-settings-main,
-.company-settings-aside {
-  display: grid;
-  min-width: 0;
-  gap: 18px;
-}
-.company-settings-card {
-  min-width: 0;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 4px 18px #111d2c06;
-}
-.company-settings-card-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 17px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #edf0f3;
-}
-.company-settings-icon {
-  display: grid;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-}
-.company-settings-card-heading h2 {
-  margin: 1px 0 5px;
-  color: var(--ink);
-  font-size: 1rem;
-  letter-spacing: -0.02em;
-}
-.company-settings-card-heading p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-.company-settings-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 15px 16px;
-}
-.company-settings-fields-single {
-  grid-template-columns: minmax(0, 1fr);
-}
-.company-settings-field {
-  display: grid;
-  min-width: 0;
-  gap: 7px;
-  color: #344054;
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-.company-settings-field > span {
-  line-height: 1.35;
-}
-.company-settings-field input,
-.company-settings-field textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #dbe2ea;
-  border-radius: 10px;
-  outline: 0;
-  color: var(--ink);
-  background: #fff;
-  font: inherit;
-  font-weight: 450;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-.company-settings-field textarea {
-  min-height: 88px;
-  resize: vertical;
-  line-height: 1.5;
-}
-.company-settings-field input:focus,
-.company-settings-field textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 52%, white);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-soft) 72%, white);
-}
-.settings-field-wide {
-  grid-column: 1 / -1;
-}
-.company-logo-card {
-  display: grid;
-  gap: 14px;
-}
-.company-logo-card .company-settings-card-heading {
-  margin-bottom: 0;
-}
-.company-logo-preview {
-  display: grid;
-  min-height: 154px;
-  place-items: center;
-  padding: 18px;
-  overflow: hidden;
-  border: 1px dashed #d8dee8;
-  border-radius: 13px;
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent-soft) 60%, white), transparent 70%),
-    #fcfcfd;
-}
-.company-logo-preview img {
-  display: block;
-  width: min(100%, 230px);
-  height: 118px;
-  object-fit: contain;
-}
-.company-logo-upload {
-  position: relative;
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 13px;
-  border: 1px solid #dbe2ea;
-  border-radius: 10px;
-  color: var(--ink);
-  background: #fff;
-  cursor: pointer;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-.company-logo-upload:hover {
-  border-color: color-mix(in srgb, var(--accent) 40%, white);
-  background: #fffafb;
-}
-.company-logo-upload small {
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 450;
-}
-.company-logo-upload input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.company-logo-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 7px 12px;
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-.text-button {
-  padding: 0;
-  border: 0;
-  color: var(--accent);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-}
-.text-button:hover {
-  text-decoration: underline;
-}
-.company-preferences-card {
-  display: grid;
-  gap: 16px;
-}
-.company-preferences-card .company-settings-card-heading {
-  margin-bottom: 0;
-}
-.company-settings-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px;
-  border: 1px solid #edf0f3;
-  border-radius: 11px;
-  background: #fcfcfd;
-  cursor: pointer;
-}
-.company-settings-toggle > span {
-  display: grid;
-  gap: 4px;
-}
-.company-settings-toggle strong {
-  color: var(--ink);
-  font-size: 0.78rem;
-}
-.company-settings-toggle small {
-  color: var(--muted);
-  font-size: 0.69rem;
-}
-.company-settings-toggle input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-.company-settings-actions {
-  position: sticky;
-  bottom: 12px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 18px;
-  padding: 13px 16px;
-  border: 1px solid #dfe4eb;
-  border-radius: 14px;
-  background: color-mix(in srgb, #fff 94%, transparent);
-  box-shadow: 0 8px 28px #111d2c12;
-  backdrop-filter: blur(14px);
-}
-.company-settings-save-state {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-.settings-revision {
-  padding: 5px 8px;
-  border-radius: 7px;
-  color: #475467;
-  background: #f2f4f7;
-  font-weight: 700;
-}
-.company-settings-action-buttons {
-  display: flex;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  gap: 9px;
-}
-@media (max-width: 940px) {
-  .company-settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .company-settings-aside {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .company-logo-card {
-    grid-row: span 2;
-  }
-}
-@media (max-width: 620px) {
-  .company-settings-card {
-    padding: 17px 15px;
-    border-radius: 14px;
-  }
-  .company-settings-aside {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .company-logo-card {
-    grid-row: auto;
-  }
-  .company-settings-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .settings-field-wide {
-    grid-column: auto;
-  }
-  .company-settings-actions {
-    align-items: stretch;
-    flex-direction: column;
-    bottom: 8px;
-    padding: 12px;
-  }
-  .company-settings-action-buttons {
-    display: grid;
-    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
-  }
-}
-
 /* Dispositions propres aux espaces métiers. */
 .workspace-main
   .page
@@ -873,57 +566,6 @@ h2 {
   display: block;
   min-width: 0;
 }
-.workspace-main .page:has(app-company-settings) .panel h2 {
-  padding-bottom: 12px;
-  border-bottom: 1px solid #edf0f3;
-}
-.workspace-main .page:has(app-company-settings) form > fieldset > section.panel .ui-toolbar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.workspace-main .page:has(app-company-settings) form > fieldset {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-.workspace-main .page:has(app-company-settings) .settings-group-panel,
-.workspace-main .page:has(app-company-settings) .settings-brand-panel,
-.workspace-main .page:has(app-company-settings) .settings-notification-panel {
-  padding-inline: 0;
-  border: 0;
-  border-bottom: 1px solid #e8e9eb;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.workspace-main .page:has(app-company-settings) .settings-group-panel:last-of-type {
-  border-bottom: 0;
-}
-.workspace-main .page:has(app-company-settings) .panel h2 {
-  border-bottom: 0;
-}
-.workspace-main .page:has(app-company-settings) .settings-brand-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
-  align-items: center;
-  gap: 12px 24px;
-}
-.workspace-main .page:has(app-company-settings) .settings-brand-panel h2,
-.workspace-main .page:has(app-company-settings) .settings-brand-panel p {
-  grid-column: 1 / -1;
-}
-.workspace-main .page:has(app-company-settings) .settings-notification-panel {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 14px;
-}
-.workspace-main .page:has(app-company-settings) .settings-notification-panel h2 {
-  grid-column: 1 / -1;
-}
 .workspace-main .page:has(app-users-page) .ui-form-grid {
   max-width: 960px;
 }
@@ -954,7 +596,7 @@ h2 {
 .workspace-main .page:has(app-stores-page) .record-editor .dashboard-report-heading,
 .workspace-main .page:has(app-users-page) .user-editor > h2 {
   padding-bottom: 14px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page:has(app-stores-page) .assignment {
   display: flex;
@@ -962,7 +604,7 @@ h2 {
   justify-content: space-between;
   gap: 14px;
   padding: 13px 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page:has(app-stores-page) .assignment:last-child {
   border-bottom: 0;
@@ -1009,7 +651,7 @@ h2 {
 .workspace-main .page:has(app-supplier-returns-page) section.panel:has(.ui-table) h3 {
   padding-top: 12px;
   margin-top: 16px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page:has(app-purchase-orders-page) .ui-table caption {
   padding: 12px;
@@ -1053,7 +695,7 @@ h2 {
 }
 .workspace-main .page:has(app-stock-alerts-page) .stock-alert-item {
   padding: 14px 0;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page:has(app-stock-alerts-page) .stock-alert-item:last-child {
   border-bottom: 0;
@@ -1080,7 +722,7 @@ h2 {
 .workspace-main .page:has(app-profile-page) .profile-form h3 {
   padding-top: 15px;
   margin: 3px 0 -7px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
   font-size: 1rem;
 }
 .workspace-main .page:has(app-profile-page) section.panel:last-of-type {
@@ -1129,7 +771,7 @@ h2 {
   align-items: flex-start;
   padding-bottom: 16px;
   margin-bottom: 18px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page .workflow-editor > .page-heading h2 {
   margin: 0 0 6px;
@@ -1167,7 +809,7 @@ h2 {
 .workspace-main .page .supplier-return-editor > h3 {
   padding-top: 16px;
   margin: 18px 0 12px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
   font-size: 1rem;
 }
 .workspace-main .page .purchase-order-editor > .ui-actions,
@@ -1176,7 +818,7 @@ h2 {
   justify-content: flex-end;
   padding-top: 14px;
   margin-top: 18px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page .workflow-success {
   border-color: color-mix(in srgb, var(--success) 22%, white);
@@ -1210,13 +852,13 @@ h2 {
 .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
   justify-content: space-between;
   padding-top: 16px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page .record-detail > .page-heading {
   align-items: flex-start;
   padding-bottom: 15px;
   margin-bottom: 18px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page .record-detail > .page-heading h2 {
   margin: 0 0 4px;
@@ -1235,14 +877,14 @@ h2 {
   flex-wrap: wrap;
   padding-top: 16px;
   margin-top: 18px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page:has(app-expenses-page) section.panel:has(form) > h2 + form {
   margin-bottom: 20px;
 }
 .workspace-main .page:has(app-expenses-page) section.panel:has(form) > h2:nth-of-type(2) {
   padding-top: 16px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page:has(app-order-payments-page) section.panel:has(form) .ui-toolbar,
 .workspace-main .page:has(app-payment-allocations-page) section.panel:has(form) .ui-toolbar {
@@ -1252,7 +894,7 @@ h2 {
 .workspace-main .page:has(app-treasury-page) section.panel > .page-heading {
   align-items: center;
   padding-bottom: 12px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page:has(app-notifications-page) .notification-item {
   display: flex;
@@ -1260,7 +902,7 @@ h2 {
   gap: 12px;
   padding: 14px;
   border: 1px solid transparent;
-  border-bottom-color: #edf0f3;
+  border-bottom-color: var(--line);
 }
 .workspace-main .page:has(app-notifications-page) .notification-unread {
   border-radius: 10px;
@@ -1308,15 +950,10 @@ h2 {
   grid-template-columns: minmax(220px, 1.5fr) minmax(140px, 0.8fr) auto auto;
 }
 @media (max-width: 760px) {
-  .workspace-main .page:has(app-company-settings) .settings-brand-panel,
-  .workspace-main .page:has(app-company-settings) .settings-notification-panel,
   .workspace-main .page:has(app-stores-page) .store-form,
   .workspace-main .page:has(app-new-sale-page) .sale-form {
     grid-template-columns: 1fr;
   }
-  .workspace-main .page:has(app-company-settings) .settings-brand-panel h2,
-  .workspace-main .page:has(app-company-settings) .settings-brand-panel p,
-  .workspace-main .page:has(app-company-settings) .settings-notification-panel h2,
   .workspace-main .page:has(app-stores-page) .store-form .ui-actions,
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-field,
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-toolbar,
@@ -1373,7 +1010,7 @@ h2 {
   align-items: flex-start;
   padding-bottom: 16px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page .record-detail > .dashboard-report-heading h2,
 .workspace-main .page .record-editor > .dashboard-report-heading h2 {
@@ -1460,7 +1097,7 @@ h2 {
 .workspace-main .page .product-subheading {
   padding-top: 18px;
   margin: 20px 0 12px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
   font-size: 1rem;
 }
 .workspace-main .page .product-catalogue > .dashboard-report-heading {
@@ -1514,7 +1151,7 @@ h2 {
   flex-wrap: wrap;
   padding-bottom: 16px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid var(--line);
 }
 .workspace-main .page .invoice-detail .page-heading > div:first-child,
 .workspace-main .page .proforma-detail .page-heading > div:first-child {
@@ -1541,7 +1178,7 @@ h2 {
 .workspace-main .page .proforma-detail .ui-actions {
   padding-top: 18px;
   margin-top: 18px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--line);
 }
 .workspace-main .page .supplier-list-panel .ui-table,
 .workspace-main .page .customer-list-panel .ui-table,
@@ -1614,7 +1251,7 @@ h2 {
   gap: 14px;
   padding: 18px;
   margin: 0;
-  border-color: #e8e9eb;
+  border-color: var(--line);
   border-radius: var(--ui-radius);
   box-shadow: 0 3px 12px #101c3306;
   transition:
@@ -1976,8 +1613,8 @@ app-ui-icon {
   margin: 4px 0 0;
 }
 .stock-alert-item .ui-status {
-  color: #92400e;
-  background: #fff7ed;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .stock-alert-item .stock-critical {
   color: var(--danger);
@@ -2412,7 +2049,7 @@ app-dashboard-page app-page-header .muted {
   text-decoration: none;
 }
 .new-sale-action:hover {
-  background: #ae1244;
+  background: var(--brand-teal-dark);
 }
 .notification-trigger {
   width: 42px;
@@ -3710,14 +3347,6 @@ app-dashboard-page app-page-header .muted {
   }
   .workspace-main .page .workflow-editor > .page-heading > button {
     align-self: flex-start;
-  }
-  .workspace-main .page:has(app-company-settings) .settings-group-panel,
-  .workspace-main .page:has(app-company-settings) .settings-brand-panel,
-  .workspace-main .page:has(app-company-settings) .settings-notification-panel {
-    padding-block: 16px;
-  }
-  .workspace-main .page:has(app-company-settings) .settings-notification-panel {
-    align-items: start;
   }
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
     align-items: stretch;

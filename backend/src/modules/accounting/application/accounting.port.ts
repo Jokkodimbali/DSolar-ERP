@@ -32,6 +32,7 @@ export interface AccountingExportData {
     email: string;
     website: string;
     footer: string;
+    timeZone: string;
     logo: { data: Uint8Array; mimeType: string };
   };
   statements: ReturnType<typeof buildFinancialStatements> & {

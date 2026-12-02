@@ -133,7 +133,7 @@
           <td>{{ payment.installmentNumber }}</td>
           <td>{{ money(payment.amount) }}</td>
           <td>{{ labels[payment.method] }}</td>
-          <td>{{ payment.receivedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+          <td>{{ payment.receivedAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
           <td>{{ payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé' }}</td>
           <td>
             <div class="ui-actions">

@@ -27,14 +27,6 @@
       >
         <app-ui-icon name="plus" /> Nouvelle dépense
       </button>
-      <button
-        class="accounting-create-button"
-        type="button"
-        [disabled]="busy() || loading()"
-        (click)="creationKind.set('category')"
-      >
-        <app-ui-icon name="plus" /> Nouvelle catégorie
-      </button>
       }
       <button
         class="accounting-refresh-button"
@@ -103,7 +95,7 @@
       </div>
     </article>
     <article class="accounting-kpi-card">
-      <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="clock" /></span>
+      <span class="accounting-kpi-symbol accounting-symbol-rose"><app-ui-icon name="clock" /></span>
       <div>
         <span class="accounting-kpi-label">À régler</span
         ><strong>{{ money(summaryAmount('APPROVED')) }}</strong
@@ -195,26 +187,6 @@
       </div>
     </section>
   </details>
-  } @if (ready() && allowed() && !pending() && !blocked() && !selected() && creationKind() === 'category') {
-  <app-modal label="Nouvelle catégorie de dépense" (closed)="creationKind.set(null)">
-    <section class="accounting-panel finance-panel">
-      <h2>Nouvelle catégorie de dépense</h2>
-      <form
-        class="ui-form-grid finance-form"
-        (submit)="$event.preventDefault(); createCategory(categoryNameInput.value)"
-      >
-        <label class="ui-field ui-form-span">Nom<input #categoryNameInput maxlength="100" required /></label>
-        <div class="ui-actions ui-form-span">
-          <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
-            Créer la catégorie
-          </button>
-          <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
-            Annuler
-          </button>
-        </div>
-      </form>
-    </section>
-  </app-modal>
   } @if (ready() && allowed() && !pending() && !blocked() && !selected() && creationKind() === 'expense') {
   <app-modal label="Nouvelle dépense" (closed)="creationKind.set(null)">
     <section class="accounting-panel finance-panel">
@@ -292,15 +264,15 @@
       </div>
       <div>
         <dt>Créée le</dt>
-        <dd>{{ expense.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+        <dd>{{ expense.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</dd>
       </div>
       <div>
         <dt>Approuvée le</dt>
-        <dd>{{ expense.approvedAt ? (expense.approvedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+        <dd>{{ expense.approvedAt ? (expense.approvedAt | appDate:'dd/MM/yyyy HH:mm') : '—' }}</dd>
       </div>
       <div>
         <dt>Réglée le</dt>
-        <dd>{{ expense.paidAt ? (expense.paidAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+        <dd>{{ expense.paidAt ? (expense.paidAt | appDate:'dd/MM/yyyy HH:mm') : '—' }}</dd>
       </div>
       <div>
         <dt>Mode de règlement</dt>
@@ -316,7 +288,7 @@
       </div>
       <div>
         <dt>Terminée le</dt>
-        <dd>{{ expense.endedAt ? (expense.endedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+        <dd>{{ expense.endedAt ? (expense.endedAt | appDate:'dd/MM/yyyy HH:mm') : '—' }}</dd>
       </div>
     </dl>
     @if (allowed() && !pending()) {
@@ -444,7 +416,7 @@
         <tbody>
           @for (expense of result()?.items ?? []; track expense.id) {
           <tr>
-            <td>{{ expense.createdAt | date:'dd/MM/yyyy' }}</td>
+            <td>{{ expense.createdAt | appDate:'dd/MM/yyyy' }}</td>
             <td>{{ expense.description }}</td>
             <td>{{ storeName(expense.storeId) }}</td>
             <td>{{ categoryName(expense.categoryId) }}</td>

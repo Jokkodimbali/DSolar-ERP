@@ -60,7 +60,7 @@
     </div>
     <div>
       <dt>Émission</dt>
-      <dd>{{ (invoice.issuedAt | date: 'dd/MM/yyyy HH:mm') || '—' }}</dd>
+      <dd>{{ (invoice.issuedAt | appDate: 'dd/MM/yyyy HH:mm') || '—' }}</dd>
     </div>
     <div>
       <dt>Total HT</dt>
