@@ -22,6 +22,12 @@ import {
   hasPermissions,
 } from '../domain/auth.contract';
 
+const sameMembers = (left: readonly string[], right: readonly string[]): boolean => {
+  if (left.length !== right.length) return false;
+  const rightValues = new Set(right);
+  return rightValues.size === new Set(left).size && left.every((value) => rightValues.has(value));
+};
+
 @Injectable({ providedIn: 'root' })
 export class SessionService {
   private readonly api = inject(AuthApi);
@@ -100,7 +106,13 @@ export class SessionService {
       this.expire();
       return false;
     }
-    this.detachedPages?.clear();
+    const previous = current.utilisateur;
+    const changed =
+      previous.email !== identity.email ||
+      previous.nomComplet !== identity.nomComplet ||
+      !sameMembers(previous.permissions, identity.permissions) ||
+      !sameMembers(previous.magasinsAutorises, identity.magasinsAutorises);
+    if (changed) this.detachedPages?.clear();
     this.session.set({ ...current, utilisateur: identity });
     return true;
   }

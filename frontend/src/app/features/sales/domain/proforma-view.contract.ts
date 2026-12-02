@@ -82,6 +82,7 @@ export function parseProforma(value: unknown) {
     id,
     number: text(row['number']),
     customerId: storeId(row['customerId']),
+    customerName: row['customerName'] === undefined ? null : text(row['customerName']),
     status,
     createdAt: date(row['createdAt']),
     issuedAt: row['issuedAt'] === null ? null : date(row['issuedAt']),

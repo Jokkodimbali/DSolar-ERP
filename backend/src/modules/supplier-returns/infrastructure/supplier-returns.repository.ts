@@ -87,10 +87,25 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
       const [items, total] = await Promise.all([
         tx.supplierReturn.findMany({
           where,
-          include: {
+          select: {
+            id: true,
+            receiptId: true,
+            reason: true,
+            status: true,
+            total: true,
+            createdAt: true,
             receipt: { select: { id: true, number: true, storeId: true } },
-            credit: true,
-            lines: { include: { serials: true } },
+            credit: { select: { returnId: true, reference: true, amount: true } },
+            lines: {
+              select: {
+                id: true,
+                returnId: true,
+                receiptLineId: true,
+                quantity: true,
+                unitCost: true,
+                total: true,
+              },
+            },
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,

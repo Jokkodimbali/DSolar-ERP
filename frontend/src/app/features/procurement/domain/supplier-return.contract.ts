@@ -36,7 +36,7 @@ function cents(value: string): bigint {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
 }
 
-export function parseSupplierReturn(value: unknown) {
+function parseReturn(value: unknown, includeDetails: boolean) {
   const row = record(value);
   const id = storeId(row['id']);
   const receiptId = storeId(row['receiptId']);
@@ -49,10 +49,11 @@ export function parseSupplierReturn(value: unknown) {
     const quantity = decimal(line['quantity'], 3);
     if (line['returnId'] !== id || Number(quantity) <= 0) return invalid();
     const receiptLineId = storeId(line['receiptLineId']);
-    const original = line['receiptLine'] === undefined ? null : record(line['receiptLine']);
+    const original =
+      !includeDetails || line['receiptLine'] === undefined ? null : record(line['receiptLine']);
     if (original && (original['id'] !== receiptLineId || original['receiptId'] !== receiptId))
       return invalid();
-    const serials = array(line['serials']).map((rawSerial) => {
+    const serials = (includeDetails ? array(line['serials']) : []).map((rawSerial) => {
       const selection = record(rawSerial);
       const serialId = storeId(selection['serialId']);
       const serial = selection['serial'] === undefined ? null : record(selection['serial']);
@@ -98,10 +99,14 @@ export function parseSupplierReturn(value: unknown) {
   };
 }
 
+export function parseSupplierReturn(value: unknown) {
+  return parseReturn(value, true);
+}
+
 export type SupplierReturn = ReturnType<typeof parseSupplierReturn>;
 
 export function parseSupplierReturnPage(value: unknown) {
-  const page = parsePage(value, parseSupplierReturn);
+  const page = parsePage(value, (item) => parseReturn(item, false));
   if (page.items.length !== Math.min(page.limit, Math.max(0, page.total - (page.page - 1) * page.limit)))
     return invalid();
   return page;

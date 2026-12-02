@@ -35,6 +35,24 @@ describe('Contrats des retours fournisseurs', () => {
       parseSupplierReturnPage({ items: [row], pagination: { page: 1, limit: 10, total: 1, pages: 1 } }).total,
     ).toBe(1);
   });
+  it('accepte une ligne de liste compacte sans détails de séries', () => {
+    const compact = {
+      ...row,
+      lines: row.lines.map(({ id, returnId, receiptLineId, quantity, unitCost, total }) => ({
+        id,
+        returnId,
+        receiptLineId,
+        quantity,
+        unitCost,
+        total,
+      })),
+    };
+    const parsed = parseSupplierReturnPage({
+      items: [compact],
+      pagination: { page: 1, limit: 10, total: 1, pages: 1 },
+    });
+    expect(parsed.items[0]?.lines[0]?.serials).toEqual([]);
+  });
   it('refuse les valorisations et références incohérentes', () => {
     expect(() => parseSupplierReturn({ ...row, total: '100.26' })).toThrow();
     expect(() =>

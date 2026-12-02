@@ -88,6 +88,11 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
         skip: 10,
         take: 10,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: expect.objectContaining({
+          lines: {
+            select: expect.not.objectContaining({ serials: expect.anything() }),
+          },
+        }),
       }),
     );
     expect(tx.supplierReturn.count).toHaveBeenCalledWith({ where });

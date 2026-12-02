@@ -6,7 +6,6 @@ const user = {
   id,
   email: 'test@example.test',
   nomComplet: 'Compte de test',
-  permissions: ['stores.read'],
   magasinsAutorises: [id],
   status: 'ACTIVE',
   roleCodes: ['MAGASINIER'],

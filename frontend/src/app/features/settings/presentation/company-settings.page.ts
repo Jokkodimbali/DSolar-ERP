@@ -58,6 +58,7 @@ export class CompanySettingsPage {
   readonly success = signal('');
   readonly dirty = computed(() => JSON.stringify(this.saved()?.input) !== JSON.stringify(this.draft()));
   readonly activeSection = signal<SettingsSection>('company');
+  readonly visitedSections = signal<ReadonlySet<SettingsSection>>(new Set<SettingsSection>(['company']));
   readonly sections = [
     { id: 'company', label: 'Entreprise', permission: 'users.manage' },
     { id: 'catalogue', label: 'Catalogue', permission: 'products.manage' },
@@ -107,7 +108,6 @@ export class CompanySettingsPage {
           : this.sections.find((item) => this.canViewSection(item.permission))?.id;
       if (selected) this.selectSection(selected, false);
     });
-    this.load();
   }
 
   canViewSection(permission: Permission | null): boolean {
@@ -118,6 +118,9 @@ export class CompanySettingsPage {
     const configuration = this.sections.find((item) => item.id === section);
     if (!configuration || !this.canViewSection(configuration.permission)) return;
     this.activeSection.set(section);
+    this.visitedSections.update((visited) =>
+      visited.has(section) ? visited : new Set([...visited, section]),
+    );
     if (updateUrl) {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -126,6 +129,7 @@ export class CompanySettingsPage {
         replaceUrl: true,
       });
     }
+    if (section === 'company' && !this.saved() && !this.busy()) this.load();
   }
 
   private isSettingsSection(value: string | null): value is SettingsSection {

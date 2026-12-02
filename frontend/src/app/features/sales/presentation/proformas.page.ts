@@ -107,7 +107,18 @@ export class ProformasPage {
       .subscribe({
         next: (data) => {
           this.result.set(data);
-          this.loadCustomerNames(data.items.map((item) => item.customerId));
+          const namedCustomers = data.items.filter((item) => item.customerName !== null);
+          this.customerNames.update((names) => ({
+            ...names,
+            ...Object.fromEntries(
+              namedCustomers.flatMap((item) =>
+                item.customerName ? [[item.customerId, item.customerName]] : [],
+              ),
+            ),
+          }));
+          this.loadCustomerNames(
+            data.items.filter((item) => item.customerName === null).map((item) => item.customerId),
+          );
         },
         error: (error: unknown) => {
           this.result.set(null);

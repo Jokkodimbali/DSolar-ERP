@@ -73,7 +73,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
           const [items, total] = await Promise.all([
             tx.proforma.findMany({
               where,
-              include: { lines: true },
+              include: { lines: true, customer: { select: { name: true } } },
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
               skip,
               take: limit,
@@ -81,8 +81,9 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
             tx.proforma.count({ where }),
           ]);
           return pageResult(
-            items.map((item) => ({
+            items.map(({ customer, ...item }) => ({
               ...item,
+              customerName: customer.name,
               status:
                 item.status === 'ISSUED' && item.expiresAt && item.expiresAt <= now ? 'EXPIRED' : item.status,
             })),

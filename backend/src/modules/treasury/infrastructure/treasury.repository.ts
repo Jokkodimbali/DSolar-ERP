@@ -48,11 +48,23 @@ export class TreasuryRepository implements TreasuryPort {
   list(actor: string) {
     return this.transaction(actor, (tx) =>
       tx.cashRegister.findMany({
-        include: {
+        select: {
+          id: true,
+          storeId: true,
+          name: true,
           sessions: {
+            where: { closedAt: null },
             orderBy: { openedAt: 'desc' },
-            take: 20,
-            include: { movements: { orderBy: { createdAt: 'desc' }, take: 100 } },
+            take: 2,
+            select: {
+              id: true,
+              registerId: true,
+              opening: true,
+              openedAt: true,
+              closedAt: true,
+              counted: true,
+              expected: true,
+            },
           },
         },
       }),

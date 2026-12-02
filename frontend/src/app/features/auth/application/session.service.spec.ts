@@ -6,6 +6,7 @@ import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthApi } from '../infrastructure/auth.api';
 import { SessionService } from './session.service';
+import { DetachedPageCacheService } from '../../../core/routing/detached-page-cache.service';
 import type { AuthResult } from '../domain/auth.contract';
 import { authInterceptor } from '../../../core/api/auth.interceptor';
 import { RetryRequiredError } from '../../../core/api/http-error';
@@ -31,10 +32,12 @@ function setup() {
     refresh: vi.fn(() => pending.asObservable()),
     logout: vi.fn<() => ReturnType<AuthApi['logout']>>(() => of({ message: 'Déconnexion effectuée.' })),
   };
+  const detachedPages = { clear: vi.fn(), setSessionActive: vi.fn() };
   const navigateByUrl = vi.fn(async () => true);
   const injector = Injector.create({
     providers: [
       { provide: AuthApi, useValue: api },
+      { provide: DetachedPageCacheService, useValue: detachedPages },
       { provide: Router, useValue: { navigateByUrl } },
       { provide: SessionService, useFactory: () => new SessionService() },
     ],
@@ -45,7 +48,7 @@ function setup() {
     firstValueFrom(
       runInInjectionContext(injector, () => authInterceptor(new HttpRequest(method, path, null), next)),
     );
-  return { api, session, pending, initial, rotated, login, request, navigateByUrl };
+  return { api, session, pending, initial, rotated, login, request, navigateByUrl, detachedPages };
 }
 
 const unauthorized = () => new HttpErrorResponse({ status: 401 });
@@ -169,15 +172,24 @@ describe('Cycle de session et intégration HTTP', () => {
   });
 
   it('refuse une identité différente et une identité devenue obsolète', async () => {
-    const { session, login, initial } = setup();
+    const { session, login, initial, detachedPages } = setup();
     await login();
     const epoch = session.sessionVersion();
     expect(session.updateIdentity(epoch, { ...initial.utilisateur, permissions: [] })).toBe(true);
+    expect(detachedPages.clear).toHaveBeenCalledOnce();
     expect(session.can('inventory.read')).toBe(false);
     expect(session.updateIdentity(epoch, { ...initial.utilisateur, id: 'other' })).toBe(false);
     expect(session.authenticated()).toBe(false);
     await login();
     expect(session.updateIdentity(epoch, initial.utilisateur)).toBe(false);
+  });
+
+  it('conserve les pages si le profil relu n’a pas changé', async () => {
+    const { session, login, initial, detachedPages } = setup();
+    await login();
+
+    expect(session.updateIdentity(session.sessionVersion(), initial.utilisateur)).toBe(true);
+    expect(detachedPages.clear).not.toHaveBeenCalled();
   });
 
   it('expire la session si le renouvellement est refusé', async () => {

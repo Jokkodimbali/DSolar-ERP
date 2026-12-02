@@ -32,7 +32,7 @@ describe('PrismaUserManagementRepository audit transactionnel', () => {
         email: 'a@b.sn',
         fullName: 'A',
         status: 'DISABLED',
-        roles: [{ role: { code: 'MAGASINIER', permissions: [{ permission: { code: 'stores.read' } }] } }],
+        roles: [{ role: { code: 'MAGASINIER' } }],
         stores: [{ storeId: 'store-1' }],
       },
     ]);
@@ -43,11 +43,11 @@ describe('PrismaUserManagementRepository audit transactionnel', () => {
         nomComplet: 'A',
         status: 'DISABLED',
         roleCodes: ['MAGASINIER'],
-        permissions: ['stores.read'],
         magasinsAutorises: ['store-1'],
       },
     ]);
     expect(prisma.user.findMany.mock.calls[0][0].select).not.toHaveProperty('passwordHash');
+    expect(prisma.user.findMany.mock.calls[0][0].select.roles.select.role.select).toEqual({ code: true });
     expect(identity.findById).not.toHaveBeenCalled();
   });
 

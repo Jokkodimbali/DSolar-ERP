@@ -1,9 +1,12 @@
 import { isRecord } from '../../../core/api/api-contract';
-import { parseIdentity, type PublicIdentity } from '../../auth/domain/auth.contract';
 import { storeId } from '../../stores/domain/store.contract';
 
 export type UserRole = 'ADMIN' | 'MAGASINIER';
-export interface ManagedUser extends PublicIdentity {
+export interface ManagedUser {
+  readonly id: string;
+  readonly email: string;
+  readonly nomComplet: string;
+  readonly magasinsAutorises: readonly string[];
   readonly status: 'ACTIVE' | 'DISABLED';
   readonly role: UserRole;
 }
@@ -18,6 +21,10 @@ export function parseUsers(value: unknown): ManagedUser[] {
   return value.map((raw: unknown) => {
     if (
       !isRecord(raw) ||
+      typeof raw['id'] !== 'string' ||
+      typeof raw['email'] !== 'string' ||
+      typeof raw['nomComplet'] !== 'string' ||
+      !Array.isArray(raw['magasinsAutorises']) ||
       (raw['status'] !== 'ACTIVE' && raw['status'] !== 'DISABLED') ||
       !Array.isArray(raw['roleCodes']) ||
       raw['roleCodes'].length !== 1
@@ -25,11 +32,11 @@ export function parseUsers(value: unknown): ManagedUser[] {
       throw new Error('Statut ou rôle utilisateur invalide.');
     const role: unknown = raw['roleCodes'][0];
     if (role !== 'ADMIN' && role !== 'MAGASINIER') throw new Error('Rôle utilisateur invalide.');
-    const identity = parseIdentity(raw);
     return {
-      ...identity,
-      id: storeId(identity.id),
-      magasinsAutorises: identity.magasinsAutorises.map(storeId),
+      id: storeId(raw['id']),
+      email: raw['email'],
+      nomComplet: raw['nomComplet'],
+      magasinsAutorises: raw['magasinsAutorises'].map(storeId),
       status: raw['status'],
       role,
     };

@@ -28,6 +28,8 @@ const row = {
 describe('Consultation des proformas', () => {
   it('préserve les décimales et contrôle la somme des lignes', () => {
     expect(parseProforma(row).total).toBe('2360');
+    expect(parseProforma({ ...row, customerName: 'Client de test' }).customerName).toBe('Client de test');
+    expect(parseProforma(row).customerName).toBeNull();
     expect(() => parseProforma({ ...row, total: '2360.01' })).toThrow();
     expect(() => parseProforma({ ...row, lines: [{ ...row.lines[0], proformaId: 'invalide' }] })).toThrow();
     expect(

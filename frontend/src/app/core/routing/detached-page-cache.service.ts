@@ -51,11 +51,16 @@ export class DetachedPageCacheService {
   }
 
   retrieve(key: string): DetachedRouteHandle | null {
+    // Angular asks for the same handle while building and then activating the
+    // router state. The router removes it with store(route, null) after attach.
     if (!this.has(key)) return null;
     return this.pages.get(key)?.handle ?? null;
   }
 
   release(key: string): void {
+    // The router calls store(route, null) immediately after retrieve when it
+    // attaches a cached view. Ownership has moved to the router, so do not
+    // destroy the handle here.
     this.pages.delete(key);
   }
 

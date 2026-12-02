@@ -213,16 +213,26 @@
       </div>
     </footer>
   </form>
-  } @if (activeSection() === 'catalogue') {
-  <app-product-reference-settings />
-  } @if (activeSection() === 'users') {
-  <app-users-page />
-  } @if (activeSection() === 'stores') {
-  <app-stores-page />
-  } @if (activeSection() === 'expenses') {
-  <app-expense-category-settings />
-  } @if (activeSection() === 'cash-registers') {
-  <app-cash-register-settings />
+  } @if (visitedSections().has('catalogue')) {
+  <div class="settings-cached-section" [hidden]="activeSection() !== 'catalogue'">
+    <app-product-reference-settings />
+  </div>
+  } @if (visitedSections().has('users')) {
+  <div class="settings-cached-section" [hidden]="activeSection() !== 'users'">
+    <app-users-page />
+  </div>
+  } @if (visitedSections().has('stores')) {
+  <div class="settings-cached-section" [hidden]="activeSection() !== 'stores'">
+    <app-stores-page />
+  </div>
+  } @if (visitedSections().has('expenses')) {
+  <div class="settings-cached-section" [hidden]="activeSection() !== 'expenses'">
+    <app-expense-category-settings />
+  </div>
+  } @if (visitedSections().has('cash-registers')) {
+  <div class="settings-cached-section" [hidden]="activeSection() !== 'cash-registers'">
+    <app-cash-register-settings />
+  </div>
   } @if (activeSection() === 'company' && pending()) {
   <app-confirm
     heading="Confirmer les paramètres"

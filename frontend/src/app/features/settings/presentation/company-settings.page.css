@@ -631,3 +631,10 @@
     animation-duration: 2s;
   }
 }
+.settings-cached-section {
+  display: contents;
+}
+
+.settings-cached-section[hidden] {
+  display: none;
+}

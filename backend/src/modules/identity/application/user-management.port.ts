@@ -7,7 +7,11 @@ export interface CreateUserRecord {
   roleCodes: string[];
   storeIds: string[];
 }
-export interface ManagedUser extends PublicIdentity {
+export interface ManagedUser {
+  id: string;
+  email: string;
+  nomComplet: string;
+  magasinsAutorises: string[];
   status: 'ACTIVE' | 'DISABLED';
   roleCodes: string[];
 }
