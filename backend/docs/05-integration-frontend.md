@@ -104,13 +104,26 @@ Conserver une couche HTTP par domaine, des types de contrats vérifiés, un serv
 
 Sources : [DTO pagination](../src/infrastructure/http/page-query.dto.ts), [controllers](06-api-commerce.md), [authentification](../src/modules/identity/application/auth.use-cases.ts), [SSE](../src/modules/notifications/application/notifications.service.ts).
 
-## 8. Modules transversaux et comptabilité automatique
+## 8. Comptabilité automatique
 
-- /comptabilite : consultation des écritures validées, états financiers, balance, anomalies et pièces en attente.
-- /comptabilite/parametres : ancienne route redirigée vers la vue d’ensemble ; le référentiel, les imputations, les périodes, le traitement des pièces et la clôture sont gérés par le système.
-- /banque : ancien chemin redirigé vers /comptabilite ; les paiements par virement restent disponibles dans les opérations métier.
-- /parametres : paramètres versionnés de l’entreprise, logo et préférences.
-- /audit : journal en lecture seule, filtres exacts et pagination par curseur, sans payload d’audit.
-- /notifications : historique paginé, filtres de lecture et recherche ; la cloche conserve son flux SSE.
+Le frontend consomme `GET /accounting/workspace` pour afficher la période active, la balance, les états financiers, les pièces à traiter, les échecs du cycle automatique et les contrôles de clôture. Une période peut être sélectionnée avec `?periodId=<uuid>`. Les routes de lecture détaillée et de téléchargement sont :
 
-Les espaces financiers et le journal d’audit sont soumis aux autorisations backend applicables. Les notifications sont limitées aux événements accessibles à chaque utilisateur. Les contrôles de contrats et les scénarios navigateur doivent réussir avant de considérer une intégration validée.
+- `GET /accounting/periods/:id/statements`
+- `GET /accounting/periods/:id/pending`
+- `GET /accounting/periods/:id/entries?accountId=<uuid>&cursor=<uuid>`
+- `GET /accounting/periods/:id/trial-balance`
+- `GET /accounting/periods/:id/export/pdf`
+- `GET /accounting/periods/:id/export/xlsx`
+- `POST /accounting/entries/:id/reverse` avec `periodId`, `date`, `reason` et une `operationKey` UUID
+
+Le référentiel, les règles d’imputation, les journaux et les périodes sont créés et entretenus par le backend. Il n’existe pas de formulaire de paramétrage comptable ni de route de saisie manuelle d’écriture. Le worker traite les pièces métier de façon idempotente et journalise ses échecs ; le frontend affiche ces états et ne refait jamais les calculs.
+
+Les opérations automatiquement prises en charge comprennent les factures et avoirs clients, les paiements et remboursements, les dépenses et remboursements, les réceptions et retours fournisseurs, les mouvements et transferts de caisse, les fonds initiaux et les écarts de caisse. Le stock suit la méthode d’inventaire périodique au coût moyen pondéré (CMP) : les réceptions et retours fournissent les coûts de la période, puis la variation de stock est comptabilisée après le calcul du stock de clôture.
+
+Pour établir la base CMP, `POST /accounting/stock/opening-valuation` importe une référence de document, une date et des lignes `{ storeCode, productSku, quantity, value }`. Les quantités importées sont rapprochées des mouvements de stock par magasin et produit. La valeur doit provenir d’un inventaire réel ; ne pas remplacer une valeur manquante par le prix catalogue actuel. Le montant d’ouverture est inscrit au compte d’attente 471000 jusqu’à la fourniture de sa véritable contrepartie.
+
+Une période ne peut être considérée comme définitive tant qu’il reste des pièces, des écritures brouillon, des périodes précédentes ouvertes, des comptes non classés, du stock sans valorisation CMP, des écarts de caisse ou un solde non rapproché au compte 471000. Les exports portent le statut provisoire ou clôturé et reprennent les contrôles. Le PDF et le classeur XLSX sont fournis par le backend ; utiliser le logo et les coordonnées de l’entreprise enregistrés dans ses paramètres.
+
+Les chemins frontend `/comptabilite/parametres` et `/banque` redirigent vers la comptabilité ; les paiements par virement restent disponibles dans les opérations métier. `/parametres` gère les informations et le logo de l’entreprise. `/audit` reste en lecture seule. Les notifications sont limitées aux événements accessibles à l’utilisateur authentifié.
+
+Les espaces financiers et le journal d’audit sont soumis aux autorisations backend applicables. Les tests de contrats vérifient la cohérence des réponses ; une compilation réussie ne prouve pas à elle seule le parcours complet en navigateur ou la clôture des comptes métier.

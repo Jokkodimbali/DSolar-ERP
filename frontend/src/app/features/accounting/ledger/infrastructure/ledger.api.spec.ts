@@ -35,7 +35,6 @@ describe('Chargement de l’espace comptable', () => {
         imported: false,
         reference: null,
         importedAt: null,
-        requiresOpeningBalanceReconciliation: false,
       },
     };
     const request = new Subject<unknown>();
@@ -69,7 +68,6 @@ describe('Chargement de l’espace comptable', () => {
         imported: false,
         reference: null,
         importedAt: null,
-        requiresOpeningBalanceReconciliation: false,
       },
     };
     const get = vi.fn(() => new Subject<unknown>().asObservable());
@@ -103,7 +101,6 @@ describe('Chargement de l’espace comptable', () => {
         imported: false,
         reference: null,
         importedAt: null,
-        requiresOpeningBalanceReconciliation: false,
       },
     };
     const first = new Subject<unknown>();

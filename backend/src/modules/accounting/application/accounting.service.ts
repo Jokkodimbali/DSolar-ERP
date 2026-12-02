@@ -32,10 +32,6 @@ export class AccountingService {
     return this.repository.automation(periodId, actor);
   }
 
-  setup(actor: string) {
-    return this.repository.setup(actor);
-  }
-
   workspace(actor: string, periodId?: string) {
     return this.repository.workspace(actor, periodId);
   }

@@ -166,29 +166,17 @@ export class AccountingRepository implements AccountingPort {
 
   private async ensureAutomation(tx: Prisma.TransactionClient, periodId: string, actorId: string) {
     const existing = await tx.ledgerAutomation.findUnique({ where: { periodId } });
-    if (existing?.enabled && existing.actorId === actorId) return;
     if (existing) {
+      if (existing.actorId === actorId) return;
       await tx.ledgerAutomation.update({
         where: { periodId },
-        data: { enabled: true, actorId, revision: { increment: 1 } },
+        data: { actorId, revision: { increment: 1 } },
       });
-      await this.audit(tx, actorId, 'LEDGER_AUTOMATION_ENABLED', periodId);
+      await this.audit(tx, actorId, 'LEDGER_AUTOMATION_ACTOR_REASSIGNED', periodId);
       return;
     }
     await tx.ledgerAutomation.create({ data: { periodId, enabled: true, actorId } });
     await this.audit(tx, actorId, 'LEDGER_AUTOMATION_ENABLED', periodId);
-  }
-
-  setup(actor: string) {
-    return this.transaction(actor, async (tx) => ({
-      rules: await tx.ledgerPostingRule.findMany({ orderBy: { key: 'asc' } }),
-      accounts: await tx.ledgerAccount.findMany({
-        orderBy: { code: 'asc' },
-        include: { classification: true },
-      }),
-      journals: await tx.ledgerJournal.findMany({ orderBy: { code: 'asc' } }),
-      periods: await tx.ledgerPeriod.findMany({ orderBy: { startsAt: 'desc' } }),
-    }));
   }
 
   workspace(actor: string, periodId?: string) {
@@ -210,7 +198,7 @@ export class AccountingRepository implements AccountingPort {
         .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime())[0];
       const openingBatch = await tx.stockOpeningValuationBatch.findFirst({
         orderBy: { createdAt: 'asc' },
-        select: { reference: true, effectiveAt: true, createdAt: true, entryId: true },
+        select: { reference: true, effectiveAt: true, createdAt: true },
       });
       const stockOpening = {
         canImport: !openingBatch && !!firstOpenPeriod,
@@ -221,7 +209,6 @@ export class AccountingRepository implements AccountingPort {
         imported: !!openingBatch,
         reference: openingBatch?.reference ?? null,
         importedAt: openingBatch?.createdAt ?? null,
-        requiresOpeningBalanceReconciliation: !!openingBatch?.entryId,
       };
       if (!selectedPeriod) {
         const accounts = await tx.ledgerAccount.findMany({
@@ -929,7 +916,6 @@ export class AccountingRepository implements AccountingPort {
         totalValue: totalValue.toFixed(2),
         openingEntryId,
         offsetAccount: totalValue.gt(0) ? '471000' : null,
-        requiresOpeningBalanceReconciliation: totalValue.gt(0),
       };
     });
   }
@@ -1028,6 +1014,7 @@ export class AccountingRepository implements AccountingPort {
         priorOpenPeriods: string;
         unvaluedStockItems: string;
         cashVarianceSessions: string;
+        unreconciledSuspenseBalance: string;
       }[]
     >`
       SELECT
@@ -1057,7 +1044,14 @@ export class AccountingRepository implements AccountingPort {
         )) AS "unvaluedStockItems",
         (SELECT count(*)::text FROM "LedgerPendingSource"
           WHERE type = 'CASH_VARIANCE' AND date <= ${period.endsAt}::date)
-          AS "cashVarianceSessions"
+          AS "cashVarianceSessions",
+        (SELECT coalesce(sum(l.debit - l.credit), 0)::numeric(30,2)::text
+          FROM "LedgerAccount" a
+          JOIN "LedgerLine" l ON l."accountId" = a.id
+          JOIN "LedgerEntry" e ON e.id = l."entryId"
+          WHERE a.code = '471000' AND e."postedAt" IS NOT NULL
+            AND e.date <= ${period.endsAt}::date)
+          AS "unreconciledSuspenseBalance"
     `;
     const snapshotStatus = status[0];
     const pendingCount = snapshotStatus?.pendingCount ?? '0';
@@ -1065,7 +1059,15 @@ export class AccountingRepository implements AccountingPort {
     const priorOpenPeriods = Number(snapshotStatus?.priorOpenPeriods ?? '0');
     const unvaluedStockItems = snapshotStatus?.unvaluedStockItems ?? '0';
     const cashVarianceSessions = snapshotStatus?.cashVarianceSessions ?? '0';
-    const coverage = { checked: true, unvaluedStockItems, cashVarianceSessions };
+    const unreconciledSuspenseBalance = moneyText(
+      aggregateCents(snapshotStatus?.unreconciledSuspenseBalance ?? '0'),
+    );
+    const coverage = {
+      checked: true,
+      unvaluedStockItems,
+      cashVarianceSessions,
+      unreconciledSuspenseBalance,
+    };
     const report = buildFinancialStatements(rows);
     const statements = {
       periodId: period.id,
@@ -1083,6 +1085,7 @@ export class AccountingRepository implements AccountingPort {
         unposted !== 0 ||
         unvaluedStockItems !== '0' ||
         cashVarianceSessions !== '0' ||
+        aggregateCents(unreconciledSuspenseBalance) !== 0n ||
         !report.complete ||
         (report.complete && !report.balanceSheet.balanced),
       ...report,
@@ -1163,6 +1166,10 @@ export class AccountingRepository implements AccountingPort {
         );
       if (statements.coverage.cashVarianceSessions !== '0')
         throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');
+      if (aggregateCents(statements.coverage.unreconciledSuspenseBalance) !== 0n)
+        throw new ConflictException(
+          'Clôture impossible : le compte d’attente 471000 contient encore un solde à rapprocher.',
+        );
       if (!statements.balanceSheet.balanced)
         throw new ConflictException('Les états financiers ne sont pas équilibrés.');
       const result = await tx.ledgerPeriod.update({
@@ -1194,6 +1201,10 @@ export class AccountingRepository implements AccountingPort {
         );
       if (statements.coverage.cashVarianceSessions !== '0')
         throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');
+      if (aggregateCents(statements.coverage.unreconciledSuspenseBalance) !== 0n)
+        throw new ConflictException(
+          'Clôture impossible : le compte d’attente 471000 contient encore un solde à rapprocher.',
+        );
       if (!statements.complete || !statements.balanceSheet.balanced)
         throw new ConflictException('Les états financiers sont incomplets ou déséquilibrés.');
       const result = await tx.ledgerPeriod.update({

@@ -1,166 +1,290 @@
-<app-page-header
-  eyebrow="ADMINISTRATION"
-  heading="Journal d’audit"
-  description="Consultez la traçabilité des opérations internes. Le journal est accessible en lecture seule."
->
-  <button type="button" class="secondary" [disabled]="loading()" (click)="search()">Actualiser</button>
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<section class="panel audit-search-panel">
-  <div class="audit-search-heading">
-    <div>
-      <p class="eyebrow">FILTRES</p>
-      <h2>Retrouver une opération</h2>
-      <p class="muted small">Filtrez par action, utilisateur, magasin ou période.</p>
-    </div>
-  </div>
-  <form class="audit-filter-form" (submit)="$event.preventDefault(); search()">
-    <fieldset class="audit-filter-fields" [disabled]="loading()">
-      <div class="audit-filter-grid">
-        <label class="ui-field">
-          Action
-          <select #action [value]="draft().action" (change)="update('action', action.value)">
-            <option value="">Toutes les actions</option>
-            @for (item of summary()?.byAction ?? []; track item.label) {
-            <option [value]="item.label">{{ actionLabel(item.label) }}</option>
-            }
-          </select>
-        </label>
-        <label class="ui-field">
-          Type d’élément
-          <select #entity [value]="draft().entityType" (change)="update('entityType', entity.value)">
-            <option value="">Tous les éléments</option>
-            @for (item of summary()?.byEntityType ?? []; track item.label) {
-            <option [value]="item.label">{{ entityLabel(item.label) }}</option>
-            }
-          </select>
-        </label>
-        <label class="ui-field">
-          Utilisateur
-          <select #actor [value]="draft().actorId" (change)="update('actorId', actor.value)">
-            <option value="">Tous les utilisateurs</option>
-            @for (user of users(); track user.id) {
-            <option [value]="user.id">{{ user.nomComplet }} · {{ user.email }}</option>
-            }
-          </select>
-        </label>
-        <label class="ui-field">
-          Magasin
-          <select #store [value]="draft().storeId" (change)="update('storeId', store.value)">
-            <option value="">Tous les magasins</option>
-            @for (item of stores(); track item.id) {
-            <option [value]="item.id">{{ item.name }} · {{ item.code }}</option>
-            }
-          </select>
-        </label>
-        <div class="audit-date-range">
-          <span class="audit-date-label">Période</span>
-          <label class="ui-field">
-            <span class="sr-only">Depuis</span>
-            <input
-              #from
-              type="date"
-              aria-label="Depuis"
-              [value]="draft().from"
-              (input)="update('from', from.value)"
-            />
-          </label>
-          <span class="audit-date-separator">au</span>
-          <label class="ui-field">
-            <span class="sr-only">Jusqu’au</span>
-            <input
-              #to
-              type="date"
-              aria-label="Jusqu’au"
-              [value]="draft().to"
-              (input)="update('to', to.value)"
-            />
-          </label>
+<div class="accounting-workspace">
+  <div class="accounting-page finance-page audit-page">
+    <header class="accounting-masthead">
+      <div class="accounting-masthead-top">
+        <div class="accounting-identity">
+          <span class="accounting-brand-mark"><app-ui-icon name="eye" /></span>
+          <div>
+            <p class="accounting-overline">CONTRÔLE INTERNE</p>
+            <h1>Journal d’audit</h1>
+            <p class="accounting-tagline">Traçabilité des opérations et des accès à l’application.</p>
+          </div>
         </div>
       </div>
-      <div class="ui-actions audit-filter-actions">
-        <button type="submit" class="primary">Rechercher</button>
-        <button type="button" class="secondary" (click)="reset()">Réinitialiser</button>
+    </header>
+
+    <header class="accounting-page-heading finance-page-heading audit-page-heading">
+      <div>
+        <span class="accounting-section-label">SUPERVISION</span>
+        <h2>Activité enregistrée</h2>
+        <p>Recherchez une trace par auteur, périmètre ou période. Cette consultation est en lecture seule.</p>
       </div>
-    </fieldset>
-  </form>
-</section>
-@if (loading()) {
-<p role="status">Chargement du journal…</p>
-} @if (summary(); as data) {
-<section class="panel audit-summary-panel">
-  <div class="audit-section-heading">
-    <div>
-      <p class="eyebrow">VUE D’ENSEMBLE</p>
-      <h2>Activité enregistrée</h2>
-    </div>
-    <span>{{ data.total }} opération(s)</span>
-  </div>
-  <dl class="metrics">
-    <div>
-      <dt>Opérations correspondantes</dt>
-      <dd>{{ data.total }}</dd>
-    </div>
-    <div>
-      <dt>Types d’action</dt>
-      <dd>{{ data.byAction.length }}</dd>
-    </div>
-    <div>
-      <dt>Types d’entité</dt>
-      <dd>{{ data.byEntityType.length }}</dd>
-    </div>
-  </dl>
-  <div class="audit-action-list" aria-label="Répartition des actions">
-    @for (item of data.byAction; track item.label) {
-    <div class="audit-action-item">
-      <span>{{ actionLabel(item.label) }}</span><strong>{{ item.count }}</strong>
-    </div>
-    } @empty {
-    <p class="muted">Aucune action pour cette période.</p>
-    }
-  </div>
-</section>
-} @if (page(); as data) {
-<section class="panel audit-history-panel">
-  <div class="audit-section-heading">
-    <div>
-      <p class="eyebrow">TRAÇABILITÉ</p>
-      <h2>Opérations récentes</h2>
-      <p class="muted small">Page {{ pageNumber() }} · De la plus récente à la plus ancienne</p>
-    </div>
-  </div>
-  <div class="audit-event-list">
-    @for (item of data.items; track item.id) {
-    <article class="audit-event">
-      <span class="audit-event-icon" aria-hidden="true"
-        >{{ item.action.toUpperCase().includes('DELETE') ? '−' : item.action.toUpperCase().includes('CREATE')
-        ? '+' : '↻' }}</span
+      <button
+        type="button"
+        class="accounting-refresh-button"
+        [disabled]="loading()"
+        (click)="search()"
+        aria-label="Actualiser le journal d’audit"
       >
-      <div class="audit-event-main">
-        <div class="audit-event-title">
-          <strong>{{ actorName(item.actorId) }} {{ actionDescription(item.action, item.entityType) }}</strong>
-        </div>
-        <p>
-          <span>{{ entityLabel(item.entityType) }}</span><span>·</span
-          ><span>{{ storeName(item.storeId) }}</span>
-        </p>
-      </div>
-      <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd MMM yyyy, HH:mm' }}</time>
-    </article>
-    } @empty {
-    <div class="audit-empty">
-      <strong>Aucune opération trouvée</strong>
-      <p>Modifiez les filtres ou choisissez une autre période.</p>
+        <app-ui-icon name="refresh" />
+        {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+      </button>
+    </header>
+
+    <app-feedback [message]="error()" kind="error" />
+
+    @if (loading()) {
+    <div class="accounting-integrity-note" role="status">
+      <span>Chargement du journal d’audit…</span>
     </div>
+    } @if (summary(); as data) {
+    <section class="accounting-kpi-grid audit-kpi-grid" aria-label="Indicateurs du journal d’audit">
+      <article class="accounting-kpi-card">
+        <span class="accounting-kpi-symbol accounting-symbol-teal"><app-ui-icon name="layers" /></span>
+        <div>
+          <span class="accounting-kpi-label">Opérations correspondantes</span>
+          <strong>{{ data.total }}</strong>
+          <small
+            >{{ filterCount() ? 'Selon les filtres appliqués' : 'Toutes les opérations accessibles' }}</small
+          >
+        </div>
+      </article>
+      <article class="accounting-kpi-card">
+        <span class="accounting-kpi-symbol accounting-symbol-amber"><app-ui-icon name="refresh" /></span>
+        <div>
+          <span class="accounting-kpi-label">Types d’action</span>
+          <strong>{{ data.byAction.length }}</strong>
+          <small>Actions recensées dans les résultats</small>
+        </div>
+      </article>
+      <article class="accounting-kpi-card">
+        <span class="accounting-kpi-symbol accounting-symbol-blue"><app-ui-icon name="box" /></span>
+        <div>
+          <span class="accounting-kpi-label">Types d’élément</span>
+          <strong>{{ data.byEntityType.length }}</strong>
+          <small>Objets concernés par les opérations</small>
+        </div>
+      </article>
+    </section>
+    }
+
+    <section class="accounting-panel" aria-labelledby="audit-filter-title">
+      <div class="accounting-panel-heading">
+        <div class="accounting-numbered-heading">
+          <span>01</span>
+          <div>
+            <h2 id="audit-filter-title">Affiner la recherche</h2>
+            <p>Combinez les critères pour retrouver une trace précise.</p>
+          </div>
+        </div>
+        <span class="accounting-state-pill"> {{ filterCount() }} filtre(s) actif(s) </span>
+      </div>
+
+      <form (submit)="$event.preventDefault(); search()">
+        <fieldset class="audit-filter-grid" [disabled]="loading()">
+          <label class="ui-field">
+            Action
+            <select #action [value]="draft().action" (change)="update('action', action.value)">
+              <option value="">Toutes les actions</option>
+              @for (item of summary()?.byAction ?? []; track item.label) {
+              <option [value]="item.label">{{ actionLabel(item.label) }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="ui-field">
+            Type d’élément
+            <select #entity [value]="draft().entityType" (change)="update('entityType', entity.value)">
+              <option value="">Tous les éléments</option>
+              @for (item of summary()?.byEntityType ?? []; track item.label) {
+              <option [value]="item.label">{{ entityLabel(item.label) }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="ui-field">
+            Utilisateur
+            <select #actor [value]="draft().actorId" (change)="update('actorId', actor.value)">
+              <option value="">Tous les utilisateurs</option>
+              @for (user of users(); track user.id) {
+              <option [value]="user.id">{{ user.nomComplet }} · {{ user.email }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="ui-field">
+            Magasin
+            <select #store [value]="draft().storeId" (change)="update('storeId', store.value)">
+              <option value="">Tous les magasins</option>
+              @for (item of stores(); track item.id) {
+              <option [value]="item.id">{{ item.name }} · {{ item.code }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="ui-field">
+            Identifiant exact de l’élément
+            <input
+              #entityId
+              type="search"
+              maxlength="120"
+              placeholder="Identifiant de l’élément"
+              [value]="draft().entityId"
+              (input)="update('entityId', entityId.value)"
+            />
+          </label>
+
+          <div class="audit-date-range">
+            <span class="audit-date-label">Période</span>
+            <label class="ui-field">
+              <span class="sr-only">Depuis</span>
+              <input
+                #from
+                type="date"
+                aria-label="Depuis"
+                [value]="draft().from"
+                (input)="update('from', from.value)"
+              />
+            </label>
+            <span class="audit-date-separator" aria-hidden="true">au</span>
+            <label class="ui-field">
+              <span class="sr-only">Jusqu’au</span>
+              <input
+                #to
+                type="date"
+                aria-label="Jusqu’au"
+                [value]="draft().to"
+                (input)="update('to', to.value)"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="audit-filter-actions">
+          <p>Les résultats sont triés du plus récent au plus ancien.</p>
+          <div>
+            <button
+              type="button"
+              class="secondary audit-reset-button"
+              [disabled]="loading()"
+              (click)="reset()"
+            >
+              Réinitialiser
+            </button>
+            <button type="submit" class="primary audit-search-button" [disabled]="loading()">
+              <app-ui-icon name="search" /> Rechercher
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    @if (summary(); as data) {
+    <section class="accounting-panel" aria-labelledby="audit-summary-title">
+      <div class="accounting-panel-heading">
+        <div class="accounting-numbered-heading">
+          <span>02</span>
+          <div>
+            <h2 id="audit-summary-title">Répartition des opérations</h2>
+            <p>Volume des actions présentes dans le résultat de recherche.</p>
+          </div>
+        </div>
+        <span class="accounting-state-pill">{{ data.total }} opération(s)</span>
+      </div>
+
+      <div class="audit-action-list" aria-label="Répartition des actions">
+        @for (item of data.byAction; track item.label) {
+        <article class="audit-action-item">
+          <div class="audit-action-meta">
+            <span>{{ actionLabel(item.label) }}</span>
+            <strong>{{ item.count }}</strong>
+          </div>
+        </article>
+        } @empty {
+        <p class="muted">Aucune action enregistrée pour ces critères.</p>
+        }
+      </div>
+    </section>
+    } @if (page(); as data) {
+    <section class="accounting-panel" aria-labelledby="audit-history-title">
+      <div class="accounting-panel-heading">
+        <div class="accounting-numbered-heading">
+          <span>03</span>
+          <div>
+            <h2 id="audit-history-title">Historique détaillé</h2>
+            <p>Page {{ pageNumber() }} · Les traces ne peuvent pas être modifiées depuis cette vue.</p>
+          </div>
+        </div>
+        <span class="accounting-state-pill">{{ data.items.length }} affichée(s)</span>
+      </div>
+
+      <div class="audit-event-list">
+        @for (item of data.items; track item.id) {
+        <article class="audit-event">
+          <span
+            class="audit-event-icon"
+            [class.is-success]="actionTone(item.action) === 'success'"
+            [class.is-warning]="actionTone(item.action) === 'warning'"
+            [class.is-danger]="actionTone(item.action) === 'danger'"
+            [class.is-neutral]="actionTone(item.action) === 'neutral'"
+          >
+            <app-ui-icon [name]="actionIcon(item.action)" />
+          </span>
+          <div class="audit-event-main">
+            <div class="audit-event-title">
+              <strong>{{ actorName(item.actorId) }}</strong>
+              <span
+                class="audit-action-badge"
+                [class.is-success]="actionTone(item.action) === 'success'"
+                [class.is-warning]="actionTone(item.action) === 'warning'"
+                [class.is-danger]="actionTone(item.action) === 'danger'"
+                [class.is-neutral]="actionTone(item.action) === 'neutral'"
+              >
+                {{ actionLabel(item.action) }}
+              </span>
+            </div>
+            <p class="audit-event-description">{{ actionDescription(item.action, item.entityType) }}</p>
+            <div class="audit-event-context">
+              <span>{{ entityLabel(item.entityType) }}</span>
+              <span>{{ storeName(item.storeId) }}</span>
+              <code>{{ item.entityId }}</code>
+            </div>
+          </div>
+          <time [attr.datetime]="item.createdAt" class="audit-event-time">
+            {{ item.createdAt | date:'dd MMM yyyy, HH:mm' }}
+          </time>
+        </article>
+        } @empty {
+        <div class="audit-empty">
+          <span><app-ui-icon name="search" /></span>
+          <strong>Aucune opération trouvée</strong>
+          <p>Modifiez les filtres ou choisissez une autre période.</p>
+        </div>
+        }
+      </div>
+
+      <nav class="audit-pagination" aria-label="Pagination du journal d’audit">
+        <span>Page {{ pageNumber() }}</span>
+        <div>
+          <button
+            type="button"
+            class="secondary audit-page-button"
+            [disabled]="loading() || pageNumber() <= 1"
+            (click)="previous()"
+          >
+            <app-ui-icon name="chevron-left" /> Précédent
+          </button>
+          <button
+            type="button"
+            class="secondary audit-page-button"
+            [disabled]="loading() || !data.nextCursor"
+            (click)="next()"
+          >
+            Suivant <app-ui-icon name="chevron-left" />
+          </button>
+        </div>
+      </nav>
+    </section>
     }
   </div>
-  <div class="ui-actions audit-pagination">
-    <button type="button" class="secondary" [disabled]="loading() || pageNumber() <= 1" (click)="previous()">
-      Précédent
-    </button>
-    <button type="button" class="secondary" [disabled]="loading() || !data.nextCursor" (click)="next()">
-      Suivant
-    </button>
-  </div>
-</section>
-}
+</div>

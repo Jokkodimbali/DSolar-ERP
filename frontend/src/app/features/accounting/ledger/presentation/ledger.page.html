@@ -124,7 +124,7 @@
   </p>
   @if (!data.statements.coverage.checked || data.statements.coverage.unvaluedStockItems !== '0' ||
   data.statements.coverage.cashVarianceSessions !== '0' ||
-  workspace()?.stockOpening?.requiresOpeningBalanceReconciliation) {
+  data.statements.coverage.unreconciledSuspenseBalance !== '0.00') {
   <div class="accounting-coverage-warning" role="alert">
     @if (!data.statements.coverage.checked) {
     <strong>Contrôle de couverture comptable indisponible.</strong>
@@ -153,10 +153,11 @@
       {{ data.statements.coverage.cashVarianceSessions }} session(s) de caisse présentent un écart de comptage
       en attente de comptabilisation automatique.
     </span>
-    } @if (workspace()?.stockOpening?.requiresOpeningBalanceReconciliation) {
+    } @if (data.statements.coverage.unreconciledSuspenseBalance !== '0.00') {
     <span>
-      Le stock initial est importé, mais sa contrepartie figure dans le compte d’attente 471000 : les soldes
-      d’ouverture doivent être rapprochés avant une clôture définitive.
+      Le compte d’attente 471000 présente un solde de {{
+      money(data.statements.coverage.unreconciledSuspenseBalance) }} FCFA. La contrepartie réelle des soldes
+      d’ouverture doit être documentée avant la clôture définitive.
     </span>
     }
   </div>

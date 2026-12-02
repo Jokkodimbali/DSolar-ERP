@@ -17,6 +17,7 @@ export interface StatementAccount {
 export function buildFinancialStatements(accounts: StatementAccount[]) {
   const missing = accounts.filter(
     (row) =>
+      row.code !== '471000' &&
       !row.category &&
       [row.openingDebit, row.openingCredit, row.periodDebit, row.periodCredit].some(
         (value) => aggregateCents(value) !== 0n,
@@ -34,12 +35,15 @@ export function buildFinancialStatements(accounts: StatementAccount[]) {
   let expenses = 0n;
   let previousResult = 0n;
   const rows = accounts
-    .filter((row) => row.category !== null)
+    .filter((row) => row.category !== null || row.code === '471000')
     .map((row) => {
       const opening = aggregateCents(row.openingDebit) - aggregateCents(row.openingCredit);
       const movement = aggregateCents(row.periodDebit) - aggregateCents(row.periodCredit);
       const ending = opening + movement;
-      switch (row.category) {
+      // The suspense account can carry either side. Present its net closing balance
+      // on the correct balance-sheet side without requiring a manual classification.
+      const category = row.code === '471000' ? (ending < 0n ? 'LIABILITY' : 'ASSET') : row.category;
+      switch (category) {
         case 'ASSET':
           assets += ending;
           break;
@@ -62,7 +66,7 @@ export function buildFinancialStatements(accounts: StatementAccount[]) {
         accountId: row.accountId,
         code: row.code,
         name: row.name,
-        category: row.category,
+        category,
         openingBalance: moneyText(opening),
         periodMovement: moneyText(movement),
         closingBalance: moneyText(ending),

@@ -388,13 +388,27 @@ async function main() {
         'PARTIALLY_DELIVERED',
       );
     } finally {
-      await prisma.stockMovement.deleteMany({ where: { referenceId: { in: concurrentReceiptIds } } });
-      await prisma.goodsReceiptLine.deleteMany({ where: { receiptId: { in: concurrentReceiptIds } } });
-      await prisma.goodsReceipt.deleteMany({ where: { id: { in: concurrentReceiptIds } } });
-      await prisma.purchaseOrder.update({
-        where: { id: purchaseOrderId },
-        data: { status: 'CONFIRMED' },
-      });
+      const receiptsWithStockTrace = [];
+      for (const id of concurrentReceiptIds) {
+        if (
+          (await prisma.stockMovement.count({
+            where: { referenceType: 'GOODS_RECEIPT', referenceId: id },
+          })) > 0
+        ) {
+          receiptsWithStockTrace.push(id);
+        }
+      }
+      const disposableReceiptIds = concurrentReceiptIds.filter((id) => !receiptsWithStockTrace.includes(id));
+      if (disposableReceiptIds.length) {
+        await prisma.goodsReceiptLine.deleteMany({ where: { receiptId: { in: disposableReceiptIds } } });
+        await prisma.goodsReceipt.deleteMany({ where: { id: { in: disposableReceiptIds } } });
+      }
+      if (!receiptsWithStockTrace.length) {
+        await prisma.purchaseOrder.update({
+          where: { id: purchaseOrderId },
+          data: { status: 'CONFIRMED' },
+        });
+      }
     }
     const duplicateReceiptIds = [];
     try {
@@ -455,9 +469,18 @@ async function main() {
         'Repeated confirmation must create exactly one stock movement',
       );
     } finally {
-      await prisma.stockMovement.deleteMany({ where: { referenceId: { in: duplicateReceiptIds } } });
-      await prisma.goodsReceiptLine.deleteMany({ where: { receiptId: { in: duplicateReceiptIds } } });
-      await prisma.goodsReceipt.deleteMany({ where: { id: { in: duplicateReceiptIds } } });
+      const disposableReceiptIds = [];
+      for (const id of duplicateReceiptIds) {
+        const hasStockTrace =
+          (await prisma.stockMovement.count({
+            where: { referenceType: 'GOODS_RECEIPT', referenceId: id },
+          })) > 0;
+        if (!hasStockTrace) disposableReceiptIds.push(id);
+      }
+      if (disposableReceiptIds.length) {
+        await prisma.goodsReceiptLine.deleteMany({ where: { receiptId: { in: disposableReceiptIds } } });
+        await prisma.goodsReceipt.deleteMany({ where: { id: { in: disposableReceiptIds } } });
+      }
     }
     const auditEntityId = 'ci-receipt-audit:' + receiptId;
     await assert.rejects(
@@ -527,20 +550,45 @@ async function main() {
       await prisma.goodsReceipt.delete({ where: { id: receiptId } });
     }
     if (purchaseOrderId) {
-      await prisma.purchaseOrderLine.deleteMany({ where: { orderId: purchaseOrderId } });
-      await prisma.purchaseOrder.delete({ where: { id: purchaseOrderId } });
+      const remainingReceipts = await prisma.goodsReceipt.findMany({
+        where: { purchaseOrderId },
+        select: { id: true },
+      });
+      const disposableReceiptIds = [];
+      for (const { id } of remainingReceipts) {
+        const hasStockTrace =
+          (await prisma.stockMovement.count({
+            where: { referenceType: 'GOODS_RECEIPT', referenceId: id },
+          })) > 0;
+        if (!hasStockTrace) disposableReceiptIds.push(id);
+      }
+      if (disposableReceiptIds.length) {
+        await prisma.goodsReceiptLine.deleteMany({ where: { receiptId: { in: disposableReceiptIds } } });
+        await prisma.goodsReceipt.deleteMany({ where: { id: { in: disposableReceiptIds } } });
+      }
     }
-    if (supplierId) await prisma.supplier.delete({ where: { id: supplierId } });
-    if (inventoryId) {
-      await prisma.stockMovement.deleteMany({ where: { referenceId: inventoryId } });
-      await prisma.inventoryLine.deleteMany({ where: { sessionId: inventoryId } });
-      await prisma.inventorySession.delete({ where: { id: inventoryId } });
+    const hasImmutableStockMovements =
+      storeId && productId
+        ? (await prisma.stockMovement.count({ where: { storeId, productId } })) > 0
+        : false;
+    if (hasImmutableStockMovements) {
+      console.log('CI: conservation des traces de stock immuables dans la base jetable.');
+    } else {
+      if (purchaseOrderId) {
+        await prisma.purchaseOrderLine.deleteMany({ where: { orderId: purchaseOrderId } });
+        await prisma.purchaseOrder.delete({ where: { id: purchaseOrderId } });
+      }
+      if (supplierId) await prisma.supplier.delete({ where: { id: supplierId } });
+      if (inventoryId) {
+        await prisma.inventoryLine.deleteMany({ where: { sessionId: inventoryId } });
+        await prisma.inventorySession.delete({ where: { id: inventoryId } });
+      }
+      if (storeId && productId) {
+        await prisma.storeStock.deleteMany({ where: { storeId, productId } });
+      }
+      if (productId) await prisma.product.delete({ where: { id: productId } });
+      if (storeId) await prisma.store.delete({ where: { id: storeId } });
     }
-    if (storeId && productId) {
-      await prisma.storeStock.deleteMany({ where: { storeId, productId } });
-    }
-    if (productId) await prisma.product.delete({ where: { id: productId } });
-    if (storeId) await prisma.store.delete({ where: { id: storeId } });
     await prisma.$disconnect();
   }
 }

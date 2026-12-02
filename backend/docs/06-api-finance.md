@@ -13,7 +13,6 @@ Les exports produisent un dossier PDF et un classeur `.xlsx` avec synthèse, bal
 | Méthode | Route                                          | Accès déclaré | Handler      |
 | ------- | ---------------------------------------------- | ------------- | ------------ |
 | GET     | `/api/v1/accounting/workspace`                 | users.manage  | `workspace`  |
-| GET     | `/api/v1/accounting/setup`                     | users.manage  | `setup`      |
 | GET     | `/api/v1/accounting/periods/:id/statements`    | users.manage  | `statements` |
 | GET     | `/api/v1/accounting/periods/:id/automation`    | users.manage  | `automation` |
 | GET     | `/api/v1/accounting/periods/:id/pending`       | users.manage  | `pending`    |

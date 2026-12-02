@@ -33,7 +33,12 @@ describe('Consultation comptable', () => {
       pendingSources: '1',
       unpostedEntries: 0,
       priorOpenPeriods: 0,
-      coverage: { checked: true, unvaluedStockItems: '0', cashVarianceSessions: '0' },
+      coverage: {
+        checked: true,
+        unvaluedStockItems: '0',
+        cashVarianceSessions: '0',
+        unreconciledSuspenseBalance: '0.00',
+      },
       complete: false,
       unclassified: [{ accountId: id, code: '701', name: 'Ventes' }],
     };
@@ -52,7 +57,12 @@ describe('Consultation comptable', () => {
       pendingSources: '0',
       unpostedEntries: 0,
       priorOpenPeriods: 0,
-      coverage: { checked: true, unvaluedStockItems: '0', cashVarianceSessions: '0' },
+      coverage: {
+        checked: true,
+        unvaluedStockItems: '0',
+        cashVarianceSessions: '0',
+        unreconciledSuspenseBalance: '0.00',
+      },
       complete: true,
       incomeStatement: { revenue: '0', expenses: '0', result: '0' },
       balanceSheet: {
@@ -66,12 +76,78 @@ describe('Consultation comptable', () => {
     };
     expect(parseStatements(state, id).provisional).toBe(false);
     expect(parseStatements({ ...state, coverage: undefined }, id).provisional).toBe(true);
+    const legacyCoverage = parseStatements(
+      {
+        ...state,
+        coverage: { checked: true, unvaluedStockItems: '0', cashVarianceSessions: '0' },
+      },
+      id,
+    );
+    expect(legacyCoverage.provisional).toBe(true);
+    expect(legacyCoverage.coverage.checked).toBe(false);
     expect(() =>
-      parseStatements({ ...state, coverage: { unvaluedStockItems: '1', cashVarianceSessions: '0' } }, id),
+      parseStatements(
+        {
+          ...state,
+          coverage: {
+            checked: true,
+            unvaluedStockItems: '1',
+            cashVarianceSessions: '0',
+            unreconciledSuspenseBalance: '0.00',
+          },
+        },
+        id,
+      ),
     ).toThrow();
     expect(() =>
-      parseStatements({ ...state, coverage: { unvaluedStockItems: '0', cashVarianceSessions: '1' } }, id),
+      parseStatements(
+        {
+          ...state,
+          coverage: {
+            checked: true,
+            unvaluedStockItems: '0',
+            cashVarianceSessions: '1',
+            unreconciledSuspenseBalance: '0.00',
+          },
+        },
+        id,
+      ),
     ).toThrow();
+  });
+
+  it('force un état provisoire si le compte d’attente n’est pas soldé', () => {
+    const state = {
+      periodId: id,
+      startsAt: '2026-01-01',
+      endsAt: '2026-12-31',
+      provisional: false,
+      closed: true,
+      pendingSources: '0',
+      unpostedEntries: 0,
+      priorOpenPeriods: 0,
+      coverage: {
+        checked: true,
+        unvaluedStockItems: '0',
+        cashVarianceSessions: '0',
+        unreconciledSuspenseBalance: '-260000.00',
+      },
+      complete: true,
+      incomeStatement: { revenue: '0', expenses: '0', result: '0' },
+      balanceSheet: {
+        assets: '0',
+        liabilities: '0',
+        totalEquity: '0',
+        totalLiabilitiesAndEquity: '0',
+        difference: '0',
+        balanced: true,
+      },
+    };
+
+    expect(parseStatements(state, id).provisional).toBe(true);
+    expect(
+      parseStatements({ ...state, coverage: { ...state.coverage, unreconciledSuspenseBalance: '0.00' } }, id)
+        .provisional,
+    ).toBe(false);
   });
 
   it('valide en un seul contrat les données de l’espace de travail', () => {
@@ -85,7 +161,6 @@ describe('Consultation comptable', () => {
         imported: false,
         reference: null,
         importedAt: null,
-        requiresOpeningBalanceReconciliation: false,
       },
       overview: {
         balance: {
@@ -102,7 +177,12 @@ describe('Consultation comptable', () => {
           pendingSources: '0',
           unpostedEntries: 0,
           priorOpenPeriods: 0,
-          coverage: { checked: true, unvaluedStockItems: '0', cashVarianceSessions: '0' },
+          coverage: {
+            checked: true,
+            unvaluedStockItems: '0',
+            cashVarianceSessions: '0',
+            unreconciledSuspenseBalance: '0.00',
+          },
           provisional: true,
           complete: true,
           incomeStatement: { revenue: '0', expenses: '0', result: '0' },
@@ -138,7 +218,6 @@ describe('Consultation comptable', () => {
           imported: false,
           reference: null,
           importedAt: null,
-          requiresOpeningBalanceReconciliation: false,
         },
       }),
     ).toThrow();

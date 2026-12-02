@@ -9,7 +9,10 @@ DECLARE
   account pg_roles%ROWTYPE;
   table_name text;
   relation record;
-  readonly_tables text[] := ARRAY['Role','Permission','RolePermission','LedgerPendingSource'];
+  readonly_tables text[] := ARRAY[
+    'Role','Permission','RolePermission','LedgerPendingSource',
+    'LedgerBankAccount','LedgerBankStatement','LedgerBankLine'
+  ];
   append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset'];
   update_tables text[] := ARRAY['LedgerAccount','LedgerJournal','LedgerPeriod','LedgerEntry','LedgerPostingRule',
     'LedgerAccountClassification','LedgerAutomation'];

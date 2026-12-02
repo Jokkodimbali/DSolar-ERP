@@ -91,11 +91,6 @@ export class AccountingController {
     private readonly exportRenderer: AccountingExportRenderer,
   ) {}
 
-  @Get('setup')
-  setup(@CurrentUserId() actor: string) {
-    return this.service.setup(actor);
-  }
-
   @Post('stock/opening-valuation')
   @SuccessMessage('Valorisation initiale du stock importée et tracée.')
   importOpeningStock(@Body() dto: StockOpeningDto, @CurrentUserId() actor: string) {

@@ -2,17 +2,17 @@
 @import './app/features/dashboard/presentation/dashboard-polish.css';
 
 :root {
-  color-scheme: light;
-  --accent: #cf1051;
   --accent-soft: #fce7ed;
   --shadow: 0 2px 8px #111d2c08;
-  --ink: #101c33;
+  --success: #166534;
+  color-scheme: light;
+  --accent: #cf1751;
+  --ink: #161d2e;
   --surface: #fff;
-  --canvas: #faf8f6;
+  --canvas: #f5f4ef;
   --line: #e1e7ef;
   --muted: #64748b;
   --danger: #a81e36;
-  --success: #166534;
   font-family:
     Inter,
     system-ui,
@@ -108,10 +108,10 @@ h2 {
   margin-top: 8px;
 }
 .workspace {
-  display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
-  min-height: 100dvh;
   background: var(--canvas);
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  min-height: 100dvh;
 }
 .sidebar {
   background: var(--surface);
@@ -132,13 +132,13 @@ h2 {
 }
 .brand small,
 .sidebar-footer small {
-  color: var(--muted);
+  color: #a7b2c3;
   font-size: 0.72rem;
 }
 .nav-label {
   font-size: 0.68rem;
   font-weight: 700;
-  color: var(--muted);
+  color: #a7b2c3;
   letter-spacing: 0.1em;
   padding: 0 10px;
 }
@@ -155,18 +155,18 @@ h2 {
   gap: 12px;
 }
 .sidebar nav a.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
   box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
 }
 .sidebar nav a:hover:not(.active) {
-  background: var(--canvas);
+  background: #283143;
 }
 .sidebar-footer {
   margin-top: auto;
   padding: 16px 10px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid #364050;
   line-height: 1.6;
 }
 .workspace-main {
@@ -200,8 +200,8 @@ h2 {
   display: none;
 }
 .page {
-  padding: clamp(20px, 3vw, 42px);
-  max-width: 1720px;
+  padding: clamp(16px, 3vw, 36px);
+  max-width: 1600px;
   margin: auto;
 }
 .page-heading {
@@ -211,13 +211,13 @@ h2 {
   gap: 16px;
 }
 .panel {
+  box-shadow: var(--shadow);
+  min-width: 0;
   background: white;
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 20px;
-  box-shadow: var(--shadow);
-  min-width: 0;
-  margin-bottom: 16px;
+  padding: 22px;
+  margin-bottom: 18px;
 }
 .kpi-grid {
   display: grid;
@@ -924,61 +924,6 @@ h2 {
 .workspace-main .page:has(app-company-settings) .settings-notification-panel h2 {
   grid-column: 1 / -1;
 }
-.workspace-main .page:has(app-audit-page) section.panel:first-of-type {
-  border-top: 1px solid #e8e9eb;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading {
-  padding-bottom: 14px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid #edf0f3;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading h2 {
-  margin: 0 0 5px;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading p {
-  margin: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-fields {
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: end;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: transparent;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-field {
-  max-width: none;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-actions {
-  justify-content: flex-end;
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid #edf0f3;
-}
-@media (max-width: 760px) {
-  .workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 440px) {
-  .workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace-main .page:has(app-audit-page) .audit-filter-actions {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-}
-.workspace-main .page:has(app-audit-page) .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
 .workspace-main .page:has(app-users-page) .ui-form-grid {
   max-width: 960px;
 }
@@ -1327,244 +1272,6 @@ h2 {
 }
 .workspace-main .page:has(app-expenses-page) section.panel:has(form) h2 {
   margin-bottom: 16px;
-}
-.workspace-main .page:has(app-audit-page) .ui-table td:last-child {
-  max-width: 480px;
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-panel,
-.workspace-main .page:has(app-audit-page) .audit-summary-panel,
-.workspace-main .page:has(app-audit-page) .audit-history-panel {
-  padding: clamp(18px, 2.4vw, 28px);
-  border: 1px solid #e8ebf0;
-  border-radius: 18px;
-  box-shadow: 0 8px 26px #18203308;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading {
-  padding: 0;
-  margin: 0 0 20px;
-  border: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading .eyebrow,
-.workspace-main .page:has(app-audit-page) .audit-section-heading .eyebrow {
-  margin: 0 0 5px;
-  color: var(--accent);
-  font-size: 0.68rem;
-  font-weight: 750;
-  letter-spacing: 0.09em;
-}
-.workspace-main .page:has(app-audit-page) .audit-search-heading h2,
-.workspace-main .page:has(app-audit-page) .audit-section-heading h2 {
-  color: var(--ink);
-  font-size: 1.12rem;
-  letter-spacing: -0.025em;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid #edf0f4;
-  border-radius: 14px;
-  background: #fafbfc;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-grid > .ui-field {
-  max-width: none;
-}
-.workspace-main .page:has(app-audit-page) .audit-date-range {
-  display: grid;
-  grid-column: span 2;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-  gap: 8px;
-  min-width: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-date-label {
-  grid-column: 1 / -1;
-  color: var(--ink);
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-.workspace-main .page:has(app-audit-page) .audit-date-range .ui-field {
-  max-width: none;
-}
-.workspace-main .page:has(app-audit-page) .audit-date-separator {
-  padding-bottom: 12px;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-actions {
-  align-items: center;
-  padding-top: 16px;
-  margin-top: 18px;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-actions .primary {
-  min-width: 160px;
-  min-height: 44px;
-}
-.workspace-main .page:has(app-audit-page) .audit-filter-actions .secondary {
-  min-height: 44px;
-}
-.workspace-main .page:has(app-audit-page) .audit-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.workspace-main .page:has(app-audit-page) .audit-section-heading h2,
-.workspace-main .page:has(app-audit-page) .audit-section-heading p {
-  margin-top: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-section-heading > span {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.workspace-main .page:has(app-audit-page) .audit-summary-panel .metrics {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 18px;
-}
-.workspace-main .page:has(app-audit-page) .audit-summary-panel .metrics > div {
-  padding: 15px;
-  border: 1px solid #edf0f4;
-  border-radius: 13px;
-  background: #fafbfc;
-}
-.workspace-main .page:has(app-audit-page) .audit-summary-panel .metrics dt {
-  font-size: 0.75rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-summary-panel .metrics dd {
-  margin-top: 5px;
-  font-size: 1.35rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-action-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.workspace-main .page:has(app-audit-page) .audit-action-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 11px;
-  border: 1px solid #edf0f4;
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: 0.76rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-action-item strong {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-list {
-  display: grid;
-}
-.workspace-main .page:has(app-audit-page) .audit-event {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 13px;
-  padding: 15px 2px;
-  border-bottom: 1px solid #edf0f4;
-}
-.workspace-main .page:has(app-audit-page) .audit-event:last-child {
-  border-bottom: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-icon {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 1.1rem;
-  font-weight: 750;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-main {
-  min-width: 0;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-title strong {
-  color: var(--ink);
-  font-size: 0.86rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-title > span {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: #f2f4f7;
-  color: #596273;
-  font-size: 0.68rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-event-main p {
-  margin: 5px 0 0;
-  color: var(--muted);
-  font-size: 0.76rem;
-  overflow-wrap: anywhere;
-}
-.workspace-main .page:has(app-audit-page) .audit-event time {
-  color: var(--muted);
-  font-size: 0.73rem;
-  white-space: nowrap;
-}
-.workspace-main .page:has(app-audit-page) .audit-empty {
-  padding: 30px 12px;
-  text-align: center;
-}
-.workspace-main .page:has(app-audit-page) .audit-empty p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.workspace-main .page:has(app-audit-page) .audit-pagination {
-  justify-content: flex-end;
-  padding-top: 14px;
-}
-@media (max-width: 760px) {
-  .workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .workspace-main .page:has(app-audit-page) .audit-filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .workspace-main .page:has(app-audit-page) .audit-date-range {
-    grid-column: 1 / -1;
-  }
-  .workspace-main .page:has(app-audit-page) .audit-event {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  .workspace-main .page:has(app-audit-page) .audit-event time {
-    grid-column: 2;
-  }
-}
-@media (max-width: 440px) {
-  .workspace-main .page:has(app-audit-page) .audit-filter-fields .ui-toolbar,
-  .workspace-main .page:has(app-audit-page) .audit-filter-grid,
-  .workspace-main .page:has(app-audit-page) .audit-summary-panel .metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace-main .page:has(app-audit-page) .audit-date-range {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace-main .page:has(app-audit-page) .audit-date-separator {
-    display: none;
-  }
 }
 .workspace-main .page:has(app-goods-receipts-page) section.panel:has(.ui-table),
 .workspace-main .page:has(app-purchase-orders-page) section.panel:has(.ui-table),
@@ -2118,6 +1825,9 @@ app-ui-icon {
   .dashboard-reports {
     grid-template-columns: 1fr;
   }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 760px) {
   .topbar {
@@ -2403,7 +2113,9 @@ app-global-search {
   object-fit: contain;
 }
 .brand {
-  padding: 0 10px 18px;
+  padding: 4px 10px 28px;
+  display: grid;
+  gap: 6px;
 }
 .login-logo {
   width: fit-content;
@@ -2622,7 +2334,14 @@ app-dashboard-page app-page-header .muted {
 
 /* Ajustements d'après la capture réelle du tableau de bord. */
 .sidebar {
-  padding: 20px 12px;
+  background: var(--ink);
+  color: white;
+  padding: 26px 16px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
 }
 .sidebar .brand {
   padding: 0 12px 12px;
@@ -2632,23 +2351,31 @@ app-dashboard-page app-page-header .muted {
   max-height: 92px;
 }
 .sidebar nav {
-  gap: 3px;
+  display: grid;
+  gap: 5px;
 }
 .sidebar nav a {
-  padding: 11px 12px;
   font-size: 0.9rem;
+  padding: 13px 12px;
+  border-radius: 8px;
+  color: #cbd5e1;
 }
 .topbar {
-  gap: 14px;
-  height: 64px;
   min-height: 64px;
   padding-inline: 22px;
   position: sticky;
   top: 0;
   z-index: 25;
   backdrop-filter: blur(14px);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: 0 3px 14px #101c3308;
+  height: 72px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  gap: 10px;
 }
 .topbar > * {
   min-width: 0;
@@ -2669,12 +2396,17 @@ app-dashboard-page app-page-header .muted {
 }
 .topbar-title {
   flex: 0 0 auto;
+  font-weight: 650;
 }
 .topbar app-global-search {
   flex: 1 1 260px;
 }
 .user-actions {
   flex: 0 0 auto;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
 }
 .new-sale-action {
   text-decoration: none;
@@ -3999,6 +3731,50 @@ app-dashboard-page app-page-header .muted {
   .workspace-main .page:has(app-notifications-page) .notification-item .notification-text-action {
     margin-left: 44px;
   }
+  .workspace {
+    display: block;
+  }
+  .sidebar {
+    display: none;
+    height: auto;
+    position: static;
+  }
+  .menu-open .sidebar {
+    display: flex;
+  }
+  .sidebar-footer {
+    margin-top: 20px;
+  }
+  .menu-toggle {
+    display: inline-flex;
+  }
+  .topbar {
+    padding: 0 12px;
+  }
+  .topbar-title {
+    display: none;
+  }
+  .user-actions {
+    margin-left: auto;
+  }
+  .login-layout {
+    grid-template-columns: 1fr;
+  }
+  .brand-panel {
+    padding: 28px;
+  }
+  .brand-panel h1 {
+    font-size: 1.8rem;
+  }
+  .brand-panel small {
+    display: none;
+  }
+  .login-card {
+    padding: 24px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 440px) {
   .workspace-main .page .workflow-editor > .page-heading .ui-actions,
@@ -4086,4 +3862,76 @@ app-dashboard-page app-page-header .muted {
     padding: 18px;
     border-radius: 18px;
   }
+}
+.login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.brand-panel {
+  background: var(--ink);
+  color: white;
+  padding: clamp(32px, 7vw, 100px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.brand-panel h1 {
+  font-size: clamp(2rem, 5vw, 4rem);
+  max-width: 550px;
+}
+.brand-panel p:not(.eyebrow) {
+  color: #c7cfdb;
+  max-width: 420px;
+  line-height: 1.7;
+}
+.brand-panel .eyebrow {
+  color: #f4a8c0;
+}
+.brand-panel small {
+  color: #b3bfd0;
+  margin-top: 30px;
+}
+.brand-mark {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+}
+.brand-mark span {
+  color: #f15b88;
+}
+.login-panel {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+.login-card {
+  width: min(100%, 430px);
+  padding: 36px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px #161d2e08;
+}
+.login-card h2 {
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+.login-card label {
+  display: block;
+  font-weight: 650;
+  margin: 20px 0 7px;
+}
+.login-card input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+}
+.login-card .primary {
+  width: 100%;
+  margin: 24px 0 12px;
 }

@@ -301,10 +301,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
 
     await expect(repo.runAutomaticCycle()).resolves.toEqual({ processed: 0, failed: 0 });
 
-    expect(tx.ledgerAutomation.update).toHaveBeenCalledWith({
-      where: { periodId: existing.id },
-      data: { enabled: true, actorId: item.actorId, revision: { increment: 1 } },
-    });
+    expect(tx.ledgerAutomation.update).not.toHaveBeenCalled();
     expect(tx.ledgerPeriod.create).toHaveBeenNthCalledWith(1, {
       data: {
         name: 'Exercice comptable 2026 (1: 2026-01-01 - 2026-02-28)',

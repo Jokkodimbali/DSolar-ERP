@@ -211,6 +211,10 @@ export class AccountingExportRenderer {
         ['Périodes antérieures ouvertes', String(data.statements.priorOpenPeriods)],
         ['Éléments de stock sans valorisation CMP', data.statements.coverage.unvaluedStockItems],
         ['Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions],
+        [
+          'Solde non rapproché du compte 471000',
+          data.statements.coverage.unreconciledSuspenseBalance + ' FCFA',
+        ],
         ['Niveau de fiabilité', data.statements.provisional ? 'Provisoire' : 'Clôturé et contrôlé'],
       ],
     );
@@ -446,6 +450,11 @@ export class AccountingExportRenderer {
         data.statements.coverage.unvaluedStockItems,
       ),
       stringRow('Trésorerie', 'Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions),
+      stringRow(
+        'Intégrité',
+        'Solde non rapproché du compte 471000',
+        data.statements.coverage.unreconciledSuspenseBalance + ' FCFA',
+      ),
       stringRow('Statut', 'États', data.statements.provisional ? 'Provisoires' : 'Clôturés et contrôlés'),
     );
 

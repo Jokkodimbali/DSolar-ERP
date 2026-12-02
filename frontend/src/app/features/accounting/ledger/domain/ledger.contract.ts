@@ -37,7 +37,6 @@ export function parseWorkspace(value: unknown) {
     imported: flag(openingData['imported']),
     reference: openingData['reference'] === null ? null : text(openingData['reference']),
     importedAt: openingData['importedAt'] === null ? null : timestamp(openingData['importedAt']),
-    requiresOpeningBalanceReconciliation: flag(openingData['requiresOpeningBalanceReconciliation']),
   };
   if (
     (stockOpening.canImport && stockOpening.imported) ||
@@ -85,50 +84,6 @@ export function parseWorkspace(value: unknown) {
   return { accounts, periods, selectedPeriodId, overview, stockOpening };
 }
 
-export function parseSetup(value: unknown) {
-  const row = record(value);
-  const periods = unique(
-    array(row['periods']).map((raw) => {
-      const period = record(raw);
-      const start = calendarDate(period['startsAt']);
-      const end = calendarDate(period['endsAt']);
-      if (start > end) return invalid();
-      return {
-        id: storeId(period['id']),
-        name: text(period['name']),
-        start,
-        end,
-        closedAt: period['closedAt'] === null ? null : timestamp(period['closedAt']),
-      };
-    }),
-  );
-  return {
-    periods,
-    accounts: unique(
-      array(row['accounts']).map((raw) => {
-        const item = record(raw);
-        const classification = item['classification'];
-        return {
-          ...account(item),
-          category: classification === null ? null : text(record(classification)['category']),
-        };
-      }),
-    ),
-    journals: unique(array(row['journals']).map(account)),
-    rules: array(row['rules']).length,
-    postingRules: array(row['rules']).map((raw) => {
-      const rule = record(raw);
-      return {
-        key: text(rule['key']),
-        journalId: storeId(rule['journalId']),
-        debitAccountId: storeId(rule['debitAccountId']),
-        creditAccountId: storeId(rule['creditAccountId']),
-        taxAccountId: rule['taxAccountId'] === null ? null : storeId(rule['taxAccountId']),
-      };
-    }),
-  };
-}
-
 export function parseBalance(value: unknown) {
   const data = record(value);
   const rows = unique(
@@ -166,15 +121,30 @@ export function parseStatements(value: unknown, periodId: string) {
     priorOpenPeriods: count(data['priorOpenPeriods']),
     coverage: (() => {
       if (!isRecord(data['coverage']))
-        return { checked: false, unvaluedStockItems: '0', cashVarianceSessions: '0' };
+        return {
+          checked: false,
+          unvaluedStockItems: '0',
+          cashVarianceSessions: '0',
+          unreconciledSuspenseBalance: '0.00',
+        };
       const coverage = record(data['coverage']);
       const unvaluedStockItems = text(coverage['unvaluedStockItems']);
       const cashVarianceSessions = text(coverage['cashVarianceSessions']);
+      const hasSuspenseBalance = coverage['unreconciledSuspenseBalance'] !== undefined;
+      const unreconciledSuspenseBalance = hasSuspenseBalance
+        ? amount(coverage['unreconciledSuspenseBalance'])
+        : '0.00';
       if (!/^\d+$/.test(unvaluedStockItems) || !/^\d+$/.test(cashVarianceSessions)) return invalid();
-      return { checked: flag(coverage['checked']), unvaluedStockItems, cashVarianceSessions };
+      return {
+        checked: flag(coverage['checked']) && hasSuspenseBalance,
+        unvaluedStockItems,
+        cashVarianceSessions,
+        unreconciledSuspenseBalance,
+      };
     })(),
   };
-  common.provisional ||= !common.coverage.checked;
+  common.provisional ||=
+    !common.coverage.checked || cents(common.coverage.unreconciledSuspenseBalance) !== 0n;
   if (!flag(data['complete'])) {
     if (!common.provisional) return invalid();
     return {
@@ -214,6 +184,7 @@ export function parseStatements(value: unknown, periodId: string) {
         !common.coverage.checked ||
         common.coverage.unvaluedStockItems !== '0' ||
         common.coverage.cashVarianceSessions !== '0' ||
+        cents(common.coverage.unreconciledSuspenseBalance) !== 0n ||
         !balanceSheet.balanced))
   )
     return invalid();

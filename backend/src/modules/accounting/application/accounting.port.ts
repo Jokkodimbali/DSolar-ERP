@@ -43,6 +43,7 @@ export interface AccountingExportData {
       checked: boolean;
       unvaluedStockItems: string;
       cashVarianceSessions: string;
+      unreconciledSuspenseBalance: string;
     };
   };
   balance: {
@@ -66,7 +67,6 @@ export interface AccountingPort {
   statements(periodId: string, actor: string): Promise<unknown>;
   automation(periodId: string, actor: string): Promise<unknown>;
   runAutomaticCycle(): Promise<{ processed: number; failed: number }>;
-  setup(actor: string): Promise<unknown>;
   workspace(actor: string, periodId?: string): Promise<unknown>;
   reverse(
     id: string,

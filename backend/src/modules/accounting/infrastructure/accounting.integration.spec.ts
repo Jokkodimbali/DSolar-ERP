@@ -123,11 +123,14 @@ integration('Comptabilité PostgreSQL', () => {
         data: { storeId: store.id, name: 'Caisse B' },
       });
       const sourceSession = await prisma.cashSession.create({
-        data: { registerId: sourceRegister.id, opening: '100', openedBy: admin.id },
+        data: { registerId: sourceRegister.id, opening: '0', openedBy: admin.id },
       });
       const targetSession = await prisma.cashSession.create({
         data: { registerId: targetRegister.id, opening: '0', openedBy: admin.id },
       });
+      const systemCash = await repo.account('571000', 'Caisse', admin.id);
+      const cashJournal = await repo.journal('CA', 'Caisse', admin.id);
+      await repo.classify(systemCash.id, 'ASSET', admin.id);
       const transferKey = randomUUID();
       const debitMovement = await prisma.cashMovement.create({
         data: {
@@ -151,18 +154,12 @@ integration('Comptabilité PostgreSQL', () => {
           createdAt: new Date('2090-01-04T12:00:00Z'),
         },
       });
-      const targetCash = await repo.account('57B-' + suffix, 'Caisse B', admin.id);
-      await repo.rule(
-        {
-          key: 'CASH_TRANSFER:' + sourceRegister.id + ':' + targetRegister.id,
-          journalId: journal.id,
-          debitAccountId: targetCash.id,
-          creditAccountId: cash.id,
-        },
-        admin.id,
-      );
       const transferred = await repo.postSource('CASH_TRANSFER', transferKey, admin.id);
-      expect(transferred.lines.find((line) => line.accountId === targetCash.id)?.debit.toString()).toBe('25');
+      expect(transferred.journalId).toBe(cashJournal.id);
+      expect(transferred.lines).toHaveLength(2);
+      expect(transferred.lines.map((line) => line.accountId)).toEqual([systemCash.id, systemCash.id]);
+      expect(transferred.lines.map((line) => line.debit.toString())).toEqual(['25', '0']);
+      expect(transferred.lines.map((line) => line.credit.toString())).toEqual(['0', '25']);
       expect((await repo.postSource('CASH_TRANSFER', transferKey, admin.id)).id).toBe(transferred.id);
       await expect(repo.postSource('CASH_MOVEMENT', debitMovement.id, admin.id)).rejects.toBeInstanceOf(
         ConflictException,
@@ -382,6 +379,9 @@ integration('Comptabilité PostgreSQL', () => {
           data: { totalHt: '101', totalTtc: '119' },
         }),
       ).rejects.toThrow();
+      await repo.classify(cash.id, 'ASSET', admin.id);
+      await repo.classify(income.id, 'REVENUE', admin.id);
+      await repo.classify(tax.id, 'LIABILITY', admin.id);
       await repo.close(period.id, admin.id);
       await expect(
         prisma.invoice.create({
@@ -400,6 +400,21 @@ integration('Comptabilité PostgreSQL', () => {
         ConflictException,
       );
       const next = await repo.period('CI-next-' + suffix, '2091-01-01', '2091-12-31', admin.id);
+      const unclassified = await repo.account('ZZ-' + suffix, 'Compte à classer CI', admin.id);
+      await repo.post(
+        {
+          journalId: journal.id,
+          periodId: next.id,
+          date: '2091-01-02',
+          description: 'Solde de test à classer',
+          operationKey: randomUUID(),
+          lines: [
+            { accountId: systemCash.id, debit: '1', credit: '0' },
+            { accountId: unclassified.id, debit: '0', credit: '1' },
+          ],
+        },
+        admin.id,
+      );
       await expect(
         prisma.$transaction(async (tx) => {
           const invalid = await tx.ledgerEntry.create({
@@ -438,9 +453,9 @@ integration('Comptabilité PostgreSQL', () => {
       expect((await repo.entries(next.id, admin.id, cash.id)).entries).toHaveLength(1);
       expect((await repo.statements(next.id, admin.id)).complete).toBe(false);
       await repo.classify(cash.id, 'ASSET', admin.id);
-      await repo.classify(targetCash.id, 'ASSET', admin.id);
       await repo.classify(income.id, 'REVENUE', admin.id);
       await repo.classify(tax.id, 'LIABILITY', admin.id);
+      await repo.classify(unclassified.id, 'LIABILITY', admin.id);
       await expect(repo.classify(cash.id, 'EXPENSE', admin.id)).rejects.toBeInstanceOf(ConflictException);
       const statements = await repo.statements(next.id, admin.id);
       expect(statements.complete).toBe(true);
@@ -492,6 +507,22 @@ integration('Comptabilité PostgreSQL', () => {
         await prisma.ledgerEntry.count({ where: { sourceType: 'INVOICE', sourceId: disabledInvoice.id } }),
       ).toBe(0);
       await repo.postSource('INVOICE', disabledInvoice.id, admin.id);
+      await prisma.storeStock.create({
+        data: { storeId: store.id, productId: product.id, quantity: '1' },
+      });
+      await prisma.stockMovement.create({
+        data: {
+          storeId: store.id,
+          productId: product.id,
+          type: 'RECEIPT',
+          quantity: '1',
+          referenceType: 'INTEGRATION',
+          referenceId: randomUUID(),
+          operationKey: 'accounting-stock-' + suffix,
+          actorId: admin.id,
+          createdAt: new Date('2098-01-02T12:00:00Z'),
+        },
+      });
       await expect(repo.close(autoPeriod.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
       const blockedReport = await repo.statements(autoPeriod.id, admin.id);
       expect(blockedReport.closed).toBe(false);
@@ -509,6 +540,55 @@ integration('Comptabilité PostgreSQL', () => {
       expect(updatedReport.priorOpenPeriods).toBe(blockedReport.priorOpenPeriods);
       await repo.configureAutomation(autoPeriod.id, true, admin.id);
       expect((await repo.automation(autoPeriod.id, admin.id)).enabled).toBe(true);
+
+      const cmpPeriod = await repo.period('CI-CMP-' + suffix, '2024-01-01', '2024-12-31', admin.id);
+      const cmpStore = await prisma.store.create({
+        data: { code: 'CMP-' + suffix, name: 'Magasin CMP CI' },
+      });
+      const cmpProduct = await prisma.product.create({
+        data: { sku: 'CMP-' + suffix, name: 'Produit CMP CI' },
+      });
+      await prisma.storeStock.create({
+        data: { storeId: cmpStore.id, productId: cmpProduct.id, quantity: '11' },
+      });
+      await prisma.stockMovement.create({
+        data: {
+          storeId: cmpStore.id,
+          productId: cmpProduct.id,
+          type: 'RECEIPT',
+          quantity: '1',
+          referenceType: 'INTEGRATION',
+          referenceId: randomUUID(),
+          operationKey: 'accounting-cmp-stock-' + suffix,
+          actorId: admin.id,
+          createdAt: new Date('2098-01-02T12:00:00Z'),
+        },
+      });
+      const opening = await repo.importOpeningStock(
+        '2023-12-31',
+        'CI-CMP-OPENING-' + suffix,
+        [{ storeCode: cmpStore.code, productSku: cmpProduct.sku, quantity: '10', value: '1000' }],
+        admin.id,
+      );
+      expect(opening.totalValue).toBe('1000.00');
+      expect(opening.offsetAccount).toBe('471000');
+      await repo.postSource('STOCK_PERIODIC_VALUATION', cmpPeriod.id, admin.id);
+      const valuation = await prisma.ledgerStockPeriodValuation.findUniqueOrThrow({
+        where: { periodId: cmpPeriod.id },
+        include: { lines: true },
+      });
+      expect(valuation.openingValue.toFixed(2)).toBe('1000.00');
+      expect(valuation.closingValue.toFixed(2)).toBe('1000.00');
+      expect(valuation.adjustment.toFixed(2)).toBe('0.00');
+      const cmpLine = valuation.lines.find((line) => line.productId === cmpProduct.id);
+      expect(cmpLine?.averageCost.toFixed(2)).toBe('100.00');
+      expect(cmpLine?.closingValue.toFixed(2)).toBe('1000.00');
+      const cmpReport = await repo.statements(cmpPeriod.id, admin.id);
+      expect(cmpReport.coverage.unvaluedStockItems).toBe('0');
+      expect(cmpReport.coverage.unreconciledSuspenseBalance).toBe('-1000.00');
+      if (!cmpReport.complete) throw new Error('Les états CMP sont incomplets.');
+      expect(cmpReport.balanceSheet.balanced).toBe(true);
+      await expect(repo.close(cmpPeriod.id, admin.id)).rejects.toThrow('compte d’attente 471000');
     } finally {
       await prisma.$disconnect();
     }

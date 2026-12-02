@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { UiIconComponent, type UiIcon } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import {
   blankFilters,
@@ -21,8 +21,9 @@ import type { ManagedUser } from '../../users/domain/users.contract';
 
 @Component({
   selector: 'app-audit-page',
-  imports: [DatePipe, FeedbackComponent, PageHeaderComponent],
+  imports: [DatePipe, FeedbackComponent, UiIconComponent],
   templateUrl: './audit.page.html',
+  styleUrl: './audit.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditPage {
@@ -61,7 +62,7 @@ export class AuditPage {
   }
 
   storeName(id: string | null): string {
-    if (!id) return 'Tous les magasins';
+    if (!id) return 'Périmètre global';
     const store = this.stores().find((item) => item.id === id);
     return store ? `${store.name} · ${store.code}` : 'Magasin non disponible';
   }
@@ -135,8 +136,8 @@ export class AuditPage {
   actionDescription(action: string, entityType: string): string {
     const operation = action.toUpperCase();
     const entity = this.entityLabel(entityType).toLocaleLowerCase('fr');
-    if (operation.includes('DELETE') || operation.includes('CANCEL'))
-      return `a supprimé ou annulé : ${entity}`;
+    if (operation.includes('DELETE')) return `a supprimé : ${entity}`;
+    if (operation.includes('CANCEL')) return `a annulé : ${entity}`;
     if (operation.includes('CREATE') || operation.includes('REGISTER')) return `a créé : ${entity}`;
     if (operation.includes('APPROVE') || operation.includes('CONFIRM')) return `a confirmé : ${entity}`;
     if (operation.includes('RECEIV')) return `a réceptionné : ${entity}`;
@@ -148,11 +149,39 @@ export class AuditPage {
     if (operation.includes('UPDATE') || operation.includes('ADJUST')) return `a modifié : ${entity}`;
     if (operation.includes('LOGIN')) return 's’est connecté';
     if (operation.includes('LOGOUT')) return 's’est déconnecté';
+    if (operation.includes('PAYMENT') || operation.includes('PAID')) return `a enregistré : ${entity}`;
     return `a effectué l’action « ${this.actionLabel(action)} » sur : ${entity}`;
   }
 
   update(key: keyof AuditFilters, value: string): void {
     this.draft.update((filters) => ({ ...filters, [key]: value }));
+  }
+
+  filterCount(): number {
+    return Object.values(this.active()).filter(Boolean).length;
+  }
+
+  actionTone(action: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
+    const normalized = action.toUpperCase();
+    if (normalized.includes('DELETE')) return 'danger';
+    if (normalized.includes('CANCEL') || normalized.includes('DISABL') || normalized.includes('REJECT'))
+      return 'warning';
+    if (normalized.includes('CREATE') || normalized.includes('RECEIV') || normalized.includes('CONFIRM'))
+      return 'success';
+    if (normalized.includes('LOGIN') || normalized.includes('LOGOUT')) return 'neutral';
+    return 'info';
+  }
+
+  actionIcon(action: string): UiIcon {
+    const normalized = action.toUpperCase();
+    if (normalized.includes('DELETE')) return 'trash';
+    if (normalized.includes('CREATE')) return 'plus';
+    if (normalized.includes('RECEIV') || normalized.includes('STOCK')) return 'box';
+    if (normalized.includes('LOGIN') || normalized.includes('LOGOUT')) return 'user';
+    if (normalized.includes('CONFIRM') || normalized.includes('APPROV')) return 'check';
+    if (normalized.includes('LOW') || normalized.includes('FAIL') || normalized.includes('REJECT'))
+      return 'alert';
+    return 'refresh';
   }
 
   reset(): void {

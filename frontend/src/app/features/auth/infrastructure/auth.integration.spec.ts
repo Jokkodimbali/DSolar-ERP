@@ -224,7 +224,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
     expect(hasPermissions(keeper.utilisateur, ['users.manage'])).toBe(false);
     expect((await request('/auth/me', 'GET', undefined, keeper.jetonAcces)).status).toBe(200);
     expect((await request('/users', 'GET', undefined, keeper.jetonAcces)).status).toBe(403);
-    for (const path of ['/audit', '/audit/summary', '/settings/company', '/accounting/setup']) {
+    for (const path of ['/audit', '/audit/summary', '/settings/company']) {
       expect((await request(path)).status, path).toBe(401);
       expect((await request(path, 'GET', undefined, keeper.jetonAcces)).status, path).toBe(403);
     }

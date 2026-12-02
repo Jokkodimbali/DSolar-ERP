@@ -15,7 +15,7 @@ describe('Sécurité HTTP de la comptabilité', () => {
   const token = { verifyAccess: jest.fn() };
   const users = { findAccessById: jest.fn() };
   const sessions = { findById: jest.fn() };
-  const ledger = { setup: jest.fn(), workspace: jest.fn(), post: jest.fn() };
+  const ledger = { workspace: jest.fn(), post: jest.fn() };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -53,18 +53,17 @@ describe('Sécurité HTTP de la comptabilité', () => {
       revokedAt: null,
       expiresAt: new Date(Date.now() + 60000),
     });
-    ledger.setup.mockResolvedValue({ accounts: [], periods: [], rules: [], journals: [] });
     ledger.workspace.mockResolvedValue({ accounts: [], periods: [], selectedPeriodId: null, overview: null });
   });
 
-  it.each(['/api/v1/accounting/setup', '/api/v1/accounting/workspace'])(
-    'refuse une lecture publique : %s',
-    async (path) => {
-      await request(app.getHttpServer()).get(path).expect(401);
-      expect(ledger.setup).not.toHaveBeenCalled();
-      expect(ledger.workspace).not.toHaveBeenCalled();
-    },
-  );
+  it('refuse une lecture publique de l’espace comptable', async () => {
+    await request(app.getHttpServer()).get('/api/v1/accounting/workspace').expect(401);
+    expect(ledger.workspace).not.toHaveBeenCalled();
+  });
+
+  it('retire l’ancien endpoint de configuration comptable', async () => {
+    await request(app.getHttpServer()).get('/api/v1/accounting/setup').expect(404);
+  });
 
   it('ne publie plus les anciennes routes de rapprochement bancaire', async () => {
     await request(app.getHttpServer()).get('/api/v1/accounting/bank/accounts').expect(404);
