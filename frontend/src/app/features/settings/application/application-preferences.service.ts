@@ -3,7 +3,11 @@ import { catchError, finalize, of, shareReplay, tap, type Observable } from 'rxj
 import { CompanySettingsApi } from '../infrastructure/company-settings.api';
 import type { ApplicationPreferences, CompanyInput } from '../domain/company.contract';
 
-const defaults: ApplicationPreferences = { timeZone: 'Africa/Dakar', lowStockThreshold: 5 };
+const defaults: ApplicationPreferences = {
+  timeZone: 'Africa/Dakar',
+  lowStockThreshold: 5,
+  notificationsEnabled: true,
+};
 
 @Injectable({ providedIn: 'root' })
 export class ApplicationPreferencesService {
@@ -48,6 +52,10 @@ export class ApplicationPreferencesService {
   updateFromCompany(input: CompanyInput): void {
     this.generation += 1;
     this.loaded = true;
-    this.current.set({ timeZone: input.timeZone, lowStockThreshold: input.lowStockThreshold });
+    this.current.set({
+      timeZone: input.timeZone,
+      lowStockThreshold: input.lowStockThreshold,
+      notificationsEnabled: input.notificationsEnabled,
+    });
   }
 }

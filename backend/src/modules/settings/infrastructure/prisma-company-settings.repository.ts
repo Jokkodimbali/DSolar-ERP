@@ -32,11 +32,12 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
   async applicationPreferences() {
     const settings = await this.prisma.companySettings.findFirst({
       orderBy: { revision: 'desc' },
-      select: { timeZone: true, lowStockThreshold: true },
+      select: { timeZone: true, lowStockThreshold: true, notificationsEnabled: true },
     });
     return {
       timeZone: settings?.timeZone || 'Africa/Dakar',
       lowStockThreshold: settings?.lowStockThreshold ?? 5,
+      notificationsEnabled: settings?.notificationsEnabled ?? true,
     };
   }
 

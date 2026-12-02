@@ -4,7 +4,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { finalize, type Observable } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { SessionService } from '../../auth/application/session.service';
-import type { PublicIdentity } from '../../auth/domain/auth.contract';
 import { filterStores, type Store, type StoreStatus } from '../domain/store.contract';
 import { StoresApi } from '../infrastructure/stores.api';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -38,7 +37,6 @@ export class StoresPage {
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
   readonly stores = signal<Store[]>([]);
-  readonly users = signal<PublicIdentity[]>([]);
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -51,7 +49,6 @@ export class StoresPage {
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filtered().length / 10)));
   readonly visible = computed(() => this.filtered().slice((this.page() - 1) * 10, this.page() * 10));
   readonly editing = signal<Store | 'new' | null>(null);
-  readonly selected = signal<Store | null>(null);
   readonly detail = signal<Store | null>(null);
   readonly pendingStatus = signal<Store | null>(null);
   readonly form = new FormGroup({
@@ -185,69 +182,11 @@ export class StoresPage {
     );
   }
 
-  assignments(store: Store): void {
-    if (!this.session.can('stores.manage', 'users.manage') || this.busy()) return;
-    this.close();
-    this.selected.set(store);
-    this.loadUsers();
-  }
-
-  loadUsers(): void {
-    if (!this.selected() || this.busy() || !this.session.can('stores.manage', 'users.manage')) return;
-    this.users.set([]);
-    this.busy.set(true);
-    this.error.set('');
-    this.api
-      .users()
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.busy.set(false)),
-      )
-      .subscribe({
-        next: (users) => this.users.set(users),
-        error: (error: unknown) => this.error.set(errorMessage(error)),
-      });
-  }
-
-  changeAssignment(user: PublicIdentity): void {
-    const store = this.selected();
-    if (!store || !this.session.can('stores.manage', 'users.manage')) return;
-    const assigned = !user.magasinsAutorises.includes(store.id);
-    if (assigned && store.status !== 'ACTIVE') return;
-    const self = user.id === this.session.user()?.id;
-    if (self && !window.confirm('Cette modification de vos accès vous déconnectera. Continuer ?')) return;
-    this.mutate(
-      this.api.assign(store.id, user.id, assigned),
-      assigned ? 'Accès accordé.' : 'Accès retiré.',
-      () => {
-        if (self) {
-          this.session.expire();
-          return;
-        }
-        this.users.update((users) =>
-          users.map((entry) =>
-            entry.id === user.id
-              ? {
-                  ...entry,
-                  magasinsAutorises: assigned
-                    ? [...entry.magasinsAutorises, store.id]
-                    : entry.magasinsAutorises.filter((id) => id !== store.id),
-                }
-              : entry,
-          ),
-        );
-      },
-      false,
-    );
-  }
-
   close(): void {
     if (this.busy()) return;
     this.editing.set(null);
     this.detail.set(null);
     this.pendingStatus.set(null);
-    this.selected.set(null);
-    this.users.set([]);
     this.error.set('');
     this.success.set('');
   }

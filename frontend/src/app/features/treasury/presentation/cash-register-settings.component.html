@@ -1,13 +1,17 @@
-<section class="panel settings-record-panel">
-  <header class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">CONFIGURATION DE LA TRÉSORERIE</p>
-      <h2>Caisses</h2>
-      <p class="muted small">
-        Créez les caisses des magasins et modifiez leur nom sans toucher à leur historique.
-      </p>
+<section class="cash-register-settings" aria-labelledby="cash-register-settings-title">
+  <header class="cash-register-settings-header">
+    <div class="cash-register-heading">
+      <span class="cash-register-heading-icon" aria-hidden="true"><app-ui-icon name="wallet" /></span>
+      <div>
+        <p class="eyebrow">ORGANISATION DES ENCAISSEMENTS</p>
+        <h2 id="cash-register-settings-title">Caisses par magasin</h2>
+        <p class="muted small">
+          Les sessions et mouvements restent attachés à leur caisse pour conserver l’historique.
+        </p>
+      </div>
     </div>
-    <div class="ui-actions">
+    <div class="cash-register-actions">
+      <span class="cash-register-count">{{ registers().length }} caisse(s)</span>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         <app-ui-icon name="refresh" /> Actualiser
       </button>
@@ -21,55 +25,77 @@
       </button>
     </div>
   </header>
+
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
+
   @if (loading()) {
-    <p role="status">Chargement des caisses…</p>
+    <div class="cash-register-loading" role="status">
+      <span class="cash-register-loading-mark" aria-hidden="true"></span> Chargement des caisses…
+    </div>
   } @else {
-    <div class="ui-table" role="region" aria-label="Caisses enregistrées" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th>Caisse</th>
-            <th>Magasin</th>
-            <th>État</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (register of registers(); track register.id) {
-            <tr>
-              <td>{{ register.name }}</td>
-              <td>{{ storeName(register.storeId) }}</td>
-              <td>{{ register.open ? 'Session ouverte' : 'Aucune session ouverte' }}</td>
-              <td>
-                <button
-                  class="secondary table-action table-action--edit table-action--icon"
-                  type="button"
-                  title="Modifier le nom de la caisse"
-                  aria-label="Modifier le nom de la caisse"
-                  [disabled]="busy()"
-                  (click)="edit(register)"
-                >
-                  <app-ui-icon name="edit" /> Modifier
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4">Aucune caisse enregistrée.</td>
-            </tr>
+    <div class="cash-register-grid" role="list" aria-label="Caisses enregistrées">
+      @for (register of registers(); track register.id) {
+        <article class="cash-register-card" role="listitem">
+          <div class="cash-register-card-top">
+            <span class="cash-register-card-icon" aria-hidden="true"><app-ui-icon name="wallet" /></span>
+            <span class="cash-register-state" [class.is-open]="register.open">
+              <span aria-hidden="true"></span>
+              {{ register.open ? 'Session ouverte' : 'Fermée' }}
+            </span>
+          </div>
+          <div class="cash-register-card-copy">
+            <p>CAISSE</p>
+            <h3>{{ register.name }}</h3>
+            <div class="cash-register-store">
+              <app-ui-icon name="store" />
+              <span>{{ storeName(register.storeId) }}</span>
+            </div>
+          </div>
+          <footer class="cash-register-card-footer">
+            <span>La modification conserve l’historique</span>
+            <button
+              class="secondary table-action table-action--edit table-action--icon"
+              type="button"
+              title="Modifier le nom de la caisse"
+              [attr.aria-label]="'Modifier le nom de la caisse ' + register.name"
+              [disabled]="busy()"
+              (click)="edit(register)"
+            >
+              <app-ui-icon name="edit" />
+            </button>
+          </footer>
+        </article>
+      } @empty {
+        <div class="cash-register-empty">
+          <span aria-hidden="true"><app-ui-icon name="wallet" /></span>
+          <h3>Aucune caisse créée</h3>
+          <p>Ajoutez une caisse à un magasin actif pour enregistrer et suivre ses encaissements.</p>
+          <button
+            class="primary"
+            type="button"
+            [disabled]="busy() || !activeStores().length"
+            (click)="openCreate()"
+          >
+            <app-ui-icon name="plus" /> Créer une caisse
+          </button>
+          @if (!activeStores().length) {
+            <small>Un magasin actif est requis. Configurez-le dans la rubrique Magasins.</small>
           }
-        </tbody>
-      </table>
+        </div>
+      }
     </div>
   }
 </section>
 
 @if (editing(); as target) {
   <app-modal [label]="target === 'new' ? 'Nouvelle caisse' : 'Modifier une caisse'" (closed)="close()">
-    <section class="panel">
+    <section class="panel cash-register-modal">
+      <p class="eyebrow">CONFIGURATION DE LA CAISSE</p>
       <h2>{{ target === 'new' ? 'Nouvelle caisse' : 'Modifier — ' + target.name }}</h2>
+      <p class="muted small">
+        Chaque caisse appartient à un seul magasin et conserve son historique de sessions.
+      </p>
       <form class="ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
         <label class="ui-field">
           Magasin
@@ -83,7 +109,7 @@
         <label class="ui-field">Nom de la caisse <input formControlName="name" maxlength="100" /></label>
         @if (target !== 'new') {
           <p class="muted small ui-form-span">
-            Le magasin et l’historique des sessions restent associés à cette caisse.
+            Le magasin et les sessions passées restent associés à cette caisse.
           </p>
         }
         <div class="ui-actions ui-form-span">

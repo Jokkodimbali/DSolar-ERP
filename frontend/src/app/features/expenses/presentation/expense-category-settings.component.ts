@@ -16,6 +16,7 @@ type ExpenseCategory = ReturnType<typeof parseCategories>[number];
   selector: 'app-expense-category-settings',
   imports: [ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './expense-category-settings.component.html',
+  styleUrl: './expense-category-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpenseCategorySettingsComponent {

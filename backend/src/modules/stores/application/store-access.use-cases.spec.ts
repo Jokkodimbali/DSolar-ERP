@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StoreAccessUseCases } from './store-access.use-cases';
 import { StoreRepository } from './store.repository';
 import { StoreAccessRepository } from './store-access.repository';
@@ -25,37 +25,24 @@ describe('StoreAccessUseCases', () => {
       setStatus: jest.fn(),
     };
     access = {
-      userExists: jest.fn(),
       hasAccess: jest.fn(),
-      grant: jest.fn(),
-      revoke: jest.fn(),
-      listStoreIds: jest.fn(),
       listVisible: jest.fn(),
     };
     service = new StoreAccessUseCases(stores, access);
   });
-  it('refuse un magasin inconnu', async () => {
+  it('refuse la lecture d’un magasin inconnu ou inactif', async () => {
     stores.findById.mockResolvedValue(null);
-    await expect(service.grant('s', 'u', 'admin')).rejects.toBeInstanceOf(NotFoundException);
-  });
-  it('refuse un magasin désactivé', async () => {
+    await expect(service.getAccessible('s', 'u')).rejects.toBeInstanceOf(NotFoundException);
     stores.findById.mockResolvedValue({ ...store, status: 'INACTIVE' });
-    await expect(service.grant('s', 'u', 'admin')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.getAccessible('s', 'u')).rejects.toBeInstanceOf(NotFoundException);
   });
-  it('refuse un utilisateur inexistant', async () => {
+  it('ne donne accès au détail qu’à un utilisateur affecté', async () => {
     stores.findById.mockResolvedValue(store);
-    access.userExists.mockResolvedValue(false);
-    await expect(service.grant('s', 'u', 'admin')).rejects.toBeInstanceOf(NotFoundException);
-  });
-  it('attribue un accès valide', async () => {
-    stores.findById.mockResolvedValue(store);
-    access.userExists.mockResolvedValue(true);
-    await expect(service.grant('s', 'u', 'admin')).resolves.toEqual({
-      storeId: 's',
-      userId: 'u',
-      assigned: true,
-    });
-    expect(access.grant).toHaveBeenCalledWith('u', 's', 'admin');
+    access.hasAccess.mockResolvedValue(false);
+    await expect(service.getAccessible('s', 'u')).rejects.toBeInstanceOf(ForbiddenException);
+    access.hasAccess.mockResolvedValue(true);
+    await expect(service.getAccessible('s', 'u')).resolves.toEqual(store);
+    expect(access.hasAccess).toHaveBeenCalledWith('u', 's');
   });
   it('retourne les magasins actifs visibles pour la session, y compris ceux de l’administrateur', async () => {
     access.listVisible.mockResolvedValue([

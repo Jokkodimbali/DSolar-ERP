@@ -560,7 +560,11 @@
       <article class="document-paper">
         <header class="paper-header">
           <div class="paper-brand">
-            <img class="paper-logo" [src]="companyLogo()" alt="Logo D-Solar and Agri" />
+            @if (companyLogo()) {
+            <img class="paper-logo" [src]="companyLogo()" alt="Logo de l’entreprise" />
+            } @else {
+            <strong>{{ company().tradeName || company().legalName }}</strong>
+            }
           </div>
           <div class="paper-type">
             <span

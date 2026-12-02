@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterStores, parseAssignment, parseStore, parseStores } from './store.contract';
+import { filterStores, parseStore, parseStores } from './store.contract';
 
 const store = {
   id: 'c31ac59c-8148-4664-8745-496a9618f202',
@@ -28,14 +28,5 @@ describe('Contrats magasins', () => {
     expect(filterStores(stores, 'MAG-', 'INACTIVE')).toHaveLength(1);
     expect(filterStores(stores, 'inconnu', 'ALL')).toHaveLength(0);
     expect(stores).toHaveLength(2);
-  });
-
-  it('vérifie la confirmation de chaque affectation', () => {
-    expect(() =>
-      parseAssignment({ storeId: store.id, userId: store.id, assigned: true }, store.id, store.id, true),
-    ).not.toThrow();
-    expect(() =>
-      parseAssignment({ storeId: store.id, userId: store.id, assigned: false }, store.id, store.id, true),
-    ).toThrow();
   });
 });

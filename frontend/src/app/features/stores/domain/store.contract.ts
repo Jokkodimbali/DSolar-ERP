@@ -51,15 +51,6 @@ export function parseStores(value: unknown): Store[] {
   if (!Array.isArray(value)) throw new Error('Liste de magasins invalide.');
   return value.map(parseStore);
 }
-export function parseAssignment(value: unknown, id: string, userId: string, assigned: boolean): void {
-  if (
-    !isRecord(value) ||
-    value['storeId'] !== id ||
-    value['userId'] !== userId ||
-    value['assigned'] !== assigned
-  )
-    throw new Error('Confirmation d’affectation invalide.');
-}
 export function filterStores(stores: readonly Store[], search: string, status: StoreStatus | 'ALL'): Store[] {
   const query = search.trim().toLocaleLowerCase('fr');
   return stores.filter(

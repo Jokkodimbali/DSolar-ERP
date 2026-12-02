@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { blankCompany, companyInput, parseCompany, parseLogo } from './company.contract';
+import {
+  blankCompany,
+  blankCompanyBrand,
+  companyInput,
+  parseApplicationPreferences,
+  parseCompany,
+  parseCompanyBrand,
+  parseLogo,
+} from './company.contract';
 
 describe('Paramètres entreprise', () => {
   const input = { ...blankCompany(), legalName: 'DSolar' };
@@ -21,5 +29,28 @@ describe('Paramètres entreprise', () => {
     const url = '/api/v1/media/images/' + id;
     expect(parseLogo({ id, url, mimeType: 'image/png' })).toBe(url);
     expect(() => parseLogo({ id, url, mimeType: 'image/svg+xml' })).toThrow();
+  });
+
+  it('ne fabrique pas une identité d’entreprise quand la configuration est absente', () => {
+    expect(parseCompanyBrand(null)).toEqual(blankCompanyBrand());
+    expect(blankCompanyBrand().legalName).toBe('');
+    expect(blankCompanyBrand().taxId).toBe('');
+  });
+
+  it('valide et expose les préférences globales utilisées par tous les modules', () => {
+    expect(
+      parseApplicationPreferences({
+        timeZone: 'Europe/Paris',
+        lowStockThreshold: 12,
+        notificationsEnabled: false,
+      }),
+    ).toEqual({ timeZone: 'Europe/Paris', lowStockThreshold: 12, notificationsEnabled: false });
+    expect(() =>
+      parseApplicationPreferences({
+        timeZone: 'Europe/Paris',
+        lowStockThreshold: 12,
+        notificationsEnabled: 'false',
+      }),
+    ).toThrow();
   });
 });

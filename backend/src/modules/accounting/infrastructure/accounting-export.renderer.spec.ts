@@ -116,4 +116,13 @@ describe('Exports des documents comptables', () => {
     expect(xlsx.get('xl/drawings/drawing1.xml')?.toString()).toContain('Logo de l’entreprise');
     expect(xlsx.get('xl/media/logo.png')?.subarray(0, 8)).toEqual(logo.subarray(0, 8));
   });
+
+  it('respecte le retrait du logo configuré dans les exports PDF et Excel', () => {
+    const data = { ...sample, company: { ...sample.company, logo: null } };
+    expect(renderer.pdf(data).toString('ascii')).not.toContain('/Subtype /Image');
+    const xlsx = readXlsx(renderer.xlsx(data));
+    expect(xlsx.has('xl/drawings/drawing1.xml')).toBe(false);
+    expect(xlsx.has('xl/media/logo.png')).toBe(false);
+    expect(xlsx.get('xl/worksheets/sheet1.xml')?.toString()).not.toContain('<drawing');
+  });
 });

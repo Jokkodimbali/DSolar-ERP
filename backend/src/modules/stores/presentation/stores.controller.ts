@@ -1,5 +1,5 @@
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
@@ -21,26 +21,6 @@ export class StoresController {
   }
   @Get('mine') @RequirePermissions('stores.read') mine(@CurrentUserId() userId: string) {
     return this.access.listForUser(userId);
-  }
-  @Post(':id/users/:userId')
-  @RequirePermissions('stores.manage')
-  @SuccessMessage('Accès au magasin accordé.')
-  grant(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('userId', new ParseUUIDPipe()) userId: string,
-    @CurrentUserId() actorId: string,
-  ) {
-    return this.access.grant(id, userId, actorId);
-  }
-  @Delete(':id/users/:userId')
-  @RequirePermissions('stores.manage')
-  @SuccessMessage('Accès au magasin retiré.')
-  revoke(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Param('userId', new ParseUUIDPipe()) userId: string,
-    @CurrentUserId() actorId: string,
-  ) {
-    return this.access.revoke(id, userId, actorId);
   }
   @Get(':id') @RequirePermissions('stores.read') get(
     @Param('id', new ParseUUIDPipe()) id: string,

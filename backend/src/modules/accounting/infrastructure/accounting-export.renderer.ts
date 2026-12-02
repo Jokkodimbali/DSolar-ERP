@@ -78,7 +78,9 @@ interface PdfPage {
 
 export class AccountingExportRenderer {
   pdf(data: AccountingExportData): Buffer {
-    const logo = preparePdfImage(data.company.logo.data, data.company.logo.mimeType);
+    const logo = data.company.logo
+      ? preparePdfImage(data.company.logo.data, data.company.logo.mimeType)
+      : null;
     const pages: PdfPage[] = [];
     let page: PdfPage;
     let y = 0;
@@ -97,16 +99,19 @@ export class AccountingExportRenderer {
       page = { commands: [] };
       pages.push(page);
       page.commands.push(`q 0.09 0.20 0.24 rg 0 742 595 100 re f Q`);
-      const scale = Math.min(150 / logo.width, 68 / logo.height);
-      page.commands.push(
-        `q ${(logo.width * scale).toFixed(2)} 0 0 ${(logo.height * scale).toFixed(2)} 34 758 cm /Logo Do Q`,
-      );
-      text(data.company.name, 205, 808, 15, true, 'FFFFFF');
-      text(data.company.legalName, 205, 787, 10, false, 'DCE9E7');
-      text('DOSSIER COMPTABLE', 205, 767, 12, true, 'FFFFFF');
+      if (logo) {
+        const scale = Math.min(150 / logo.width, 68 / logo.height);
+        page.commands.push(
+          `q ${(logo.width * scale).toFixed(2)} 0 0 ${(logo.height * scale).toFixed(2)} 34 758 cm /Logo Do Q`,
+        );
+      }
+      const companyTextX = logo ? 205 : 34;
+      text(data.company.name, companyTextX, 808, 15, true, 'FFFFFF');
+      text(data.company.legalName, companyTextX, 787, 10, false, 'DCE9E7');
+      text('DOSSIER COMPTABLE', companyTextX, 767, 12, true, 'FFFFFF');
       text(
         `${data.period.name}  |  ${date(data.period.startsAt, data.company.timeZone)} - ${date(data.period.endsAt, data.company.timeZone)}`,
-        205,
+        companyTextX,
         750,
         8,
         false,
@@ -292,19 +297,22 @@ export class AccountingExportRenderer {
     const imageId = 5 + pages.length * 2;
     pages.forEach((item, index) => {
       const content = item.commands.join('\n') + '\n';
+      const xObjectResources = logo ? ` /XObject << /Logo ${imageId} 0 R >>` : '';
       objects.push(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Logo ${imageId} 0 R >> >> /Contents ${6 + index * 2} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjectResources} >> /Contents ${6 + index * 2} 0 R >>`,
       );
       objects.push(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
     });
-    const imageObject = (bytes: Buffer, colors: number, filter: string, mask = '') => {
-      const encoded = `${bytes.toString('hex')}>\n`;
-      return `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace ${colors === 1 ? '/DeviceGray' : '/DeviceRGB'} /BitsPerComponent 8 /Filter [/ASCIIHexDecode /${filter}] ${mask} /Length ${encoded.length} >>\nstream\n${encoded}endstream`;
-    };
-    objects.push(
-      imageObject(logo.data, logo.colors, logo.filter, logo.alpha ? `/SMask ${imageId + 1} 0 R` : ''),
-    );
-    if (logo.alpha) objects.push(imageObject(logo.alpha, 1, 'FlateDecode'));
+    if (logo) {
+      const imageObject = (bytes: Buffer, colors: number, filter: string, mask = '') => {
+        const encoded = `${bytes.toString('hex')}>\n`;
+        return `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace ${colors === 1 ? '/DeviceGray' : '/DeviceRGB'} /BitsPerComponent 8 /Filter [/ASCIIHexDecode /${filter}] ${mask} /Length ${encoded.length} >>\nstream\n${encoded}endstream`;
+      };
+      objects.push(
+        imageObject(logo.data, logo.colors, logo.filter, logo.alpha ? `/SMask ${imageId + 1} 0 R` : ''),
+      );
+      if (logo.alpha) objects.push(imageObject(logo.alpha, 1, 'FlateDecode'));
+    }
 
     let output = '%PDF-1.4\n';
     const offsets = [0];
@@ -325,14 +333,14 @@ export class AccountingExportRenderer {
 
   xlsx(data: AccountingExportData): Buffer {
     const logo = data.company.logo;
-    if (!['image/png', 'image/jpeg'].includes(logo.mimeType)) {
+    if (logo && !['image/png', 'image/jpeg'].includes(logo.mimeType)) {
       throw new Error('Le logo doit être au format PNG ou JPEG pour être intégré au classeur.');
     }
-    const logoDimensions = preparePdfImage(logo.data, logo.mimeType);
-    const logoScale = Math.min(160 / logoDimensions.width, 80 / logoDimensions.height);
-    const logoCx = Math.round(logoDimensions.width * logoScale * 9525);
-    const logoCy = Math.round(logoDimensions.height * logoScale * 9525);
-    const extension = logo.mimeType === 'image/jpeg' ? 'jpeg' : 'png';
+    const logoDimensions = logo ? preparePdfImage(logo.data, logo.mimeType) : null;
+    const logoScale = logoDimensions ? Math.min(160 / logoDimensions.width, 80 / logoDimensions.height) : 0;
+    const logoCx = logoDimensions ? Math.round(logoDimensions.width * logoScale * 9525) : 0;
+    const logoCy = logoDimensions ? Math.round(logoDimensions.height * logoScale * 9525) : 0;
+    const extension = logo?.mimeType === 'image/jpeg' ? 'jpeg' : 'png';
     const columns = (widths: number[]) =>
       `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>`;
     const cellRef = (column: number, row: number): string => {
@@ -548,7 +556,7 @@ export class AccountingExportRenderer {
       {
         name: '[Content_Types].xml',
         data: Buffer.from(
-          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="${extension}" ContentType="${logo.mimeType}"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`,
+          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${logo ? `<Default Extension="${extension}" ContentType="${logo.mimeType}"/>` : ''}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>${logo ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''}</Types>`,
         ),
       },
       {
@@ -580,7 +588,7 @@ export class AccountingExportRenderer {
         data: Buffer.from(
           sheetXml(summary, [25, 26, 28, 18, 18, 18], {
             title: 'Synthèse',
-            drawing: true,
+            drawing: !!logo,
             merges: ['A1:B1', 'C1:F1', 'C2:F2', 'C3:F3', 'C4:F4', 'C5:F5', 'C6:F6'],
           }),
         ),
@@ -607,25 +615,29 @@ export class AccountingExportRenderer {
           }),
         ),
       },
-      {
-        name: 'xl/worksheets/_rels/sheet1.xml.rels',
-        data: Buffer.from(
-          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>',
-        ),
-      },
-      {
-        name: 'xl/drawings/drawing1.xml',
-        data: Buffer.from(
-          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>50000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>50000</xdr:rowOff></xdr:from><xdr:ext cx="${logoCx}" cy="${logoCy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo de l’entreprise"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`,
-        ),
-      },
-      {
-        name: 'xl/drawings/_rels/drawing1.xml.rels',
-        data: Buffer.from(
-          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.${extension}"/></Relationships>`,
-        ),
-      },
-      { name: `xl/media/logo.${extension}`, data: Buffer.from(logo.data) },
+      ...(logo
+        ? [
+            {
+              name: 'xl/worksheets/_rels/sheet1.xml.rels',
+              data: Buffer.from(
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>',
+              ),
+            },
+            {
+              name: 'xl/drawings/drawing1.xml',
+              data: Buffer.from(
+                `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>50000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>50000</xdr:rowOff></xdr:from><xdr:ext cx="${logoCx}" cy="${logoCy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo de l’entreprise"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`,
+              ),
+            },
+            {
+              name: 'xl/drawings/_rels/drawing1.xml.rels',
+              data: Buffer.from(
+                `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.${extension}"/></Relationships>`,
+              ),
+            },
+            { name: `xl/media/logo.${extension}`, data: Buffer.from(logo.data) },
+          ]
+        : []),
     ];
     return zip(zipEntries);
   }

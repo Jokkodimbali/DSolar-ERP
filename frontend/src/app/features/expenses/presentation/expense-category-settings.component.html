@@ -1,13 +1,17 @@
-<section class="panel settings-record-panel">
-  <header class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">CONFIGURATION FINANCIÈRE</p>
-      <h2>Catégories de dépenses</h2>
-      <p class="muted small">
-        Les catégories servent au classement et au suivi des dépenses dans les rapports.
-      </p>
+<section class="expense-settings" aria-labelledby="expense-settings-title">
+  <header class="expense-settings-header">
+    <div class="expense-settings-heading">
+      <span class="expense-settings-icon" aria-hidden="true"><app-ui-icon name="wallet" /></span>
+      <div>
+        <p class="eyebrow">RÉFÉRENTIEL FINANCIER</p>
+        <h2 id="expense-settings-title">Catégories de dépenses</h2>
+        <p class="muted small">
+          Classez les charges de l’application avec un référentiel partagé par les rapports.
+        </p>
+      </div>
     </div>
-    <div class="ui-actions">
+    <div class="expense-settings-actions">
+      <span class="expense-category-count">{{ categories().length }} catégorie(s)</span>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         <app-ui-icon name="refresh" /> Actualiser
       </button>
@@ -16,51 +20,54 @@
       </button>
     </div>
   </header>
+
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
+
   @if (loading()) {
-    <p role="status">Chargement des catégories…</p>
+    <div class="expense-settings-loading" role="status">
+      <span class="expense-loading-dot" aria-hidden="true"></span> Chargement des catégories…
+    </div>
   } @else {
-    <div class="ui-table" role="region" aria-label="Catégories de dépenses" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th>Catégorie</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (category of categories(); track category.id) {
-            <tr>
-              <td>{{ category.name }}</td>
-              <td>
-                <button
-                  class="secondary table-action table-action--edit table-action--icon"
-                  type="button"
-                  title="Modifier la catégorie"
-                  aria-label="Modifier la catégorie"
-                  [disabled]="busy()"
-                  (click)="edit(category)"
-                >
-                  <app-ui-icon name="edit" /> Modifier
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="2">Aucune catégorie enregistrée.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+    <div class="expense-category-grid" role="list" aria-label="Catégories de dépenses">
+      @for (category of categories(); track category.id; let index = $index) {
+        <article class="expense-category-card" role="listitem">
+          <span class="expense-category-index">{{ index + 1 }}</span>
+          <div class="expense-category-copy">
+            <span class="expense-category-label">Catégorie</span>
+            <h3>{{ category.name }}</h3>
+          </div>
+          <button
+            class="secondary table-action table-action--edit table-action--icon expense-edit-button"
+            type="button"
+            title="Modifier la catégorie"
+            [attr.aria-label]="'Modifier la catégorie ' + category.name"
+            [disabled]="busy()"
+            (click)="edit(category)"
+          >
+            <app-ui-icon name="edit" />
+          </button>
+        </article>
+      } @empty {
+        <div class="expense-category-empty">
+          <span aria-hidden="true"><app-ui-icon name="layers" /></span>
+          <h3>Aucune catégorie configurée</h3>
+          <p>Ajoutez un premier libellé pour organiser les nouvelles dépenses.</p>
+          <button class="primary" type="button" [disabled]="busy()" (click)="create()">
+            <app-ui-icon name="plus" /> Créer une catégorie
+          </button>
+        </div>
+      }
     </div>
   }
 </section>
 
 @if (editing(); as target) {
   <app-modal [label]="target === 'new' ? 'Nouvelle catégorie' : 'Modifier une catégorie'" (closed)="close()">
-    <section class="panel">
+    <section class="panel expense-category-modal">
+      <p class="eyebrow">CONFIGURATION DES DÉPENSES</p>
       <h2>{{ target === 'new' ? 'Nouvelle catégorie' : 'Modifier — ' + target.name }}</h2>
+      <p class="muted small">Le libellé sera proposé lors de la saisie et dans les filtres de dépenses.</p>
       <form class="ui-form-grid" (submit)="$event.preventDefault(); save()">
         <label class="ui-field ui-form-span">
           Nom de la catégorie

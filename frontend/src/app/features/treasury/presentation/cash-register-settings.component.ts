@@ -16,6 +16,7 @@ import { TreasuryApi } from '../infrastructure/treasury.api';
   selector: 'app-cash-register-settings',
   imports: [ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './cash-register-settings.component.html',
+  styleUrl: './cash-register-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CashRegisterSettingsComponent {

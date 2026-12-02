@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   ConflictException,
   ForbiddenException,
@@ -26,28 +24,14 @@ import { ensureSystemAccounting } from './system-accounting';
 import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
 import { calculateWeightedAverageStock } from '../domain/stock-cmp';
 
-const DEFAULT_LOGO = readFileSync(join(__dirname, '../../sales/infrastructure/assets/d-solar-and-agri.png'));
-
-const DEFAULT_COMPANY = {
-  name: 'D-Solar and Agri Sarl',
-  legalName: 'D-Solar and Agri Sarl',
-  legalForm: 'SARL',
-  taxId: '012685254',
-  registrationNumber: 'SN FTK 2025 B 2072',
-  address: 'Ville de Passy, Département de Foundiougne, En face du grand Marché, BP 5008',
-  phone: '+221 77 792 5804',
-  email: 'd-solarandagri@outlook.com',
-  website: 'https://www.d-solarandagri.com/',
-  footer: 'Capital social : 1 million FCFA',
-  timeZone: 'Africa/Dakar',
-} as const;
+const DEFAULT_TIME_ZONE = 'Africa/Dakar';
 
 type PostedLedgerEntry = Prisma.LedgerEntryGetPayload<{ include: { lines: true } }>;
 
-function dakarDate(): Date {
+function currentCalendarDate(timeZone = DEFAULT_TIME_ZONE): Date {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en', {
-      timeZone: 'Africa/Dakar',
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -102,7 +86,7 @@ export class AccountingRepository implements AccountingPort {
     });
     const year = Number(
       new Intl.DateTimeFormat('en', {
-        timeZone: settings?.timeZone || 'Africa/Dakar',
+        timeZone: settings?.timeZone || DEFAULT_TIME_ZONE,
         year: 'numeric',
       }).format(new Date()),
     );
@@ -189,12 +173,16 @@ export class AccountingRepository implements AccountingPort {
 
   workspace(actor: string, periodId?: string) {
     return this.transaction(actor, async (tx) => {
+      const settings = await tx.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: { timeZone: true },
+      });
       const periods = await tx.ledgerPeriod.findMany({
         select: { id: true, name: true, startsAt: true, endsAt: true, closedAt: true },
         orderBy: { startsAt: 'desc' },
       });
 
-      const today = dakarDate();
+      const today = currentCalendarDate(settings?.timeZone || DEFAULT_TIME_ZONE);
       const selectedPeriod = periodId
         ? periods.find((period) => period.id === periodId)
         : (periods.find((period) => !period.closedAt && period.startsAt <= today && period.endsAt >= today) ??
@@ -388,7 +376,11 @@ export class AccountingRepository implements AccountingPort {
       return existing.entryId
         ? tx.ledgerEntry.findUnique({ where: { id: existing.entryId }, include: { lines: true } })
         : null;
-    if (period.endsAt >= dakarDate())
+    const settings = await tx.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: { timeZone: true },
+    });
+    if (period.endsAt >= currentCalendarDate(settings?.timeZone || DEFAULT_TIME_ZONE))
       throw new ConflictException('La valorisation CMP attend la fin de période.');
 
     const otherSources = await tx.$queryRaw<{ count: string }[]>`
@@ -717,7 +709,11 @@ export class AccountingRepository implements AccountingPort {
       select: { id: true },
     });
     if (!actor) return;
-    const today = dakarDate();
+    const settings = await this.prisma.companySettings.findFirst({
+      orderBy: { revision: 'desc' },
+      select: { timeZone: true },
+    });
+    const today = currentCalendarDate(settings?.timeZone || DEFAULT_TIME_ZONE);
     const periods = await this.prisma.ledgerPeriod.findMany({
       where: { closedAt: null, endsAt: { lt: today } },
       orderBy: [{ endsAt: 'asc' }, { startsAt: 'asc' }],
@@ -1155,7 +1151,11 @@ export class AccountingRepository implements AccountingPort {
       const period = await tx.ledgerPeriod.findUnique({ where: { id } });
       if (!period) throw new NotFoundException('Période introuvable.');
       if (period.closedAt) return period;
-      const today = dakarDate();
+      const settings = await tx.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: { timeZone: true },
+      });
+      const today = currentCalendarDate(settings?.timeZone || DEFAULT_TIME_ZONE);
       if (period.endsAt >= today)
         throw new ConflictException('Une période ne peut être clôturée avant sa date de fin.');
       if (await tx.ledgerEntry.count({ where: { periodId: id, postedAt: null } }))
@@ -1441,21 +1441,19 @@ export class AccountingRepository implements AccountingPort {
             select: { data: true, mimeType: true },
           })
         : null;
-      const company = settings
-        ? {
-            name: settings.tradeName.trim() || settings.legalName.trim(),
-            legalName: settings.legalName.trim(),
-            legalForm: settings.legalForm.trim(),
-            taxId: settings.taxId.trim(),
-            registrationNumber: settings.registrationNumber.trim(),
-            address: settings.address.trim(),
-            phone: settings.phone.trim(),
-            email: settings.email.trim(),
-            website: settings.website.trim(),
-            footer: settings.documentFooter.trim(),
-            timeZone: settings.timeZone || DEFAULT_COMPANY.timeZone,
-          }
-        : DEFAULT_COMPANY;
+      const company = {
+        name: settings?.tradeName.trim() || settings?.legalName.trim() || '',
+        legalName: settings?.legalName.trim() || '',
+        legalForm: settings?.legalForm.trim() || '',
+        taxId: settings?.taxId.trim() || '',
+        registrationNumber: settings?.registrationNumber.trim() || '',
+        address: settings?.address.trim() || '',
+        phone: settings?.phone.trim() || '',
+        email: settings?.email.trim() || '',
+        website: settings?.website.trim() || '',
+        footer: settings?.documentFooter.trim() || '',
+        timeZone: settings?.timeZone || DEFAULT_TIME_ZONE,
+      };
 
       return {
         period: {
@@ -1467,7 +1465,7 @@ export class AccountingRepository implements AccountingPort {
         },
         company: {
           ...company,
-          logo: configuredLogo ?? { data: DEFAULT_LOGO, mimeType: 'image/png' },
+          logo: configuredLogo,
         },
         statements,
         balance: {

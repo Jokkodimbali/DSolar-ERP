@@ -15,6 +15,7 @@ import { ProductsApi } from '../infrastructure/products.api';
   selector: 'app-product-reference-settings',
   imports: [ReactiveFormsModule, ConfirmComponent, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './product-reference-settings.component.html',
+  styleUrl: './product-reference-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductReferenceSettingsComponent {

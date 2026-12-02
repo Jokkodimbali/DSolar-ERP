@@ -1,46 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CompanyDocumentIdentity, SalesDocument, SalesPdfPort } from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
 import { renderTextPdf } from './text-pdf';
 
-const DEFAULT_COMPANY = {
-  legalName: 'D-Solar and Agri Sarl',
-  tradeName: 'D-Solar and Agri Sarl',
-  taxId: '012685254',
-  registrationNumber: 'SN FTK 2025 B 2072',
-  legalForm: 'SARL',
-  address: 'Ville de Passy, Département de Foundiougne, En face du grand Marché, BP 5008',
-  phone: '+221 77 792 5804',
-  email: 'd-solarandagri@outlook.com',
-  website: 'https://www.d-solarandagri.com/',
-  bankName: '',
-  bankAccount: '',
-  documentFooter: 'Capital social : 1 million FCFA',
-  timeZone: 'Africa/Dakar',
-} as const;
-
-const DEFAULT_LOGO = readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.png'));
-
 function companyIdentity(document: SalesDocument): CompanyDocumentIdentity {
   const configured = document.company;
-  if (!configured) return DEFAULT_COMPANY;
-  const legalName = configured.legalName.trim();
+  const legalName = configured?.legalName.trim() ?? '';
   return {
     legalName,
-    tradeName: configured.tradeName.trim() || legalName,
-    taxId: configured.taxId.trim(),
-    registrationNumber: configured.registrationNumber.trim(),
-    legalForm: configured.legalForm.trim(),
-    address: configured.address.trim(),
-    phone: configured.phone.trim(),
-    email: configured.email.trim(),
-    website: configured.website.trim(),
-    bankName: configured.bankName.trim(),
-    bankAccount: configured.bankAccount.trim(),
-    documentFooter: configured.documentFooter.trim(),
-    timeZone: configured.timeZone?.trim() || DEFAULT_COMPANY.timeZone,
+    tradeName: configured?.tradeName.trim() || legalName,
+    taxId: configured?.taxId.trim() ?? '',
+    registrationNumber: configured?.registrationNumber.trim() ?? '',
+    legalForm: configured?.legalForm.trim() ?? '',
+    address: configured?.address.trim() ?? '',
+    phone: configured?.phone.trim() ?? '',
+    email: configured?.email.trim() ?? '',
+    website: configured?.website.trim() ?? '',
+    bankName: configured?.bankName.trim() ?? '',
+    bankAccount: configured?.bankAccount.trim() ?? '',
+    documentFooter: configured?.documentFooter.trim() ?? '',
+    timeZone: configured?.timeZone?.trim() || undefined,
   };
 }
 
@@ -213,9 +192,7 @@ export class SalesPdfRenderer implements SalesPdfPort {
     // Short warning on every page, within the fixed-width heading area.
     const invalid = ['DRAFT', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(document.status);
     const heading = invalid ? title + ' - NON VALIDE' : title;
-    const logo = document.logo
-      ? preparePdfImage(document.logo.data, document.logo.mimeType)
-      : preparePdfImage(DEFAULT_LOGO, 'image/png');
+    const logo = document.logo ? preparePdfImage(document.logo.data, document.logo.mimeType) : undefined;
     return Buffer.from(renderTextPdf(heading, rows, logo, document.number), 'ascii');
   }
 }

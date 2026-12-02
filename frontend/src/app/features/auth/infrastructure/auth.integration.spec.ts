@@ -50,7 +50,7 @@ import {
   parseReferences,
 } from '../../products/domain/product.contract';
 import { parseUsers, accessInput } from '../../users/domain/users.contract';
-import { parseAssignment, parseStore, parseStores } from '../../stores/domain/store.contract';
+import { parseStore, parseStores } from '../../stores/domain/store.contract';
 import {
   category as parseExpenseCategory,
   parseExpensePage,
@@ -415,10 +415,14 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
     );
     expect(updated.status).toBe(200);
     expect(parseStore(updated.data).address).toBeNull();
-    const assignment = path + '/users/' + keeper.utilisateur.id;
-    const grant = await request(assignment, 'POST', {}, admin.jetonAcces);
-    expect(grant.status).toBe(201);
-    parseAssignment(grant.data, store.id, keeper.utilisateur.id, true);
+    const grant = await request(
+      '/users/' + keeper.utilisateur.id + '/access',
+      'PATCH',
+      { roleCodes: ['MAGASINIER'], storeIds: [store.id] },
+      admin.jetonAcces,
+    );
+    expect(grant.status).toBe(200);
+    expect(parseIdentity(grant.data).magasinsAutorises).toContain(store.id);
     expect((await request('/stores', 'GET', undefined, keeper.jetonAcces)).status).toBe(401);
 
     const fresh = parseAuthResult(
@@ -428,9 +432,14 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       parseStores((await request('/stores/mine', 'GET', undefined, fresh.jetonAcces)).data),
     ).toHaveLength(1);
     expect((await request(path, 'GET', undefined, fresh.jetonAcces)).status).toBe(200);
-    const revoked = await request(assignment, 'DELETE', undefined, admin.jetonAcces);
+    const revoked = await request(
+      '/users/' + keeper.utilisateur.id + '/access',
+      'PATCH',
+      { roleCodes: ['MAGASINIER'], storeIds: [] },
+      admin.jetonAcces,
+    );
     expect(revoked.status).toBe(200);
-    parseAssignment(revoked.data, store.id, keeper.utilisateur.id, false);
+    expect(parseIdentity(revoked.data).magasinsAutorises).not.toContain(store.id);
     expect((await request('/stores', 'GET', undefined, fresh.jetonAcces)).status).toBe(401);
 
     const inactive = await request(path + '/deactivate', 'PATCH', {}, admin.jetonAcces);
@@ -441,12 +450,12 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
     expect(active.status).toBe(200);
     expect(parseStore(active.data).status).toBe('ACTIVE');
     const selfAssignment = await request(
-      path + '/users/' + admin.utilisateur.id,
-      'POST',
-      {},
+      '/users/' + admin.utilisateur.id + '/access',
+      'PATCH',
+      { roleCodes: ['ADMIN'], storeIds: [store.id] },
       admin.jetonAcces,
     );
-    expect(selfAssignment.status).toBe(201);
+    expect(selfAssignment.status).toBe(200);
     expect((await request('/auth/me', 'GET', undefined, admin.jetonAcces)).status).toBe(401);
 
     const saleAdmin = parseAuthResult((await request('/auth/login', 'POST', { email, password })).data);

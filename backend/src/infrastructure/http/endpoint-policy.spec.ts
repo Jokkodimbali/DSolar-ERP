@@ -86,6 +86,7 @@ describe('Inventaire automatique des routes du backend', () => {
       'GET /notifications/stream',
       'POST /notifications/read-all',
       'POST /notifications/:id/read',
+      'GET /settings/company/application',
     ]);
   });
 });

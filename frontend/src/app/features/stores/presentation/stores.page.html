@@ -66,43 +66,6 @@
   (confirmed)="confirmStatus()"
   (cancelled)="close()"
 />
-} @if (selected(); as store) {
-<section class="panel store-assignment-panel">
-  <div class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">GESTION DES ACCÈS</p>
-      <h2>Affectations — {{ store.name }}</h2>
-      <p class="muted small">Les changements peuvent révoquer les sessions des utilisateurs concernés.</p>
-    </div>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <button type="button" class="secondary" [disabled]="busy()" (click)="loadUsers()">
-    Actualiser les accès
-  </button>
-  @if (busy()) {
-  <p role="status">Chargement ou modification en cours…</p>
-  } @for (user of users(); track user.id) {
-  <div class="assignment">
-    <div>
-      <strong>{{ user.nomComplet }} @if (user.id === session.user()?.id) { (vous) }</strong>
-      <p class="muted small">{{ user.email }}</p>
-    </div>
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || (store.status === 'INACTIVE' && !user.magasinsAutorises.includes(store.id))"
-      (click)="changeAssignment(user)"
-    >
-      {{ user.magasinsAutorises.includes(store.id) ? 'Retirer l’accès' : 'Accorder l’accès' }}
-    </button>
-  </div>
-  } @empty { @if (!busy()) {
-  <app-empty-state
-    heading="Aucun utilisateur disponible"
-    description="Les utilisateurs affectables apparaîtront ici."
-  />
-  } }
-</section>
 }
 <section class="panel store-list-panel">
   <div class="ui-toolbar">
@@ -188,17 +151,7 @@
                 <app-ui-icon [name]="store.status === 'ACTIVE' ? 'alert' : 'check'" />
                 {{ store.status === 'ACTIVE' ? 'Désactiver' : 'Activer' }}
               </button>
-              @if (session.can('users.manage')) {
-              <button
-                type="button"
-                class="secondary table-action table-action--info"
-                title="Gérer les affectations"
-                [disabled]="busy()"
-                (click)="assignments(store)"
-              >
-                <app-ui-icon name="user" /> Affectations
-              </button>
-              } }
+              }
             </div>
           </td>
         </tr>

@@ -360,6 +360,13 @@
   height: 100%;
   object-fit: contain;
 }
+.settings-logo-preview > span {
+  color: var(--settings-muted);
+  font-size: 0.66rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+}
 .settings-logo-copy > strong,
 .settings-toggle strong {
   font-size: 0.81rem;

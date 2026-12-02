@@ -1196,9 +1196,7 @@ h2 {
   padding: clamp(24px, 4vw, 42px);
   margin-bottom: 28px;
   border-color: color-mix(in srgb, var(--accent) 13%, var(--line));
-  background:
-    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--accent-soft) 72%, white), transparent 45%),
-    var(--surface);
+  background: var(--surface);
 }
 .workspace-main .page .home-welcome-copy {
   max-width: 600px;
@@ -2665,7 +2663,7 @@ app-dashboard-page app-page-header .muted {
   height: 3px;
   margin: 14px 0 22px;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--accent), #f1b3c7);
+  background: var(--accent);
 }
 .paper-client {
   display: grid;

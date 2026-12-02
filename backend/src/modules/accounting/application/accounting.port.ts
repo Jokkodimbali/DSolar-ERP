@@ -33,7 +33,7 @@ export interface AccountingExportData {
     website: string;
     footer: string;
     timeZone: string;
-    logo: { data: Uint8Array; mimeType: string };
+    logo: { data: Uint8Array; mimeType: string } | null;
   };
   statements: ReturnType<typeof buildFinancialStatements> & {
     provisional: boolean;

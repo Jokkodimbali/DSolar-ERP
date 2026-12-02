@@ -4,6 +4,7 @@ import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
+import { AuthenticatedOnly } from '../../identity/presentation/route-policy';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { CompanySettingsInput } from '../application/company-settings.port';
 import { CompanySettingsService } from '../application/company-settings.service';
@@ -49,6 +50,7 @@ export class CompanySettingsController {
   constructor(private readonly service: CompanySettingsService) {}
 
   @Get('application')
+  @AuthenticatedOnly()
   @RequirePermissions()
   applicationPreferences() {
     return this.service.applicationPreferences();

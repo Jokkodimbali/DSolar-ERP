@@ -12,7 +12,7 @@ import { NumericInputDirective } from '../../../shared/ui/numeric-input.directiv
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
-import type { CompanyBrand } from '../../settings/domain/company.contract';
+import { blankCompanyBrand, type CompanyBrand } from '../../settings/domain/company.contract';
 import { CompanySettingsApi } from '../../settings/infrastructure/company-settings.api';
 import {
   customerInput,
@@ -52,23 +52,6 @@ import { CustomersApi } from '../infrastructure/customers.api';
 import { ProductsApi } from '../../products/infrastructure/products.api';
 
 type DocumentKind = 'proforma' | 'invoice' | 'delivery';
-
-const DEFAULT_COMPANY_BRAND: CompanyBrand = {
-  legalName: 'D-Solar and Agri Sarl',
-  tradeName: 'D-Solar and Agri Sarl',
-  legalForm: 'SARL',
-  taxId: '012685254',
-  registrationNumber: 'SN FTK 2025 B 2072',
-  address: 'Ville de Passy, Département de Foundiougne, En face du grand Marché, BP 5008',
-  phone: '+221 77 792 5804',
-  email: 'd-solarandagri@outlook.com',
-  website: 'https://www.d-solarandagri.com/',
-  logoUrl: '',
-  bankName: '',
-  bankAccount: '',
-  documentFooter: 'Capital social : 1 million FCFA',
-  timeZone: 'Africa/Dakar',
-};
 
 function scaled(value: string, decimals: number, maxWhole: number): bigint | null {
   const normalized = value.trim().replace(',', '.');
@@ -142,8 +125,8 @@ export class SalesDocumentBuilderPage {
   readonly products = signal<SaleOption[]>([]);
   readonly commercialProducts = signal<SaleOption[]>([]);
   readonly stores = signal<Store[]>([]);
-  readonly company = signal<CompanyBrand>(DEFAULT_COMPANY_BRAND);
-  readonly companyLogo = signal('/d-solar-and-agri.svg');
+  readonly company = signal<CompanyBrand>(blankCompanyBrand());
+  readonly companyLogo = signal('');
   readonly ordersPage = signal<ReturnType<typeof parseOrderPage> | null>(null);
   readonly order = signal<OrderDetail | null>(null);
   readonly deliveryProgress = signal<DeliveryProgress | null>(null);

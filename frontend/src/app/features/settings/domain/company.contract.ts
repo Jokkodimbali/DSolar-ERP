@@ -30,15 +30,18 @@ export interface CompanySettings {
 export interface ApplicationPreferences {
   timeZone: string;
   lowStockThreshold: number;
+  notificationsEnabled: boolean;
 }
 
 export function parseApplicationPreferences(value: unknown): ApplicationPreferences {
   if (!isRecord(value)) return invalid();
   const timeZone = value['timeZone'];
   const lowStockThreshold = value['lowStockThreshold'];
+  const notificationsEnabled = value['notificationsEnabled'];
   if (
     typeof timeZone !== 'string' ||
     typeof lowStockThreshold !== 'number' ||
+    typeof notificationsEnabled !== 'boolean' ||
     !Number.isInteger(lowStockThreshold) ||
     lowStockThreshold < 0 ||
     lowStockThreshold > 1_000_000
@@ -49,7 +52,7 @@ export function parseApplicationPreferences(value: unknown): ApplicationPreferen
   } catch {
     return invalid();
   }
-  return { timeZone, lowStockThreshold };
+  return { timeZone, lowStockThreshold, notificationsEnabled };
 }
 
 export type CompanyBrand = Pick<
@@ -98,6 +101,25 @@ export function blankCompany(): CompanyInput {
     logoUrl: '',
     notificationsEnabled: true,
     lowStockThreshold: 5,
+  };
+}
+
+export function blankCompanyBrand(): CompanyBrand {
+  return {
+    legalName: '',
+    tradeName: '',
+    legalForm: '',
+    taxId: '',
+    registrationNumber: '',
+    address: '',
+    phone: '',
+    email: '',
+    website: '',
+    logoUrl: '',
+    bankName: '',
+    bankAccount: '',
+    documentFooter: '',
+    timeZone: 'Africa/Dakar',
   };
 }
 
@@ -152,6 +174,7 @@ export function parseCompany(value: unknown): CompanySettings {
 }
 
 export function parseCompanyBrand(value: unknown): CompanyBrand {
+  if (value === null) return blankCompanyBrand();
   if (!isRecord(value)) return invalid();
   const input = companyInput(
     {

@@ -50,7 +50,7 @@ export class CompanySettingsPage {
   private readonly preferences = inject(ApplicationPreferencesService);
   readonly saved = signal<CompanySettings | null>(null);
   readonly draft = signal(blankCompany());
-  readonly logoPreview = signal('/d-solar-and-agri.svg');
+  readonly logoPreview = signal('');
   readonly pending = signal<CompanySettings | null>(null);
   readonly busy = signal(false);
   readonly reloadRequired = signal(false);
@@ -171,7 +171,7 @@ export class CompanySettingsPage {
     this.draft.update((draft) => ({ ...draft, logoUrl: '' }));
     if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
     this.logoObjectUrl = '';
-    this.logoPreview.set('/d-solar-and-agri.svg');
+    this.logoPreview.set('');
   }
 
   upload(input: HTMLInputElement): void {
@@ -203,7 +203,7 @@ export class CompanySettingsPage {
 
   private loadLogoPreview(path: string): void {
     if (!path) {
-      this.logoPreview.set('/d-solar-and-agri.svg');
+      this.logoPreview.set('');
       return;
     }
     this.api

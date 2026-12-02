@@ -1,0 +1,318 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.cash-register-settings {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--brand-mint) 92%, white), transparent 34%),
+    #fff;
+  box-shadow: 0 12px 30px #17343c0a;
+}
+
+.cash-register-settings-header,
+.cash-register-heading,
+.cash-register-actions,
+.cash-register-card-top,
+.cash-register-store,
+.cash-register-card-footer {
+  display: flex;
+  align-items: center;
+}
+
+.cash-register-settings-header {
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cash-register-heading {
+  min-width: 0;
+  gap: 13px;
+}
+
+.cash-register-heading .eyebrow {
+  margin-bottom: 5px;
+}
+
+.cash-register-heading h2 {
+  margin: 0 0 4px;
+  font-size: 1.22rem;
+}
+
+.cash-register-heading p:last-child {
+  margin: 0;
+}
+
+.cash-register-heading-icon,
+.cash-register-card-icon {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #d6e9e3;
+  border-radius: 15px;
+  background: var(--brand-mint);
+  color: var(--brand-teal-dark);
+}
+
+.cash-register-heading-icon app-ui-icon,
+.cash-register-heading-icon svg,
+.cash-register-card-icon app-ui-icon,
+.cash-register-card-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.cash-register-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cash-register-count {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cash-register-actions button {
+  min-height: 38px;
+  padding: 8px 11px;
+  font-size: 0.77rem;
+}
+
+.cash-register-actions button app-ui-icon,
+.cash-register-actions button svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+}
+
+.cash-register-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cash-register-card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff 25%, color-mix(in srgb, var(--brand-mint) 55%, white));
+  box-shadow: 0 7px 22px #17343c08;
+}
+
+.cash-register-card-top {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cash-register-card-icon {
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.cash-register-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f4f7f6;
+  color: var(--muted);
+  font-size: 0.69rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.cash-register-state > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #829198;
+}
+
+.cash-register-state.is-open {
+  border-color: #b9e5d2;
+  background: #effaf4;
+  color: #176647;
+}
+
+.cash-register-state.is-open > span {
+  background: #1a9b67;
+  box-shadow: 0 0 0 3px #d6f2e3;
+}
+
+.cash-register-card-copy p {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.cash-register-card-copy h3 {
+  margin: 0 0 11px;
+  overflow-wrap: anywhere;
+  font-size: 1.03rem;
+}
+
+.cash-register-store {
+  gap: 7px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.cash-register-store app-ui-icon,
+.cash-register-store svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--brand-teal);
+}
+
+.cash-register-store span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cash-register-card-footer {
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cash-register-card-footer > span {
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.cash-register-card-footer button {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.cash-register-empty,
+.cash-register-loading {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: center;
+  gap: 9px;
+  padding: 30px 18px;
+  border: 1px dashed #b9d8d0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand-mint) 42%, white);
+  text-align: center;
+}
+
+.cash-register-empty > span {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--brand-teal-dark);
+}
+
+.cash-register-empty h3,
+.cash-register-empty p {
+  margin: 0;
+}
+
+.cash-register-empty h3 {
+  font-size: 0.98rem;
+}
+
+.cash-register-empty p,
+.cash-register-empty small {
+  max-width: 430px;
+  color: var(--muted);
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+.cash-register-empty button {
+  margin-top: 4px;
+}
+
+.cash-register-loading {
+  display: flex;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cash-register-loading-mark {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--brand-mint);
+  border-top-color: var(--brand-teal);
+  border-radius: 50%;
+  animation: cash-register-spin 0.8s linear infinite;
+}
+
+.cash-register-modal {
+  display: grid;
+  gap: 10px;
+}
+
+.cash-register-modal .eyebrow,
+.cash-register-modal h2,
+.cash-register-modal > p:not(.eyebrow) {
+  margin: 0;
+}
+
+@keyframes cash-register-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 960px) {
+  .cash-register-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .cash-register-settings-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cash-register-actions {
+    justify-content: flex-start;
+  }
+
+  .cash-register-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

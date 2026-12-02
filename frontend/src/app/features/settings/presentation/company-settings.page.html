@@ -100,7 +100,11 @@
             @if (group.id === 'identity') {
             <div class="settings-logo-card">
               <div class="settings-logo-preview">
+                @if (logoPreview()) {
                 <img [src]="logoPreview()" alt="Aperçu du logo de l’entreprise" />
+                } @else {
+                <span>Aucun logo configuré</span>
+                }
               </div>
               <div class="settings-logo-copy">
                 <strong>Logo de l’entreprise</strong>
@@ -152,8 +156,8 @@
             <div class="settings-preference-stack">
               <label class="settings-toggle">
                 <span>
-                  <strong>Notifications de stock</strong>
-                  <small>Recevoir une alerte lorsqu’un produit atteint le seuil défini.</small>
+                  <strong>Notifications de l’application</strong>
+                  <small>Afficher les notifications d’activité autorisées dans l’application.</small>
                 </span>
                 <input
                   #notifications

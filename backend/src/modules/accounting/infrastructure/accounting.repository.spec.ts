@@ -71,6 +71,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     stockOpeningValuationBatch: { findFirst: jest.fn() },
     ledgerEntry: { findUnique: jest.fn(), count: jest.fn() },
     ledgerAutomationFailure: { findMany: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
     auditLog: { create: jest.fn(), createMany: jest.fn() },
   };
   const transaction = jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx));
@@ -78,6 +79,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     $queryRaw: jest.fn(),
     user: { findFirst: jest.fn() },
     ledgerPeriod: { findMany: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
     $transaction: transaction,
   };
   const repo = new AccountingRepository(prisma as unknown as PrismaService);
@@ -87,6 +89,8 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     prisma.$queryRaw.mockReset().mockResolvedValueOnce([]).mockResolvedValue([item]);
     prisma.user.findFirst.mockResolvedValue({ id: item.actorId });
     prisma.ledgerPeriod.findMany.mockResolvedValue([]);
+    prisma.companySettings.findFirst.mockResolvedValue({ timeZone: 'Africa/Dakar' });
+    tx.companySettings.findFirst.mockResolvedValue({ timeZone: 'Africa/Dakar' });
     tx.ledgerAccount.findUnique.mockResolvedValue(null);
     tx.ledgerAccount.upsert.mockImplementation(({ create }: { create: { code: string; name: string } }) =>
       Promise.resolve({ ...create, id: 'account-' + create.code }),

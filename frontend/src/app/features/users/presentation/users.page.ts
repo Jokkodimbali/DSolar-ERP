@@ -32,6 +32,7 @@ import { UsersApi } from '../infrastructure/users.api';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users.page.html',
+  styleUrl: './users.page.css',
 })
 export class UsersPage {
   private readonly api = inject(UsersApi);

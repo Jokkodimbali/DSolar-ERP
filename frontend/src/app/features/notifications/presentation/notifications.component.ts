@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { defer, EMPTY, finalize, repeat, retry, switchMap, tap } from 'rxjs';
+import { defer, EMPTY, finalize, NEVER, repeat, retry, switchMap, tap } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { DismissOutsideDirective } from '../../../shared/ui/dismiss-outside.directive';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -35,10 +35,17 @@ export class NotificationsComponent {
     effect((cleanup) => {
       const epoch = this.session.sessionVersion();
       const authenticated = this.session.authenticated();
+      const notificationsEnabled = this.preferences.current().notificationsEnabled;
       this.generation();
       if (!authenticated) {
         this.feed.set(null);
         this.open.set(false);
+        return;
+      }
+      if (!notificationsEnabled) {
+        this.feed.set({ enabled: false, unread: 0, items: [] });
+        this.open.set(false);
+        this.connectionError.set('');
         return;
       }
       const accept = (feed: NotificationFeed): void => {
@@ -49,7 +56,8 @@ export class NotificationsComponent {
       const connection = defer(() => this.api.feed())
         .pipe(
           tap(accept),
-          switchMap(() => {
+          switchMap((feed) => {
+            if (!feed.enabled) return NEVER;
             const token = this.session.accessToken();
             return token && this.session.sessionVersion() === epoch ? this.api.stream(token) : EMPTY;
           }),

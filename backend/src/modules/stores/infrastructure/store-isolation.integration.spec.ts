@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { ForbiddenException } from '@nestjs/common';
 import { assertLocalIntegrationDatabase } from '../../../infrastructure/prisma/local-integration-database';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { PrismaUserManagementRepository } from '../../identity/infrastructure/prisma-user-management.repository';
+import { PrismaUserRepository } from '../../identity/infrastructure/prisma-user.repository';
 import { PrismaStoreAccessRepository } from './prisma-store-access.repository';
 import { PrismaInventoryRepository } from '../../inventory/infrastructure/prisma-inventory.repository';
 
@@ -11,6 +13,7 @@ integration('Isolation des magasins PostgreSQL', () => {
     assertLocalIntegrationDatabase(process.env);
     const prisma = new PrismaService();
     const access = new PrismaStoreAccessRepository(prisma);
+    const userManagement = new PrismaUserManagementRepository(prisma, new PrismaUserRepository(prisma));
     const inventory = new PrismaInventoryRepository(prisma);
     const suffix = randomUUID().slice(0, 8);
     try {
@@ -46,8 +49,7 @@ integration('Isolation des magasins PostgreSQL', () => {
       const session = await prisma.refreshSession.create({
         data: { userId: user.id, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 60000) },
       });
-      await expect(access.grant(user.id, b.id, user.id)).rejects.toBeInstanceOf(ForbiddenException);
-      await access.grant(user.id, a.id, admin.id);
+      await userManagement.replaceAccessUnlessLastAdmin(user.id, ['MAGASINIER'], [a.id], admin.id);
       expect(
         (await prisma.refreshSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt,
       ).not.toBeNull();
@@ -90,11 +92,11 @@ integration('Isolation des magasins PostgreSQL', () => {
       const renewed = await prisma.refreshSession.create({
         data: { userId: user.id, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 60000) },
       });
-      await access.grant(user.id, a.id, admin.id);
+      await userManagement.replaceAccessUnlessLastAdmin(user.id, ['MAGASINIER'], [a.id], admin.id);
       expect(
         (await prisma.refreshSession.findUniqueOrThrow({ where: { id: renewed.id } })).revokedAt,
       ).toBeNull();
-      await access.revoke(user.id, a.id, admin.id);
+      await userManagement.replaceAccessUnlessLastAdmin(user.id, ['MAGASINIER'], [], admin.id);
       expect(await access.listVisible(user.id)).toEqual([]);
       expect(
         (await prisma.refreshSession.findUniqueOrThrow({ where: { id: renewed.id } })).revokedAt,
@@ -104,7 +106,7 @@ integration('Isolation des magasins PostgreSQL', () => {
       );
       expect(
         await prisma.auditLog.count({
-          where: { entityType: 'UserStoreAccess', entityId: user.id, actorId: admin.id },
+          where: { entityType: 'User', entityId: user.id, actorId: admin.id, action: 'USER_ACCESS_CHANGED' },
         }),
       ).toBe(2);
     } finally {
