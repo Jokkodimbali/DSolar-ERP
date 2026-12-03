@@ -5,7 +5,6 @@ import { apiPath } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
 import {
   parseBalance,
-  parseStock,
   parseMovements,
   parseStockPage,
   parseStockSummary,
@@ -15,12 +14,6 @@ import {
 @Injectable({ providedIn: 'root' })
 export class InventoryApi {
   private readonly http = inject(HttpClient);
-
-  stock(id: string) {
-    return this.http
-      .get<unknown>(apiPath('/inventory/stores/' + storeId(id) + '/stock'))
-      .pipe(map((value) => parseStock(value, id)));
-  }
 
   search(id: string, page: number, search: string, availability: string) {
     return this.http

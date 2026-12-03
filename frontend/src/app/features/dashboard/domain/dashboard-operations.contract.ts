@@ -14,6 +14,13 @@ export interface StoreAlerts {
   readonly storeId: string;
   readonly storeName: string;
   readonly threshold: string;
+  readonly criticalCount: number;
+  readonly pagination: {
+    readonly page: number;
+    readonly limit: number;
+    readonly total: number;
+    readonly pages: number;
+  };
   readonly items: readonly StockAlert[];
 }
 export interface RecentOrder {
@@ -36,14 +43,36 @@ function text(value: unknown): string {
 }
 
 export function parseAlerts(value: unknown, id: string, name: string): StoreAlerts {
+  const pagination = isRecord(value) ? value['pagination'] : undefined;
   if (
     !isRecord(value) ||
     value['storeId'] !== id ||
     typeof value['threshold'] !== 'string' ||
-    !/^(?:0|[1-9]\d{0,6})$/.test(value['threshold']) ||
-    !Array.isArray(value['items'])
+    !/^(?:0|[1-9]\d{0,6})(?:\.\d{1,3})?$/.test(value['threshold']) ||
+    !Array.isArray(value['items']) ||
+    !isRecord(pagination) ||
+    !Number.isSafeInteger(pagination['page']) ||
+    !Number.isSafeInteger(pagination['limit']) ||
+    !Number.isSafeInteger(pagination['total']) ||
+    !Number.isSafeInteger(pagination['pages']) ||
+    (pagination['page'] as number) < 1 ||
+    (pagination['limit'] as number) < 1 ||
+    (pagination['limit'] as number) > 100 ||
+    (pagination['total'] as number) < 0 ||
+    (pagination['pages'] as number) !==
+      Math.ceil((pagination['total'] as number) / (pagination['limit'] as number)) ||
+    (pagination['page'] as number) > Math.max(1, pagination['pages'] as number) ||
+    value['items'].length > (pagination['limit'] as number) ||
+    !Number.isSafeInteger(value['criticalCount']) ||
+    (value['criticalCount'] as number) < 0 ||
+    (value['criticalCount'] as number) > (pagination['total'] as number)
   )
     return invalid();
+  const total = pagination['total'] as number;
+  const limit = pagination['limit'] as number;
+  const page = pagination['page'] as number;
+  const expectedItems = total === 0 ? 0 : Math.min(limit, Math.max(0, total - (page - 1) * limit));
+  if (value['items'].length !== expectedItems) return invalid();
   const items = value['items'].map((item: unknown): StockAlert => {
     if (!isRecord(item) || item['storeId'] !== id) return invalid();
     const severity = item['severity'];
@@ -60,7 +89,19 @@ export function parseAlerts(value: unknown, id: string, name: string): StoreAler
     };
   });
   if (new Set(items.map((item) => item.productId)).size !== items.length) return invalid();
-  return { storeId: id, storeName: name, threshold: value['threshold'], items };
+  return {
+    storeId: id,
+    storeName: name,
+    threshold: value['threshold'],
+    criticalCount: value['criticalCount'] as number,
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: pagination['pages'] as number,
+    },
+    items,
+  };
 }
 
 const orderStatuses: Record<string, string> = {

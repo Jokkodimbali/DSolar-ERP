@@ -1,0 +1,32 @@
+<section class="stock-suite" aria-label="Espace de gestion des stocks">
+  <header class="stock-suite-heading">
+    <div>
+      <span class="stock-suite-kicker">OPÉRATIONS LOGISTIQUES</span>
+      <h2>Stocks &amp; mouvements</h2>
+      <p>Suivi des disponibilités, des transferts et des comptages par magasin.</p>
+    </div>
+    <div class="stock-suite-mark" aria-hidden="true">
+      <span><app-ui-icon name="box" /></span>
+      <div><strong>DSOLAR</strong><small>GESTION DE STOCK</small></div>
+    </div>
+  </header>
+
+  <nav class="stock-suite-nav" aria-label="Navigation des stocks">
+    @for (tab of tabs; track tab.path) {
+    <a
+      [routerLink]="tab.path"
+      routerLinkActive="is-active"
+      [routerLinkActiveOptions]="tab.exact ? exactRoute : { exact: false }"
+    >
+      <span class="stock-suite-nav-icon"><app-ui-icon [name]="tab.icon" /></span>
+      <span class="stock-suite-nav-copy">
+        <strong>{{ tab.label }}</strong>
+        <small>{{ tab.description }}</small>
+      </span>
+      <span class="stock-suite-nav-indicator" aria-hidden="true"></span>
+    </a>
+    }
+  </nav>
+
+  <router-outlet />
+</section>

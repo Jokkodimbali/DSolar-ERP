@@ -32,6 +32,17 @@ export function quantityInput(value: string, positive = false): string {
   return normalized;
 }
 
+export function quantityExceedsAvailable(requested: string, available: string): boolean {
+  const milliunits = (value: string, allowNegative = false): bigint => {
+    const negative = allowNegative && value.startsWith('-');
+    const normalized = quantityInput(negative ? value.slice(1) : value);
+    const [whole, fraction = ''] = normalized.split('.');
+    const amount = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
+    return negative ? -amount : amount;
+  };
+  return milliunits(quantityInput(requested, true)) > milliunits(available, true);
+}
+
 function quantity(value: unknown): string {
   if (typeof value !== 'string') throw new Error('Quantité serveur invalide.');
   return quantityInput(value);

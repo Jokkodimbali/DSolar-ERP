@@ -91,21 +91,45 @@ export function parseCount(value: unknown) {
 }
 export function parseCountDetail(value: unknown) {
   const row = record(value);
+  const lines = array(row['lines']).map((raw) => {
+    const line = record(raw);
+    const product = record(line['product']);
+    return {
+      productId: storeId(line['productId']),
+      name: text(product['name']),
+      sku: text(product['sku']),
+      unit: text(product['unit']),
+      expected: quantity(line['expected']),
+      counted: line['counted'] === null ? null : quantity(line['counted']),
+      reason: line['reason'] === null ? '' : text(line['reason']),
+    };
+  });
+  const pagination =
+    row['pagination'] === undefined
+      ? { page: 1, limit: Math.max(lines.length, 1), total: lines.length, pages: 1 }
+      : record(row['pagination']);
+  const totalLines = count(row['totalLines'] ?? pagination['total']);
+  const countedLines = count(row['countedLines'] ?? lines.filter((line) => line.counted !== null).length);
+  const linePage = count(pagination['page']);
+  const linePages = count(pagination['pages']);
+  const lineLimit = count(pagination['limit']);
+  if (
+    linePage < 1 ||
+    lineLimit < 1 ||
+    lineLimit > 100 ||
+    pagination['total'] !== totalLines ||
+    linePages !== Math.ceil(totalLines / lineLimit) ||
+    lines.length > lineLimit ||
+    countedLines > totalLines
+  )
+    return invalid();
   return {
     ...parseCount(row),
-    lines: array(row['lines']).map((raw) => {
-      const line = record(raw);
-      const product = record(line['product']);
-      return {
-        productId: storeId(line['productId']),
-        name: text(product['name']),
-        sku: text(product['sku']),
-        unit: text(product['unit']),
-        expected: quantity(line['expected']),
-        counted: line['counted'] === null ? null : quantity(line['counted']),
-        reason: line['reason'] === null ? '' : text(line['reason']),
-      };
-    }),
+    lines,
+    totalLines,
+    countedLines,
+    linePage,
+    linePages: Math.max(1, linePages),
   };
 }
 export function parsePage<T>(value: unknown, parse: (row: unknown) => T) {

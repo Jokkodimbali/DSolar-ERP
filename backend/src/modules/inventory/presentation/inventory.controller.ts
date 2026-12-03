@@ -44,8 +44,12 @@ export class InventoryController {
   }
   @Get('stores/:storeId/alerts')
   @RequirePermissions('inventory.read')
-  alerts(@Param('storeId', ParseUUIDPipe) storeId: string, @CurrentUserId() actorId: string) {
-    return this.inventory.stockAlerts(storeId, actorId);
+  alerts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @CurrentUserId() actorId: string,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.inventory.stockAlerts(storeId, actorId, query);
   }
   @Get('stores/:storeId/products/:productId')
   @RequirePermissions('inventory.read')

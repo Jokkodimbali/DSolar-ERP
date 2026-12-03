@@ -38,6 +38,16 @@ export class PrismaStockCountRepository implements StockCountRepository {
     return session;
   }
 
+  private async sessionHeader(tx: Prisma.TransactionClient, id: string, actorId: string) {
+    const session = await tx.inventorySession.findUnique({
+      where: { id },
+      select: { id: true, storeId: true, status: true, startedAt: true, validatedAt: true },
+    });
+    if (!session) throw new NotFoundException('Inventaire introuvable.');
+    await this.authorize(tx, session.storeId, actorId);
+    return session;
+  }
+
   private async execute<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     try {
       return await this.prisma.$transaction(operation, {
@@ -76,7 +86,6 @@ export class PrismaStockCountRepository implements StockCountRepository {
             })),
           },
         },
-        include: { lines: true },
       });
       await tx.auditLog.create({
         data: {
@@ -85,7 +94,7 @@ export class PrismaStockCountRepository implements StockCountRepository {
           entityType: 'InventorySession',
           entityId: created.id,
           storeId,
-          payload: { lineCount: created.lines.length },
+          payload: { lineCount: stocks.length },
         },
       });
       return created;
@@ -115,24 +124,35 @@ export class PrismaStockCountRepository implements StockCountRepository {
     });
   }
 
-  get(id: string, actorId: string) {
+  get(id: string, actorId: string, query: ListCriteria = {}) {
+    const { page, limit, skip } = pageBounds(query);
     return this.execute(async (tx) => {
-      await this.session(tx, id, actorId);
-      return tx.inventorySession.findUniqueOrThrow({
-        where: { id },
-        include: {
-          lines: {
-            orderBy: { productId: 'asc' },
-            include: { product: { select: { name: true, sku: true, unit: true } } },
-          },
-        },
-      });
+      const session = await this.sessionHeader(tx, id, actorId);
+      const where: Prisma.InventoryLineWhereInput = { sessionId: id };
+      const [total, countedLines, items] = await Promise.all([
+        tx.inventoryLine.count({ where }),
+        tx.inventoryLine.count({ where: { ...where, counted: { not: null } } }),
+        tx.inventoryLine.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: { productId: 'asc' },
+          include: { product: { select: { name: true, sku: true, unit: true } } },
+        }),
+      ]);
+      return {
+        ...session,
+        totalLines: total,
+        countedLines,
+        lines: items,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      };
     });
   }
 
   record(id: string, actorId: string, lines: CountLineInput[]) {
     return this.execute(async (tx) => {
-      const session = await this.session(tx, id, actorId);
+      const session = await this.sessionHeader(tx, id, actorId);
       if (session.status !== 'DRAFT') {
         throw new ConflictException('Cet inventaire est déjà validé.');
       }
@@ -142,7 +162,11 @@ export class PrismaStockCountRepository implements StockCountRepository {
       if (new Set(productIds).size !== productIds.length) {
         throw new ConflictException('Un produit ne peut être compté plusieurs fois.');
       }
-      const products = new Map(session.lines.map((line) => [line.productId, line]));
+      const storedLines = await tx.inventoryLine.findMany({
+        where: { sessionId: id, productId: { in: productIds } },
+        select: { productId: true, counted: true, reason: true },
+      });
+      const products = new Map(storedLines.map((line) => [line.productId, line]));
       const changes = lines.map((line) => {
         const previous = products.get(line.productId);
         if (!previous) throw new NotFoundException('Produit absent de la session d’inventaire.');
@@ -184,14 +208,14 @@ export class PrismaStockCountRepository implements StockCountRepository {
       });
       return tx.inventorySession.findUniqueOrThrow({
         where: { id },
-        include: { lines: { orderBy: { productId: 'asc' } } },
+        select: { id: true, storeId: true, status: true, startedAt: true, validatedAt: true },
       });
     });
   }
 
   cancel(id: string, actorId: string) {
     return this.execute(async (tx) => {
-      const session = await this.session(tx, id, actorId);
+      const session = await this.sessionHeader(tx, id, actorId);
       if (session.status !== 'DRAFT') {
         throw new ConflictException('Seul un inventaire ouvert peut être annulé.');
       }
@@ -213,7 +237,7 @@ export class PrismaStockCountRepository implements StockCountRepository {
       });
       return tx.inventorySession.findUniqueOrThrow({
         where: { id },
-        include: { lines: true },
+        select: { id: true, storeId: true, status: true, startedAt: true, validatedAt: true },
       });
     });
   }
@@ -227,8 +251,9 @@ export class PrismaStockCountRepository implements StockCountRepository {
       }
       const currentProducts = await tx.storeStock.findMany({
         where: { storeId: session.storeId, product: { active: true } },
-        select: { productId: true },
+        select: { productId: true, quantity: true, reserved: true, physicalRevision: true },
       });
+      const stockByProduct = new Map(currentProducts.map((stock) => [stock.productId, stock]));
       const expectedProducts = new Set(session.lines.map((line) => line.productId));
       if (
         currentProducts.length !== expectedProducts.size ||
@@ -237,9 +262,7 @@ export class PrismaStockCountRepository implements StockCountRepository {
         throw new ConflictException('Le périmètre du stock a changé : ouvrez un nouvel inventaire.');
       }
       for (const line of session.lines) {
-        const stock = await tx.storeStock.findUnique({
-          where: { storeId_productId: { storeId: session.storeId, productId: line.productId } },
-        });
+        const stock = stockByProduct.get(line.productId);
         if (
           !stock ||
           line.expectedStockRevision === null ||
@@ -301,7 +324,10 @@ export class PrismaStockCountRepository implements StockCountRepository {
           },
         },
       });
-      return tx.inventorySession.findUniqueOrThrow({ where: { id }, include: { lines: true } });
+      return tx.inventorySession.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, storeId: true, status: true, startedAt: true, validatedAt: true },
+      });
     });
   }
 }

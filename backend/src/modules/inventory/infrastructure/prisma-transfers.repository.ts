@@ -122,10 +122,30 @@ export class PrismaTransfersRepository implements TransferRepository {
       if (input.lines.some((line) => !validQuantity(D(line.quantity)) || D(line.quantity).lte(0))) {
         throw new ConflictException('Les quantités transférées doivent être strictement positives.');
       }
-      const products = await tx.product.count({
+      const products = await tx.product.findMany({
         where: { id: { in: input.lines.map((l) => l.productId) }, active: true },
+        select: { id: true, sku: true, name: true, unit: true },
       });
-      if (products !== input.lines.length) throw new ConflictException('Produit inexistant ou inactif.');
+      if (products.length !== input.lines.length) throw new ConflictException('Produit inexistant ou inactif.');
+      const stocks = await tx.storeStock.findMany({
+        where: { storeId: input.originId, productId: { in: productIds } },
+        select: { productId: true, quantity: true, reserved: true },
+      });
+      const stockByProduct = new Map(stocks.map((stock) => [stock.productId, stock]));
+      const productById = new Map(products.map((product) => [product.id, product]));
+      for (const line of input.lines) {
+        const stock = stockByProduct.get(line.productId);
+        const available = stock ? stock.quantity.minus(stock.reserved) : D('0');
+        const quantity = D(line.quantity);
+        if (quantity.gt(available)) {
+          const product = productById.get(line.productId);
+          const label = product ? `${product.sku} (${product.name})` : line.productId;
+          const unit = product?.unit ? ` ${product.unit}` : '';
+          throw new ConflictException(
+            `Stock insuffisant pour ${label} : ${available.toFixed(3)}${unit} disponible(s).`,
+          );
+        }
+      }
       const transfer = await tx.stockTransfer.create({
         data: {
           number: input.number,

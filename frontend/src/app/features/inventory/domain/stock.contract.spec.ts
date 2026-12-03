@@ -7,6 +7,7 @@ import {
   parseStockPage,
   parseStockSummary,
   parsePendingAdjustment,
+  quantityExceedsAvailable,
 } from './stock.contract';
 
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
@@ -48,6 +49,14 @@ describe('Contrats de stock', () => {
     expect(quantityInput('999999999999999,999', true)).toBe('999999999999999.999');
     expect(isZero('0.000')).toBe(true);
     for (const value of ['0.000', '-1', '1.0001', '1e3']) expect(() => quantityInput(value, true)).toThrow();
+  });
+
+  it('compare précisément la quantité demandée au stock disponible', () => {
+    expect(quantityExceedsAvailable('0,500', '0.500')).toBe(false);
+    expect(quantityExceedsAvailable('0.501', '0.500')).toBe(true);
+    expect(quantityExceedsAvailable('999999999999999.001', '999999999999999.000')).toBe(true);
+    expect(quantityExceedsAvailable('0.001', '-0.001')).toBe(true);
+    expect(() => quantityExceedsAvailable('0', '1')).toThrow();
   });
 
   it('préserve la clé de reprise d’un ajustement', () => {

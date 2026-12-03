@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
-import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
@@ -41,11 +40,9 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
   imports: [
     AutoFilterSubmitDirective,
     ReactiveFormsModule,
-    PageHeaderComponent,
     FeedbackComponent,
     EmptyStateComponent,
     PaginationComponent,
-    KpiCardComponent,
     ProductThumbnailComponent,
     UiIconComponent,
     ModalComponent,
@@ -115,6 +112,7 @@ export class InventoryPage {
   readonly productResults = signal<Product[]>([]);
   readonly productLoading = signal(false);
   readonly chosen = signal<{ id: string; name: string; sku: string } | null>(null);
+  readonly formErrors = signal({ product: '', direction: '', quantity: '', reason: '' });
   readonly form = new FormGroup({
     direction: new FormControl<'IN' | 'OUT'>('IN', { nonNullable: true }),
     quantity: new FormControl('', { nonNullable: true }),
@@ -191,25 +189,31 @@ export class InventoryPage {
     if (this.loading() || this.busy() || this.editing() || this.historyLoading()) return;
     if (id && !this.stores().some((store) => store.id === id)) return;
     this.selectedStore.set(id);
+    this.items.set(null);
+    this.counters.set(null);
+    this.total.set(0);
+    this.pages.set(1);
     this.detail.set(null);
     this.historyOpen.set(false);
     this.history.set(null);
     this.page.set(1);
-    this.load();
+    this.load(1, true);
   }
 
-  load(page = this.page()): void {
+  load(page = this.page(), refreshSummary = false): void {
     if (this.loading() || this.busy()) return;
     const id = this.selectedStore();
-    this.items.set(null);
-    this.counters.set(null);
-    this.detail.set(null);
-    if (!id) return;
+    if (!id) {
+      this.items.set(null);
+      this.counters.set(null);
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
+    const currentSummary = this.counters();
     forkJoin({
       result: this.api.search(id, page, this.query(), this.filter()),
-      counters: this.api.summary(id),
+      counters: refreshSummary || currentSummary === null ? this.api.summary(id) : of(currentSummary),
     })
       .pipe(
         takeUntilDestroyed(this.destroy),
@@ -242,7 +246,6 @@ export class InventoryPage {
     if (!id || this.historyLoading() || page < 1) return;
     this.historyLoading.set(true);
     this.historyError.set('');
-    this.history.set(null);
     this.api
       .movements(id, page, this.historyQuery())
       .pipe(
@@ -295,20 +298,36 @@ export class InventoryPage {
   }
 
   choose(product: Product): void {
-    if (!this.pending()) this.chosen.set(product);
+    if (!this.pending()) {
+      this.chosen.set(product);
+      this.formErrors.update((errors) => ({ ...errors, product: '' }));
+    }
   }
 
   prepare(): void {
     if (this.pending() || this.busy() || !this.editing() || !this.session.can('inventory.manage')) return;
     const product = this.chosen();
+    const values = this.form.getRawValue();
+    const errors = { product: '', direction: '', quantity: '', reason: '' };
     if (!product) {
-      this.error.set('Sélectionnez un produit.');
-      return;
+      errors.product = 'Sélectionnez un produit avant de poursuivre.';
     }
+    if (values.direction !== 'IN' && values.direction !== 'OUT')
+      errors.direction = 'Choisissez une entrée ou une sortie de stock.';
+    try {
+      quantityInput(values.quantity, true);
+    } catch {
+      errors.quantity = 'Saisissez une quantité strictement positive avec trois décimales maximum.';
+    }
+    const reason = values.reason.trim();
+    if (reason.length < 5 || reason.length > 500)
+      errors.reason = 'La justification doit contenir entre 5 et 500 caractères.';
+    this.formErrors.set(errors);
+    if (Object.values(errors).some(Boolean)) return;
     try {
       this.pending.set(
         adjustmentInput({
-          ...this.form.getRawValue(),
+          ...values,
           storeId: this.selectedStore(),
           productId: product.id,
           operationKey: crypto.randomUUID(),
@@ -341,7 +360,7 @@ export class InventoryPage {
       }
     }
     this.resetAdjustment();
-    this.load();
+    this.load(this.page(), true);
   }
 
   private resetAdjustment(): void {
@@ -351,6 +370,7 @@ export class InventoryPage {
     this.chosen.set(null);
     this.form.reset();
     this.form.enable();
+    this.formErrors.set({ product: '', direction: '', quantity: '', reason: '' });
     this.productResults.set([]);
   }
 
@@ -385,10 +405,31 @@ export class InventoryPage {
           }
           this.resetAdjustment();
           this.success.set('Ajustement de stock enregistré.');
-          this.load();
+          this.load(this.page(), true);
           if (this.historyOpen()) this.loadHistory(1);
         },
-        error: (error: unknown) => this.error.set(errorMessage(error)),
+        error: (error: unknown) => {
+          const message = errorMessage(error);
+          if (
+            error instanceof HttpErrorResponse &&
+            error.status === 409 &&
+            /stock|quantit|réservation/i.test(message)
+          ) {
+            try {
+              clearPending(key);
+              this.pending.set(null);
+              this.attempted.set(false);
+              this.form.enable();
+              this.formErrors.update((errors) => ({ ...errors, quantity: message }));
+              this.error.set('');
+              return;
+            } catch {
+              this.error.set('Le serveur a refusé la quantité, mais la reprise locale n’a pas pu être libérée.');
+              return;
+            }
+          }
+          this.error.set(message);
+        },
       });
   }
 }

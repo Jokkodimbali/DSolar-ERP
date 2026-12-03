@@ -14,11 +14,33 @@ const product = {
 
 describe('Contrats opérationnels du tableau de bord', () => {
   it('respecte le périmètre et les quantités renvoyés par le serveur', () => {
-    const response = { storeId: id, threshold: '5', items: [product] };
+    const response = {
+      storeId: id,
+      threshold: '5',
+      criticalCount: 0,
+      pagination: { page: 1, limit: 20, total: 1, pages: 1 },
+      items: [product],
+    };
     expect(parseAlerts(response, id, 'Dakar').items[0]?.available).toBe('2.500');
     expect(() => parseAlerts(response, 'autre', 'Dakar')).toThrow();
-    expect(() => parseAlerts({ ...response, items: [product, product] }, id, 'Dakar')).toThrow();
-    expect(parseAlerts({ ...response, items: [] }, id, 'Dakar').items).toEqual([]);
+    expect(() =>
+      parseAlerts(
+        { ...response, pagination: { ...response.pagination, total: 2 }, items: [product, product] },
+        id,
+        'Dakar',
+      ),
+    ).toThrow();
+    expect(
+      parseAlerts(
+        {
+          ...response,
+          pagination: { ...response.pagination, total: 0, pages: 0 },
+          items: [],
+        },
+        id,
+        'Dakar',
+      ).items,
+    ).toEqual([]);
   });
 
   it('affiche le montant exact et distingue le statut du paiement de celui de la commande', () => {

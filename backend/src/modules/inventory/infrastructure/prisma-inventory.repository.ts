@@ -10,6 +10,8 @@ import {
   StoreStockItem,
   StockMovementItem,
   StockSearch,
+  StockSummary,
+  StockAlertItem,
 } from '../application/inventory.port';
 
 @Injectable()
@@ -184,6 +186,95 @@ export class PrismaInventoryRepository implements InventoryRepository {
           name: stock.product.name,
           unit: stock.product.unit,
         }));
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+  async stockSummary(storeId: string, actorId: string): Promise<StockSummary> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.authorizeStore(tx, storeId, actorId);
+        const rows = await tx.$queryRaw<
+          Array<{
+            products: number;
+            reservedProducts: number;
+            outOfStock: number;
+            totalQuantity: Prisma.Decimal;
+            totalReserved: Prisma.Decimal;
+          }>
+        >(Prisma.sql`
+          SELECT
+            COUNT(*)::int AS "products",
+            COUNT(*) FILTER (WHERE stock."reserved" > 0)::int AS "reservedProducts",
+            COUNT(*) FILTER (WHERE stock."quantity" <= stock."reserved")::int AS "outOfStock",
+            COALESCE(SUM(stock."quantity"), 0)::numeric AS "totalQuantity",
+            COALESCE(SUM(stock."reserved"), 0)::numeric AS "totalReserved"
+          FROM "StoreStock" AS stock
+          INNER JOIN "Product" AS product ON product."id" = stock."productId"
+          WHERE stock."storeId" = CAST(${storeId} AS uuid)
+            AND product."active" = TRUE
+        `);
+        const summary = rows[0];
+        if (!summary) throw new Error('Agrégat du stock indisponible.');
+        const quantity = summary.totalQuantity;
+        const reserved = summary.totalReserved;
+        return {
+          storeId,
+          products: summary.products,
+          reservedProducts: summary.reservedProducts,
+          outOfStock: summary.outOfStock,
+          totalQuantity: quantity.toFixed(3),
+          totalReserved: reserved.toFixed(3),
+          totalAvailable: quantity.minus(reserved).toFixed(3),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+  async stockAlerts(storeId: string, actorId: string, threshold: string, query: ListCriteria) {
+    const { page, limit, skip } = pageBounds(query);
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.authorizeStore(tx, storeId, actorId);
+        const eligible = Prisma.sql`
+          FROM "StoreStock" AS stock
+          INNER JOIN "Product" AS product ON product."id" = stock."productId"
+          WHERE stock."storeId" = CAST(${storeId} AS uuid)
+            AND product."active" = TRUE
+            AND stock."quantity" - stock."reserved" <= CAST(${threshold} AS numeric)
+        `;
+        const [summaryRows, rows] = await Promise.all([
+          tx.$queryRaw<Array<{ total: number; criticalCount: number }>>(Prisma.sql`
+            SELECT
+              COUNT(*)::int AS "total",
+              COUNT(*) FILTER (WHERE stock."quantity" - stock."reserved" <= 0)::int AS "criticalCount"
+            ${eligible}
+          `),
+          tx.$queryRaw<Array<Omit<StockAlertItem, 'storeId'> & { available: Prisma.Decimal }>>(Prisma.sql`
+            SELECT
+              stock."productId" AS "productId",
+              product."sku" AS "sku",
+              product."name" AS "name",
+              product."unit" AS "unit",
+              stock."quantity" - stock."reserved" AS "available"
+            ${eligible}
+            ORDER BY product."name" ASC, stock."productId" ASC
+            LIMIT ${limit} OFFSET ${skip}
+          `),
+        ]);
+        const summary = summaryRows[0];
+        if (!summary) throw new Error('Agrégat des alertes de stock indisponible.');
+        const result = pageResult(
+          rows.map((row): StockAlertItem => ({
+            ...row,
+            storeId,
+            available: row.available.toFixed(3),
+          })),
+          summary.total,
+          page,
+          limit,
+        );
+        return { ...result, criticalCount: summary.criticalCount };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

@@ -26,7 +26,9 @@
             ],
             "styles": [
               "src/styles.css",
-              "src/app/features/accounting/ledger/presentation/accounting-workspace.css"
+              "src/app/features/accounting/ledger/presentation/accounting-workspace.css",
+              "src/app/features/inventory/presentation/inventory-workspace.css",
+              "src/app/features/inventory/presentation/stock-workflows.page.css"
             ]
           },
           "configurations": {

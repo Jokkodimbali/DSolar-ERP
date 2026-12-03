@@ -23,8 +23,8 @@
       <app-feedback [message]="alertsError()" kind="error" />
       @if (alerts(); as stores) {
         @for (store of stores; track store.storeId) {
-          <details class="stock-alert-group" [open]="store.items.length > 0">
-            <summary>{{ store.storeName }} — {{ store.items.length }} alerte(s)</summary>
+          <details class="stock-alert-group" [open]="store.pagination.total > 0">
+            <summary>{{ store.storeName }} — {{ store.pagination.total }} alerte(s)</summary>
             @for (item of store.items.slice(0, 3); track item.productId) {
               <div class="stock-alert-item">
                 <app-product-thumbnail [productId]="item.productId" />

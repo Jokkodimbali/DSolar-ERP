@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseCount, parsePage, parseTransfer, parseTransferDetail } from './workflow.contract';
+import {
+  parseCount,
+  parseCountDetail,
+  parsePage,
+  parseTransfer,
+  parseTransferDetail,
+} from './workflow.contract';
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
 const row = {
   id,
@@ -38,5 +44,42 @@ describe('Contrats des opérations de stock', () => {
         ],
       }).lines[0]?.received,
     ).toBe('0.5');
+  });
+
+  it('valide le compteur et la pagination des lignes de comptage', () => {
+    const detail = parseCountDetail({
+      id,
+      storeId: id,
+      status: 'DRAFT',
+      startedAt: '2026-11-25T00:00:00Z',
+      validatedAt: null,
+      totalLines: 45,
+      countedLines: 12,
+      pagination: { page: 2, limit: 20, total: 45, pages: 3 },
+      lines: [
+        {
+          productId: id,
+          expected: '2.000',
+          counted: null,
+          reason: null,
+          product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
+        },
+      ],
+    });
+
+    expect(detail).toMatchObject({ totalLines: 45, countedLines: 12, linePage: 2, linePages: 3 });
+    expect(() =>
+      parseCountDetail({
+        id,
+        storeId: id,
+        status: 'DRAFT',
+        startedAt: '2026-11-25T00:00:00Z',
+        validatedAt: null,
+        totalLines: 45,
+        countedLines: 12,
+        pagination: { page: 2, limit: 20, total: 44, pages: 3 },
+        lines: [],
+      }),
+    ).toThrow();
   });
 });

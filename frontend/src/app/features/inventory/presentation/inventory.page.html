@@ -1,369 +1,464 @@
-<app-page-header
-  eyebrow="GESTION DES STOCKS"
-  heading="Stocks"
-  description="Suivez les disponibilités et les réservations de chaque magasin."
->
-  @if (session.can('inventory.manage', 'products.read')) {
-  <button
-    class="primary"
-    type="button"
-    [disabled]="!selectedStore() || editing() || loading() || busy()"
-    (click)="openAdjustment()"
-  >
-    <app-ui-icon name="plus" /> Ajustement
-  </button>
-  }
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-<app-feedback [message]="loading() || loadingStores() || busy() ? 'Chargement…' : ''" />
-<section class="inventory-toolbar">
-  <label class="ui-field"
-    >Magasin
-    <select
-      #store
-      [value]="selectedStore()"
-      [disabled]="loading() || loadingStores() || editing() || historyLoading()"
-      (change)="selectStore(store.value)"
-    >
-      @if (!stores().length) {
-      <option value="">Aucun magasin actif</option>
-      } @for (item of stores(); track item.id) {
-      <option [value]="item.id" [selected]="item.id === selectedStore()">
-        {{ item.name }} · {{ item.code }}
-      </option>
-      }
-    </select>
-  </label>
-  <button
-    class="secondary"
-    type="button"
-    [disabled]="loading() || loadingStores() || editing()"
-    (click)="selectedStore() ? load() : loadStores()"
-  >
-    <app-ui-icon name="refresh" /> Actualiser
-  </button>
-</section>
-<div class="kpi-grid">
-  <app-kpi-card
-    icon="box"
-    label="Références suivies"
-    [value]="counters()?.products ?? '—'"
-    description="Produits actifs en stock"
-  />
-  <app-kpi-card
-    icon="layers"
-    tone="green"
-    label="Disponibles"
-    [value]="counters()?.available ?? '—'"
-    description="Références disponibles"
-  />
-  <app-kpi-card
-    icon="clock"
-    tone="blue"
-    label="Réservées"
-    [value]="counters()?.reserved ?? '—'"
-    description="Références avec réservation"
-  />
-  <app-kpi-card
-    icon="alert"
-    tone="orange"
-    label="En rupture"
-    [value]="counters()?.empty ?? '—'"
-    description="Disponibilité nulle ou négative"
-  />
-</div>
-@if (detail(); as data) {
-<section class="panel record-detail stock-detail">
-  <div class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">SITUATION DE STOCK</p>
-      <h2>{{ data.item.name }}</h2>
-      <p class="muted small">Référence {{ data.item.sku }} · {{ data.item.unit }}</p>
+<main class="stock-page stock-overview">
+  <header class="stock-page-header">
+    <div class="stock-page-title">
+      <span class="stock-page-kicker">PILOTAGE DU MAGASIN</span>
+      <h1>Vue des stocks</h1>
+      <p>Consultez les quantités physiques, les réservations et les disponibilités en temps réel.</p>
     </div>
-    <button class="secondary" type="button" (click)="detail.set(null)">Fermer</button>
-  </div>
-  <dl class="metrics">
-    <div>
-      <dt>Stock physique</dt>
-      <dd>{{ data.balance.quantity }} {{ data.item.unit }}</dd>
-    </div>
-    <div>
-      <dt>Stock réservé</dt>
-      <dd>{{ data.balance.reserved }} {{ data.item.unit }}</dd>
-    </div>
-    <div>
-      <dt>Stock disponible</dt>
-      <dd>{{ data.balance.available }} {{ data.item.unit }}</dd>
-    </div>
-  </dl>
-</section>
-} @if (editing()) {
-<app-modal label="Ajustement de stock" (closed)="cancel()">
-  <section class="panel record-editor stock-adjustment-editor" data-editor-panel>
-    <div class="dashboard-report-heading">
-      <div>
-        <p class="eyebrow">CORRECTION DE STOCK</p>
-        <h2>Ajustement de stock</h2>
-        <p class="muted small">
-          Sélectionnez un produit et indiquez le sens ainsi que le motif de l’opération.
-        </p>
-      </div>
-      <button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Fermer</button>
-    </div>
-    @if (!pending()) {
-    <form
-      class="ui-toolbar"
-      appAutoFilter
-      [appAutoFilterBusy]="loading() || busy()"
-      (submit)="$event.preventDefault(); searchProducts(term.value)"
-    >
-      <label class="ui-field"
-        >Produit <input #term type="search" maxlength="120" placeholder="Rechercher dans le catalogue"
-      /></label>
-      <button class="secondary" type="submit" [disabled]="productLoading()">Rechercher</button>
-    </form>
-    @if (productResults().length) {
-    <div class="inventory-product-results">
-      @for (product of productResults(); track product.id) {
+    <div class="stock-page-actions">
+      <label class="stock-store-picker">
+        <span>Magasin sélectionné</span>
+        <select
+          #store
+          [value]="selectedStore()"
+          [disabled]="loading() || loadingStores() || editing() || historyLoading()"
+          (change)="selectStore(store.value)"
+        >
+          @if (!stores().length) {
+          <option value="">Aucun magasin actif</option>
+          } @for (item of stores(); track item.id) {
+          <option [value]="item.id" [selected]="item.id === selectedStore()">
+            {{ item.name }} · {{ item.code }}
+          </option>
+          }
+        </select>
+      </label>
       <button
-        class="secondary"
+        class="stock-icon-button"
         type="button"
-        [attr.aria-pressed]="chosen()?.id === product.id"
-        (click)="choose(product)"
+        aria-label="Actualiser les stocks"
+        title="Actualiser"
+        [disabled]="loading() || loadingStores() || editing()"
+        (click)="selectedStore() ? load(page(), true) : loadStores()"
       >
-        {{ product.name }} · {{ product.sku }}
+        <app-ui-icon name="refresh" />
+      </button>
+      @if (session.can('inventory.manage', 'products.read')) {
+      <button
+        class="stock-primary-button"
+        type="button"
+        [disabled]="!selectedStore() || editing() || loading() || busy()"
+        (click)="openAdjustment()"
+      >
+        <app-ui-icon name="plus" /> Nouvel ajustement
       </button>
       }
     </div>
-    } }
-    <p class="muted">
-      Produit sélectionné : <strong>{{ chosen()?.name ?? 'Aucun' }}</strong> {{ chosen()?.sku ?? '' }}
-    </p>
-    <form [formGroup]="form" class="ui-form-grid" (ngSubmit)="prepare()">
-      <label class="ui-field"
-        >Sens
-        <select formControlName="direction">
-          <option value="IN">Entrée</option>
-          <option value="OUT">Sortie</option>
-        </select></label
-      >
-      <label class="ui-field"
-        >Quantité <input formControlName="quantity" inputmode="decimal" placeholder="0,000"
-      /></label>
-      <label class="ui-field ui-form-span"
-        >Justification
-        <textarea
-          formControlName="reason"
-          maxlength="500"
-          rows="3"
-          placeholder="Motif de la correction"
-        ></textarea>
+  </header>
+
+  <app-feedback [message]="editing() || detail() || historyOpen() ? '' : error()" kind="error" />
+  <app-feedback [message]="editing() || detail() || historyOpen() ? '' : success()" kind="success" />
+
+  <section class="stock-summary-grid" aria-label="Indicateurs du magasin">
+    <article class="stock-summary-card stock-summary-card--main">
+      <span class="stock-summary-icon"><app-ui-icon name="box" /></span>
+      <div>
+        <span>Références suivies</span><strong>{{ counters()?.products ?? '—' }}</strong
+        ><small>Produits actifs du catalogue</small>
+      </div>
+      <span class="stock-summary-accent" aria-hidden="true"></span>
+    </article>
+    <article class="stock-summary-card">
+      <span class="stock-summary-icon stock-summary-icon--teal"><app-ui-icon name="layers" /></span>
+      <div>
+        <span>Disponibles</span><strong>{{ counters()?.available ?? '—' }}</strong
+        ><small>Avec une quantité disponible</small>
+      </div>
+    </article>
+    <article class="stock-summary-card">
+      <span class="stock-summary-icon stock-summary-icon--blue"><app-ui-icon name="clock" /></span>
+      <div>
+        <span>Réservées</span><strong>{{ counters()?.reserved ?? '—' }}</strong
+        ><small>Avec au moins une réservation</small>
+      </div>
+    </article>
+    <article class="stock-summary-card stock-summary-card--warning">
+      <span class="stock-summary-icon stock-summary-icon--warning"><app-ui-icon name="alert" /></span>
+      <div>
+        <span>En rupture</span><strong>{{ counters()?.empty ?? '—' }}</strong
+        ><small>À réapprovisionner ou vérifier</small>
+      </div>
+    </article>
+  </section>
+
+  @if ((loading() || loadingStores() || busy()) && !editing() && !detail() && !historyOpen()) {
+  <div class="stock-loading-line" role="status">
+    <span class="stock-loading-dot"></span> {{ loadingStores() ? 'Chargement des magasins…' : 'Actualisation
+    des stocks…' }}
+  </div>
+  } @if (detail(); as data) {
+  <app-modal label="Détail de la disponibilité" (closed)="detail.set(null)">
+    <section class="stock-detail-card" aria-label="Détail de la disponibilité">
+      <div class="stock-detail-heading">
+        <div class="stock-detail-product">
+          <app-product-thumbnail [productId]="data.item.productId" />
+          <div>
+            <span class="stock-page-kicker">DÉTAIL DE LA RÉFÉRENCE</span>
+            <h2>{{ data.item.name }}</h2>
+            <p>{{ data.item.sku }} <span aria-hidden="true">·</span> {{ data.item.unit }}</p>
+          </div>
+        </div>
+      </div>
+      <app-feedback [message]="error()" kind="error" />
+      <dl class="stock-detail-metrics">
+        <div>
+          <dt>Stock physique</dt>
+          <dd>{{ data.balance.quantity }} <small>{{ data.item.unit }}</small></dd>
+        </div>
+        <div>
+          <dt>Stock réservé</dt>
+          <dd>{{ data.balance.reserved }} <small>{{ data.item.unit }}</small></dd>
+        </div>
+        <div>
+          <dt>Stock disponible</dt>
+          <dd>{{ data.balance.available }} <small>{{ data.item.unit }}</small></dd>
+        </div>
+      </dl>
+    </section>
+  </app-modal>
+  }
+
+  <section class="stock-catalog-panel">
+    <header class="stock-panel-heading">
+      <div>
+        <span class="stock-panel-eyebrow">INVENTAIRE DU MAGASIN</span>
+        <h2>Niveaux de stock</h2>
+        <p>La disponibilité tient compte des quantités déjà réservées.</p>
+      </div>
+      <span class="stock-result-count"> <strong>{{ total() }}</strong> référence(s) </span>
+    </header>
+
+    <form
+      class="stock-filter-bar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); applyFilters(stockQuery.value, status.value)"
+    >
+      <label class="stock-search-field">
+        <span>Recherche</span>
+        <span class="stock-input-wrap"
+          ><app-ui-icon name="search" /><input
+            #stockQuery
+            type="search"
+            maxlength="120"
+            placeholder="Nom du produit ou référence SKU"
+            [value]="query()"
+        /></span>
       </label>
-      @if (!pending()) {
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit">Vérifier l’ajustement</button>
-      </div>
-      }
-    </form>
-    @if (pending(); as command) {
-    <div class="inventory-confirm">
-      <strong
-        >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity
-        }}</strong
+      <label class="stock-filter-field">
+        <span>Disponibilité</span>
+        <select #status [value]="filter()">
+          <option value="ALL">Tous les états</option>
+          <option value="AVAILABLE">Disponibles</option>
+          <option value="RESERVED">Avec réservation</option>
+          <option value="EMPTY">En rupture</option>
+        </select>
+      </label>
+      <button
+        class="stock-filter-reset"
+        type="button"
+        [disabled]="loading() || busy()"
+        (click)="applyFilters('', 'ALL')"
       >
-      <p class="muted small">
-        Le serveur contrôle la disponibilité et les réservations. En cas d’incertitude, relancez exactement
-        cette opération sans modifier ses données.
-      </p>
-      <div class="ui-actions">
-        <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
-          {{ attempted() ? 'Réessayer la même opération' : 'Confirmer l’ajustement' }}</button
-        ><button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
-      </div>
+        Effacer
+      </button>
+    </form>
+
+    @if (items() !== null) { @if (items()?.length) {
+    <div class="stock-table-scroll" role="region" tabindex="0" aria-label="Niveaux de stock">
+      <table class="stock-table">
+        <thead>
+          <tr>
+            <th scope="col">Produit</th>
+            <th scope="col">Physique</th>
+            <th scope="col">Réservé</th>
+            <th scope="col">Disponible</th>
+            <th scope="col">État</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of items() ?? []; track row.productId) {
+          <tr>
+            <td data-label="Produit">
+              <div class="stock-product-cell">
+                <app-product-thumbnail [productId]="row.productId" />
+                <div><strong>{{ row.name }}</strong><small>{{ row.sku }} · {{ row.unit }}</small></div>
+              </div>
+            </td>
+            <td data-label="Physique">
+              <span class="stock-quantity">{{ row.quantity }}</span><small>{{ row.unit }}</small>
+            </td>
+            <td data-label="Réservé">
+              <span class="stock-quantity stock-quantity--reserved">{{ row.reserved }}</span
+              ><small>{{ row.unit }}</small>
+            </td>
+            <td data-label="Disponible">
+              <span class="stock-quantity" [class.stock-quantity--zero]="unavailable(row.available)"
+                >{{ row.available }}</span
+              ><small>{{ row.unit }}</small>
+            </td>
+            <td data-label="État">
+              <span
+                class="stock-state"
+                [class.stock-state--available]="!unavailable(row.available)"
+                [class.stock-state--empty]="unavailable(row.available)"
+              >
+                <span></span>{{ unavailable(row.available) ? 'Rupture' : 'Disponible' }}
+              </span>
+            </td>
+            <td data-label="Actions">
+              <div class="stock-row-actions">
+                <button
+                  class="stock-row-icon"
+                  type="button"
+                  title="Consulter la disponibilité"
+                  aria-label="Consulter la disponibilité"
+                  [disabled]="busy() || editing()"
+                  (click)="showBalance(row)"
+                >
+                  <app-ui-icon name="eye" />
+                </button>
+                @if (session.can('inventory.manage', 'products.read')) {
+                <button
+                  class="stock-row-icon stock-row-icon--edit"
+                  type="button"
+                  title="Ajuster le stock"
+                  aria-label="Ajuster le stock"
+                  [disabled]="editing() || busy()"
+                  (click)="openAdjustment(row)"
+                >
+                  <app-ui-icon name="edit" />
+                </button>
+                }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
     </div>
+    <app-pagination
+      [page]="page()"
+      [pages]="pages()"
+      [disabled]="loading() || busy()"
+      (change)="load($event)"
+    />
+    } @else {
+    <app-empty-state
+      heading="Aucune référence correspondante"
+      description="Modifiez la recherche ou les critères de disponibilité."
+    />
+    } } @else if (!loading() && !loadingStores() && !error()) {
+    <app-empty-state
+      heading="Aucun magasin actif accessible"
+      description="Choisissez un magasin actif pour consulter son stock."
+    />
     }
   </section>
-</app-modal>
-}
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2>État du stock</h2>
-    <span class="muted small">{{ total() }} référence(s)</span>
-  </div>
-  <form
-    class="ui-toolbar"
-    appAutoFilter
-    [appAutoFilterBusy]="loading() || busy()"
-    (submit)="$event.preventDefault(); applyFilters(stockQuery.value, status.value)"
-  >
-    <label class="ui-field"
-      >Recherche
-      <input #stockQuery type="search" placeholder="Nom ou référence SKU" [value]="query()" maxlength="120"
-    /></label>
-    <label class="ui-field"
-      >Disponibilité
-      <select #status [value]="filter()">
-        <option value="ALL">Toutes</option>
-        <option value="AVAILABLE">Disponibles</option>
-        <option value="RESERVED">Avec réservation</option>
-        <option value="EMPTY">En rupture</option>
-      </select></label
-    >
-    <button class="secondary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
-  </form>
-  @if (items() !== null) { @if (items()?.length) {
-  <div class="ui-table" tabindex="0" role="region" aria-label="État du stock">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Produit</th>
-          <th scope="col">Unité</th>
-          <th scope="col">Physique</th>
-          <th scope="col">Réservé</th>
-          <th scope="col">Disponible</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of items() ?? []; track row.productId) {
-        <tr>
-          <td>
-            <div class="catalogue-product">
-              <app-product-thumbnail [productId]="row.productId" />
-              <div>
-                <strong>{{ row.name }}</strong>
-                <p class="muted small">{{ row.sku }}</p>
-              </div>
-            </div>
-          </td>
-          <td>{{ row.unit }}</td>
-          <td class="stock-number">{{ row.quantity }}</td>
-          <td class="stock-number">{{ row.reserved }}</td>
-          <td class="stock-number"><strong>{{ row.available }}</strong></td>
-          <td>
-            <span
-              class="ui-status"
-              [class.ui-status-active]="!unavailable(row.available)"
-              [class.stock-critical]="unavailable(row.available)"
-              >{{ unavailable(row.available) ? 'Rupture' : 'Disponible' }}</span
-            >
-          </td>
-          <td>
-            <div class="ui-actions">
-              <button
-                class="secondary table-action table-action--view table-action--icon"
-                type="button"
-                title="Voir les détails du stock"
-                aria-label="Voir les détails du stock"
-                [disabled]="busy() || editing()"
-                (click)="showBalance(row)"
-              >
-                <app-ui-icon name="eye" /> Détails
-              </button>
-              @if (session.can('inventory.manage', 'products.read')) {
-              <button
-                class="secondary table-action table-action--edit"
-                type="button"
-                title="Ajuster le stock"
-                [disabled]="editing() || busy()"
-                (click)="openAdjustment(row)"
-              >
-                <app-ui-icon name="edit" /> Ajuster
-              </button>
+
+  <section class="stock-movements-panel">
+    <header class="stock-panel-heading stock-panel-heading--compact">
+      <div class="stock-movement-title">
+        <span class="stock-movement-icon"><app-ui-icon name="clock" /></span>
+        <div>
+          <span class="stock-panel-eyebrow">TRAÇABILITÉ</span>
+          <h2>Journal des mouvements</h2>
+        </div>
+      </div>
+      <button
+        class="stock-secondary-button"
+        type="button"
+        [disabled]="!selectedStore() || historyLoading()"
+        [attr.aria-expanded]="historyOpen()"
+        (click)="toggleHistory()"
+      >
+        <app-ui-icon name="eye" /> Consulter le journal
+      </button>
+    </header>
+    @if (historyOpen()) {
+    <app-modal label="Journal des mouvements" (closed)="historyOpen.set(false)" [wide]="true">
+      <section class="stock-history-modal">
+        <header class="stock-modal-heading">
+          <div>
+            <span class="stock-page-kicker">TRAÇABILITÉ DU MAGASIN</span>
+            <h2>Journal des mouvements</h2>
+            <p>Entrées, sorties, réservations et ajustements enregistrés.</p>
+          </div>
+        </header>
+        <form
+          class="stock-history-search"
+          appAutoFilter
+          [appAutoFilterBusy]="historyLoading()"
+          (submit)="$event.preventDefault(); searchHistory(historyTerm.value)"
+        >
+          <label class="stock-search-field"
+            ><span>Filtrer les mouvements</span
+            ><span class="stock-input-wrap"
+              ><app-ui-icon name="search" /><input
+                #historyTerm
+                type="search"
+                maxlength="120"
+                [value]="historyQuery()"
+                placeholder="Produit ou référence SKU" /></span
+          ></label>
+        </form>
+        <app-feedback [message]="historyError()" kind="error" />
+        @if (historyLoading()) {
+        <p class="stock-inline-loading" role="status">Chargement du journal…</p>
+        } @if (history(); as data) { @if (data.items.length) {
+        <div class="stock-movement-list" role="region" aria-label="Mouvements de stock">
+          @for (row of data.items; track row.id) {
+          <article class="stock-movement-row">
+            <span class="stock-movement-marker"><app-ui-icon name="refresh" /></span>
+            <div class="stock-movement-copy">
+              <strong>{{ row.name }}</strong
+              ><small>{{ row.sku }} · {{ row.type }} · {{ historyDate(row.createdAt) }}</small>@if (
+              row.reason ) {
+              <p>{{ row.reason }}</p>
               }
             </div>
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="page()"
-    [pages]="pages()"
-    [disabled]="loading() || busy()"
-    (change)="load($event)"
-  />
-  } @else {
-  <app-empty-state
-    heading="Aucune référence correspondante"
-    description="Modifiez les filtres ou enregistrez un premier ajustement justifié."
-  />
-  } } @else if (!loading() && !loadingStores() && !error()) {
-  <app-empty-state
-    heading="Aucun magasin actif accessible"
-    description="Sélectionnez un magasin actif pour consulter son stock."
-  />
-  }
-</section>
+            <strong
+              class="stock-movement-quantity"
+              [class.stock-movement-quantity--negative]="row.quantity.startsWith('-')"
+              >{{ row.quantity }} <small>{{ row.unit }}</small></strong
+            >
+          </article>
+          }
+        </div>
+        <app-pagination
+          [page]="data.page"
+          [pages]="data.pages || 1"
+          [disabled]="historyLoading()"
+          (change)="loadHistory($event)"
+        />
+        } @else if (!historyLoading()) {
+        <p class="stock-empty-note">Aucun mouvement ne correspond à cette recherche.</p>
+        } }
+      </section>
+    </app-modal>
+    }
+  </section>
 
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2 class="ui-section-title"><app-ui-icon name="clock" /> Journal des mouvements</h2>
-    <button
-      class="secondary"
-      type="button"
-      [disabled]="!selectedStore() || historyLoading()"
-      [attr.aria-expanded]="historyOpen()"
-      (click)="toggleHistory()"
-    >
-      {{ historyOpen() ? 'Masquer' : 'Consulter les mouvements' }}
-    </button>
-  </div>
-  @if (historyOpen()) {
-  <form
-    class="ui-toolbar"
-    appAutoFilter
-    [appAutoFilterBusy]="historyLoading()"
-    (submit)="$event.preventDefault(); searchHistory(historyTerm.value)"
-  >
-    <label class="ui-field"
-      >Produit
-      <input #historyTerm type="search" maxlength="120" [value]="historyQuery()" placeholder="Nom ou SKU"
-    /></label>
-    <button class="secondary" type="submit" [disabled]="historyLoading()">Rechercher</button>
-  </form>
-  <app-feedback [message]="historyError()" kind="error" />
-  <app-feedback [message]="historyLoading() ? 'Chargement des mouvements…' : ''" />
-  @if (history(); as data) {
-  <div class="ui-table" role="region" aria-label="Journal des mouvements" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Produit</th>
-          <th>Nature</th>
-          <th>Quantité</th>
-          <th>Justification</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of data.items; track row.id) {
-        <tr>
-          <td>{{ historyDate(row.createdAt) }}</td>
-          <td>
-            {{ row.name }}
-            <p class="muted small">{{ row.sku }}</p>
-          </td>
-          <td>{{ row.type }}</td>
-          <td class="stock-number">{{ row.quantity }} {{ row.unit }}</td>
-          <td>{{ row.reason ?? '—' }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="5">Aucun mouvement correspondant.</td>
-        </tr>
+  @if (editing()) {
+  <app-modal label="Ajuster le stock" (closed)="cancel()" [compact]="true">
+    <section class="stock-adjustment-modal" data-editor-panel>
+      <header class="stock-modal-heading">
+        <div>
+          <span class="stock-page-kicker">OPÉRATION DE STOCK</span>
+          <h2>Ajuster une quantité</h2>
+          <p>Chaque correction doit être justifiée et reste traçable dans le journal.</p>
+        </div>
+      </header>
+      <app-feedback [message]="error()" kind="error" />
+      @if (busy()) {
+      <p class="stock-inline-loading" role="status">Enregistrement de l’ajustement…</p>
+      } @if (!pending()) {
+      <form
+        class="stock-product-search"
+        appAutoFilter
+        [appAutoFilterBusy]="productLoading() || busy()"
+        (submit)="$event.preventDefault(); searchProducts(term.value)"
+      >
+        <label class="stock-search-field"
+          ><span>Choisir un produit</span
+          ><span class="stock-input-wrap"
+            ><app-ui-icon name="search" /><input
+              #term
+              type="search"
+              maxlength="120"
+              placeholder="Nom du produit ou SKU" /></span
+        ></label>
+        <button class="stock-secondary-button" type="submit" [disabled]="productLoading()">Rechercher</button>
+      </form>
+      @if (productLoading()) {
+      <p class="stock-inline-loading" role="status">Recherche dans le catalogue…</p>
+      } @if (productResults().length) {
+      <div class="stock-product-results" aria-label="Résultats des produits">
+        @for (product of productResults(); track product.id) {
+        <button
+          class="stock-product-option"
+          type="button"
+          [attr.aria-pressed]="chosen()?.id === product.id"
+          (click)="choose(product)"
+        >
+          <span><app-product-thumbnail [productId]="product.id" /></span
+          ><span><strong>{{ product.name }}</strong><small>{{ product.sku }}</small></span
+          ><app-ui-icon name="check" />
+        </button>
         }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [page]="data.page"
-    [pages]="data.pages || 1"
-    [disabled]="historyLoading()"
-    (change)="loadHistory($event)"
-  />
-  } }
-</section>
+      </div>
+      } }
+      <div class="stock-selected-product" [class.stock-selected-product--empty]="!chosen()">
+        <span class="stock-selected-product-icon"><app-ui-icon name="box" /></span>
+        <div>
+          <small>PRODUIT SÉLECTIONNÉ</small
+          ><strong>{{ chosen()?.name ?? 'Aucun produit sélectionné' }}</strong
+          ><span>{{ chosen()?.sku ?? 'Recherchez puis choisissez une référence.' }}</span>
+        </div>
+      </div>
+      @if (formErrors().product) {
+      <small class="stock-field-error" role="alert">{{ formErrors().product }}</small>
+      }
+      <form [formGroup]="form" class="stock-adjustment-form" (ngSubmit)="prepare()">
+        <label class="ui-field"
+          ><span>Sens du mouvement <span aria-hidden="true">*</span></span
+          ><select formControlName="direction" required [attr.aria-invalid]="formErrors().direction ? 'true' : null">
+            <option value="IN">Entrée en stock</option>
+            <option value="OUT">Sortie de stock</option>
+          </select>
+          @if (formErrors().direction) { <small class="stock-field-error" role="alert">{{ formErrors().direction }}</small> }
+        </label
+        >
+        <label class="ui-field"
+          ><span>Quantité <span aria-hidden="true">*</span></span><input formControlName="quantity" inputmode="decimal" placeholder="0,000" required [attr.aria-invalid]="formErrors().quantity ? 'true' : null"
+        /></label>
+        @if (formErrors().quantity) {
+        <small class="stock-field-error stock-form-span" role="alert">{{ formErrors().quantity }}</small>
+        }
+        <label class="ui-field stock-form-span"
+          ><span>Justification obligatoire <span aria-hidden="true">*</span></span
+          ><textarea
+            formControlName="reason"
+            maxlength="500"
+            rows="3"
+            required
+            [attr.aria-invalid]="formErrors().reason ? 'true' : null"
+            placeholder="Décrivez la raison de cette correction"
+          ></textarea
+          ><small>5 à 500 caractères. La justification sera conservée dans l’historique.</small></label
+        >
+        @if (formErrors().reason) {
+        <small class="stock-field-error stock-form-span" role="alert">{{ formErrors().reason }}</small>
+        }
+        @if (!pending()) {
+        <div class="stock-modal-actions stock-form-span">
+          <button class="stock-primary-button" type="submit" [disabled]="busy() || !chosen()">
+            <app-ui-icon name="check" /> Vérifier l’ajustement
+          </button>
+        </div>
+        }
+      </form>
+      @if (pending(); as command) {
+      <section class="stock-confirm-adjustment" aria-label="Confirmation de l’ajustement">
+        <span class="stock-confirm-icon"><app-ui-icon name="alert" /></span>
+        <div>
+          <strong
+            >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity }}
+            ?</strong
+          >
+          <p>Le serveur revérifie la disponibilité et les réservations avant l’écriture.</p>
+        </div>
+        <div class="stock-modal-actions">
+          <button class="stock-primary-button" type="button" [disabled]="busy()" (click)="submit()">
+            {{ attempted() ? 'Réessayer la même opération' : 'Confirmer l’ajustement' }}</button
+          ><button class="stock-secondary-button" type="button" [disabled]="busy()" (click)="cancel()">
+            Annuler
+          </button>
+        </div>
+      </section>
+      }
+    </section>
+  </app-modal>
+  }
+</main>

@@ -33,7 +33,9 @@ export class DashboardOperationsComponent {
   private readonly preferences = inject(ApplicationPreferencesService);
   readonly alerts = signal<StoreAlerts[] | null>(null);
   readonly orders = signal<RecentOrder[] | null>(null);
-  readonly alertCount = computed(() => this.alerts()?.reduce((sum, store) => sum + store.items.length, 0));
+  readonly alertCount = computed(() =>
+    this.alerts()?.reduce((sum, store) => sum + store.pagination.total, 0),
+  );
   readonly alertThreshold = computed(() => String(this.preferences.current().lowStockThreshold));
   private observedThreshold?: number;
   private refreshAlertsAfterLoad = false;

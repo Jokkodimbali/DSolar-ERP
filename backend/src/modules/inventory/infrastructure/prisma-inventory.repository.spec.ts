@@ -9,7 +9,15 @@ describe('Protection des ajustements manuels', () => {
     product: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     userStoreAccess: { findFirst: jest.fn() },
-    storeStock: { upsert: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
+    $queryRaw: jest.fn(),
+    storeStock: {
+      aggregate: jest.fn(),
+      count: jest.fn(),
+      findMany: jest.fn(),
+      upsert: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
     stockMovement: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn(), count: jest.fn() },
   };
   const transaction = jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx));
@@ -80,6 +88,52 @@ describe('Protection des ajustements manuels', () => {
     tx.userStoreAccess.findFirst.mockResolvedValue(null);
     await expect(repository.movements('store', 'actor', {})).rejects.toThrow(ForbiddenException);
     expect(tx.stockMovement.findMany).not.toHaveBeenCalled();
+  });
+
+  it('calcule les indicateurs du stock en agrégat sans charger toutes les références', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([
+      {
+        products: 3,
+        reservedProducts: 2,
+        outOfStock: 1,
+        totalQuantity: new Prisma.Decimal('15.625'),
+        totalReserved: new Prisma.Decimal('3.375'),
+      },
+    ]);
+
+    await expect(repository.stockSummary('store', 'actor')).resolves.toEqual({
+      storeId: 'store',
+      products: 3,
+      reservedProducts: 2,
+      outOfStock: 1,
+      totalQuantity: '15.625',
+      totalReserved: '3.375',
+      totalAvailable: '12.250',
+    });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.storeStock.findMany).not.toHaveBeenCalled();
+  });
+
+  it('pagine les alertes et calcule leur résumé dans la base', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([{ total: 41, criticalCount: 9 }]).mockResolvedValueOnce([
+      {
+        productId: 'product-id',
+        sku: 'PV-01',
+        name: 'Panneau solaire',
+        unit: 'PIECE',
+        available: new Prisma.Decimal('0'),
+      },
+    ]);
+
+    await expect(
+      repository.stockAlerts('store', 'actor', '5', { page: 2, limit: 20 }),
+    ).resolves.toMatchObject({
+      items: [{ storeId: 'store', productId: 'product-id', available: '0.000' }],
+      pagination: { page: 2, limit: 20, total: 41, pages: 3 },
+      criticalCount: 9,
+    });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(tx.storeStock.findMany).not.toHaveBeenCalled();
   });
 
   it('refuse l’accès avant de révéler un produit introuvable', async () => {

@@ -138,3 +138,62 @@ describe('PrismaTransfersRepository receipt validation', () => {
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
   });
 });
+
+describe('PrismaTransfersRepository transfer stock validation', () => {
+  const input = {
+    originId: 'origin',
+    destinationId: 'destination',
+    actorId: 'actor',
+    number: 'TR-001',
+    lines: [{ productId: 'product-id', quantity: '2.001' }],
+  };
+
+  function fixture(available: string) {
+    const tx = {
+      user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      store: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+      userStoreAccess: { findUnique: jest.fn().mockResolvedValue({ userId: 'actor' }) },
+      product: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'product-id', sku: 'PV-01', name: 'Panneau', unit: 'PIECE' }]),
+      },
+      storeStock: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            productId: 'product-id',
+            quantity: new Prisma.Decimal(available),
+            reserved: new Prisma.Decimal('0.500'),
+          },
+        ]),
+      },
+      stockTransfer: {
+        create: jest.fn().mockResolvedValue({ id: 'transfer-id', lines: [{ id: 'line-id' }] }),
+      },
+      stockTransferEvent: { create: jest.fn().mockResolvedValue({}) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const repository = new PrismaTransfersRepository({
+      $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    } as unknown as PrismaService);
+    return { tx, repository };
+  }
+
+  it('refuse la création si le stock libre est inférieur à la quantité demandée', async () => {
+    const { tx, repository } = fixture('2.500');
+    await expect(repository.create(input)).rejects.toThrow(
+      'Stock insuffisant pour PV-01 (Panneau) : 2.000 PIECE disponible(s).',
+    );
+    expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+  });
+
+  it('crée le transfert si la quantité ne dépasse pas le stock libre', async () => {
+    const { tx, repository } = fixture('2.501');
+    await expect(repository.create(input)).resolves.toMatchObject({ id: 'transfer-id' });
+    expect(tx.storeStock.findMany).toHaveBeenCalledWith({
+      where: { storeId: input.originId, productId: { in: ['product-id'] } },
+      select: { productId: true, quantity: true, reserved: true },
+    });
+    expect(tx.stockTransfer.create).toHaveBeenCalledTimes(1);
+  });
+});

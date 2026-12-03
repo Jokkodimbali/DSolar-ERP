@@ -15,7 +15,7 @@ describe('PrismaStockCountRepository', () => {
       updateMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
     },
-    inventoryLine: { update: jest.fn() },
+    inventoryLine: { count: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     storeStock: { findMany: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
     stockMovement: { create: jest.fn() },
     auditLog: { create: jest.fn() },
@@ -34,7 +34,20 @@ describe('PrismaStockCountRepository', () => {
     tx.store.findUnique.mockResolvedValue({ status: 'ACTIVE' });
     tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin' }] });
     tx.userStoreAccess.findFirst.mockResolvedValue(null);
-    tx.storeStock.findMany.mockResolvedValue([{ productId: 'product-id' }]);
+    tx.storeStock.findMany.mockResolvedValue([
+      {
+        productId: 'product-id',
+        quantity: new Prisma.Decimal('5'),
+        reserved: new Prisma.Decimal('0'),
+        physicalRevision: 0,
+      },
+    ]);
+    tx.inventoryLine.count.mockResolvedValue(0);
+    tx.inventoryLine.findMany.mockImplementation((args: { where: { productId?: { in?: string[] } } }) =>
+      Promise.resolve(
+        (args.where.productId?.in ?? []).map((productId) => ({ productId, counted: null, reason: null })),
+      ),
+    );
   });
 
   it('refuse un utilisateur sans accès au magasin', async () => {
@@ -107,11 +120,14 @@ describe('PrismaStockCountRepository', () => {
         },
       ],
     });
-    tx.storeStock.findUnique.mockResolvedValue({
-      physicalRevision: 0,
-      quantity: new Prisma.Decimal(6),
-      reserved: new Prisma.Decimal(0),
-    });
+    tx.storeStock.findMany.mockResolvedValue([
+      {
+        productId: 'product-id',
+        physicalRevision: 0,
+        quantity: new Prisma.Decimal(6),
+        reserved: new Prisma.Decimal(0),
+      },
+    ]);
     await expect(repository.validate('session-id', 'actor-id')).rejects.toThrow(ConflictException);
     expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
   });
@@ -129,11 +145,14 @@ describe('PrismaStockCountRepository', () => {
         },
       ],
     });
-    tx.storeStock.findUnique.mockResolvedValue({
-      physicalRevision: 2,
-      quantity: new Prisma.Decimal(5),
-      reserved: new Prisma.Decimal(0),
-    });
+    tx.storeStock.findMany.mockResolvedValue([
+      {
+        productId: 'product-id',
+        physicalRevision: 2,
+        quantity: new Prisma.Decimal(5),
+        reserved: new Prisma.Decimal(0),
+      },
+    ]);
     await expect(repository.validate('session-id', 'actor-id')).rejects.toThrow(ConflictException);
     expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
   });
@@ -212,11 +231,14 @@ describe('PrismaStockCountRepository', () => {
         },
       ],
     });
-    tx.storeStock.findUnique.mockResolvedValue({
-      physicalRevision: 0,
-      quantity: new Prisma.Decimal('5'),
-      reserved: new Prisma.Decimal('2'),
-    });
+    tx.storeStock.findMany.mockResolvedValue([
+      {
+        productId: 'product-id',
+        physicalRevision: 0,
+        quantity: new Prisma.Decimal('5'),
+        reserved: new Prisma.Decimal('2'),
+      },
+    ]);
     await expect(repository.validate('session-id', 'actor-id')).rejects.toThrow(ConflictException);
     expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
@@ -281,6 +303,28 @@ describe('PrismaStockCountRepository', () => {
     expect(tx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ action: 'INVENTORY_STARTED', actorId: 'actor-id' }),
     });
+  });
+
+  it('retourne uniquement la page demandée des lignes d’inventaire', async () => {
+    tx.inventorySession.findUnique.mockResolvedValue({
+      id: 'session-id',
+      storeId: 'store-id',
+      status: 'DRAFT',
+      startedAt: new Date('2026-12-01T00:00:00Z'),
+      validatedAt: null,
+    });
+    tx.inventoryLine.count.mockResolvedValueOnce(45).mockResolvedValueOnce(12);
+    tx.inventoryLine.findMany.mockResolvedValue([{ productId: 'product-id' }]);
+
+    await expect(repository.get('session-id', 'actor-id', { page: 2, limit: 20 })).resolves.toMatchObject({
+      totalLines: 45,
+      countedLines: 12,
+      lines: [{ productId: 'product-id' }],
+      pagination: { page: 2, limit: 20, total: 45, pages: 3 },
+    });
+    expect(tx.inventoryLine.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { sessionId: 'session-id' }, skip: 20, take: 20 }),
+    );
   });
 
   it('refuse une quantité négative avant de modifier une ligne', async () => {
@@ -397,6 +441,9 @@ describe('PrismaStockCountRepository', () => {
       status: 'DRAFT',
       lines: [{ productId: 'a', counted: new Prisma.Decimal('2'), reason: 'Ancien motif' }],
     });
+    tx.inventoryLine.findMany.mockResolvedValue([
+      { productId: 'a', counted: new Prisma.Decimal('2'), reason: 'Ancien motif' },
+    ]);
     tx.inventorySession.findUniqueOrThrow.mockResolvedValue({ id: 'session-id' });
     await repository.record('session-id', 'actor-id', [
       { productId: 'a', counted: '3.125', reason: 'Recomptage' },

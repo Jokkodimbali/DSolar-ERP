@@ -1,0 +1,108 @@
+<main class="stock-page stock-alerts-page">
+  <header class="stock-page-header stock-alerts-header">
+    <div class="stock-page-title">
+      <span class="stock-page-kicker">SURVEILLANCE DES DISPONIBILITÉS</span>
+      <h1>Alertes de stock</h1>
+      <p>Repérez les ruptures et les références à réapprovisionner, magasin par magasin.</p>
+    </div>
+    <button
+      class="stock-secondary-button"
+      type="button"
+      [disabled]="loading() || pageLoading()"
+      (click)="load()"
+    >
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+  </header>
+
+  <app-feedback [message]="error()" kind="error" />
+
+  <section class="stock-alert-summary" aria-label="Résumé des alertes">
+    <article class="stock-alert-total">
+      <span class="stock-alert-summary-icon"><app-ui-icon name="alert" /></span>
+      <div>
+        <small>RÉFÉRENCES À SURVEILLER</small><strong>{{ alertCount() }}</strong
+        ><span>dans {{ storeCount() }} magasin(s)</span>
+      </div>
+    </article>
+    <article class="stock-alert-level stock-alert-level--critical">
+      <span class="stock-alert-level-dot"></span>
+      <div><small>RUPTURES</small><strong>{{ criticalCount() }}</strong></div>
+    </article>
+    <article class="stock-alert-level stock-alert-level--low">
+      <span class="stock-alert-level-dot"></span>
+      <div><small>STOCK FAIBLE</small><strong>{{ alertCount() - criticalCount() }}</strong></div>
+    </article>
+    <article class="stock-alert-threshold">
+      <app-ui-icon name="settings" />
+      <div>
+        <small>SEUIL PARAMÉTRÉ</small><strong>{{ threshold() }} <span>unité(s)</span></strong>
+      </div>
+    </article>
+  </section>
+
+  @if (loading()) {
+  <div class="stock-alert-loading" role="status"><span></span>Actualisation des niveaux par magasin…</div>
+  } @if (alerts().length) {
+  <div class="stock-alert-store-grid">
+    @for (store of alerts(); track store.storeId) {
+    <section class="stock-alert-store" [class.stock-alert-store--clear]="!store.pagination.total">
+      <header class="stock-alert-store-heading">
+        <span class="stock-alert-store-icon"><app-ui-icon name="store" /></span>
+        <div>
+          <span class="stock-page-kicker">MAGASIN</span>
+          <h2>{{ store.storeName }}</h2>
+        </div>
+        <span class="stock-alert-store-count" [class.stock-alert-store-count--clear]="!store.pagination.total"
+          >{{ store.pagination.total }} alerte(s)</span
+        >
+      </header>
+      @if (pageLoading() === store.storeId) {
+      <p class="stock-alert-page-loading" role="status">Chargement des références suivantes…</p>
+      } @if (store.items.length) {
+      <div class="stock-alert-items">
+        @for (item of store.items; track item.productId) {
+        <article
+          class="stock-alert-item"
+          [class.stock-alert-item--critical]="item.severity === 'OUT_OF_STOCK'"
+        >
+          <app-product-thumbnail [productId]="item.productId" />
+          <div class="stock-alert-product">
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.sku }}</small>
+          </div>
+          <div class="stock-alert-quantity">
+            <small>DISPONIBLE</small>
+            <strong>{{ item.available }} <span>{{ item.unit }}</span></strong>
+          </div>
+          <span
+            class="stock-alert-badge"
+            [class.stock-alert-badge--critical]="item.severity === 'OUT_OF_STOCK'"
+          >
+            <span></span>{{ item.severity === 'OUT_OF_STOCK' ? 'Rupture' : 'Stock faible' }}
+          </span>
+        </article>
+        }
+      </div>
+      @if (store.pagination.pages > 1) {
+      <app-pagination
+        [page]="store.pagination.page"
+        [pages]="store.pagination.pages"
+        [disabled]="loading() || pageLoading() === store.storeId"
+        (change)="changePage(store.storeId, $event)"
+      />
+      } } @else {
+      <div class="stock-alert-clear-state">
+        <app-ui-icon name="check" /><span>Aucune alerte. Les niveaux sont au-dessus du seuil.</span>
+      </div>
+      }
+    </section>
+    }
+  </div>
+  } @else if (!loading() && !error()) {
+  <app-empty-state
+    heading="Aucune alerte à afficher"
+    description="Aucun magasin actif accessible ou aucune référence sous le seuil configuré."
+  />
+  }
+</main>

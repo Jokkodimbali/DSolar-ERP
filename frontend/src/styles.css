@@ -16,26 +16,24 @@
   --line: #e2eae8;
   --muted: #526a70;
   --danger: #a81e36;
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   color: var(--ink);
   background: var(--canvas);
   font-size: 16px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-}
-button,
-input {
-  font: inherit;
 }
 a {
   color: inherit;
@@ -679,32 +677,6 @@ h2 {
 .workspace-main .page:has(app-expenses-page) .metrics {
   grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
-.workspace-main .page:has(app-inventory-page) .inventory-toolbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  padding: 14px;
-  margin-bottom: 18px;
-  border: 1px solid #e9ebef;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 72%, var(--canvas));
-}
-.workspace-main .page:has(app-inventory-page) .inventory-toolbar .ui-field {
-  max-width: 360px;
-}
-.workspace-main .page:has(app-stock-alerts-page) .stock-alert-item {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-.workspace-main .page:has(app-stock-alerts-page) .stock-alert-item:last-child {
-  border-bottom: 0;
-}
-.workspace-main .page:has(app-stock-alerts-page) section.panel h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .workspace-main .page:has(app-profile-page) section.panel:first-of-type {
   border-top: 3px solid var(--accent);
 }
@@ -985,12 +957,8 @@ h2 {
   .workspace-main .page:has(app-orders-page) > app-orders-page > section.panel > form.ui-toolbar {
     grid-template-columns: 1fr;
   }
-  .workspace-main .page:has(app-inventory-page) .inventory-toolbar,
   .workspace-main .page:has(app-profile-page) .profile-form {
     grid-template-columns: 1fr;
-  }
-  .workspace-main .page:has(app-inventory-page) .inventory-toolbar .ui-field {
-    max-width: none;
   }
   .workspace-main .page:has(app-profile-page) .profile-form h3,
   .workspace-main .page:has(app-profile-page) .profile-form > p,
@@ -1123,26 +1091,6 @@ h2 {
 }
 .workspace-main .page .catalogue-product {
   min-width: 180px;
-}
-.workspace-main .page .stock-operation-filters {
-  display: grid;
-  grid-template-columns: minmax(170px, 1fr) minmax(0, 2fr);
-  align-items: end;
-  gap: 12px;
-  padding: 14px;
-  margin-bottom: 16px;
-  border: 1px solid #e9ebef;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 72%, var(--canvas));
-}
-.workspace-main .page .stock-operation-filters > .ui-toolbar {
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: transparent;
-}
-.workspace-main .page .stock-operation-filters .ui-field {
-  min-width: 0;
 }
 .workspace-main .page .invoice-detail .page-heading,
 .workspace-main .page .proforma-detail .page-heading {
@@ -1311,14 +1259,6 @@ h2 {
   .workspace-main .page .product-filters > button {
     grid-column: auto;
     justify-self: stretch;
-  }
-  .workspace-main .page .stock-operation-filters {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-  .workspace-main .page .stock-operation-filters > .ui-toolbar {
-    display: grid;
-    grid-template-columns: 1fr;
   }
   .workspace-main .page .home-welcome {
     align-items: flex-start;
@@ -3434,8 +3374,8 @@ app-dashboard-page app-page-header .muted {
   overflow: auto;
   border: 0;
   border-radius: 24px;
-  background: transparent;
-  color: inherit;
+  background: var(--surface, #fff);
+  color: var(--ink, #17343c);
   box-shadow: 0 28px 90px rgb(15 23 42 / 24%);
 }
 
@@ -3485,9 +3425,14 @@ app-dashboard-page app-page-header .muted {
   width: min(1180px, calc(100vw - 32px));
 }
 
+.ui-modal-shell.ui-modal-compact {
+  width: min(760px, calc(100vw - 32px));
+}
+
 @media (max-width: 640px) {
   .ui-modal-shell,
-  .ui-modal-shell.ui-modal-wide {
+  .ui-modal-shell.ui-modal-wide,
+  .ui-modal-shell.ui-modal-compact {
     width: calc(100vw - 16px);
     max-height: calc(100dvh - 16px);
     border-radius: 18px;
@@ -3569,4 +3514,170 @@ app-dashboard-page app-page-header .muted {
 .login-card .primary {
   width: 100%;
   margin: 24px 0 12px;
+}
+
+/* Socle visuel partagé des écrans de stock et d’alertes. */
+.stock-page {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  color: var(--stock-ink);
+}
+.stock-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 5px 2px 18px;
+  border-bottom: 1px solid var(--stock-line);
+}
+.stock-page-title {
+  min-width: 0;
+}
+.stock-page-kicker {
+  display: inline-block;
+  color: var(--stock-rose);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+.stock-page-title h1 {
+  margin: 5px 0 6px;
+  color: var(--stock-ink);
+  font-size: clamp(1.55rem, 2.6vw, 2rem);
+  letter-spacing: -0.045em;
+}
+.stock-page-title p {
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.91rem;
+  line-height: 1.5;
+}
+.stock-secondary-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--stock-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--stock-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.stock-secondary-button:hover:not(:disabled) {
+  border-color: #e8a0b7;
+  background: #fff8fa;
+  color: var(--stock-rose);
+}
+.stock-secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.stock-secondary-button svg {
+  width: 18px;
+  height: 18px;
+}
+.stock-store-picker,
+.stock-search-field,
+.stock-filter-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--stock-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.stock-store-picker select,
+.stock-filter-field select,
+.stock-input-wrap input,
+.stock-adjustment-form input,
+.stock-adjustment-form select,
+.stock-adjustment-form textarea,
+.stock-product-search input {
+  min-height: 43px;
+  padding: 9px 12px;
+  border: 1px solid var(--stock-line);
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: var(--stock-ink);
+  font: inherit;
+}
+.stock-store-picker select {
+  min-width: 210px;
+}
+.stock-store-picker select:focus,
+.stock-filter-field select:focus,
+.stock-input-wrap:focus-within,
+.stock-adjustment-form input:focus,
+.stock-adjustment-form select:focus,
+.stock-adjustment-form textarea:focus {
+  border-color: var(--stock-rose);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stock-rose) 13%, transparent);
+}
+.stock-primary-button,
+.stock-icon-button,
+.stock-filter-reset,
+.stock-row-icon {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.stock-primary-button {
+  background: var(--stock-rose);
+  color: #fff;
+}
+.stock-primary-button:hover:not(:disabled) {
+  background: #ad1242;
+}
+.stock-icon-button,
+.stock-row-icon {
+  border-color: var(--stock-line);
+  background: #fff;
+  color: var(--stock-ink);
+}
+.stock-icon-button:hover:not(:disabled),
+.stock-row-icon:hover:not(:disabled) {
+  border-color: #e8a0b7;
+  background: #fff8fa;
+  color: var(--stock-rose);
+}
+.stock-icon-button,
+.stock-row-icon {
+  width: 42px;
+  padding: 8px;
+}
+.stock-row-icon--edit {
+  color: var(--stock-rose);
+}
+.stock-primary-button:disabled,
+.stock-icon-button:disabled,
+.stock-row-icon:disabled,
+.stock-filter-reset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.stock-primary-button svg,
+.stock-icon-button svg,
+.stock-row-icon svg {
+  width: 18px;
+  height: 18px;
 }

@@ -504,9 +504,8 @@
   margin-top: 14px;
   border: 1px solid #dce5e9;
   border-radius: 13px;
-  background: #fffffff2;
+  background: var(--surface, #fff);
   box-shadow: 0 10px 30px #152f3e19;
-  backdrop-filter: blur(10px);
 }
 .settings-dock-state,
 .settings-dock-actions {

@@ -21,6 +21,23 @@ export interface StoreStockItem extends StockBalance {
   name: string;
   unit: string;
 }
+export interface StockSummary {
+  storeId: string;
+  products: number;
+  reservedProducts: number;
+  outOfStock: number;
+  totalQuantity: string;
+  totalReserved: string;
+  totalAvailable: string;
+}
+export interface StockAlertItem {
+  storeId: string;
+  productId: string;
+  sku: string;
+  name: string;
+  unit: string;
+  available: string;
+}
 export interface StockMovementItem {
   id: string;
   storeId: string;
@@ -41,6 +58,13 @@ export interface InventoryRepository {
   searchStock(storeId: string, actorId: string, query: StockSearch): Promise<Page<StoreStockItem>>;
   movements(storeId: string, actorId: string, query: ListCriteria): Promise<Page<StockMovementItem>>;
   listStoreStock(storeId: string, actorId: string): Promise<StoreStockItem[]>;
+  stockSummary(storeId: string, actorId: string): Promise<StockSummary>;
+  stockAlerts(
+    storeId: string,
+    actorId: string,
+    threshold: string,
+    query: ListCriteria,
+  ): Promise<Page<StockAlertItem> & { criticalCount: number }>;
   getBalance(storeId: string, productId: string, actorId: string): Promise<StockBalance>;
   adjust(command: StockAdjustment): Promise<StockBalance>;
 }

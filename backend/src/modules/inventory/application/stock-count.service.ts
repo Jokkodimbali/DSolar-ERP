@@ -16,8 +16,8 @@ export class StockCountService {
     return this.repository.list(storeId, actorId, query);
   }
 
-  get(id: string, actorId: string) {
-    return this.repository.get(id, actorId);
+  get(id: string, actorId: string, query?: ListCriteria) {
+    return this.repository.get(id, actorId, query);
   }
 
   record(id: string, actorId: string, lines: CountLineInput[]) {

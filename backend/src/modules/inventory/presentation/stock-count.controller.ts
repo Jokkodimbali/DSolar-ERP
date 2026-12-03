@@ -33,8 +33,12 @@ export class StockCountController {
 
   @Get(':id')
   @RequirePermissions('inventory.read')
-  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
-    return this.counts.get(id, actorId);
+  get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actorId: string,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.counts.get(id, actorId, query);
   }
 
   @Post(':id/lines')

@@ -60,4 +60,10 @@ describe('StockCountService', () => {
     await service.validate('id', 'actor');
     expect(repository.validate).toHaveBeenCalledWith('id', 'actor');
   });
+
+  it('transmet la pagination du détail au dépôt', async () => {
+    const page = { page: 2, limit: 20 };
+    await service.get('id', 'actor', page);
+    expect(repository.get).toHaveBeenCalledWith('id', 'actor', page);
+  });
 });
