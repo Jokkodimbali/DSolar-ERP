@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize, type Observable } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -27,6 +28,7 @@ type SupplierDetailTab = 'profile' | 'purchases' | 'invoices';
 @Component({
   selector: 'app-suppliers-page',
   imports: [
+    AutoFilterSubmitDirective,
     ReactiveFormsModule,
     ConfirmComponent,
     ModalComponent,
@@ -59,6 +61,7 @@ export class SuppliersPage {
   readonly detail = signal<Supplier | null>(null);
   readonly detailTab = signal<SupplierDetailTab>('profile');
   readonly detailTabReady = signal({ purchases: false, invoices: false });
+  readonly previewLatestInvoiceFor = signal<string | null>(null);
   readonly pendingStatus = signal<Supplier | null>(null);
   readonly pendingCreation = signal<PendingSupplierCreation | null>(null);
   private storageKey: string | null = null;
@@ -131,7 +134,6 @@ export class SuppliersPage {
       .subscribe({
         next: (result) => this.result.set(result),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });
@@ -158,9 +160,10 @@ export class SuppliersPage {
     if (Number.isInteger(page) && page >= 1 && page <= (this.result()?.pages ?? 0)) this.load(page);
   }
 
-  view(supplier: Supplier, tab: SupplierDetailTab = 'profile'): void {
+  view(supplier: Supplier, tab: SupplierDetailTab = 'profile', previewLatestInvoice = false): void {
     if (!this.session.can('inventory.read') || this.busy() || this.loading()) return;
     this.close();
+    this.previewLatestInvoiceFor.set(previewLatestInvoice ? supplier.id : null);
     this.busy.set(true);
     this.api
       .get(supplier.id)
@@ -257,6 +260,7 @@ export class SuppliersPage {
     this.detail.set(null);
     this.detailTab.set('profile');
     this.detailTabReady.set({ purchases: false, invoices: false });
+    this.previewLatestInvoiceFor.set(null);
     this.pendingStatus.set(null);
     this.error.set('');
     this.success.set('');

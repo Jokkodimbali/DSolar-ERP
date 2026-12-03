@@ -1,71 +1,585 @@
-<app-page-header
-  eyebrow="CATALOGUE"
-  heading="Produits"
-  description="Gérez vos références, leurs caractéristiques et leur tarification."
->
-  @if (session.can('products.manage')) {
-  <button class="primary" type="button" [disabled]="busy()" (click)="edit('new')">
-    <app-ui-icon name="plus" /> Nouveau produit
-  </button>
-  }
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-<app-feedback [message]="loading() || busy() ? 'Chargement…' : ''" />
-@if (editing(); as target) {
-<app-modal [label]="target === 'new' ? 'Nouveau produit' : 'Modifier le produit'" (closed)="close()">
-  <section class="panel product-editor" data-editor-panel>
-    <div class="dashboard-report-heading">
+<main class="products-page">
+  <header class="products-page-heading">
+    <div class="products-title-lockup">
+      <span class="products-title-mark"><app-ui-icon name="box" /></span>
       <div>
-        <p class="eyebrow">{{ target === 'new' ? 'NOUVELLE RÉFÉRENCE' : 'MISE À JOUR DU CATALOGUE' }}</p>
-        <h2>{{ target === 'new' ? 'Nouveau produit' : 'Modifier — ' + target.name }}</h2>
-        <p class="muted small">
-          Renseignez les informations qui permettront d’identifier et de vendre ce produit.
+        <p class="products-eyebrow">GESTION COMMERCIALE</p>
+        <h1>Produits</h1>
+        <p class="products-heading-description">
+          Organisez les références, la fiscalité et les tarifs de votre catalogue.
         </p>
       </div>
-      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-    <form class="ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
-      <label class="ui-field">Référence SKU <input formControlName="sku" maxlength="80" /></label>
-      <label class="ui-field">Nom <input formControlName="name" maxlength="200" /></label>
-      <label class="ui-field">Unité <input formControlName="unit" maxlength="40" /></label>
-      <label class="ui-field"
-        >Catégorie
-        <select formControlName="categoryId">
-          <option value="">Aucune</option>
+    @if (session.can('products.manage')) {
+    <button class="products-primary-action" type="button" [disabled]="busy()" (click)="edit('new')">
+      <app-ui-icon name="plus" />
+      Nouveau produit
+    </button>
+    }
+  </header>
+
+  <app-feedback [message]="editing() || selected() ? '' : error()" kind="error" />
+  <app-feedback [message]="editing() || selected() ? '' : success()" kind="success" />
+  <app-feedback [message]="loading() ? 'Chargement du catalogue…' : busy() ? 'Traitement en cours…' : ''" />
+
+  <section class="products-catalogue-panel" aria-labelledby="catalogue-title">
+    <header class="products-catalogue-heading">
+      <div>
+        <span class="products-section-label">VOTRE OFFRE</span>
+        <h2 id="catalogue-title">Catalogue produits</h2>
+        <p>Recherchez une référence ou affinez la liste avec les filtres.</p>
+      </div>
+      <div class="products-catalogue-tools">
+        @if (result(); as data) {
+        <span class="products-result-count">
+          {{ data.total }} {{ data.total > 1 ? 'résultats' : 'résultat' }}
+        </span>
+        }
+        <div class="products-view-switch" role="group" aria-label="Mode d’affichage du catalogue">
+          <button
+            class="products-view-button"
+            [class.is-active]="viewMode() === 'list'"
+            type="button"
+            [attr.aria-pressed]="viewMode() === 'list'"
+            (click)="viewMode.set('list')"
+          >
+            <app-ui-icon name="menu" />
+            Liste
+          </button>
+          <button
+            class="products-view-button"
+            [class.is-active]="viewMode() === 'cards'"
+            type="button"
+            [attr.aria-pressed]="viewMode() === 'cards'"
+            (click)="viewMode.set('cards')"
+          >
+            <app-ui-icon name="layers" />
+            Cartes
+          </button>
+        </div>
+      </div>
+    </header>
+
+    @if (session.can('sales.manage') && saleSelection().length) {
+    <div class="products-sale-selection" role="region" aria-label="Sélection des produits pour la vente">
+      <div class="products-sale-selection-copy">
+        <strong
+          >{{ saleSelection().length }} produit{{ saleSelection().length > 1 ? 's' : '' }} sélectionné{{
+          saleSelection().length > 1 ? 's' : '' }}</strong
+        >
+        <span>Les lignes seront reprises dans le formulaire de vente avec les tarifs disponibles.</span>
+      </div>
+      <div class="products-sale-selection-actions">
+        <button class="products-primary-action" type="button" [disabled]="busy()" (click)="prepareSale()">
+          <app-ui-icon name="cart" />
+          Préparer la vente
+        </button>
+        <button
+          class="products-reset-button"
+          type="button"
+          [disabled]="busy()"
+          (click)="clearSaleSelection()"
+        >
+          Vider la sélection
+        </button>
+      </div>
+    </div>
+    }
+
+    <form
+      #filtersForm
+      class="products-filter-form"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="
+        $event.preventDefault();
+        applyFilters({
+          search: term.value,
+          active: active.value,
+          categoryId: category.value,
+          brandId: brand.value,
+          taxRegimeId: tax.value,
+          isSolarPlant: solar.value
+        })
+      "
+    >
+      <label class="products-search-field">
+        <span>Recherche</span>
+        <span class="products-input-with-icon">
+          <app-ui-icon name="search" />
+          <input #term type="search" maxlength="120" placeholder="Nom du produit ou SKU" autocomplete="off" />
+        </span>
+      </label>
+      <label class="products-filter-field">
+        <span>Statut</span>
+        <select #active>
+          <option value="">Tous</option>
+          <option value="true">Actifs</option>
+          <option value="false">Inactifs</option>
+        </select>
+      </label>
+      <label class="products-filter-field">
+        <span>Catégorie</span>
+        <select #category>
+          <option value="">Toutes</option>
           @for (ref of categories(); track ref.id) {
           <option [value]="ref.id">{{ ref.name }}</option>
           }
-        </select></label
-      >
-      <label class="ui-field"
-        >Marque
-        <select formControlName="brandId">
-          <option value="">Aucune</option>
+        </select>
+      </label>
+      <label class="products-filter-field">
+        <span>Marque</span>
+        <select #brand>
+          <option value="">Toutes</option>
           @for (ref of brands(); track ref.id) {
           <option [value]="ref.id">{{ ref.name }}</option>
           }
-        </select></label
-      >
-      <label class="ui-field"
-        >Régime fiscal
-        <select formControlName="taxRegimeId">
-          <option value="">Aucun</option>
-          @for (ref of taxes(); track ref.id) {
-          <option [value]="ref.id">{{ ref.name }} ({{ ref.rate }} %)</option>
-          }
-        </select></label
-      >
-      <label class="ui-field ui-form-span"
-        >Description <textarea formControlName="description" rows="3"></textarea>
+        </select>
       </label>
-      <label class="ui-choice-group ui-form-span"
-        ><input type="checkbox" formControlName="isSolarPlant" /> Centre solaire</label
+      <label class="products-filter-field">
+        <span>Régime fiscal</span>
+        <select #tax>
+          <option value="">Tous</option>
+          @for (ref of taxes(); track ref.id) {
+          <option [value]="ref.id">{{ ref.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="products-filter-field">
+        <span>Centre solaire</span>
+        <select #solar>
+          <option value="">Tous</option>
+          <option value="true">Oui</option>
+          <option value="false">Non</option>
+        </select>
+      </label>
+      <button
+        class="products-reset-button"
+        type="button"
+        [disabled]="loading() || busy()"
+        (click)="resetFilters(filtersForm)"
       >
-      <div class="ui-actions ui-form-span">
-        <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
-        ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+        Réinitialiser
+      </button>
+    </form>
+
+    @if (result(); as data) { @if (data.items.length) { @if (viewMode() === 'list') {
+    <div class="products-table-scroll ui-table" role="region" aria-label="Liste des produits" tabindex="0">
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th scope="col">Produit</th>
+            <th scope="col">Catégorie</th>
+            <th scope="col">Marque</th>
+            <th scope="col">Unité</th>
+            <th scope="col">Fiscalité</th>
+            <th scope="col">Statut</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of data.items; track product.id) {
+          <tr>
+            <td data-label="Produit">
+              <div class="products-product-cell">
+                @if (session.can('sales.manage')) {
+                <label class="products-selection-control">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelectedForSale(product.id)"
+                    [disabled]="!product.active || busy()"
+                    [attr.aria-label]="
+                      isSelectedForSale(product.id)
+                        ? 'Retirer ' + product.name + ' de la vente'
+                        : 'Ajouter ' + product.name + ' à la vente'
+                    "
+                    (change)="toggleSaleSelection(product)"
+                  />
+                </label>
+                }
+                <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
+                <div class="products-product-name">
+                  <strong>{{ product.name }}</strong>
+                  <span class="products-product-sku">{{ product.sku }}</span>
+                  @if (product.isSolarPlant) {
+                  <span class="products-product-tag">Centre solaire</span>
+                  }
+                </div>
+              </div>
+            </td>
+            <td data-label="Catégorie">{{ nameOf(categories(), product.categoryId) }}</td>
+            <td data-label="Marque">{{ nameOf(brands(), product.brandId) }}</td>
+            <td data-label="Unité"><span class="products-unit">{{ product.unit }}</span></td>
+            <td data-label="Fiscalité">
+              {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}
+            </td>
+            <td data-label="Statut"><app-status-badge [active]="product.active" /></td>
+            <td data-label="Actions">
+              <div
+                class="products-row-actions"
+                role="group"
+                [attr.aria-label]="'Actions pour ' + product.name"
+              >
+                <button
+                  class="secondary table-action table-action--view table-action--icon"
+                  type="button"
+                  [attr.aria-label]="'Consulter ' + product.name"
+                  [title]="'Consulter ' + product.name"
+                  [disabled]="busy()"
+                  (click)="detail(product)"
+                >
+                  <app-ui-icon name="eye" />
+                </button>
+                @if (session.can('products.manage')) {
+                <button
+                  class="secondary table-action table-action--edit table-action--icon"
+                  type="button"
+                  [attr.aria-label]="'Modifier ' + product.name"
+                  [title]="'Modifier ' + product.name"
+                  [disabled]="busy()"
+                  (click)="edit(product)"
+                >
+                  <app-ui-icon name="edit" />
+                </button>
+                <button
+                  class="secondary table-action table-action--icon"
+                  [class.table-action--danger]="product.active"
+                  [class.table-action--success]="!product.active"
+                  type="button"
+                  [attr.aria-label]="product.active ? 'Désactiver ' + product.name : 'Activer ' + product.name"
+                  [title]="product.active ? 'Désactiver ce produit' : 'Activer ce produit'"
+                  [disabled]="busy()"
+                  (click)="askStatus(product)"
+                >
+                  <app-ui-icon [name]="product.active ? 'alert' : 'check'" />
+                </button>
+                }
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <div class="products-card-grid" role="list" aria-label="Produits en cartes">
+      @for (product of data.items; track product.id) {
+      <article class="products-card" role="listitem">
+        <header class="products-card-heading">
+          <div class="products-product-cell">
+            <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
+            <div class="products-product-name">
+              <strong>{{ product.name }}</strong>
+              <span class="products-product-sku">{{ product.sku }}</span>
+              @if (product.isSolarPlant) {
+              <span class="products-product-tag">Centre solaire</span>
+              }
+            </div>
+          </div>
+          <app-status-badge [active]="product.active" />
+        </header>
+        <dl class="products-card-details">
+          <div>
+            <dt>Catégorie</dt>
+            <dd>{{ nameOf(categories(), product.categoryId) }}</dd>
+          </div>
+          <div>
+            <dt>Marque</dt>
+            <dd>{{ nameOf(brands(), product.brandId) }}</dd>
+          </div>
+          <div>
+            <dt>Unité</dt>
+            <dd><span class="products-unit">{{ product.unit }}</span></dd>
+          </div>
+          <div>
+            <dt>Régime fiscal</dt>
+            <dd>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}</dd>
+          </div>
+        </dl>
+        <footer class="products-card-footer">
+          @if (session.can('sales.manage')) {
+          <label class="products-selection-control products-selection-control--card">
+            <input
+              type="checkbox"
+              [checked]="isSelectedForSale(product.id)"
+              [disabled]="!product.active || busy()"
+              [attr.aria-label]="
+                isSelectedForSale(product.id)
+                  ? 'Retirer ' + product.name + ' de la vente'
+                  : 'Ajouter ' + product.name + ' à la vente'
+              "
+              (change)="toggleSaleSelection(product)"
+            />
+            <span>{{ isSelectedForSale(product.id) ? 'Ajouté' : 'Ajouter' }}</span>
+          </label>
+          }
+          <div class="products-row-actions" role="group" [attr.aria-label]="'Actions pour ' + product.name">
+            <button
+              class="secondary table-action table-action--view table-action--icon"
+              type="button"
+              [attr.aria-label]="'Consulter ' + product.name"
+              [title]="'Consulter ' + product.name"
+              [disabled]="busy()"
+              (click)="detail(product)"
+            >
+              <app-ui-icon name="eye" />
+            </button>
+            @if (session.can('products.manage')) {
+            <button
+              class="secondary table-action table-action--edit table-action--icon"
+              type="button"
+              [attr.aria-label]="'Modifier ' + product.name"
+              [title]="'Modifier ' + product.name"
+              [disabled]="busy()"
+              (click)="edit(product)"
+            >
+              <app-ui-icon name="edit" />
+            </button>
+            <button
+              class="secondary table-action table-action--icon"
+              [class.table-action--danger]="product.active"
+              [class.table-action--success]="!product.active"
+              type="button"
+              [attr.aria-label]="product.active ? 'Désactiver ' + product.name : 'Activer ' + product.name"
+              [title]="product.active ? 'Désactiver ce produit' : 'Activer ce produit'"
+              [disabled]="busy()"
+              (click)="askStatus(product)"
+            >
+              <app-ui-icon [name]="product.active ? 'alert' : 'check'" />
+            </button>
+            }
+          </div>
+        </footer>
+      </article>
+      }
+    </div>
+    } } @else {
+    <app-empty-state
+      heading="Aucun produit trouvé"
+      description="Essayez d’autres filtres ou ajoutez une nouvelle référence au catalogue."
+    />
+    } @if (data.pages > 1) {
+    <app-pagination
+      [page]="data.page"
+      [pages]="data.pages"
+      [disabled]="loading() || busy()"
+      (change)="load($event)"
+    />
+    } } @else if (!loading() && !error()) {
+    <app-empty-state heading="Catalogue indisponible" description="Actualisez la page pour réessayer." />
+    }
+  </section>
+</main>
+
+@if (editing(); as target) {
+<app-modal
+  [label]="target === 'new' ? 'Créer une référence produit' : 'Modifier la référence produit'"
+  [compact]="true"
+  (closed)="close()"
+>
+  <section class="products-editor-modal">
+    <header class="products-modal-heading">
+      <span class="products-modal-mark"><app-ui-icon [name]="target === 'new' ? 'plus' : 'edit'" /></span>
+      <div>
+        <span class="products-section-label"
+          >{{ target === 'new' ? 'NOUVELLE RÉFÉRENCE' : 'MISE À JOUR DU CATALOGUE' }}</span
+        >
+        <h2>{{ target === 'new' ? 'Créer un produit' : 'Modifier ' + target.name }}</h2>
+        <p>Les informations enregistrées seront utilisées dans les ventes et les approvisionnements.</p>
       </div>
+    </header>
+    <app-feedback [message]="error()" kind="error" />
+
+    <form class="products-editor-form" [formGroup]="form" (ngSubmit)="save()">
+      <section class="products-form-section" aria-labelledby="product-identity-heading">
+        <div class="products-form-section-heading">
+          <span>01</span>
+          <div>
+            <h3 id="product-identity-heading">Identification</h3>
+            <p>Les éléments utilisés pour retrouver cette référence dans l’application.</p>
+          </div>
+        </div>
+        <div class="products-form-grid">
+          <div class="products-form-field">
+            <label for="product-sku">Référence SKU <span aria-hidden="true">*</span></label>
+            <input
+              id="product-sku"
+              formControlName="sku"
+              maxlength="80"
+              autocomplete="off"
+              [attr.aria-invalid]="form.controls.sku.touched && form.controls.sku.invalid"
+              [attr.aria-describedby]="
+                form.controls.sku.invalid ? 'product-sku-hint product-sku-error' : 'product-sku-hint'
+              "
+            />
+            <small id="product-sku-hint">Lettres, chiffres, points, tirets et caractères soulignés.</small>
+            @if (form.controls.sku.touched && form.controls.sku.hasError('required')) {
+            <span class="products-field-error" id="product-sku-error">La référence SKU est obligatoire.</span>
+            } @else if (form.controls.sku.touched && form.controls.sku.hasError('pattern')) {
+            <span class="products-field-error" id="product-sku-error"
+              >Saisissez un SKU valide de 2 à 80 caractères.</span
+            >
+            } @else if (form.controls.sku.touched && form.controls.sku.hasError('server')) {
+            <span class="products-field-error" id="product-sku-error"
+              >{{ form.controls.sku.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field">
+            <label for="product-name">Nom du produit <span aria-hidden="true">*</span></label>
+            <input
+              id="product-name"
+              formControlName="name"
+              maxlength="200"
+              autocomplete="off"
+              [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+              [attr.aria-describedby]="form.controls.name.invalid ? 'product-name-error' : null"
+            />
+            @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+            <span class="products-field-error" id="product-name-error"
+              >Le nom du produit est obligatoire.</span
+            >
+            } @else if (form.controls.name.touched && form.controls.name.hasError('pattern')) {
+            <span class="products-field-error" id="product-name-error"
+              >Le nom ne peut pas être composé uniquement d’espaces.</span
+            >
+            } @else if (form.controls.name.touched && form.controls.name.hasError('maxlength')) {
+            <span class="products-field-error" id="product-name-error"
+              >Le nom ne peut pas dépasser 200 caractères.</span
+            >
+            } @else if (form.controls.name.touched && form.controls.name.hasError('server')) {
+            <span class="products-field-error" id="product-name-error"
+              >{{ form.controls.name.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field">
+            <label for="product-unit">Unité de vente <span aria-hidden="true">*</span></label>
+            <input
+              id="product-unit"
+              formControlName="unit"
+              maxlength="40"
+              placeholder="Ex. pièce, panneau, kit"
+              [attr.aria-invalid]="form.controls.unit.touched && form.controls.unit.invalid"
+              [attr.aria-describedby]="form.controls.unit.invalid ? 'product-unit-error' : null"
+            />
+            @if (form.controls.unit.touched && form.controls.unit.hasError('required')) {
+            <span class="products-field-error" id="product-unit-error">L’unité est obligatoire.</span>
+            } @else if (form.controls.unit.touched && form.controls.unit.hasError('pattern')) {
+            <span class="products-field-error" id="product-unit-error"
+              >L’unité ne peut pas être composée uniquement d’espaces.</span
+            >
+            } @else if (form.controls.unit.touched && form.controls.unit.hasError('maxlength')) {
+            <span class="products-field-error" id="product-unit-error"
+              >L’unité ne peut pas dépasser 40 caractères.</span
+            >
+            } @else if (form.controls.unit.touched && form.controls.unit.hasError('server')) {
+            <span class="products-field-error" id="product-unit-error"
+              >{{ form.controls.unit.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field products-form-field--wide">
+            <label for="product-description">Description</label>
+            <textarea
+              id="product-description"
+              formControlName="description"
+              rows="3"
+              placeholder="Caractéristiques ou précisions utiles à l’équipe…"
+            ></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="products-form-section" aria-labelledby="product-classification-heading">
+        <div class="products-form-section-heading">
+          <span>02</span>
+          <div>
+            <h3 id="product-classification-heading">Classement et fiscalité</h3>
+            <p>Ces informations facilitent le suivi du catalogue et le calcul des ventes.</p>
+          </div>
+        </div>
+        <div class="products-form-grid">
+          <div class="products-form-field">
+            <label for="product-category">Catégorie</label>
+            <select
+              id="product-category"
+              formControlName="categoryId"
+              [attr.aria-invalid]="form.controls.categoryId.invalid"
+              [attr.aria-describedby]="form.controls.categoryId.invalid ? 'product-category-error' : null"
+            >
+              <option value="">Sans catégorie</option>
+              @for (ref of categories(); track ref.id) {
+              <option [value]="ref.id">{{ ref.name }}</option>
+              }
+            </select>
+            @if (form.controls.categoryId.hasError('server')) {
+            <span class="products-field-error" id="product-category-error"
+              >{{ form.controls.categoryId.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field">
+            <label for="product-brand">Marque</label>
+            <select
+              id="product-brand"
+              formControlName="brandId"
+              [attr.aria-invalid]="form.controls.brandId.invalid"
+              [attr.aria-describedby]="form.controls.brandId.invalid ? 'product-brand-error' : null"
+            >
+              <option value="">Sans marque</option>
+              @for (ref of brands(); track ref.id) {
+              <option [value]="ref.id">{{ ref.name }}</option>
+              }
+            </select>
+            @if (form.controls.brandId.hasError('server')) {
+            <span class="products-field-error" id="product-brand-error"
+              >{{ form.controls.brandId.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field">
+            <label for="product-tax">Régime fiscal</label>
+            <select
+              id="product-tax"
+              formControlName="taxRegimeId"
+              [attr.aria-invalid]="form.controls.taxRegimeId.invalid"
+              [attr.aria-describedby]="form.controls.taxRegimeId.invalid ? 'product-tax-error' : null"
+            >
+              <option value="">Régime par défaut</option>
+              @for (ref of taxes(); track ref.id) {
+              <option [value]="ref.id">{{ ref.name }} · {{ ref.rate }} %</option>
+              }
+            </select>
+            @if (form.controls.taxRegimeId.hasError('server')) {
+            <span class="products-field-error" id="product-tax-error"
+              >{{ form.controls.taxRegimeId.getError('server') }}</span
+            >
+            }
+          </div>
+          <label class="products-solar-option">
+            <input type="checkbox" formControlName="isSolarPlant" />
+            <span class="products-solar-check"><app-ui-icon name="check" /></span>
+            <span>
+              <strong>Centre solaire</strong>
+              <small>Identifier cette référence comme un centre solaire.</small>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <footer class="products-form-footer">
+        <span>Les champs marqués d’un astérisque sont obligatoires.</span>
+        <div class="products-form-actions">
+          <button class="products-secondary-action" type="button" [disabled]="busy()" (click)="close()">
+            Annuler
+          </button>
+          <button class="products-primary-action products-form-submit" type="submit" [disabled]="busy()">
+            <app-ui-icon name="check" />
+            {{ busy() ? 'Enregistrement…' : 'Enregistrer le produit' }}
+          </button>
+        </div>
+      </footer>
     </form>
   </section>
 </app-modal>
@@ -78,236 +592,195 @@
   (cancelled)="close()"
 />
 } @if (selected(); as product) {
-<section class="panel product-detail">
-  <div class="dashboard-report-heading">
-    <div>
-      <p class="eyebrow">FICHE PRODUIT</p>
-      <h2>{{ product.name }}</h2>
-      <p class="muted small">Référence {{ product.sku }} · {{ product.unit }}</p>
+<app-modal [label]="'Fiche produit ' + product.name" [wide]="true" (closed)="close()">
+  <section class="products-detail-modal">
+    <app-feedback [message]="error()" kind="error" />
+    <app-feedback [message]="success()" kind="success" />
+    <header class="products-detail-heading">
+      <div class="products-detail-identity">
+        <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
+        <div>
+          <span class="products-section-label">FICHE PRODUIT</span>
+          <h2>{{ product.name }}</h2>
+          <p>SKU {{ product.sku }} <span aria-hidden="true">·</span> {{ product.unit }}</p>
+        </div>
+      </div>
+      <app-status-badge [active]="product.active" />
+    </header>
+
+    <div class="products-detail-grid">
+      <article class="products-detail-card products-detail-description">
+        <span class="products-detail-label">Description</span>
+        <p>{{ product.description || 'Aucune description renseignée.' }}</p>
+      </article>
+      <article class="products-detail-card">
+        <span class="products-detail-label">Catégorie</span>
+        <strong>{{ nameOf(categories(), product.categoryId) }}</strong>
+      </article>
+      <article class="products-detail-card">
+        <span class="products-detail-label">Marque</span>
+        <strong>{{ nameOf(brands(), product.brandId) }}</strong>
+      </article>
+      <article class="products-detail-card">
+        <span class="products-detail-label">Régime fiscal</span>
+        <strong>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}</strong>
+      </article>
+      <article class="products-detail-card">
+        <span class="products-detail-label">Type de référence</span>
+        <strong>{{ product.isSolarPlant ? 'Centre solaire' : 'Produit standard' }}</strong>
+      </article>
     </div>
-    <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <div class="product-overview">
-    <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
-    <div>
-      <span class="product-detail-label">Description</span>
-      <p>{{ product.description || 'Aucune description renseignée.' }}</p>
-    </div>
-    <div>
-      <span class="product-detail-label">Catégorie</span>
-      <strong>{{ nameOf(categories(), product.categoryId) }}</strong>
-    </div>
-    <div>
-      <span class="product-detail-label">Marque</span>
-      <strong>{{ nameOf(brands(), product.brandId) }}</strong>
-    </div>
-  </div>
-  @if (session.can('products.manage')) {
-  <label class="ui-field"
-    >Photo (JPEG ou PNG, 2 Mo maximum)
-    <input
-      #photo
-      type="file"
-      accept="image/png,image/jpeg"
-      [disabled]="busy()"
-      (change)="upload(photo.files?.[0]); photo.value = ''"
-  /></label>
-  <h3 class="product-subheading">Tarification</h3>
-  <button class="secondary" type="button" [disabled]="busy()" (click)="openPriceEditor()">
-    <app-ui-icon name="edit" /> Modifier le tarif
-  </button>
-  @if (priceEditing()) {
-  <app-modal [label]="'Nouveau tarif — ' + product.name" (closed)="priceEditing.set(false)">
-    <section class="panel">
-      <h2>Nouveau tarif — {{ product.name }}</h2>
-      <form [formGroup]="priceForm" class="ui-form-grid" (ngSubmit)="savePrice()">
-        <label class="ui-field"
-          >Prix de vente (FCFA) <input formControlName="salePrice" inputmode="decimal"
-        /></label>
-        <label class="ui-field"
-          >Prix d’achat (facultatif, FCFA) <input formControlName="purchasePrice" inputmode="decimal"
-        /></label>
-        <p class="muted small ui-form-span">
-          Le nouveau tarif clôture automatiquement la période tarifaire précédente.
-        </p>
-        <div class="ui-actions ui-form-span">
-          <button type="submit" class="primary" [disabled]="busy()">
-            <app-ui-icon name="check" /> Enregistrer le tarif
-          </button>
-          <button type="button" class="secondary" [disabled]="busy()" (click)="priceEditing.set(false)">
+
+    @if (session.can('products.manage')) {
+    <section class="products-photo-panel">
+      <div>
+        <span class="products-detail-label">Visuel du produit</span>
+        <p>Image JPEG ou PNG, 2 Mo maximum.</p>
+      </div>
+      <label class="products-upload-action" [class.is-disabled]="busy()">
+        <app-ui-icon name="plus" />
+        <span>{{ busy() ? 'Envoi…' : 'Ajouter une photo' }}</span>
+        <input
+          #photo
+          type="file"
+          accept="image/png,image/jpeg"
+          [disabled]="busy()"
+          (change)="upload(photo.files?.[0]); photo.value = ''"
+        />
+      </label>
+    </section>
+    }
+
+    <section class="products-price-section" aria-labelledby="product-prices-title">
+      <header class="products-price-heading">
+        <div>
+          <span class="products-section-label">SUIVI DES PRIX</span>
+          <h3 id="product-prices-title">Historique tarifaire</h3>
+          <p>Les périodes précédentes restent disponibles pour assurer la traçabilité.</p>
+        </div>
+        @if (session.can('products.manage') && !priceEditing()) {
+        <button
+          class="products-secondary-action"
+          type="button"
+          [disabled]="busy()"
+          (click)="openPriceEditor()"
+        >
+          <app-ui-icon name="edit" />
+          Modifier le tarif
+        </button>
+        }
+      </header>
+
+      @if (priceEditing()) {
+      <form class="products-price-editor" [formGroup]="priceForm" (ngSubmit)="savePrice()">
+        <div class="products-form-grid">
+          <div class="products-form-field">
+            <label for="product-sale-price">Prix de vente (FCFA) <span aria-hidden="true">*</span></label>
+            <input
+              id="product-sale-price"
+              formControlName="salePrice"
+              inputmode="decimal"
+              placeholder="0,00"
+              [attr.aria-invalid]="priceForm.controls.salePrice.touched && priceForm.controls.salePrice.invalid"
+              [attr.aria-describedby]="priceForm.controls.salePrice.invalid ? 'product-sale-price-error' : null"
+            />
+            <small>Montant nul ou positif, avec 15 chiffres maximum et deux décimales.</small>
+            @if (priceForm.controls.salePrice.touched && priceForm.controls.salePrice.hasError('required')) {
+            <span class="products-field-error" id="product-sale-price-error"
+              >Le prix de vente est obligatoire.</span
+            >
+            } @else if (priceForm.controls.salePrice.touched &&
+            priceForm.controls.salePrice.hasError('pattern')) {
+            <span class="products-field-error" id="product-sale-price-error"
+              >Saisissez un montant nul ou positif avec deux décimales maximum.</span
+            >
+            } @else if (priceForm.controls.salePrice.touched &&
+            priceForm.controls.salePrice.hasError('server')) {
+            <span class="products-field-error" id="product-sale-price-error"
+              >{{ priceForm.controls.salePrice.getError('server') }}</span
+            >
+            }
+          </div>
+          <div class="products-form-field">
+            <label for="product-purchase-price">Prix d’achat (FCFA)</label>
+            <input
+              id="product-purchase-price"
+              formControlName="purchasePrice"
+              inputmode="decimal"
+              placeholder="Facultatif"
+              [attr.aria-invalid]="priceForm.controls.purchasePrice.touched && priceForm.controls.purchasePrice.invalid"
+              [attr.aria-describedby]="
+                priceForm.controls.purchasePrice.invalid ? 'product-purchase-price-error' : null
+              "
+            />
+            <small>Le prix d’achat reste facultatif pour cette période.</small>
+            @if (priceForm.controls.purchasePrice.touched &&
+            priceForm.controls.purchasePrice.hasError('pattern')) {
+            <span class="products-field-error" id="product-purchase-price-error"
+              >Saisissez un montant nul ou positif avec deux décimales maximum.</span
+            >
+            } @else if ( priceForm.controls.purchasePrice.touched &&
+            priceForm.controls.purchasePrice.hasError('server') ) {
+            <span class="products-field-error" id="product-purchase-price-error"
+              >{{ priceForm.controls.purchasePrice.getError('server') }}</span
+            >
+            }
+          </div>
+        </div>
+        <p class="products-price-note">Le nouveau tarif clôture automatiquement la période précédente.</p>
+        <div class="products-form-actions">
+          <button
+            class="products-secondary-action"
+            type="button"
+            [disabled]="busy()"
+            (click)="priceEditing.set(false)"
+          >
             Annuler
+          </button>
+          <button class="products-primary-action" type="submit" [disabled]="busy()">
+            <app-ui-icon name="check" />
+            {{ busy() ? 'Enregistrement…' : 'Enregistrer le tarif' }}
           </button>
         </div>
       </form>
+      }
+
+      <div
+        class="products-price-table-scroll ui-table"
+        role="region"
+        aria-label="Historique des tarifs"
+        tabindex="0"
+      >
+        <table class="products-price-table">
+          <thead>
+            <tr>
+              <th scope="col">Prix de vente</th>
+              <th scope="col">Prix d’achat</th>
+              <th scope="col">Valide depuis</th>
+              <th scope="col">Valide jusqu’au</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (price of prices(); track price.id) {
+            <tr>
+              <td><strong>{{ money(price.salePrice) }}</strong></td>
+              <td>{{ price.purchasePrice === null ? '—' : money(price.purchasePrice) }}</td>
+              <td>{{ price.validFrom | appDate: 'dd/MM/yyyy' }}</td>
+              <td>
+                @if (price.validTo) { {{ price.validTo | appDate: 'dd/MM/yyyy' }} } @else {
+                <span class="products-current-price">En vigueur</span>
+                }
+              </td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="4" class="products-price-empty">Aucun tarif enregistré pour ce produit.</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </section>
-  </app-modal>
-  } }
-  <h3 class="product-subheading">Historique tarifaire</h3>
-  <div class="ui-table" tabindex="0" role="region" aria-label="Historique des tarifs">
-    <table>
-      <thead>
-        <tr>
-          <th>Vente</th>
-          <th>Achat</th>
-          <th>Début</th>
-          <th>Fin</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (price of prices(); track price.id) {
-        <tr>
-          <td>{{ money(price.salePrice) }}</td>
-          <td>{{ price.purchasePrice === null ? '—' : money(price.purchasePrice) }}</td>
-          <td>{{ price.validFrom.slice(0, 10) }}</td>
-          <td>{{ price.validTo ? price.validTo.slice(0, 10) : 'En vigueur' }}</td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucun tarif enregistré.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
+  </section>
+</app-modal>
 }
-<section class="panel product-catalogue">
-  <div class="dashboard-report-heading">
-    <div>
-      <h2>Catalogue</h2>
-      <p class="muted small">{{ result()?.total ?? 0 }} référence(s) dans le catalogue</p>
-    </div>
-  </div>
-  <form
-    class="ui-toolbar product-filters"
-    (submit)="$event.preventDefault(); applyFilters({ search: term.value, active: active.value, categoryId: category.value, brandId: brand.value, taxRegimeId: tax.value, isSolarPlant: solar.value })"
-  >
-    <label class="ui-field"
-      >Recherche <input #term type="search" maxlength="120" placeholder="Nom ou SKU"
-    /></label>
-    <label class="ui-field"
-      >Statut
-      <select #active>
-        <option value="">Tous</option>
-        <option value="true">Actifs</option>
-        <option value="false">Inactifs</option>
-      </select></label
-    >
-    <label class="ui-field"
-      >Catégorie
-      <select #category>
-        <option value="">Toutes</option>
-        @for (ref of categories(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Marque
-      <select #brand>
-        <option value="">Toutes</option>
-        @for (ref of brands(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Fiscalité
-      <select #tax>
-        <option value="">Toutes</option>
-        @for (ref of taxes(); track ref.id) {
-        <option [value]="ref.id">{{ ref.name }}</option>
-        }
-      </select></label
-    >
-    <label class="ui-field"
-      >Centre solaire
-      <select #solar>
-        <option value="">Tous</option>
-        <option value="true">Oui</option>
-        <option value="false">Non</option>
-      </select></label
-    >
-    <button class="secondary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
-  </form>
-  @if (result(); as data) {
-  <div class="ui-table" tabindex="0" role="region" aria-label="Liste des produits">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Catégorie</th>
-          <th>Marque</th>
-          <th>Unité</th>
-          <th>Statut</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (product of data.items; track product.id) {
-        <tr>
-          <td>
-            <div class="catalogue-product">
-              <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
-              <div>
-                <strong>{{ product.name }}</strong>
-                <p class="muted small">{{ product.sku }}</p>
-              </div>
-            </div>
-          </td>
-          <td>{{ nameOf(categories(), product.categoryId) }}</td>
-          <td>{{ nameOf(brands(), product.brandId) }}</td>
-          <td>{{ product.unit }}</td>
-          <td><app-status-badge [active]="product.active" /></td>
-          <td>
-            <div class="ui-actions">
-              <button
-                class="secondary table-action table-action--view table-action--icon"
-                type="button"
-                title="Voir les détails du produit"
-                aria-label="Voir les détails du produit"
-                [disabled]="busy()"
-                (click)="detail(product)"
-              >
-                <app-ui-icon name="eye" /> Détails</button
-              >@if (session.can('products.manage')) {
-              <button
-                class="secondary table-action table-action--edit table-action--icon"
-                type="button"
-                title="Modifier le produit"
-                aria-label="Modifier le produit"
-                [disabled]="busy()"
-                (click)="edit(product)"
-              >
-                <app-ui-icon name="edit" /> Modifier</button
-              ><button
-                class="secondary table-action table-action--icon"
-                [class.table-action--danger]="product.active"
-                [class.table-action--success]="!product.active"
-                type="button"
-                [attr.title]="product.active ? 'Désactiver le produit' : 'Activer le produit'"
-                [attr.aria-label]="product.active ? 'Désactiver le produit' : 'Activer le produit'"
-                [disabled]="busy()"
-                (click)="askStatus(product)"
-              >
-                <app-ui-icon [name]="product.active ? 'alert' : 'check'" /> {{ product.active ? 'Désactiver' :
-                'Activer' }}
-              </button>
-              }
-            </div>
-          </td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  @if (!data.items.length) {
-  <app-empty-state heading="Aucun produit" description="Modifiez les filtres ou ajoutez une référence." /> }
-  <app-pagination
-    [page]="data.page"
-    [pages]="data.pages || 1"
-    [disabled]="loading() || busy()"
-    (change)="load($event)"
-  />
-  }
-</section>

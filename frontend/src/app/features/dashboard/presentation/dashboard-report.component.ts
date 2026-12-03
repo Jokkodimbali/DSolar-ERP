@@ -82,7 +82,6 @@ export class DashboardReportComponent implements OnInit {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.data.set(null);
     this.api
       .report(this.definition(), this.year(), this.limit())
       .pipe(

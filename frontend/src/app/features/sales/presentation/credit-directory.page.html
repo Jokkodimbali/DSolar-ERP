@@ -6,7 +6,13 @@
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <section class="panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); search(term.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading()"
+    [appAutoFilterDelay]="150"
+    (submit)="$event.preventDefault(); search(term.value)"
+  >
     <label class="ui-field"
       >Rechercher<input
         #term
@@ -18,9 +24,10 @@
     <button class="primary" type="submit" [disabled]="loading()">Rechercher</button>
     <button class="secondary" type="button" [disabled]="loading()" (click)="load()">Actualiser</button>
   </form>
+  @if (result(); as data) {
   @if (loading()) {
-  <p role="status">Chargement des avoirs…</p>
-  } @else if (result(); as data) {
+  <p class="sales-refresh-status" role="status">Mise à jour des avoirs…</p>
+  }
   <p class="muted small">{{ data.total }} avoir(s)</p>
   <div class="ui-table" role="region" aria-label="Liste des avoirs" tabindex="0">
     <table>
@@ -68,5 +75,7 @@
     [disabled]="loading()"
     (change)="load($event)"
   />
+  } @else if (loading()) {
+  <p class="sales-refresh-status" role="status">Chargement initial des avoirs…</p>
   }
 </section>

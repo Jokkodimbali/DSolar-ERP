@@ -31,8 +31,12 @@ export class TransfersController {
 
   @Get(':id')
   @RequirePermissions('inventory.read')
-  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
-    return this.transfers.get(id, actorId);
+  get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actorId: string,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.transfers.get(id, actorId, query);
   }
   @Post(':id/approve')
   @RequirePermissions('inventory.manage')

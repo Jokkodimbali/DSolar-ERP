@@ -8,6 +8,7 @@ import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
@@ -29,12 +30,14 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-order-payments-page',
+  host: { class: 'sales-page sales-page--payments' },
   imports: [
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
     FeedbackComponent,
     PageHeaderComponent,
+    StatusBadgeComponent,
     ModalComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,

@@ -46,7 +46,12 @@
         <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
       </div>
       <p class="muted">Référence : {{ reference() }}</p>
-      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)">
+      <form
+        class="ui-toolbar"
+        appAutoFilter
+        [appAutoFilterBusy]="optionsLoading() || busy()"
+        (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)"
+      >
         <label class="ui-field"
           >Rechercher une commande
           <input #orderQuery type="search" aria-label="Rechercher une commande" maxlength="120"
@@ -221,6 +226,8 @@
   <section class="panel goods-receipt-list">
     <form
       class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
       (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
     >
       <label class="ui-field"
@@ -249,9 +256,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des réceptions…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des réceptions…</p>
+    }
     <p class="muted small">{{ data.total }} réception(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des réceptions" tabindex="0">
       <table>
@@ -271,9 +279,7 @@
             <td>{{ receipt.number }}</td>
             <td>{{ storeName(receipt.storeId) }}</td>
             <td>
-              <span class="ui-status" [class.ui-status-active]="receipt.status === 'CONFIRMED'"
-                >{{ labels[receipt.status] }}</span
-              >
+              <app-status-badge [status]="receipt.status" [label]="labels[receipt.status]" />
             </td>
             <td>{{ (receipt.receivedAt | appDate:'dd/MM/yyyy') || '—' }}</td>
             <td>{{ receipt.lines.length }}</td>
@@ -299,6 +305,8 @@
       heading="Aucune réception"
       description="Modifiez les filtres ou créez un bon de réception."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des réceptions…</p>
     }
     <app-pagination
       [page]="data.page"

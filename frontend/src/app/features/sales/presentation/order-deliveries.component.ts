@@ -18,6 +18,7 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import {
@@ -44,6 +45,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
     ModalComponent,
     FeedbackComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
   ],

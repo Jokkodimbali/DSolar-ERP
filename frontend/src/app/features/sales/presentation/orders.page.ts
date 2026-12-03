@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -17,6 +18,7 @@ import {
 } from '../domain/order-view.contract';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { OrderViewApi } from '../infrastructure/order-view.api';
@@ -24,13 +26,16 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
 
 @Component({
   selector: 'app-orders-page',
+  host: { class: 'sales-page sales-page--orders' },
   imports: [
+    AutoFilterSubmitDirective,
     PageHeaderComponent,
     FeedbackComponent,
     RouterLink,
     ApplicationDatePipe,
     ConfirmComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     UiIconComponent,
     OrderDeliveriesComponent,
   ],
@@ -161,7 +166,6 @@ export class OrdersPage {
     if (this.loading() || page < 1) return;
     this.loading.set(true);
     this.error.set('');
-    this.result.set(null);
     this.page.set(page);
     this.api
       .list(page, this.query(), this.status())

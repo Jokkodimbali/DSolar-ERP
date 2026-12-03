@@ -27,7 +27,7 @@ export interface ReceiveTransferInput {
 export interface TransferRepository {
   list(storeId: string, actorId: string, query: ListCriteria): Promise<unknown>;
   create(input: CreateTransferInput): Promise<unknown>;
-  get(id: string, actorId: string): Promise<unknown>;
+  get(id: string, actorId: string, query: ListCriteria): Promise<unknown>;
   approve(id: string, actorId: string): Promise<unknown>;
   ship(id: string, actorId: string): Promise<unknown>;
   receive(input: ReceiveTransferInput): Promise<unknown>;

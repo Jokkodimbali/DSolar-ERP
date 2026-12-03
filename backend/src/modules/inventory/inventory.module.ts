@@ -14,12 +14,14 @@ import { InventoryService } from './application/inventory.service';
 import { INVENTORY_REPOSITORY } from './application/inventory.port';
 import { PrismaInventoryRepository } from './infrastructure/prisma-inventory.repository';
 import { InventoryController } from './presentation/inventory.controller';
+import { InventoryCountExportRenderer } from './infrastructure/inventory-count-export.renderer';
 @Module({
   imports: [PrismaModule, IdentityModule, SettingsModule],
   controllers: [InventoryController, TransfersController, StockCountController],
   providers: [
     InventoryService,
     StockCountService,
+    InventoryCountExportRenderer,
     { provide: STOCK_COUNT_REPOSITORY, useClass: PrismaStockCountRepository },
     TransfersService,
     { provide: TRANSFER_REPOSITORY, useClass: PrismaTransfersRepository },

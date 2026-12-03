@@ -38,11 +38,18 @@ export class StockWorkflowsApi {
       })
       .pipe(map((value) => parsePage(value, parseCount)));
   }
-  transferDetail(id: string) {
-    return this.http.get<unknown>(this.transfer(id)).pipe(map(parseTransferDetail));
+  transferDetail(id: string, eventPage = 1) {
+    return this.http
+      .get<unknown>(this.transfer(id), { params: { page: eventPage, limit: 20 } })
+      .pipe(map(parseTransferDetail));
   }
-  countDetail(id: string) {
-    return this.http.get<unknown>(this.count(id)).pipe(map(parseCountDetail));
+  countDetail(id: string, page = 1) {
+    return this.http
+      .get<unknown>(this.count(id), { params: { page, limit: 20 } })
+      .pipe(map(parseCountDetail));
+  }
+  exportCount(id: string, format: 'pdf' | 'xlsx') {
+    return this.http.get(this.count(id) + '/export/' + format, { responseType: 'blob' });
   }
   createTransfer(input: TransferInput) {
     return this.http.post<unknown>(apiPath('/inventory/transfers'), input).pipe(map(parseId));

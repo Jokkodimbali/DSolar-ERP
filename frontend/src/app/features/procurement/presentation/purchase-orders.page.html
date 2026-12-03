@@ -49,6 +49,8 @@
         <h3>Fournisseur actif</h3>
         <form
           class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="optionsLoading() || busy()"
           (submit)="$event.preventDefault(); lookup('supplier', supplierQuery.value, 1)"
         >
           <label class="ui-field"
@@ -80,7 +82,12 @@
         } @if (supplier(); as selected) {
         <p>Fournisseur sélectionné : <strong>{{ selected.name }}</strong></p>
         <h3>Produits actifs</h3>
-        <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)">
+        <form
+          class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="optionsLoading() || busy()"
+          (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)"
+        >
           <label class="ui-field"
             >Rechercher un produit <input #productQuery type="search" maxlength="120"
           /></label>
@@ -242,7 +249,12 @@
   />
   }
   <section class="panel purchase-order-list">
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(query.value, state.value)">
+    <form
+      class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); filter(query.value, state.value)"
+    >
       <label class="ui-field"
         >Recherche <input #query type="search" maxlength="120" placeholder="Référence ou fournisseur"
       /></label>
@@ -260,9 +272,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des commandes…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des commandes…</p>
+    }
     <p class="muted small">{{ data.total }} commande(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des commandes fournisseurs" tabindex="0">
       <table>
@@ -283,11 +296,7 @@
             <td>{{ order.supplier.name }}</td>
             <td>{{ order.orderedAt | appDate:'dd/MM/yyyy' }}</td>
             <td>
-              <span
-                class="ui-status"
-                [class.ui-status-active]="order.status === 'CONFIRMED' || order.status === 'DELIVERED'"
-                >{{ labels[order.status] }}</span
-              >
+              <app-status-badge [status]="order.status" [label]="labels[order.status]" />
             </td>
             <td>{{ order.lines.length }}</td>
             <td>
@@ -312,6 +321,8 @@
       heading="Aucune commande fournisseur"
       description="Modifiez les filtres ou créez une commande."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des commandes…</p>
     }
     <app-pagination
       [page]="data.page"

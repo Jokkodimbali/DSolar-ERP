@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -15,7 +16,9 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-credit-directory-page',
+  host: { class: 'sales-page sales-page--credits' },
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
     FeedbackComponent,
@@ -47,7 +50,6 @@ export class CreditDirectoryPage {
     if (this.loading()) return;
     this.error.set('');
     this.loading.set(true);
-    this.result.set(null);
     this.api
       .search(page, this.query())
       .pipe(

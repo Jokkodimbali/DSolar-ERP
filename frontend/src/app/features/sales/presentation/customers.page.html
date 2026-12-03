@@ -110,7 +110,13 @@
 </app-modal>
 }
 <section class="panel customer-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter()">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    [appAutoFilterDelay]="150"
+    (submit)="$event.preventDefault(); filter()"
+  >
     <label class="ui-field"
       >Rechercher
       <input
@@ -126,9 +132,10 @@
       Actualiser
     </button>
   </form>
+  @if (result(); as data) {
   @if (loading()) {
-  <p role="status">Chargement des clients…</p>
-  } @else if (result(); as data) {
+  <p class="sales-refresh-status" role="status">Mise à jour des clients…</p>
+  }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>client(s) trouvé(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des clients" tabindex="0">
     <table>
@@ -186,5 +193,7 @@
   />
   }
   <app-pagination [page]="data.page" [pages]="data.pages || 1" [disabled]="busy()" (change)="load($event)" />
+  } @else if (loading()) {
+  <p class="sales-refresh-status" role="status">Chargement initial des clients…</p>
   }
 </section>

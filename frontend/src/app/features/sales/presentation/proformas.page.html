@@ -120,7 +120,13 @@
 />
 }
 <section class="panel proforma-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    [appAutoFilterDelay]="150"
+    (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)"
+  >
     <label class="ui-field"
       >Rechercher
       <input #queryInput type="search" maxlength="120" placeholder="Référence ou client" [value]="query()"
@@ -139,9 +145,10 @@
       Actualiser
     </button>
   </form>
+  @if (result(); as data) {
   @if (loading()) {
-  <p role="status">Chargement des devis…</p>
-  } @else if (result(); as data) {
+  <p class="sales-refresh-status" role="status">Mise à jour des devis…</p>
+  }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>devis trouvé(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des devis proforma" tabindex="0">
     <table>
@@ -162,9 +169,7 @@
           <td>{{ customerNames()[item.customerId] || item.customerId }}</td>
           <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
           <td>
-            <span class="ui-status" [class.ui-status-active]="item.status === 'ACCEPTED'"
-              >{{ labels[item.status] }}</span
-            >
+            <app-status-badge [status]="item.status" [label]="labels[item.status]" />
           </td>
           <td>{{ money(item.total) }}</td>
           <td>
@@ -221,5 +226,7 @@
     [disabled]="busy() || !!pending()"
     (change)="load($event)"
   />
+  } @else if (loading()) {
+  <p class="sales-refresh-status" role="status">Chargement initial des devis…</p>
   }
 </section>

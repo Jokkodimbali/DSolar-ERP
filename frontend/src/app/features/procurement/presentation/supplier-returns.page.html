@@ -47,7 +47,12 @@
           Fermer
         </button>
       </div>
-      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)">
+      <form
+        class="ui-toolbar"
+        appAutoFilter
+        [appAutoFilterBusy]="receiptLoading() || busy()"
+        (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)"
+      >
         <label class="ui-field">
           Rechercher une réception
           <input #receiptQuery type="search" maxlength="120" />
@@ -142,7 +147,12 @@
             Fermer la sélection
           </button>
         </div>
-        <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)">
+        <form
+          class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="serialLoading() || busy()"
+          (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)"
+        >
           <label class="ui-field">
             Rechercher un numéro
             <input #serialQuery type="search" maxlength="120" [value]="serialSearch()" />
@@ -332,6 +342,8 @@
   <section class="panel supplier-return-list">
     <form
       class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
       (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
     >
       <label class="ui-field"
@@ -360,9 +372,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des retours…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des retours…</p>
+    }
     <p class="muted small">{{ data.total }} retour(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des retours fournisseurs" tabindex="0">
       <table>
@@ -383,9 +396,7 @@
             <td>{{ storeName(item.storeId) }}</td>
             <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
             <td>
-              <span class="ui-status" [class.ui-status-active]="item.status === 'CONFIRMED'"
-                >{{ labels[item.status] }}</span
-              >
+              <app-status-badge [status]="item.status" [label]="labels[item.status]" />
             </td>
             <td>{{ money(item.total) }}</td>
             <td>
@@ -410,6 +421,8 @@
       heading="Aucun retour fournisseur"
       description="Modifiez les filtres pour consulter les retours enregistrés."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des retours…</p>
     }
     <app-pagination
       [page]="data.page"

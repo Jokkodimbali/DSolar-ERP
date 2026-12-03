@@ -2,16 +2,25 @@ import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import type { parseNotificationPage } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [ApplicationDatePipe, FeedbackComponent, PageHeaderComponent, UiIconComponent],
+  imports: [
+    AutoFilterSubmitDirective,
+    ApplicationDatePipe,
+    FeedbackComponent,
+    PageHeaderComponent,
+    StatusBadgeComponent,
+    UiIconComponent,
+  ],
   templateUrl: './notifications.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -41,7 +50,6 @@ export class NotificationsPage {
     if (this.busy() || page < 1) return;
     this.busy.set(true);
     this.error.set('');
-    this.data.set(null);
     this.api
       .history(page, this.read(), this.search())
       .pipe(

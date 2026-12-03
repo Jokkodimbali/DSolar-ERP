@@ -364,6 +364,11 @@ model StockTransferEvent {
   createdAt DateTime @default(now())
   @@index([transferId,createdAt])
 }
+enum InventoryCostSource {
+  PERIOD_CMP
+  CURRENT_CMP
+  OPENING_IMPORT
+}
 model InventorySession {
   id String @id @default(uuid()) @db.Uuid
   storeId String @db.Uuid
@@ -382,6 +387,9 @@ model InventoryLine {
   product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
   expected Decimal @db.Decimal(18,3)
   expectedStockRevision Int?
+  unitCost Decimal? @db.Decimal(18,6)
+  costSource InventoryCostSource?
+  costEffectiveAt DateTime? @db.Date
   counted Decimal? @db.Decimal(18,3)
   reason String?
   @@unique([sessionId,productId])
@@ -463,6 +471,7 @@ model GoodsReceiptLine {
   returnLines SupplierReturnLine[]
   serialNumbers SerialNumber[]
   @@index([receiptId])
+  @@index([productId,receiptId])
 }
 
 // Ventes : clients, devis proforma, commandes et livraisons
@@ -817,6 +826,7 @@ model SupplierReturnLine {
   serials SupplierReturnSerial[]
   @@unique([returnId, receiptLineId])
   @@index([receiptLineId])
+  @@index([receiptLineId,returnId])
 }
 
 model SupplierReturnCredit {

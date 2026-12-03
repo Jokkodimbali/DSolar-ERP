@@ -17,6 +17,7 @@ import {
       #dialog
       class="ui-modal-shell"
       [class.ui-modal-wide]="wide()"
+      [class.ui-modal-compact]="compact()"
       [attr.aria-label]="label()"
       (cancel)="requestClose($event)"
       (click)="closeFromBackdrop($event)"
@@ -39,6 +40,7 @@ export class ModalComponent implements AfterViewInit, OnDestroy {
 
   readonly label = input.required<string>();
   readonly wide = input(false);
+  readonly compact = input(false);
   readonly closed = output<void>();
 
   ngAfterViewInit(): void {

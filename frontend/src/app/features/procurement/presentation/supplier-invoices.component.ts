@@ -52,6 +52,7 @@ function localDate(): string {
 })
 export class SupplierInvoicesComponent implements OnInit {
   readonly supplierId = input.required<string>();
+  readonly previewLatestOnOpen = input(false);
   private readonly api = inject(SupplierInvoicesApi);
   private readonly destroy = inject(DestroyRef);
   private readonly dom = inject(DOCUMENT);
@@ -75,6 +76,7 @@ export class SupplierInvoicesComponent implements OnInit {
   private fileCheckVersion = 0;
   private previewRequestVersion = 0;
   private previewObjectUrl = '';
+  private latestPreviewHandled = false;
 
   constructor() {
     this.destroy.onDestroy(() => {
@@ -152,7 +154,19 @@ export class SupplierInvoicesComponent implements OnInit {
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: (result) => this.data.set(result),
+        next: (result) => {
+          this.data.set(result);
+          if (this.latestPreviewHandled || !this.previewLatestOnOpen()) return;
+          this.latestPreviewHandled = true;
+          const latest = result.items[0];
+          if (latest) {
+            this.preview(latest);
+          } else {
+            this.success.set(
+              'Aucune facture fournisseur n’est encore archivée. Vous pouvez ajouter son PDF dans ce formulaire.',
+            );
+          }
+        },
         error: (error: unknown) => {
           this.data.set(null);
           this.error.set(errorMessage(error));

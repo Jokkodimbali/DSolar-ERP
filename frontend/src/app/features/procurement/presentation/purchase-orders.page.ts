@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
@@ -10,6 +11,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { SessionService } from '../../auth/application/session.service';
 import { emptyFilters, type Product, type parseProductPage } from '../../products/domain/product.contract';
 import { ProductsApi } from '../../products/infrastructure/products.api';
@@ -39,6 +41,7 @@ type DraftLine = PurchaseDraftLine & { label: string };
 @Component({
   selector: 'app-purchase-orders-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ConfirmComponent,
     ModalComponent,
@@ -46,6 +49,7 @@ type DraftLine = PurchaseDraftLine & { label: string };
     EmptyStateComponent,
     FeedbackComponent,
     PaginationComponent,
+    StatusBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-orders.page.html',
@@ -126,7 +130,6 @@ export class PurchaseOrdersPage {
       .subscribe({
         next: (value) => this.result.set(value),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

@@ -138,3 +138,102 @@ describe('PrismaTransfersRepository receipt validation', () => {
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
   });
 });
+
+describe('PrismaTransfersRepository transfer detail pagination', () => {
+  it('limite les événements au lot demandé et retourne le compteur complet', async () => {
+    const transfer = {
+      id: 'transfer-id',
+      originId: 'origin',
+      destinationId: 'destination',
+      lines: [],
+      origin: { name: 'Dakar', status: 'ACTIVE' },
+      destination: { name: 'Thiès', status: 'ACTIVE' },
+    };
+    const events = [{ id: 'event-id', action: 'RECEIPT', createdAt: new Date('2026-12-03T10:00:00Z') }];
+    const tx = {
+      stockTransfer: { findFirst: jest.fn().mockResolvedValue(transfer) },
+      stockTransferEvent: {
+        count: jest.fn().mockResolvedValue(45),
+        findMany: jest.fn().mockResolvedValue(events),
+      },
+      user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      userStoreAccess: { findMany: jest.fn().mockResolvedValue([{ storeId: 'origin' }]) },
+    };
+    const repository = new PrismaTransfersRepository({
+      $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    } as unknown as PrismaService);
+
+    await expect(repository.get('transfer-id', 'actor', { page: 2, limit: 20 })).resolves.toMatchObject({
+      id: 'transfer-id',
+      events,
+      eventPagination: { page: 2, limit: 20, total: 45, pages: 3 },
+    });
+    expect(tx.stockTransferEvent.count).toHaveBeenCalledWith({ where: { transferId: 'transfer-id' } });
+    expect(tx.stockTransferEvent.findMany).toHaveBeenCalledWith({
+      where: { transferId: 'transfer-id' },
+      skip: 20,
+      take: 20,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, action: true, createdAt: true },
+    });
+  });
+});
+
+describe('PrismaTransfersRepository transfer stock validation', () => {
+  const input = {
+    originId: 'origin',
+    destinationId: 'destination',
+    actorId: 'actor',
+    number: 'TR-001',
+    lines: [{ productId: 'product-id', quantity: '2.001' }],
+  };
+
+  function fixture(available: string) {
+    const tx = {
+      user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      store: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+      userStoreAccess: { findUnique: jest.fn().mockResolvedValue({ userId: 'actor' }) },
+      product: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'product-id', sku: 'PV-01', name: 'Panneau', unit: 'PIECE' }]),
+      },
+      storeStock: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            productId: 'product-id',
+            quantity: new Prisma.Decimal(available),
+            reserved: new Prisma.Decimal('0.500'),
+          },
+        ]),
+      },
+      stockTransfer: {
+        create: jest.fn().mockResolvedValue({ id: 'transfer-id', lines: [{ id: 'line-id' }] }),
+      },
+      stockTransferEvent: { create: jest.fn().mockResolvedValue({}) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const repository = new PrismaTransfersRepository({
+      $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    } as unknown as PrismaService);
+    return { tx, repository };
+  }
+
+  it('refuse la création si le stock libre est inférieur à la quantité demandée', async () => {
+    const { tx, repository } = fixture('2.500');
+    await expect(repository.create(input)).rejects.toThrow(
+      'Stock insuffisant pour PV-01 (Panneau) : 2.000 PIECE disponible(s).',
+    );
+    expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+  });
+
+  it('crée le transfert si la quantité ne dépasse pas le stock libre', async () => {
+    const { tx, repository } = fixture('2.501');
+    await expect(repository.create(input)).resolves.toMatchObject({ id: 'transfer-id' });
+    expect(tx.storeStock.findMany).toHaveBeenCalledWith({
+      where: { storeId: input.originId, productId: { in: ['product-id'] } },
+      select: { productId: true, quantity: true, reserved: true },
+    });
+    expect(tx.stockTransfer.create).toHaveBeenCalledTimes(1);
+  });
+});

@@ -30,6 +30,7 @@ import { InvoicesApi } from '../infrastructure/invoices.api';
 
 @Component({
   selector: 'app-credit-notes-page',
+  host: { class: 'sales-page sales-page--credit-detail' },
   imports: [
     ApplicationDatePipe,
     RouterLink,

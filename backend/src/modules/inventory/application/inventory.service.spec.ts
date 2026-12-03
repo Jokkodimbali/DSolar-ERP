@@ -7,6 +7,8 @@ describe('InventoryService', () => {
     movements: jest.fn(),
     searchStock: jest.fn(),
     listStoreStock: jest.fn(),
+    stockSummary: jest.fn(),
+    stockAlerts: jest.fn(),
     getBalance: jest.fn(),
     adjust: jest.fn(),
   };
@@ -58,16 +60,19 @@ describe('InventoryService', () => {
     expect(repository.adjust).toHaveBeenCalledWith(valid);
   });
   it('classe les stocks faibles et les ruptures par magasin', async () => {
-    const stock = repository.listStoreStock as jest.Mock;
-    stock.mockResolvedValueOnce([
-      { storeId: 's', productId: 'p1', quantity: '5.000', reserved: '1.000', available: '4.000' },
-      { storeId: 's', productId: 'p2', quantity: '0.000', reserved: '0.000', available: '0.000' },
-      { storeId: 's', productId: 'p3', quantity: '12.000', reserved: '0.000', available: '12.000' },
-    ]);
+    (repository.stockAlerts as jest.Mock).mockResolvedValueOnce({
+      items: [
+        { storeId: 's', productId: 'p1', sku: 'PV1', name: 'Panneau 1', unit: 'PIECE', available: '4.000' },
+        { storeId: 's', productId: 'p2', sku: 'PV2', name: 'Panneau 2', unit: 'PIECE', available: '0.000' },
+      ],
+      pagination: { page: 1, limit: 20, total: 2, pages: 1 },
+      criticalCount: 1,
+    });
     const result = await service.stockAlerts('s', 'u');
     expect(result.items).toHaveLength(2);
     expect(result.items.map((item) => item.severity)).toEqual(['LOW_STOCK', 'OUT_OF_STOCK']);
-    expect(stock).toHaveBeenCalledWith('s', 'u');
+    expect(result).toMatchObject({ storeId: 's', threshold: '5', criticalCount: 1 });
+    expect(repository.stockAlerts).toHaveBeenCalledWith('s', 'u', '5', {});
   });
   it('refuse un seuil de stock malformé avant la lecture', async () => {
     applicationPreferences.mockResolvedValueOnce({
@@ -82,13 +87,7 @@ describe('InventoryService', () => {
     await expect(service.stockAlerts('s', 'u')).rejects.toBeInstanceOf(BadRequestException);
   });
   it('agrège les quantités, réservations et ruptures pour le tableau de bord', async () => {
-    const stock = repository.listStoreStock as jest.Mock;
-    stock.mockResolvedValueOnce([
-      { quantity: '12.500', reserved: '2.250', available: '10.250' },
-      { quantity: '0.000', reserved: '0.000', available: '0.000' },
-      { quantity: '3.125', reserved: '1.125', available: '2.000' },
-    ]);
-    await expect(service.stockSummary('s', 'u')).resolves.toEqual({
+    const summary = {
       storeId: 's',
       products: 3,
       reservedProducts: 2,
@@ -96,41 +95,9 @@ describe('InventoryService', () => {
       totalQuantity: '15.625',
       totalReserved: '3.375',
       totalAvailable: '12.250',
-    });
-    expect(stock).toHaveBeenCalledWith('s', 'u');
-  });
-  it('préserve les fractions négatives dans les agrégats de stock', async () => {
-    (repository.listStoreStock as jest.Mock).mockResolvedValueOnce([
-      { quantity: '2.000', reserved: '0.000', available: '2.000' },
-      { quantity: '-0.250', reserved: '0.000', available: '-0.250' },
-    ]);
-    await expect(service.stockSummary('s', 'u')).resolves.toMatchObject({
-      totalQuantity: '1.750',
-      totalAvailable: '1.750',
-      outOfStock: 1,
-    });
-  });
-
-  it('signale les disponibilités fractionnaires négatives comme ruptures', async () => {
-    (repository.listStoreStock as jest.Mock).mockResolvedValueOnce([
-      { productId: 'p1', quantity: '0.000', reserved: '0.250', available: '-0.250' },
-      { productId: 'p2', quantity: '1.000', reserved: '0.000', available: '1.000' },
-    ]);
-    applicationPreferences.mockResolvedValueOnce({ timeZone: 'Africa/Dakar', lowStockThreshold: 0 });
-    const result = await service.stockAlerts('s', 'u');
-    expect(result.items.map((item) => [item.productId, item.severity])).toEqual([['p1', 'OUT_OF_STOCK']]);
-  });
-
-  it('renvoie des totaux nuls pour un magasin sans stock', async () => {
-    (repository.listStoreStock as jest.Mock).mockResolvedValueOnce([]);
-    await expect(service.stockSummary('s', 'u')).resolves.toEqual({
-      storeId: 's',
-      products: 0,
-      reservedProducts: 0,
-      outOfStock: 0,
-      totalQuantity: '0.000',
-      totalReserved: '0.000',
-      totalAvailable: '0.000',
-    });
+    };
+    (repository.stockSummary as jest.Mock).mockResolvedValueOnce(summary);
+    await expect(service.stockSummary('s', 'u')).resolves.toEqual(summary);
+    expect(repository.stockSummary).toHaveBeenCalledWith('s', 'u');
   });
 });

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -39,6 +40,7 @@ type SessionSection = 'situation' | 'movements' | 'reconciliation';
 @Component({
   selector: 'app-treasury-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,
@@ -201,12 +203,12 @@ export class TreasuryPage {
     const query = term.trim();
     if (this.sessionSection() === 'movements') {
       this.movementSearch.set(query);
-      this.details(1, this.candidates()?.page ?? 1);
+      this.loadMovements(1);
       return;
     }
     if (this.sessionSection() === 'reconciliation') {
       this.candidateSearch.set(query);
-      this.details(this.movements()?.page ?? 1, 1);
+      this.loadCandidates(1);
     }
   }
 
@@ -214,9 +216,6 @@ export class TreasuryPage {
     const session = this.session();
     if (!session || this.loading() || this.busy() || this.confirmation()) return;
     this.loading.set(true);
-    this.summary.set(null);
-    this.movements.set(null);
-    this.candidates.set(null);
     forkJoin({
       summary: this.api.summary(session.id),
       movements: this.api.movements(session.id, movementPage, this.movementSearch()),
@@ -237,6 +236,44 @@ export class TreasuryPage {
           this.summary.set(data.summary);
           this.movements.set(data.movements);
           this.candidates.set(data.candidates);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  loadMovements(page = this.movements()?.page ?? 1): void {
+    const session = this.session();
+    if (!session || this.loading() || this.busy() || this.confirmation()) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.api
+      .movements(session.id, page, this.movementSearch())
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (data) => {
+          if (this.session()?.id === session.id) this.movements.set(data);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  loadCandidates(page = this.candidates()?.page ?? 1): void {
+    const session = this.session();
+    if (!session || session.closedAt || this.loading() || this.busy() || this.confirmation()) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.api
+      .candidates(session.id, page, this.candidateSearch())
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (data) => {
+          if (this.session()?.id === session.id) this.candidates.set(data);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });

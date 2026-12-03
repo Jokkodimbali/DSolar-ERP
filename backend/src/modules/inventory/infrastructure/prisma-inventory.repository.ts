@@ -10,6 +10,8 @@ import {
   StoreStockItem,
   StockMovementItem,
   StockSearch,
+  StockSummary,
+  StockAlertItem,
 } from '../application/inventory.port';
 
 @Injectable()
@@ -188,6 +190,95 @@ export class PrismaInventoryRepository implements InventoryRepository {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
+  async stockSummary(storeId: string, actorId: string): Promise<StockSummary> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.authorizeStore(tx, storeId, actorId);
+        const rows = await tx.$queryRaw<
+          Array<{
+            products: number;
+            reservedProducts: number;
+            outOfStock: number;
+            totalQuantity: Prisma.Decimal;
+            totalReserved: Prisma.Decimal;
+          }>
+        >(Prisma.sql`
+          SELECT
+            COUNT(*)::int AS "products",
+            COUNT(*) FILTER (WHERE stock."reserved" > 0)::int AS "reservedProducts",
+            COUNT(*) FILTER (WHERE stock."quantity" <= stock."reserved")::int AS "outOfStock",
+            COALESCE(SUM(stock."quantity"), 0)::numeric AS "totalQuantity",
+            COALESCE(SUM(stock."reserved"), 0)::numeric AS "totalReserved"
+          FROM "StoreStock" AS stock
+          INNER JOIN "Product" AS product ON product."id" = stock."productId"
+          WHERE stock."storeId" = CAST(${storeId} AS uuid)
+            AND product."active" = TRUE
+        `);
+        const summary = rows[0];
+        if (!summary) throw new Error('Agrégat du stock indisponible.');
+        const quantity = summary.totalQuantity;
+        const reserved = summary.totalReserved;
+        return {
+          storeId,
+          products: summary.products,
+          reservedProducts: summary.reservedProducts,
+          outOfStock: summary.outOfStock,
+          totalQuantity: quantity.toFixed(3),
+          totalReserved: reserved.toFixed(3),
+          totalAvailable: quantity.minus(reserved).toFixed(3),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+  async stockAlerts(storeId: string, actorId: string, threshold: string, query: ListCriteria) {
+    const { page, limit, skip } = pageBounds(query);
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.authorizeStore(tx, storeId, actorId);
+        const eligible = Prisma.sql`
+          FROM "StoreStock" AS stock
+          INNER JOIN "Product" AS product ON product."id" = stock."productId"
+          WHERE stock."storeId" = CAST(${storeId} AS uuid)
+            AND product."active" = TRUE
+            AND stock."quantity" - stock."reserved" <= CAST(${threshold} AS numeric)
+        `;
+        const [summaryRows, rows] = await Promise.all([
+          tx.$queryRaw<Array<{ total: number; criticalCount: number }>>(Prisma.sql`
+            SELECT
+              COUNT(*)::int AS "total",
+              COUNT(*) FILTER (WHERE stock."quantity" - stock."reserved" <= 0)::int AS "criticalCount"
+            ${eligible}
+          `),
+          tx.$queryRaw<Array<Omit<StockAlertItem, 'storeId'> & { available: Prisma.Decimal }>>(Prisma.sql`
+            SELECT
+              stock."productId" AS "productId",
+              product."sku" AS "sku",
+              product."name" AS "name",
+              product."unit" AS "unit",
+              stock."quantity" - stock."reserved" AS "available"
+            ${eligible}
+            ORDER BY product."name" ASC, stock."productId" ASC
+            LIMIT ${limit} OFFSET ${skip}
+          `),
+        ]);
+        const summary = summaryRows[0];
+        if (!summary) throw new Error('Agrégat des alertes de stock indisponible.');
+        const result = pageResult(
+          rows.map((row): StockAlertItem => ({
+            ...row,
+            storeId,
+            available: row.available.toFixed(3),
+          })),
+          summary.total,
+          page,
+          limit,
+        );
+        return { ...result, criticalCount: summary.criticalCount };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
   async getBalance(storeId: string, productId: string, actorId: string): Promise<StockBalance> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -245,18 +336,29 @@ export class PrismaInventoryRepository implements InventoryRepository {
             create: { storeId, productId, quantity: new Prisma.Decimal(0), reserved: new Prisma.Decimal(0) },
             update: {},
           });
+          const current =
+            command.direction === 'OUT'
+              ? await tx.storeStock.findUniqueOrThrow({
+                  where: { storeId_productId: { storeId, productId } },
+                })
+              : null;
+          if (current && current.quantity.minus(current.reserved).lt(amount)) {
+            throw new ConflictException(
+              `Stock disponible insuffisant : ${current.quantity.minus(current.reserved).toFixed(3)} disponible(s).`,
+            );
+          }
           const changed = await tx.storeStock.updateMany({
             where: {
               storeId,
               productId,
-              ...(command.direction === 'OUT'
-                ? { quantity: { gte: amount }, reserved: { lte: new Prisma.Decimal(0) } }
-                : {}),
+              ...(current ? { quantity: current.quantity, reserved: current.reserved } : {}),
             },
             data: { quantity: { increment: signed } },
           });
           if (changed.count !== 1) {
-            throw new ConflictException('Stock insuffisant ou stock réservé : ajustement refusé.');
+            throw new ConflictException(
+              'Le stock a changé simultanément : ajustement refusé, actualisez puis réessayez.',
+            );
           }
           const movement = await tx.stockMovement.create({
             data: {
@@ -293,7 +395,13 @@ export class PrismaInventoryRepository implements InventoryRepository {
           });
           return this.format(storeId, productId, updated.quantity, updated.reserved);
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          // Stock movements trigger accounting-period locking in PostgreSQL. Allow
+          // enough time for that lock and for remote database round trips to finish.
+          maxWait: 10000,
+          timeout: 30000,
+        },
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

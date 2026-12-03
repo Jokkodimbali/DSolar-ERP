@@ -1,326 +1,571 @@
-<app-page-header
-  eyebrow="GESTION DES STOCKS"
-  [heading]="title"
-  description="Suivez les opérations et leur traçabilité par magasin."
->
-  @if (manageable()) {
-  <button
-    class="primary"
-    type="button"
-    [disabled]="busy() || loading() || !selectedActive() || (mode === 'transfers' && activeStores().length < 2)"
-    (click)="create()"
-  >
-    <app-ui-icon name="plus" /> {{ mode === 'counts' ? 'Nouvel inventaire' : 'Nouveau transfert' }}
-  </button>
-  }
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-<app-feedback [message]="loading() || busy() ? 'Chargement…' : ''" />
-<section class="panel stock-operations-panel">
-  <div class="stock-operation-filters">
-    <label class="ui-field"
-      >Magasin
-      <select #selected [disabled]="busy() || loading()" (change)="changeStore(selected.value)">
-        @if (!stores().length) {
-        <option value="">Aucun magasin actif</option>
-        } @for (item of stores(); track item.id) {
-        <option [value]="item.id" [selected]="item.id === store()">
-          {{ item.name }}{{ item.status === 'INACTIVE' ? ' (inactif)' : '' }}
-        </option>
-        }
-      </select></label
+<main class="stock-workflow-page" [class.stock-workflow-page--counts]="mode === 'counts'">
+  <header class="stock-workflow-heading">
+    <div class="stock-workflow-title">
+      <span class="stock-workflow-kicker"
+        >{{ mode === 'counts' ? 'CONTRÔLE PHYSIQUE' : 'FLUX INTER-MAGASINS' }}</span
+      >
+      <h1>{{ title }}</h1>
+      <p>
+        {{ mode === 'counts' ? 'Organisez les comptages, justifiez les écarts et validez la régularisation.' :
+        'Suivez chaque transfert depuis sa préparation jusqu’à la réception.' }}
+      </p>
+    </div>
+    @if (manageable()) {
+    <button
+      class="stock-workflow-primary"
+      type="button"
+      [disabled]="busy() || loading() || !selectedActive() || (mode === 'transfers' && activeStores().length < 2)"
+      (click)="create()"
     >
-    <form class="ui-toolbar" (submit)="$event.preventDefault()">
-      @if (mode === 'counts') {
+      <app-ui-icon name="plus" /> {{ mode === 'counts' ? 'Nouvel inventaire' : 'Nouveau transfert' }}
+    </button>
+    }
+  </header>
+  <section class="stock-workflow-stats" aria-label="Résumé des opérations">
+    <article>
+      <span class="stock-workflow-stat-icon"
+        ><app-ui-icon [name]="mode === 'counts' ? 'check' : 'refresh'"
+      /></span>
+      <div><small>OPÉRATIONS</small><strong>{{ total() }}</strong></div>
+    </article>
+    <article>
+      <span class="stock-workflow-stat-icon stock-workflow-stat-icon--muted"
+        ><app-ui-icon name="store"
+      /></span>
+      <div><small>MAGASINS ACTIFS</small><strong>{{ activeStores().length }}</strong></div>
+    </article>
+    <article>
+      <span class="stock-workflow-stat-icon stock-workflow-stat-icon--muted"
+        ><app-ui-icon name="layers"
+      /></span>
+      <div>
+        <small>PAGE</small><strong>{{ page() }} <small>/ {{ pages() }}</small></strong>
+      </div>
+    </article>
+  </section>
+  <app-feedback
+    [message]="transfer() || count() || editing() || confirmation() ? '' : error()"
+    kind="error"
+  />
+  <app-feedback
+    [message]="transfer() || count() || editing() || confirmation() ? '' : success()"
+    kind="success"
+  />
+  <app-feedback
+    [message]="(loading() || busy()) && !transfer() && !count() && !editing() && !confirmation() ? 'Chargement…' : ''"
+  />
+  <section class="stock-workflow-card stock-operations-panel">
+    <div class="stock-operation-filters">
       <label class="ui-field"
-        >Statut
-        <select #term (change)="filter(term.value)">
-          <option value="">Tous</option>
-          <option value="DRAFT">Brouillons</option>
-          <option value="VALIDATED">Validés</option>
-          <option value="CANCELLED">Annulés</option>
+        >Magasin
+        <select #selected [disabled]="busy() || loading()" (change)="changeStore(selected.value)">
+          @if (!stores().length) {
+          <option value="">Aucun magasin actif</option>
+          } @for (item of stores(); track item.id) {
+          <option [value]="item.id" [selected]="item.id === store()">
+            {{ item.name }}{{ item.status === 'INACTIVE' ? ' (inactif)' : '' }}
+          </option>
+          }
         </select></label
       >
-      } @else {
-      <label class="ui-field"
-        >Recherche
-        <input
-          #term
-          type="search"
-          maxlength="120"
-          placeholder="Référence du transfert"
-          (keyup.enter)="filter(term.value)" /></label
-      ><button class="secondary" type="button" [disabled]="loading() || busy()" (click)="filter(term.value)">
-        Rechercher
-      </button>
-      }
-    </form>
-  </div>
-  <div class="list-summary"><strong>{{ total() }}</strong><span>opération(s) enregistrée(s)</span></div>
-  <div class="ui-table" role="region" [attr.aria-label]="title" tabindex="0">
-    @if (mode === 'transfers') {
-    <table>
-      <thead>
-        <tr>
-          <th>Référence</th>
-          <th>Source</th>
-          <th>Destination</th>
-          <th>Date</th>
-          <th>Statut</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of transfers(); track row.id) {
-        <tr>
-          <td>{{ row.number }}</td>
-          <td>{{ row.origin }}</td>
-          <td>{{ row.destination }}</td>
-          <td>{{ date(row.createdAt) }}</td>
-          <td>
-            <span class="ui-status" [class.ui-status-active]="row.status === 'RECEIVED'"
-              >{{ labels[row.status] }}</span
-            >
-          </td>
-          <td>
-            <button
-              class="secondary table-action table-action--view table-action--icon"
-              type="button"
-              title="Voir les détails"
-              aria-label="Voir les détails"
-              [disabled]="busy()"
-              (click)="open(row.id)"
-            >
-              <app-ui-icon name="eye" /> Détails
-            </button>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="6">Aucun transfert.</td>
-        </tr>
+      <form
+        class="ui-toolbar"
+        appAutoFilter
+        [appAutoFilterBusy]="loading() || busy()"
+        (submit)="$event.preventDefault(); filter($any($event.target).querySelector('input, select').value)"
+      >
+        @if (mode === 'counts') {
+        <label class="ui-field"
+          >Statut
+          <select #term>
+            <option value="">Tous</option>
+            <option value="DRAFT">Brouillons</option>
+            <option value="VALIDATED">Validés</option>
+            <option value="CANCELLED">Annulés</option>
+          </select></label
+        >
+        } @else {
+        <label class="ui-field"
+          >Recherche <input #term type="search" maxlength="120" placeholder="Référence du transfert" /></label
+        ><button class="secondary" type="submit" [disabled]="loading() || busy()">Rechercher</button>
         }
-      </tbody>
-    </table>
-    } @else {
-    <table>
-      <thead>
-        <tr>
-          <th>Référence</th>
-          <th>Ouverture</th>
-          <th>Validation</th>
-          <th>Statut</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of counts(); track row.id) {
-        <tr>
-          <td>{{ row.id.slice(0, 8) }}</td>
-          <td>{{ date(row.startedAt) }}</td>
-          <td>{{ row.validatedAt ? date(row.validatedAt) : '—' }}</td>
-          <td>
-            <span class="ui-status" [class.ui-status-active]="row.status === 'VALIDATED'"
-              >{{ labels[row.status] }}</span
-            >
-          </td>
-          <td>
-            <button
-              class="secondary table-action table-action--view table-action--icon"
-              type="button"
-              title="Voir les détails"
-              aria-label="Voir les détails"
-              [disabled]="busy()"
-              (click)="open(row.id)"
-            >
-              <app-ui-icon name="eye" /> Détails
-            </button>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="5">Aucun inventaire.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-    }
-  </div>
-  <app-pagination
-    [page]="page()"
-    [pages]="pages()"
-    [disabled]="loading() || busy()"
-    (change)="load($event)"
-  />
-</section>
-@if (editing()) {
-<app-modal label="Nouveau transfert inter-magasins" (closed)="close()" [wide]="true">
-  <section class="panel record-editor transfer-editor" data-editor-panel>
-    <div class="dashboard-report-heading">
-      <div>
-        <p class="eyebrow">MOUVEMENT INTER-MAGASINS</p>
-        <h2>Nouveau transfert</h2>
-        <p class="muted small">
-          Choisissez un magasin destinataire puis définissez les quantités à déplacer.
-        </p>
-      </div>
-      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
+      </form>
     </div>
-    <p class="muted small">{{ number() }}</p>
-    <label class="ui-field"
-      >Magasin destinataire
-      <select #dest [disabled]="!!draft() || busy()" (change)="destination.set(dest.value)">
-        <option value="">Choisir un magasin</option>
-        @for (item of activeStores(); track item.id) { @if (item.id !== store()) {
-        <option [value]="item.id">{{ item.name }}</option>
-        } }
-      </select></label
-    >
-    <div class="ui-table" role="region" aria-label="Lignes à transférer" tabindex="0">
+    <div class="stock-workflow-list-heading">
+      <div>
+        <span class="stock-workflow-kicker">HISTORIQUE</span>
+        <h2>{{ mode === 'counts' ? 'Inventaires enregistrés' : 'Transferts enregistrés' }}</h2>
+      </div>
+      <span class="stock-workflow-total"><strong>{{ total() }}</strong> opération(s)</span>
+    </div>
+    <div class="ui-table" role="region" [attr.aria-label]="title" tabindex="0">
+      @if (mode === 'transfers') {
       <table>
         <thead>
           <tr>
-            <th>Produit</th>
-            <th>Quantité à transférer</th>
+            <th>Référence</th>
+            <th>Source</th>
+            <th>Destination</th>
+            <th>Date</th>
+            <th>Statut</th>
             <th>Action</th>
           </tr>
         </thead>
         <tbody>
-          @for (line of lines(); track $index; let i = $index) {
+          @for (row of transfers(); track row.id) {
           <tr>
+            <td>{{ row.number }}</td>
+            <td>{{ row.origin }}</td>
+            <td>{{ row.destination }}</td>
+            <td>{{ date(row.createdAt) }}</td>
             <td>
-              <label class="ui-field"
-                ><span class="sr-only">Produit {{ i + 1 }}</span
-                ><select
-                  #product
-                  [disabled]="!!draft() || busy()"
-                  (change)="changeLine(i, 'productId', product.value)"
-                >
-                  <option value="">Choisir</option>
-                  @for (item of stock(); track item.productId) {
-                  <option [value]="item.productId" [selected]="line.productId === item.productId">
-                    {{ item.name }} · {{ item.sku }} ({{ item.available }} {{ item.unit }})
-                  </option>
-                  }
-                </select></label
-              >
-            </td>
-            <td>
-              <input
-                #amount
-                class="workflow-input"
-                [attr.aria-label]="'Quantité ' + (i + 1)"
-                [value]="line.quantity"
-                inputmode="decimal"
-                [disabled]="!!draft() || busy()"
-                (input)="changeLine(i, 'quantity', amount.value)"
-              />
+              <app-status-badge [status]="row.status" [label]="labels[row.status]" />
             </td>
             <td>
               <button
-                class="secondary table-action table-action--danger table-action--icon"
+                class="secondary table-action table-action--view table-action--icon"
                 type="button"
-                title="Retirer cette ligne"
-                aria-label="Retirer cette ligne"
-                [disabled]="!!draft() || busy() || lines().length <= 1"
-                (click)="removeLine(i)"
+                title="Voir les détails"
+                aria-label="Voir les détails"
+                [disabled]="busy()"
+                (click)="open(row.id)"
               >
-                <app-ui-icon name="trash" /> Retirer
+                <app-ui-icon name="eye" /> Détails
               </button>
             </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="6">Aucun transfert.</td>
           </tr>
           }
         </tbody>
       </table>
+      } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>Référence</th>
+            <th>Ouverture</th>
+            <th>Validation</th>
+            <th>Statut</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of counts(); track row.id) {
+          <tr>
+            <td>{{ row.id.slice(0, 8) }}</td>
+            <td>{{ date(row.startedAt) }}</td>
+            <td>{{ row.validatedAt ? date(row.validatedAt) : '—' }}</td>
+            <td>
+              <app-status-badge [status]="row.status" [label]="labels[row.status]" />
+            </td>
+            <td>
+              <div
+                class="stock-history-actions"
+                role="group"
+                [attr.aria-label]="'Actions pour l’inventaire ' + row.id.slice(0, 8)"
+              >
+                <button
+                  class="secondary table-action table-action--view table-action--icon"
+                  type="button"
+                  title="Voir les détails"
+                  aria-label="Voir les détails"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="open(row.id)"
+                >
+                  <app-ui-icon name="eye" /> Détails
+                </button>
+                <button
+                  class="stock-history-download stock-history-download--pdf"
+                  type="button"
+                  [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation du PDF…' : 'Télécharger en PDF'"
+                  [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en PDF'"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="downloadCount('pdf', row.id)"
+                >
+                  <app-ui-icon name="download" />
+                  {{ exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation…' :
+                  'PDF' }}
+                </button>
+                <button
+                  class="stock-history-download stock-history-download--xlsx"
+                  type="button"
+                  [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation du fichier Excel…' : 'Télécharger en Excel'"
+                  [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en Excel'"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="downloadCount('xlsx', row.id)"
+                >
+                  <app-ui-icon name="download" />
+                  {{ exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation…' :
+                  'Excel' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="5">Aucun inventaire.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+      }
     </div>
-    <div class="ui-actions">
-      <button
-        class="secondary"
-        type="button"
-        [disabled]="!!draft() || busy() || lines().length >= 100"
-        (click)="addLine()"
-      >
-        <app-ui-icon name="plus" /> Ajouter une ligne</button
-      ><button class="primary" type="button" [disabled]="busy()" (click)="saveTransfer()">
-        {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
-      </button>
-    </div>
-    @if (draft()) {
-    <p class="muted small">
-      En cas de réponse incertaine, recherchez cette référence dans la liste avant toute nouvelle création.
-    </p>
-    }
+    <app-pagination
+      [page]="page()"
+      [pages]="pages()"
+      [disabled]="loading() || busy()"
+      (change)="load($event)"
+    />
   </section>
-</app-modal>
-} @if (transfer(); as target) {
-<section class="panel">
-  <div class="dashboard-report-heading">
-    <h2>{{ target.number }}</h2>
-    <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-  </div>
-  <p>
-    {{ target.origin }}{{ target.originStatus === 'INACTIVE' ? ' (inactif)' : '' }} → {{ target.destination
-    }}{{ target.destinationStatus === 'INACTIVE' ? ' (inactif)' : '' }} ·
-    <strong>{{ labels[target.status] }}</strong>
-  </p>
-  <div class="ui-table" role="region" aria-label="Détail du transfert" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Produit</th>
-          <th>Expédié / prévu</th>
-          <th>Reçu</th>
-          <th>Endommagé</th>
-          <th>Manquant</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of target.lines; track line.id) {
-        <tr>
-          <td>{{ line.name }} · {{ line.sku }}</td>
-          <td>{{ line.quantity }} {{ line.unit }}</td>
-          <td>{{ line.received }}</td>
-          <td>{{ line.damaged }}</td>
-          <td>{{ line.missing }}</td>
-        </tr>
+  @if (editing()) {
+  <app-modal label="Nouveau transfert inter-magasins" (closed)="close()" [compact]="true">
+    <section class="stock-workflow-card record-editor transfer-editor" data-editor-panel>
+      <header class="transfer-editor-heading">
+        <div>
+          <span class="stock-workflow-kicker">MOUVEMENT INTER-MAGASINS</span>
+          <h2>Préparer un transfert</h2>
+          <p>Définissez le trajet, puis ajoutez les produits et les quantités.</p>
+        </div>
+        <span class="transfer-reference">{{ number() }}</span>
+      </header>
+      <app-feedback [message]="error()" kind="error" />
+      @if (busy()) {
+      <p class="stock-inline-loading" role="status">Enregistrement du transfert…</p>
+      }
+
+      <section class="transfer-form-section" aria-labelledby="transfer-route-heading">
+        <header class="transfer-form-section-heading">
+          <span>1</span>
+          <div>
+            <h3 id="transfer-route-heading">Trajet du transfert</h3>
+            <p>Choisissez son magasin de destination.</p>
+          </div>
+        </header>
+        <div class="transfer-route-grid" [class.transfer-route-grid--reversed]="routeReversed()">
+          <div class="transfer-route-stop transfer-route-source">
+            <small>MAGASIN SOURCE</small>
+            <strong>{{ originStoreName() }}</strong>
+          </div>
+          <button
+            class="transfer-route-connector"
+            type="button"
+            [disabled]="!!draft() || busy()"
+            aria-label="Inverser les magasins source et destinataire"
+            title="Inverser le trajet"
+            (click)="reverseRoute()"
+          >
+            <span aria-hidden="true">{{ routeReversed() ? '←' : '→' }}</span>
+          </button>
+          <label class="ui-field transfer-route-destination">
+            <span>Magasin destinataire <span aria-hidden="true">*</span></span>
+            <select
+              #dest
+              required
+              [attr.aria-invalid]="destinationError() ? 'true' : null"
+              [attr.aria-describedby]="destinationError() ? 'transfer-destination-error' : null"
+              [disabled]="!!draft() || busy()"
+              (change)="changeDestination(dest.value)"
+            >
+              <option value="">Choisir un magasin</option>
+              @for (item of activeStores(); track item.id) { @if (item.id !== store()) {
+              <option [value]="item.id" [selected]="destination() === item.id">{{ item.name }}</option>
+              } }
+            </select>
+            @if (destinationError()) {
+            <small id="transfer-destination-error" class="stock-field-error" role="alert"
+              >{{ destinationError() }}</small
+            >
+            }
+          </label>
+        </div>
+        @if (routeNotice()) {
+        <p class="transfer-route-notice" role="status">{{ routeNotice() }}</p>
         }
-      </tbody>
-    </table>
-  </div>
-  @if (manageable() && canOrigin()) {
-  <div class="ui-actions">
-    @if (target.status === 'DRAFT') {
-    <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('approve')">
-      <app-ui-icon name="check" /> Approuver
-    </button>
-    } @if (target.status === 'APPROVED') {
-    <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('ship')">
-      <app-ui-icon name="check" /> Expédier
-    </button>
-    } @if (target.status === 'DRAFT' || target.status === 'APPROVED') {
-    <button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
-      <app-ui-icon name="trash" /> Annuler le transfert
-    </button>
-    }
-  </div>
-  } @if (manageable() && canDestination() && (target.status === 'SHIPPED' || receipt())) {
-  <button class="primary" type="button" [disabled]="busy()" (click)="receiptFormOpen.set(true)">
-    {{ receipt() ? 'Reprendre la réception en attente' : 'Nouvelle réception' }}
-  </button>
-  @if (receiptFormOpen()) {
+      </section>
+
+      <section class="transfer-form-section" aria-labelledby="transfer-products-heading">
+        <header class="transfer-form-section-heading">
+          <span>2</span>
+          <div>
+            <h3 id="transfer-products-heading">Produits et quantités</h3>
+            <p>Sélectionnez les références à transférer depuis le magasin source.</p>
+          </div>
+          <span class="transfer-line-count">{{ lines().length }} sélectionné(s) / 100</span>
+        </header>
+        <div class="transfer-product-list-heading">
+          <div>
+            <strong>Catalogue disponible</strong>
+            <small>{{ availableProductTotal() }} référence(s) dans {{ originStoreName() }}</small>
+          </div>
+          <span>{{ availableProductPage() }} / {{ availableProductPages() }}</span>
+        </div>
+        @if (productError()) {
+        <small class="stock-field-error" role="alert">{{ productError() }}</small>
+        } @if (availableProductsLoading()) {
+        <p class="stock-inline-loading" role="status">Chargement des produits disponibles…</p>
+        } @else {
+        <div class="transfer-product-list" aria-label="Produits disponibles">
+          @for (item of availableProducts(); track item.productId) {
+          <label class="transfer-product-option" [class.is-selected]="isProductSelected(item.productId)">
+            <input
+              type="checkbox"
+              [attr.aria-label]="'Sélectionner ' + item.name"
+              [checked]="isProductSelected(item.productId)"
+              [disabled]="!!draft() || busy() || (!isProductSelected(item.productId) && lines().length >= 100)"
+              (change)="toggleStockProduct(item, $any($event.target).checked)"
+            />
+            <span class="transfer-product-option-name">
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.sku }} · {{ item.unit }}</small>
+            </span>
+            <span class="transfer-product-available">
+              <small>Disponible</small>
+              <strong>{{ item.available }}</strong>
+            </span>
+          </label>
+          } @empty {
+          <div class="transfer-empty-state">
+            <app-ui-icon name="box" />
+            <p>Aucun produit disponible dans ce magasin source.</p>
+          </div>
+          }
+        </div>
+        @if (availableProductPages() > 1) {
+        <app-pagination
+          [page]="availableProductPage()"
+          [pages]="availableProductPages()"
+          [disabled]="availableProductsLoading() || busy()"
+          (change)="loadAvailableProducts($event)"
+        />
+        } }
+        <div class="transfer-selected-heading">
+          <h4>À transférer</h4>
+          <small>{{ lines().length }} produit(s)</small>
+        </div>
+        <div class="transfer-line-list" aria-label="Produits sélectionnés">
+          @for (line of lines(); track line.productId; let i = $index) {
+          <article class="transfer-line-card">
+            <span class="transfer-line-index">{{ i + 1 }}</span>
+            <div class="transfer-line-product">
+              <strong>{{ line.name }}</strong>
+              <small>{{ line.sku }} · Disponible : {{ line.available }} {{ line.unit }}</small>
+            </div>
+            <label class="ui-field transfer-quantity-field">
+              <span>Quantité <span aria-hidden="true">*</span></span>
+              <div>
+                <input
+                  #amount
+                  [attr.aria-label]="'Quantité de ' + line.name"
+                  required
+                  [value]="line.quantity"
+                  inputmode="decimal"
+                  [attr.aria-invalid]="lineErrors()[line.productId] ? 'true' : null"
+                  [attr.aria-describedby]="lineErrors()[line.productId] ? 'transfer-quantity-error-' + line.productId : null"
+                  [disabled]="!!draft() || busy()"
+                  (input)="changeLine(i, amount.value)"
+                /><small>{{ line.unit }}</small>
+              </div>
+              @if (lineErrors()[line.productId]) {
+              <small [id]="'transfer-quantity-error-' + line.productId" class="stock-field-error" role="alert"
+                >{{ lineErrors()[line.productId] }}</small
+              >
+              }
+            </label>
+            <button
+              class="stock-icon-button transfer-remove-button"
+              type="button"
+              [attr.aria-label]="'Retirer ' + line.name"
+              title="Retirer le produit"
+              [disabled]="!!draft() || busy()"
+              (click)="removeLine(i)"
+            >
+              <app-ui-icon name="trash" />
+            </button>
+          </article>
+          } @empty {
+          <div class="transfer-selected-empty">
+            <p>Cochez les produits à transférer dans la liste ci-dessus.</p>
+          </div>
+          }
+        </div>
+      </section>
+
+      <footer class="transfer-editor-footer">
+        @if (draft()) {
+        <p>
+          La même tentative sera réutilisée. Vérifiez son état dans l’historique avant une nouvelle création.
+        </p>
+        } @else {
+        <p>Les quantités sont vérifiées avant validation, puis revérifiées côté serveur.</p>
+        }
+        <div class="transfer-editor-actions">
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+          <button
+            class="primary"
+            type="button"
+            [disabled]="busy() || availableProductsLoading()"
+            (click)="saveTransfer()"
+          >
+            {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </app-modal>
+  } @if (transfer(); as target) { @if (!receiptFormOpen()) {
+  <app-modal label="Détail du transfert" [wide]="true" (closed)="close()">
+    <section class="stock-workflow-card stock-workflow-record stock-transfer-detail">
+      <header class="stock-modal-heading">
+        <div>
+          <span class="stock-workflow-kicker">SUIVI DU MOUVEMENT</span>
+          <h2>{{ target.number }}</h2>
+          <p>
+            {{ target.origin }}{{ target.originStatus === 'INACTIVE' ? ' (inactif)' : '' }} → {{
+            target.destination }}{{ target.destinationStatus === 'INACTIVE' ? ' (inactif)' : '' }}
+          </p>
+        </div>
+        <span class="stock-workflow-total">{{ labels[target.status] }}</span>
+      </header>
+      <app-feedback [message]="error()" kind="error" />
+      <app-feedback [message]="success()" kind="success" />
+      @if (busy()) {
+      <p class="stock-inline-loading" role="status">Mise à jour du transfert…</p>
+      }
+      <nav class="stock-detail-tabs" aria-label="Informations du transfert">
+        <button
+          type="button"
+          [class.is-active]="transferDetailTab() === 'products'"
+          [attr.aria-pressed]="transferDetailTab() === 'products'"
+          (click)="transferDetailTab.set('products')"
+        >
+          Articles <span>{{ target.lines.length }}</span>
+        </button>
+        <button
+          type="button"
+          [class.is-active]="transferDetailTab() === 'history'"
+          [attr.aria-pressed]="transferDetailTab() === 'history'"
+          (click)="transferDetailTab.set('history')"
+        >
+          Historique <span>{{ target.events.length }}</span>
+        </button>
+      </nav>
+      @if (transferDetailTab() === 'products') {
+      <div class="ui-table stock-detail-table" role="region" aria-label="Détail du transfert" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Prévu</th>
+              <th>Reçu</th>
+              <th>Endommagé</th>
+              <th>Manquant</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of visibleTransferLines(); track line.id) {
+            <tr>
+              <td>{{ line.name }} · {{ line.sku }}</td>
+              <td>{{ line.quantity }} {{ line.unit }}</td>
+              <td>{{ line.received }}</td>
+              <td>{{ line.damaged }}</td>
+              <td>{{ line.missing }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [page]="transferPage()"
+        [pages]="transferPages()"
+        [disabled]="busy()"
+        (change)="transferPage.set($event)"
+      />
+      } @else {
+      <div
+        class="ui-table stock-detail-table"
+        role="region"
+        aria-label="Historique du transfert"
+        tabindex="0"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of visibleTransferEvents(); track event.id) {
+            <tr>
+              <td>{{ labels[event.action] ?? event.action }}</td>
+              <td>{{ date(event.createdAt) }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="2">Aucune action enregistrée.</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [page]="transferEventPage()"
+        [pages]="transferEventPages()"
+        [disabled]="busy()"
+        (change)="loadTransferEventPage($event)"
+      />
+      }
+      <footer class="stock-detail-actions">
+        @if (manageable() && canOrigin()) { @if (target.status === 'DRAFT') {
+        <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('approve')">
+          <app-ui-icon name="check" /> Approuver
+        </button>
+        } @if (target.status === 'APPROVED') {
+        <button class="primary" type="button" [disabled]="busy()" (click)="confirmation.set('ship')">
+          <app-ui-icon name="check" /> Expédier
+        </button>
+        } @if (target.status === 'DRAFT' || target.status === 'APPROVED') {
+        <button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
+          <app-ui-icon name="trash" /> Annuler le transfert
+        </button>
+        } } @if (manageable() && canDestination() && (target.status === 'SHIPPED' || receipt())) {
+        <button
+          class="primary"
+          type="button"
+          [disabled]="busy()"
+          (click)="transferPage.set(1); receiptFormOpen.set(true)"
+        >
+          {{ receipt() ? 'Reprendre la réception en attente' : 'Nouvelle réception' }}
+        </button>
+        }
+      </footer>
+    </section>
+  </app-modal>
+  } @if (receiptFormOpen()) {
   <app-modal
     label="Enregistrer une réception de transfert"
     (closed)="receiptFormOpen.set(false)"
     [wide]="true"
   >
-    <section class="panel">
-      <h2>{{ receipt() ? 'Réessayer la réception' : 'Nouvelle réception' }}</h2>
-      <p class="muted small">
-        Saisissez uniquement les quantités de cette réception, pas les cumuls précédents. Le serveur contrôle
-        les restants et les écarts.
-      </p>
-      <div class="ui-table" role="region" aria-label="Quantités de réception" tabindex="0">
+    <section class="stock-workflow-card stock-receipt-editor">
+      <header class="stock-modal-heading">
+        <div>
+          <span class="stock-workflow-kicker">RÉCEPTION DU TRANSFERT</span>
+          <h2>{{ receipt() ? 'Reprendre la réception' : 'Saisir les quantités reçues' }}</h2>
+          <p>
+            Indiquez uniquement les quantités de cette réception. Le serveur contrôle les restants et les
+            écarts.
+          </p>
+        </div>
+      </header>
+      <app-feedback [message]="error()" kind="error" />
+      @if (busy()) {
+      <p class="stock-inline-loading" role="status">Enregistrement de la réception…</p>
+      }
+      <div class="ui-table stock-detail-table" role="region" aria-label="Quantités de réception" tabindex="0">
         <table>
           <thead>
             <tr>
@@ -331,9 +576,9 @@
             </tr>
           </thead>
           <tbody>
-            @for (line of target.lines; track line.id) {
+            @for (line of visibleTransferLines(); track line.id) {
             <tr>
-              <td>{{ line.name }}</td>
+              <td>{{ line.name }} · {{ line.sku }}</td>
               <td>
                 <input
                   #good
@@ -372,136 +617,198 @@
           </tbody>
         </table>
       </div>
-      <div class="ui-actions">
+      <app-pagination
+        [page]="transferPage()"
+        [pages]="transferPages()"
+        [disabled]="busy()"
+        (change)="transferPage.set($event)"
+      />
+      <footer class="stock-detail-actions">
         @if (receipt()) {
         <button class="primary" type="button" [disabled]="busy()" (click)="receive(false)">
-          <app-ui-icon name="refresh" /> Réessayer la même réception</button
-        ><button class="secondary" type="button" [disabled]="busy()" (click)="discardReceipt()">
+          <app-ui-icon name="refresh" /> Réessayer la même réception
+        </button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="discardReceipt()">
           <app-ui-icon name="trash" /> Abandonner la tentative
         </button>
         } @else {
         <button class="secondary" type="button" [disabled]="busy()" (click)="receive(false)">
-          <app-ui-icon name="check" /> Enregistrer la réception</button
-        ><button class="primary" type="button" [disabled]="busy()" (click)="receive(true)">
+          <app-ui-icon name="check" /> Enregistrer la réception
+        </button>
+        <button class="primary" type="button" [disabled]="busy()" (click)="receive(true)">
           <app-ui-icon name="check" /> Enregistrer et clôturer
         </button>
         }
-      </div>
+      </footer>
     </section>
   </app-modal>
-  } }
-  <h2>Historique du transfert</h2>
-  <div class="ui-table" role="region" aria-label="Historique du transfert" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th>Action</th>
-          <th>Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (event of target.events; track event.id) {
-        <tr>
-          <td>{{ labels[event.action] ?? event.action }}</td>
-          <td>{{ date(event.createdAt) }}</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
-} @if (count(); as target) {
-<app-modal label="Saisie et validation de l’inventaire" [wide]="true" (closed)="close()">
-  <section class="panel">
-    <div class="dashboard-report-heading">
-      <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
-      <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
-    </div>
-    <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
-    <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th>Produit</th>
-            <th>Théorique</th>
-            <th>Compté enregistré</th>
-            <th>Quantité comptée</th>
-            <th>Justification</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (line of target.lines; track line.productId) {
-          <tr>
-            <td>{{ line.name }} · {{ line.sku }}</td>
-            <td>{{ line.expected }} {{ line.unit }}</td>
-            <td>{{ line.counted ?? 'Non compté' }}</td>
-            <td>
-              <input
-                #actual
-                class="workflow-input"
-                [attr.aria-label]="'Compté ' + line.sku"
-                [value]="counted()[line.productId]?.counted ?? ''"
-                inputmode="decimal"
-                [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
-                (input)="updateCount(line.productId, 'counted', actual.value)"
-              />
-            </td>
-            <td>
-              <input
-                #reason
-                class="workflow-input"
-                [attr.aria-label]="'Justification ' + line.sku"
-                [value]="counted()[line.productId]?.reason ?? ''"
-                maxlength="500"
-                [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
-                (input)="updateCount(line.productId, 'reason', reason.value)"
-              />
-            </td>
-            <td>
-              @if (manageable() && target.status === 'DRAFT') {
-              <button
-                class="secondary table-action table-action--success"
-                type="button"
-                [disabled]="busy()"
-                (click)="recordLine(line.productId)"
-              >
-                <app-ui-icon name="check" /> Enregistrer
-              </button>
-              }
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    @if (manageable() && target.status === 'DRAFT') {
-    <p class="muted small">
-      Enregistrez chaque ligne avant de valider. La validation régularise le stock en transaction côté
-      serveur.
-    </p>
-    <div class="ui-actions">
-      <button
-        class="primary"
-        type="button"
-        [disabled]="busy() || !countReady()"
-        (click)="confirmation.set('validate')"
-      >
-        <app-ui-icon name="check" /> Valider l’inventaire</button
-      ><button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
-        <app-ui-icon name="trash" /> Annuler l’inventaire
-      </button>
-    </div>
-    }
-  </section>
-</app-modal>
-} @if (confirmation(); as action) {
-<app-confirm
-  [heading]="action === 'start' ? 'Ouvrir un inventaire ?' : 'Confirmer cette opération ?'"
-  description="Le serveur contrôle les permissions, l’état et les quantités avant toute écriture."
-  [confirmLabel]="action === 'start' ? 'Ouvrir l’inventaire' : 'Confirmer'"
-  [busy]="busy()"
-  (confirmed)="confirm()"
-  (cancelled)="confirmation.set(null)"
-/>
-}
+  } } @if (count(); as target) {
+  <app-modal label="Saisie et validation de l’inventaire" [wide]="true" (closed)="close()">
+    <section class="stock-workflow-card stock-count-editor">
+      <header class="stock-modal-heading">
+        <div>
+          <span class="stock-workflow-kicker">INVENTAIRE PHYSIQUE</span>
+          <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
+          <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
+        </div>
+        <div class="stock-export-actions" role="group" aria-label="Télécharger l’inventaire">
+          <button
+            class="stock-export-button stock-export-button--pdf"
+            type="button"
+            [disabled]="busy() || exportingCount() !== null"
+            (click)="downloadCount('pdf', target.id)"
+          >
+            <app-ui-icon name="download" />
+            {{ exportingCount()?.id === target.id && exportingCount()?.format === 'pdf' ? 'Préparation…' :
+            'Télécharger PDF' }}
+          </button>
+          <button
+            class="stock-export-button stock-export-button--xlsx"
+            type="button"
+            [disabled]="busy() || exportingCount() !== null"
+            (click)="downloadCount('xlsx', target.id)"
+          >
+            <app-ui-icon name="download" />
+            {{ exportingCount()?.id === target.id && exportingCount()?.format === 'xlsx' ? 'Préparation…' :
+            'Télécharger Excel' }}
+          </button>
+        </div>
+      </header>
+      <app-feedback [message]="error()" kind="error" />
+      <app-feedback [message]="success()" kind="success" />
+      @if (busy() && !countLinesLoading()) {
+      <p class="stock-inline-loading" role="status">Enregistrement du comptage…</p>
+      } @if (countLinesLoading()) {
+      <p class="stock-inline-loading" role="status">Chargement des articles de cette page…</p>
+      }
+      <p class="muted small stock-count-progress">
+        Articles comptés : {{ target.countedLines }} / {{ target.totalLines }}
+      </p>
+      <section class="stock-count-valuation" aria-label="Valorisation de l’inventaire">
+        <article>
+          <span>Valeur théorique estimée</span>
+          <strong>{{ money(target.expectedValue) }}</strong>
+        </article>
+        <article>
+          <span>Valeur comptée enregistrée</span>
+          <strong>{{ money(target.countedValue) }}</strong>
+        </article>
+        <article class="stock-count-valuation-warning">
+          <span>Lignes sans coût CMP</span>
+          <strong>{{ target.unpricedLines }} / {{ target.totalLines }}</strong>
+        </article>
+        <p>
+          Les coûts sont figés à l’ouverture selon le CMP disponible. La validation corrige les quantités
+          physiques ; la valorisation comptable reste traitée à la clôture périodique.
+        </p>
+      </section>
+      <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Stock théorique</th>
+              <th>Coût unitaire</th>
+              <th>Compté enregistré</th>
+              <th>Valeur comptée</th>
+              <th>Quantité comptée</th>
+              <th>Justification</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of visibleCountLines(); track line.productId) {
+            <tr>
+              <td>{{ line.name }} · {{ line.sku }}</td>
+              <td>
+                <strong>{{ line.expected }} {{ line.unit }}</strong>
+                <small class="stock-count-line-value">{{ money(line.expectedValue) }}</small>
+              </td>
+              <td>
+                @if (line.unitCost !== null) {
+                <strong>{{ money(line.unitCost, 6) }} / {{ line.unit }}</strong>
+                <small class="stock-count-line-value">
+                  {{ costSourceLabel(line.costSource) }} · {{ costDate(line.costEffectiveAt!) }}
+                </small>
+                } @else {
+                <span class="stock-count-unpriced">Non valorisé</span>
+                }
+              </td>
+              <td>{{ line.counted ?? 'Non compté' }}</td>
+              <td>{{ money(line.countedValue) }}</td>
+              <td>
+                <input
+                  #actual
+                  class="workflow-input"
+                  [attr.aria-label]="'Compté ' + line.sku"
+                  [value]="counted()[line.productId]?.counted ?? ''"
+                  inputmode="decimal"
+                  [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
+                  (input)="updateCount(line.productId, 'counted', actual.value)"
+                />
+              </td>
+              <td>
+                <input
+                  #reason
+                  class="workflow-input"
+                  [attr.aria-label]="'Justification ' + line.sku"
+                  [value]="counted()[line.productId]?.reason ?? ''"
+                  maxlength="500"
+                  [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
+                  (input)="updateCount(line.productId, 'reason', reason.value)"
+                />
+              </td>
+              <td>
+                @if (manageable() && target.status === 'DRAFT') {
+                <button
+                  class="secondary table-action table-action--success"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="recordLine(line.productId)"
+                >
+                  <app-ui-icon name="check" /> Enregistrer
+                </button>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [page]="countPage()"
+        [pages]="countPages()"
+        [disabled]="busy()"
+        (change)="changeCountPage($event)"
+      />
+      @if (manageable() && target.status === 'DRAFT') {
+      <p class="muted small">
+        Enregistrez chaque ligne avant de valider. La validation régularise le stock en transaction côté
+        serveur.
+      </p>
+      <div class="ui-actions">
+        <button
+          class="primary"
+          type="button"
+          [disabled]="busy() || !countReady()"
+          (click)="confirmation.set('validate')"
+        >
+          <app-ui-icon name="check" /> Valider l’inventaire</button
+        ><button class="secondary" type="button" [disabled]="busy()" (click)="confirmation.set('cancel')">
+          <app-ui-icon name="trash" /> Annuler l’inventaire
+        </button>
+      </div>
+      }
+    </section>
+  </app-modal>
+  } @if (confirmation(); as action) {
+  <app-confirm
+    [heading]="action === 'start' ? 'Ouvrir un inventaire ?' : 'Confirmer cette opération ?'"
+    description="Le serveur contrôle les permissions, l’état et les quantités avant toute écriture."
+    [confirmLabel]="action === 'start' ? 'Ouvrir l’inventaire' : 'Confirmer'"
+    [busy]="busy()"
+    (confirmed)="confirm()"
+    (cancelled)="confirmation.set(null)"
+  />
+  }
+</main>

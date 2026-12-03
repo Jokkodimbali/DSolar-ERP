@@ -11,12 +11,6 @@ const toMilliunits = (value: string): bigint => {
   return negative ? -magnitude : magnitude;
 };
 
-const formatMilliunits = (value: bigint): string => {
-  const sign = value < 0n ? '-' : '';
-  const absolute = value < 0n ? -value : value;
-  return `${sign}${absolute / 1000n}.${String(absolute % 1000n).padStart(3, '0')}`;
-};
-
 @Injectable()
 export class InventoryService {
   constructor(
@@ -32,38 +26,25 @@ export class InventoryService {
   listStoreStock(storeId: string, actorId: string) {
     return this.repository.listStoreStock(storeId, actorId);
   }
-  async stockSummary(storeId: string, actorId: string) {
-    const stocks = await this.repository.listStoreStock(storeId, actorId);
-    const totalQuantity = stocks.reduce((sum, item) => sum + toMilliunits(item.quantity), 0n);
-    const totalReserved = stocks.reduce((sum, item) => sum + toMilliunits(item.reserved), 0n);
-    const totalAvailable = stocks.reduce((sum, item) => sum + toMilliunits(item.available), 0n);
-    return {
-      storeId,
-      products: stocks.length,
-      reservedProducts: stocks.filter((item) => toMilliunits(item.reserved) > 0n).length,
-      outOfStock: stocks.filter((item) => toMilliunits(item.available) <= 0n).length,
-      totalQuantity: formatMilliunits(totalQuantity),
-      totalReserved: formatMilliunits(totalReserved),
-      totalAvailable: formatMilliunits(totalAvailable),
-    };
+  stockSummary(storeId: string, actorId: string) {
+    return this.repository.stockSummary(storeId, actorId);
   }
-  async stockAlerts(storeId: string, actorId: string) {
+  async stockAlerts(storeId: string, actorId: string, query: ListCriteria = {}) {
     const { lowStockThreshold } = await this.settings.applicationPreferences();
     const threshold = String(lowStockThreshold);
     if (!/^(?:0|[1-9]\d{0,12})(?:\.\d{1,3})?$/.test(threshold)) {
       throw new BadRequestException('Seuil de stock invalide : trois décimales maximum.');
     }
-    const limit = toMilliunits(threshold);
-    const stocks = await this.repository.listStoreStock(storeId, actorId);
+    const page = await this.repository.stockAlerts(storeId, actorId, threshold, query);
     return {
       storeId,
       threshold,
-      items: stocks
-        .filter((item) => toMilliunits(item.available) <= limit)
-        .map((item) => ({
-          ...item,
-          severity: toMilliunits(item.available) <= 0n ? 'OUT_OF_STOCK' : 'LOW_STOCK',
-        })),
+      criticalCount: page.criticalCount,
+      items: page.items.map((item) => ({
+        ...item,
+        severity: toMilliunits(item.available) <= 0n ? 'OUT_OF_STOCK' : 'LOW_STOCK',
+      })),
+      pagination: page.pagination,
     };
   }
   balance(storeId: string, productId: string, actorId: string) {

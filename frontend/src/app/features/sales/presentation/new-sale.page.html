@@ -69,7 +69,9 @@
         type="search"
         maxlength="120"
         [value]="customerQuery()"
-        (keydown.enter)="$event.preventDefault(); searchCustomers(customerSearch.value)"
+        appDebouncedSearch
+        [appDebouncedSearchBusy]="loading() || busy() || referencesLoading() || !!pending() || form.disabled"
+        (debouncedSearch)="searchCustomers($event)"
       />
     </label>
     <button
@@ -109,7 +111,9 @@
           type="search"
           maxlength="120"
           [value]="productQuery()"
-          (keydown.enter)="$event.preventDefault(); searchProducts(productSearch.value)"
+          appDebouncedSearch
+          [appDebouncedSearchBusy]="loading() || busy() || referencesLoading() || !!pending() || form.disabled"
+          (debouncedSearch)="searchProducts($event)"
         />
       </label>
       <button

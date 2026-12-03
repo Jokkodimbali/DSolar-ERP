@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
@@ -10,6 +11,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -42,6 +44,7 @@ import {
 @Component({
   selector: 'app-goods-receipts-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ConfirmComponent,
     ModalComponent,
@@ -49,6 +52,7 @@ import {
     EmptyStateComponent,
     FeedbackComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     ReceiptSerialRegistrationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -137,7 +141,6 @@ export class GoodsReceiptsPage {
       .subscribe({
         next: (result) => this.result.set(result),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

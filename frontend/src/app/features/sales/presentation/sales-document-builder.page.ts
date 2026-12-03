@@ -12,6 +12,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { catchError, filter, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
+import { DebouncedSearchDirective } from '../../../shared/ui/debounced-search.directive';
+import { isRecord } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -81,6 +84,20 @@ function cents(value: string): bigint {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
 }
 
+function catalogueProductIds(state: unknown): string[] {
+  if (!isRecord(state) || !Array.isArray(state['catalogueProductIds'])) return [];
+  const ids: string[] = [];
+  for (const value of state['catalogueProductIds']) {
+    if (typeof value !== 'string') continue;
+    try {
+      ids.push(storeId(value));
+    } catch {
+      continue;
+    }
+  }
+  return [...new Set(ids)].slice(0, 100);
+}
+
 function lineForm(line?: Partial<LineDraft>) {
   const field = (value = '') =>
     new FormControl(value, { nonNullable: true, validators: [Validators.required] });
@@ -96,7 +113,10 @@ function lineForm(line?: Partial<LineDraft>) {
 
 @Component({
   selector: 'app-sales-document-builder',
+  host: { class: 'sales-page sales-page--builder' },
   imports: [
+    DebouncedSearchDirective,
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,
     RouterLink,
@@ -143,6 +163,8 @@ export class SalesDocumentBuilderPage {
   readonly checkingInvoice = signal(false);
   readonly loading = signal(false);
   readonly referencesLoading = signal(false);
+  readonly cataloguePrefillLoading = signal(false);
+  readonly prefilledFromCatalogue = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly created = signal<{ kind: DocumentKind; number: string; id: string } | null>(null);
@@ -171,6 +193,7 @@ export class SalesDocumentBuilderPage {
   private companyLogoPath = '';
   private customerSearchTimer: ReturnType<typeof setTimeout> | null = null;
   private customerSearchRequest = 0;
+  private catalogueProductSelection: string[] = [];
   private customerOperationStorageKey = '';
   readonly manualCustomerForm = new FormGroup({
     name: new FormControl('', {
@@ -262,6 +285,10 @@ export class SalesDocumentBuilderPage {
   });
 
   constructor() {
+    const browserState: unknown = typeof history === 'undefined' ? undefined : (history.state as unknown);
+    const navigationState: unknown = this.router.getCurrentNavigation()?.extras.state ?? browserState;
+    this.catalogueProductSelection = catalogueProductIds(navigationState);
+    this.prefilledFromCatalogue.set(this.catalogueProductSelection.length > 0);
     const kind = this.route.snapshot.paramMap.get('kind');
     const id = this.route.snapshot.paramMap.get('id');
     const orderId = this.route.snapshot.paramMap.get('orderId');
@@ -398,6 +425,72 @@ export class SalesDocumentBuilderPage {
           this.customerPage.set({ page: customers.page, pages: customers.pages });
           this.productPage.set({ page: products.page, pages: products.pages });
           if (this.edit()) this.loadEditingDocument();
+          else if (this.catalogueProductSelection.length) {
+            const selectedIds = this.catalogueProductSelection;
+            this.catalogueProductSelection = [];
+            if (this.pendingProforma()) {
+              this.prefilledFromCatalogue.set(false);
+              this.error.set(
+                'Un devis est déjà en attente pour cette session. Reprenez-le avant de préparer une nouvelle vente.',
+              );
+            } else {
+              this.prefillCatalogueProducts(selectedIds);
+            }
+          }
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  private prefillCatalogueProducts(ids: string[]): void {
+    this.cataloguePrefillLoading.set(true);
+    this.form.disable({ emitEvent: false });
+    const storeIds = this.stores().map((store) => store.id);
+    this.proformas
+      .commercialOptions(ids, storeIds)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          this.cataloguePrefillLoading.set(false);
+          this.form.enable({ emitEvent: false });
+        }),
+      )
+      .subscribe({
+        next: (options) => {
+          const selectedIds = new Set(options.map((option) => option.id));
+          this.products.set([
+            ...options.map(({ id, name, sku }) => ({ id, name, sku })),
+            ...this.products().filter((product) => !selectedIds.has(product.id)),
+          ]);
+          this.commercialProducts.set(options);
+          const lines = options.map((option) => {
+            const stocks = option.stocks ?? [];
+            const store = stocks.find((stock) => Number(stock.available) > 0) ?? stocks[0];
+            return lineForm({
+              productId: option.id,
+              storeId: store?.storeId ?? '',
+              quantity: '1',
+              unitPrice: option.salePrice ?? '',
+              discount: '0',
+              taxRate: option.taxRate ?? '0',
+            });
+          });
+          this.form.controls.lines.clear({ emitEvent: false });
+          if (lines.length)
+            lines.forEach((line) => this.form.controls.lines.push(line, { emitEvent: false }));
+          else this.form.controls.lines.push(lineForm(), { emitEvent: false });
+          this.draft.set(this.formSnapshot());
+
+          const warnings: string[] = [];
+          if (options.length < ids.length)
+            warnings.push('Certains produits ne sont plus actifs ou ne sont pas disponibles.');
+          if (options.some((option) => !option.salePrice))
+            warnings.push('Un prix de vente manque pour certains produits.');
+          if (options.some((option) => !option.stocks?.length))
+            warnings.push('Aucun magasin accessible n’est associé à certains produits.');
+          else if (options.some((option) => !option.stocks?.some((stock) => Number(stock.available) > 0)))
+            warnings.push('Certains produits n’ont pas de stock disponible dans les magasins accessibles.');
+          this.error.set(warnings.join(' '));
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -542,7 +635,13 @@ export class SalesDocumentBuilderPage {
   private loadCommercialOptions(productIds: string[]): void {
     const stores = this.stores();
     if (!productIds.length || !stores.length) {
-      this.commercialProducts.set([]);
+      const retainedIds = new Set(
+        this.form.controls.lines
+          .getRawValue()
+          .map((line) => line.productId)
+          .filter(Boolean),
+      );
+      this.commercialProducts.update((current) => current.filter((item) => retainedIds.has(item.id)));
       return;
     }
     this.proformas
@@ -552,12 +651,24 @@ export class SalesDocumentBuilderPage {
       )
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (options) => this.commercialProducts.set(options),
+        next: (options) => {
+          const incomingIds = new Set(options.map((option) => option.id));
+          const selectedIds = this.form.controls.lines
+            .getRawValue()
+            .map((line) => line.productId)
+            .filter(Boolean);
+          const retainedIds = new Set([...selectedIds, ...productIds]);
+          this.commercialProducts.update((current) => [
+            ...current.filter((item) => retainedIds.has(item.id) && !incomingIds.has(item.id)),
+            ...options,
+          ]);
+        },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
   }
 
   productChanged(index: number, productId: string): void {
+    if (this.cataloguePrefillLoading()) return;
     const line = this.form.controls.lines.at(index);
     const productChanged = line.controls.productId.value !== productId;
     line.controls.productId.setValue(productId);
@@ -625,7 +736,13 @@ export class SalesDocumentBuilderPage {
   }
 
   selectKind(value: string): void {
-    if (this.edit() || !['proforma', 'invoice', 'delivery'].includes(value) || this.busy()) return;
+    if (
+      this.edit() ||
+      this.prefilledFromCatalogue() ||
+      !['proforma', 'invoice', 'delivery'].includes(value) ||
+      this.busy()
+    )
+      return;
     this.kind.set(value as DocumentKind);
     this.error.set('');
     this.created.set(null);
@@ -635,6 +752,8 @@ export class SalesDocumentBuilderPage {
   }
 
   customerQueryChange(query: string): void {
+    this.customerSearchRequest += 1;
+    this.customerLoading.set(false);
     this.customerQuery.set(query);
     this.customerResults.set([]);
     this.customerPage.set({ page: 1, pages: 1 });
@@ -647,7 +766,7 @@ export class SalesDocumentBuilderPage {
       this.customerLoading.set(false);
       return;
     }
-    this.customerSearchTimer = setTimeout(() => this.searchCustomers(query), 250);
+    this.customerSearchTimer = setTimeout(() => this.searchCustomers(query), 150);
   }
 
   searchCustomers(query = this.customerQuery(), page = 1): void {
@@ -694,6 +813,8 @@ export class SalesDocumentBuilderPage {
 
   selectCustomer(customer: Customer): void {
     if (this.busy()) return;
+    this.customerSearchRequest += 1;
+    this.customerLoading.set(false);
     this.customerMode.set('existing');
     this.selectedCustomer.set(customer);
     this.form.controls.customerId.setValue(customer.id);
@@ -703,7 +824,7 @@ export class SalesDocumentBuilderPage {
   }
 
   searchProducts(query: string, page = 1): void {
-    if (this.referencesLoading() || this.busy()) return;
+    if (this.referencesLoading() || this.cataloguePrefillLoading() || this.busy()) return;
     this.referencesLoading.set(true);
     this.proformas
       .productOptions(page, query.trim())
@@ -827,7 +948,7 @@ export class SalesDocumentBuilderPage {
   }
 
   addLine(): void {
-    if (this.form.controls.lines.length >= 100) return;
+    if (this.cataloguePrefillLoading() || this.form.controls.lines.length >= 100) return;
     this.form.controls.lines.push(lineForm());
     this.draft.set(this.formSnapshot());
   }
@@ -849,7 +970,7 @@ export class SalesDocumentBuilderPage {
   }
 
   removeLine(index: number): void {
-    if (this.form.controls.lines.length <= 1) return;
+    if (this.cataloguePrefillLoading() || this.form.controls.lines.length <= 1) return;
     this.form.controls.lines.removeAt(index);
     const ids = this.form.controls.lines
       .getRawValue()
@@ -881,7 +1002,13 @@ export class SalesDocumentBuilderPage {
   }
 
   productsReady(): boolean {
-    if (this.referencesLoading() || this.form.controls.lines.invalid) return false;
+    if (
+      this.referencesLoading() ||
+      this.cataloguePrefillLoading() ||
+      this.form.disabled ||
+      this.form.controls.lines.invalid
+    )
+      return false;
     try {
       proformaInput('00000000-0000-4000-8000-000000000000', this.form.controls.lines.getRawValue());
       return true;
@@ -891,6 +1018,7 @@ export class SalesDocumentBuilderPage {
   }
 
   continueToCustomer(): void {
+    if (this.cataloguePrefillLoading()) return;
     this.error.set('');
     this.form.controls.lines.markAllAsTouched();
     if (!this.productsReady()) {
@@ -905,14 +1033,21 @@ export class SalesDocumentBuilderPage {
   }
 
   canCreateProforma(): boolean {
-    if (this.busy() || this.referencesLoading() || this.customerLoading() || !this.productsReady())
+    if (
+      this.busy() ||
+      this.referencesLoading() ||
+      this.cataloguePrefillLoading() ||
+      this.customerLoading() ||
+      !this.productsReady()
+    )
       return false;
     if (this.customerMode() === 'existing') return !!this.selectedCustomer();
     return this.manualCustomerForm.valid;
   }
 
   submit(): void {
-    if (this.busy() || this.loading() || !this.session.can('sales.manage')) return;
+    if (this.busy() || this.loading() || this.cataloguePrefillLoading() || !this.session.can('sales.manage'))
+      return;
     this.error.set('');
     if (this.edit()) {
       if (this.kind() === 'proforma') this.updateProforma();

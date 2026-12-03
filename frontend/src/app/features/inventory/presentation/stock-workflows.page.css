@@ -1,0 +1,1059 @@
+app-stock-workflows-page {
+  --stock-rose: var(--accent, #cf1751);
+  --stock-rose-soft: var(--accent-soft, #fce7ed);
+  --stock-ink: var(--ink, #17343c);
+  --stock-muted: var(--muted, #526a70);
+  --stock-line: var(--line, #e2eae8);
+  display: block;
+  min-width: 0;
+}
+
+.stock-workflow-page {
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+  color: var(--stock-ink);
+}
+.stock-workflow-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 5px 2px 17px;
+  border-bottom: 1px solid var(--stock-line);
+}
+.stock-workflow-title {
+  min-width: 0;
+}
+.stock-workflow-kicker {
+  display: inline-block;
+  color: var(--stock-rose);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+.stock-workflow-title h1 {
+  margin: 5px 0 6px;
+  font-size: clamp(1.5rem, 2.5vw, 1.95rem);
+  letter-spacing: -0.045em;
+}
+.stock-workflow-title p {
+  max-width: 680px;
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.stock-workflow-primary {
+  display: inline-flex;
+  min-height: 43px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid var(--stock-rose);
+  border-radius: 10px;
+  background: var(--stock-rose);
+  color: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.stock-workflow-primary:hover:not(:disabled) {
+  border-color: #ad1242;
+  background: #ad1242;
+}
+.stock-workflow-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.stock-workflow-primary svg {
+  width: 18px;
+  height: 18px;
+}
+
+.stock-workflow-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.stock-workflow-stats article {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 15px;
+  border: 1px solid var(--stock-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.stock-workflow-stat-icon {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--stock-rose-soft);
+  color: var(--stock-rose);
+}
+.stock-workflow-stat-icon--muted {
+  background: #f0f4f3;
+  color: var(--stock-muted);
+}
+.stock-workflow-stat-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.stock-workflow-stats article > div {
+  display: grid;
+  gap: 3px;
+}
+.stock-workflow-stats article small {
+  color: var(--stock-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.stock-workflow-stats article strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.stock-workflow-stats article strong small {
+  font-size: 0.72rem;
+}
+
+.stock-workflow-card {
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--stock-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(23 52 60 / 4%);
+}
+.stock-operations-panel {
+  display: grid;
+  gap: 15px;
+}
+.stock-operation-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.3fr);
+  align-items: end;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--stock-line);
+  border-radius: 12px;
+  background: #f8faf9;
+}
+.stock-operation-filters .ui-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.stock-operation-filters select,
+.stock-operation-filters input {
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--stock-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--stock-ink);
+  font: inherit;
+}
+.stock-operation-filters select:focus,
+.stock-operation-filters input:focus {
+  outline: 0;
+  border-color: var(--stock-rose);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stock-rose) 13%, transparent);
+}
+.stock-operation-filters > .ui-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 9px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.stock-operation-filters > .ui-toolbar:has(select) {
+  grid-template-columns: 1fr;
+}
+.stock-operation-filters .secondary,
+.stock-workflow-page .secondary,
+.stock-workflow-page .primary {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.stock-workflow-list-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stock-workflow-list-heading h2 {
+  margin: 4px 0 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+}
+.stock-workflow-total {
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: #f2f6f4;
+  color: var(--stock-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.stock-workflow-total strong {
+  color: var(--stock-ink);
+}
+.stock-workflow-page .ui-table {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--stock-line);
+  border-radius: 12px;
+}
+.stock-workflow-page .ui-table table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.stock-workflow-page .ui-table th {
+  padding: 11px 13px;
+  background: #f6f8f7;
+  color: var(--stock-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stock-workflow-page .ui-table td {
+  padding: 12px 13px;
+  border-top: 1px solid #edf1ef;
+  font-size: 0.83rem;
+  vertical-align: middle;
+}
+.stock-workflow-page .ui-table tbody tr:hover {
+  background: #fffafd;
+}
+.stock-workflow-page .ui-table tbody tr:has(td[colspan]) td {
+  padding: 22px;
+  color: var(--stock-muted);
+  text-align: center;
+}
+.stock-workflow-page .table-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stock-history-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.stock-workflow-page .stock-history-download {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid var(--stock-line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.stock-workflow-page .stock-history-download--pdf {
+  border-color: #f4c6d3;
+  background: #fff7f9;
+  color: #b41649;
+}
+.stock-workflow-page .stock-history-download--pdf:hover:not(:disabled) {
+  border-color: var(--stock-rose);
+  background: var(--stock-rose-soft);
+}
+.stock-workflow-page .stock-history-download--xlsx {
+  border-color: #b9dfcc;
+  background: #f2fbf6;
+  color: #226845;
+}
+.stock-workflow-page .stock-history-download--xlsx:hover:not(:disabled) {
+  border-color: #418d67;
+  background: #e4f5eb;
+}
+.stock-workflow-page .stock-history-download:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.stock-workflow-page .stock-history-download svg {
+  width: 14px;
+  height: 14px;
+}
+.stock-workflow-page .table-action svg {
+  width: 16px;
+  height: 16px;
+}
+.stock-workflow-page .ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stock-workflow-page .ui-field {
+  display: grid;
+  gap: 6px;
+}
+.stock-workflow-page .workflow-input {
+  width: 100%;
+  min-width: 95px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--stock-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--stock-ink);
+  font: inherit;
+}
+.stock-workflow-page .workflow-input:focus {
+  outline: 0;
+  border-color: var(--stock-rose);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stock-rose) 13%, transparent);
+}
+.stock-workflow-page .dashboard-report-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stock-workflow-page .dashboard-report-heading h2 {
+  margin: 0 0 4px;
+}
+.stock-workflow-page .stock-workflow-record {
+  display: grid;
+  gap: 15px;
+  border-top: 3px solid var(--stock-rose);
+}
+.stock-workflow-page .transfer-editor {
+  display: grid;
+  gap: 15px;
+}
+.stock-workflow-page .transfer-editor > .ui-field {
+  max-width: 520px;
+}
+.stock-workflow-page .transfer-editor .ui-table td .ui-field {
+  min-width: 190px;
+}
+.stock-workflow-page .transfer-editor > .ui-actions {
+  justify-content: flex-end;
+}
+.stock-workflow-page .muted {
+  color: var(--stock-muted);
+}
+.stock-workflow-page .small {
+  font-size: 0.8rem;
+}
+.stock-count-progress {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.stock-count-valuation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.stock-count-valuation article {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--stock-line);
+  border-radius: 11px;
+  background: #f8faf9;
+}
+.stock-count-valuation article span {
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.stock-count-valuation article strong {
+  overflow-wrap: anywhere;
+  color: var(--stock-ink);
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+}
+.stock-count-valuation .stock-count-valuation-warning {
+  border-color: #f1d6df;
+  background: #fff8fa;
+}
+.stock-count-valuation-warning strong {
+  color: var(--stock-rose) !important;
+}
+.stock-count-valuation > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+.stock-count-line-value {
+  display: block;
+  margin-top: 3px;
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.stock-count-unpriced {
+  color: var(--stock-muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.transfer-editor,
+.stock-transfer-detail,
+.stock-receipt-editor,
+.stock-count-editor {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.transfer-editor {
+  padding: 26px;
+}
+.transfer-editor-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--stock-line);
+}
+.transfer-editor-heading h2,
+.stock-modal-heading h2 {
+  margin: 4px 0;
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+}
+.transfer-editor-heading p,
+.stock-modal-heading p {
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.transfer-reference {
+  justify-self: start;
+  padding: 5px 9px;
+  border: 1px solid var(--stock-line);
+  border-radius: 8px;
+  background: #f7f9f8;
+  color: var(--stock-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.75rem;
+}
+.transfer-form-section {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--stock-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.transfer-form-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.transfer-form-section-heading > span:first-child {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--stock-rose-soft);
+  color: var(--stock-rose);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.transfer-form-section-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.transfer-form-section-heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.transfer-form-section-heading p {
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.78rem;
+}
+.transfer-line-count {
+  margin-left: auto;
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.transfer-route-grid {
+  display: grid;
+  grid-template-areas: 'source arrow destination';
+  grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.transfer-route-grid--reversed {
+  grid-template-areas: 'destination arrow source';
+}
+.transfer-route-source {
+  grid-area: source;
+}
+.transfer-route-destination {
+  grid-area: destination;
+}
+.transfer-route-stop {
+  display: grid;
+  min-height: 68px;
+  align-content: center;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--stock-line);
+  border-radius: 10px;
+  background: #f7f9f8;
+}
+.transfer-route-stop small {
+  color: var(--stock-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.transfer-route-stop strong {
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+}
+.transfer-route-connector {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  grid-area: arrow;
+  align-self: center;
+  justify-self: center;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #f0cad6;
+  border-radius: 50%;
+  background: #fff8fa;
+  color: var(--stock-rose);
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    transform 140ms ease;
+}
+.transfer-route-connector span {
+  font-size: 1.35rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.transfer-route-connector:hover:not(:disabled) {
+  background: var(--stock-rose-soft);
+  transform: scale(1.05);
+}
+.transfer-route-connector:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--stock-rose) 25%, transparent);
+  outline-offset: 2px;
+}
+.transfer-route-connector:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.transfer-route-notice {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #e9d8a8;
+  border-radius: 9px;
+  background: #fffbef;
+  color: #66542a;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.transfer-product-list-heading,
+.transfer-selected-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.transfer-product-list-heading {
+  padding: 10px 12px;
+  border: 1px solid var(--stock-line);
+  border-radius: 10px;
+  background: #f8faf9;
+}
+.transfer-product-list-heading > div {
+  display: grid;
+  gap: 3px;
+}
+.transfer-product-list-heading strong {
+  color: var(--stock-ink);
+  font-size: 0.82rem;
+}
+.transfer-product-list-heading small,
+.transfer-product-list-heading > span,
+.transfer-selected-heading small {
+  color: var(--stock-muted);
+  font-size: 0.74rem;
+}
+.transfer-product-list {
+  display: grid;
+  max-height: min(32vh, 290px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--stock-line);
+  border-radius: 11px;
+}
+.transfer-product-option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  min-height: 56px;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--stock-line);
+  background: #fff;
+  cursor: pointer;
+}
+.transfer-product-option:last-child {
+  border-bottom: 0;
+}
+.transfer-product-option:hover {
+  background: #fffafd;
+}
+.transfer-product-option.is-selected {
+  background: #fff7fa;
+}
+.transfer-product-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--stock-rose);
+  cursor: pointer;
+}
+.transfer-product-option-name,
+.transfer-product-available {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.transfer-product-option-name strong {
+  overflow: hidden;
+  color: var(--stock-ink);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transfer-product-option-name small,
+.transfer-product-available small {
+  color: var(--stock-muted);
+  font-size: 0.73rem;
+}
+.transfer-product-available {
+  text-align: right;
+}
+.transfer-product-available strong {
+  color: var(--stock-ink);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.transfer-selected-heading {
+  padding-top: 4px;
+  border-bottom: 1px solid var(--stock-line);
+}
+.transfer-selected-heading h4 {
+  margin: 0 0 8px;
+  color: var(--stock-ink);
+  font-size: 0.85rem;
+}
+.transfer-selected-empty {
+  padding: 12px;
+  border: 1px dashed var(--stock-line);
+  border-radius: 10px;
+  color: var(--stock-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.transfer-selected-empty p {
+  margin: 0;
+}
+.transfer-line-list {
+  display: grid;
+  max-height: min(30vh, 260px);
+  gap: 7px;
+  overflow: auto;
+}
+.transfer-line-card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(130px, 0.4fr) 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid var(--stock-line);
+  border-radius: 11px;
+  background: #fff;
+}
+.transfer-empty-state {
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.82rem;
+}
+.transfer-line-index {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1f5f3;
+  color: var(--stock-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.transfer-line-product {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.transfer-line-product strong {
+  overflow: hidden;
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transfer-line-product small {
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+}
+.transfer-quantity-field {
+  display: grid;
+  gap: 5px;
+  color: var(--stock-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.transfer-quantity-field > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.transfer-quantity-field input {
+  width: 100%;
+  min-width: 75px;
+  min-height: 39px;
+  padding: 7px 9px;
+  border: 1px solid var(--stock-line);
+  border-radius: 8px;
+  color: var(--stock-ink);
+  font: inherit;
+}
+.transfer-quantity-field input[aria-invalid='true'] {
+  border-color: #c92d4b;
+}
+.transfer-quantity-field input[aria-invalid='true']:focus {
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(201 45 75 / 13%);
+}
+.transfer-quantity-field small {
+  color: var(--stock-muted);
+  font-size: 0.75rem;
+}
+.transfer-empty-state {
+  display: flex;
+  min-height: 78px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--stock-line);
+  border-radius: 10px;
+}
+.transfer-empty-state svg {
+  width: 18px;
+  height: 18px;
+  color: var(--stock-rose);
+}
+.transfer-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+.transfer-editor-footer > p {
+  max-width: 480px;
+  margin: 0;
+  color: var(--stock-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.transfer-editor-actions,
+.stock-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stock-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--stock-line);
+}
+.stock-export-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stock-export-button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--stock-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--stock-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.stock-export-button svg {
+  width: 16px;
+  height: 16px;
+}
+.stock-export-button--pdf {
+  border-color: color-mix(in srgb, var(--stock-rose) 38%, white);
+  color: var(--stock-rose);
+}
+.stock-export-button--pdf:hover:not(:disabled) {
+  border-color: var(--stock-rose);
+  background: var(--stock-rose-soft);
+}
+.stock-export-button--xlsx {
+  border-color: #b9d8ca;
+  color: #176b4d;
+}
+.stock-export-button--xlsx:hover:not(:disabled) {
+  border-color: #176b4d;
+  background: #edf7f1;
+}
+.stock-export-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--stock-rose) 25%, transparent);
+  outline-offset: 2px;
+}
+.stock-export-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.stock-detail-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #f2f5f4;
+}
+.stock-detail-tabs button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--stock-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stock-detail-tabs button.is-active {
+  border-color: #f0cad6;
+  background: #fff;
+  color: var(--stock-rose);
+  box-shadow: 0 2px 7px rgb(23 52 60 / 5%);
+}
+.stock-detail-tabs button span {
+  color: inherit;
+  font-size: 0.75rem;
+}
+.stock-detail-table {
+  max-height: min(48vh, 440px);
+}
+.stock-workflow-page .stock-detail-table table {
+  min-width: 650px;
+}
+.stock-transfer-detail .ui-pagination {
+  margin-top: 0;
+}
+.stock-receipt-editor .ui-table,
+.stock-count-editor .ui-table {
+  max-height: min(48vh, 460px);
+}
+.stock-workflow-page .stock-count-editor .ui-table table {
+  min-width: 1120px;
+}
+.stock-count-editor .ui-table th,
+.stock-count-editor .ui-table td {
+  vertical-align: middle;
+}
+.stock-receipt-editor .stock-modal-heading p {
+  max-width: 680px;
+}
+
+@media (max-width: 760px) {
+  .stock-modal-heading {
+    flex-direction: column;
+  }
+  .stock-export-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .stock-export-button {
+    flex: 1 1 145px;
+  }
+  .stock-workflow-page {
+    gap: 13px;
+  }
+  .stock-workflow-heading {
+    display: grid;
+    align-items: stretch;
+    gap: 13px;
+  }
+  .stock-workflow-primary {
+    justify-self: stretch;
+  }
+  .stock-workflow-stats {
+    gap: 7px;
+  }
+  .stock-workflow-stats article {
+    gap: 7px;
+    padding: 10px;
+  }
+  .stock-workflow-stat-icon {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+  }
+  .stock-workflow-stats article small {
+    font-size: 0.65rem;
+  }
+  .stock-workflow-card {
+    padding: 13px;
+    border-radius: 12px;
+  }
+  .stock-count-valuation {
+    grid-template-columns: 1fr;
+  }
+  .stock-count-valuation > p {
+    grid-column: auto;
+  }
+  .stock-operation-filters {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+  .stock-operation-filters > .ui-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .stock-operation-filters > .ui-toolbar > button {
+    justify-self: end;
+  }
+  .stock-workflow-list-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .stock-workflow-page .dashboard-report-heading {
+    align-items: stretch;
+  }
+  .stock-workflow-page .dashboard-report-heading > button {
+    flex: 0 0 auto;
+  }
+  .transfer-editor-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .transfer-editor-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .transfer-route-grid {
+    grid-template-areas:
+      'source'
+      'arrow'
+      'destination';
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .transfer-route-grid--reversed {
+    grid-template-areas:
+      'destination'
+      'arrow'
+      'source';
+  }
+  .transfer-route-connector {
+    transform: rotate(90deg);
+  }
+  .transfer-line-card {
+    grid-template-columns: 28px minmax(0, 1fr) 38px;
+    gap: 8px;
+  }
+  .transfer-quantity-field {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 220px;
+  }
+  .transfer-remove-button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .stock-detail-actions > button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .stock-workflow-stats {
+    grid-template-columns: 1fr;
+  }
+  .stock-workflow-stats article {
+    min-height: 54px;
+  }
+  .stock-workflow-page .ui-actions > button {
+    flex: 1 1 100%;
+  }
+}

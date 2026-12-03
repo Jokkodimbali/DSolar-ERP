@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { RouterLink } from '@angular/router';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
@@ -22,7 +23,14 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 
 @Component({
   selector: 'app-dashboard-operations',
-  imports: [FeedbackComponent, UiIconComponent, RouterLink, ProductThumbnailComponent, ApplicationDatePipe],
+  imports: [
+    FeedbackComponent,
+    UiIconComponent,
+    RouterLink,
+    ProductThumbnailComponent,
+    ApplicationDatePipe,
+    StatusBadgeComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-operations.component.html',
 })
@@ -33,7 +41,9 @@ export class DashboardOperationsComponent {
   private readonly preferences = inject(ApplicationPreferencesService);
   readonly alerts = signal<StoreAlerts[] | null>(null);
   readonly orders = signal<RecentOrder[] | null>(null);
-  readonly alertCount = computed(() => this.alerts()?.reduce((sum, store) => sum + store.items.length, 0));
+  readonly alertCount = computed(() =>
+    this.alerts()?.reduce((sum, store) => sum + store.pagination.total, 0),
+  );
   readonly alertThreshold = computed(() => String(this.preferences.current().lowStockThreshold));
   private observedThreshold?: number;
   private refreshAlertsAfterLoad = false;
@@ -62,7 +72,6 @@ export class DashboardOperationsComponent {
     if (this.alertsLoading() || !this.session.can('stores.read', 'inventory.read')) return;
     this.alertsLoading.set(true);
     this.alertsError.set('');
-    this.alerts.set(null);
     this.api
       .alerts()
       .pipe(
@@ -85,7 +94,6 @@ export class DashboardOperationsComponent {
     if (this.ordersLoading() || !this.session.can('sales.read')) return;
     this.ordersLoading.set(true);
     this.ordersError.set('');
-    this.orders.set(null);
     this.api
       .orders()
       .pipe(

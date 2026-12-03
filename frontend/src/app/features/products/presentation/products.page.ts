@@ -1,9 +1,14 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { AbstractControl } from '@angular/forms';
+import { Router } from '@angular/router';
 import { finalize, forkJoin, type Observable } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
+import { isRecord, isStringArray } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
@@ -26,11 +31,20 @@ import {
 import { ProductsApi } from '../infrastructure/products.api';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 
+const productSkuPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/;
+const productSkuValidator = (control: AbstractControl) => {
+  const sku = String(control.value ?? '').trim();
+  if (!sku) return { required: true };
+  return productSkuPattern.test(sku) ? null : { pattern: true };
+};
+const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
+
 @Component({
   selector: 'app-products-page',
   imports: [
+    AutoFilterSubmitDirective,
     ReactiveFormsModule,
-    PageHeaderComponent,
+    ApplicationDatePipe,
     FeedbackComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
@@ -45,6 +59,7 @@ import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 })
 export class ProductsPage {
   private readonly api = inject(ProductsApi);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
   readonly loading = signal(false);
@@ -52,6 +67,8 @@ export class ProductsPage {
   readonly error = signal('');
   readonly success = signal('');
   readonly result = signal<ReturnType<typeof parseProductPage> | null>(null);
+  readonly viewMode = signal<'list' | 'cards'>('list');
+  readonly saleSelection = signal<Product[]>([]);
   readonly filters = signal<ProductFilters>(emptyFilters);
   readonly categories = signal<Reference[]>([]);
   readonly brands = signal<Reference[]>([]);
@@ -66,16 +83,16 @@ export class ProductsPage {
   readonly form = new FormGroup({
     sku: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/)],
+      validators: [productSkuValidator],
     }),
     name: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(200)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)],
     }),
     description: new FormControl('', { nonNullable: true }),
     unit: new FormControl('PIECE', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(40)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)],
     }),
     categoryId: new FormControl('', { nonNullable: true }),
     brandId: new FormControl('', { nonNullable: true }),
@@ -83,8 +100,11 @@ export class ProductsPage {
     isSolarPlant: new FormControl(false, { nonNullable: true }),
   });
   readonly priceForm = new FormGroup({
-    salePrice: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    purchasePrice: new FormControl('', { nonNullable: true }),
+    salePrice: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(pricePattern)],
+    }),
+    purchasePrice: new FormControl('', { nonNullable: true, validators: [Validators.pattern(pricePattern)] }),
   });
 
   constructor() {
@@ -115,6 +135,12 @@ export class ProductsPage {
     this.load(1);
   }
 
+  resetFilters(form: HTMLFormElement): void {
+    if (this.loading() || this.busy()) return;
+    form.reset();
+    this.applyFilters(emptyFilters);
+  }
+
   load(page = this.result()?.page ?? 1): void {
     if (this.loading() || this.busy() || page < 1) return;
     this.loading.set(true);
@@ -128,7 +154,6 @@ export class ProductsPage {
       .subscribe({
         next: (value) => this.result.set(value),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });
@@ -136,6 +161,39 @@ export class ProductsPage {
 
   nameOf(references: readonly Reference[], id: string | null): string {
     return references.find((ref) => ref.id === id)?.name ?? '—';
+  }
+
+  isSelectedForSale(productId: string): boolean {
+    return this.saleSelection().some((product) => product.id === productId);
+  }
+
+  toggleSaleSelection(product: Product): void {
+    if (!product.active || !this.session.can('sales.manage') || this.busy()) return;
+    const current = this.saleSelection();
+    if (current.some((item) => item.id === product.id)) {
+      this.error.set('');
+      this.saleSelection.set(current.filter((item) => item.id !== product.id));
+      return;
+    }
+    if (current.length >= 100) {
+      this.error.set('Une vente ne peut pas contenir plus de 100 produits.');
+      return;
+    }
+    this.error.set('');
+    this.saleSelection.set([...current, product]);
+  }
+
+  clearSaleSelection(): void {
+    if (this.busy()) return;
+    this.saleSelection.set([]);
+  }
+
+  prepareSale(): void {
+    const productIds = this.saleSelection().map((product) => product.id);
+    if (!productIds.length || productIds.length > 100 || !this.session.can('sales.manage')) return;
+    void this.router.navigate(['/ventes/nouvelle'], {
+      state: { catalogueProductIds: productIds },
+    });
   }
 
   close(): void {
@@ -183,8 +241,8 @@ export class ProductsPage {
     if (!target || this.busy() || !this.session.can('products.manage')) return;
     this.form.markAllAsTouched();
     const value = this.form.getRawValue();
-    if (this.form.invalid || !value.name.trim() || !value.unit.trim()) {
-      this.error.set('Renseignez un SKU valide, le nom et l’unité.');
+    if (this.form.invalid) {
+      this.error.set('Corrigez les champs signalés avant d’enregistrer le produit.');
       return;
     }
     const input: ProductInput = {
@@ -197,12 +255,13 @@ export class ProductsPage {
       isSolarPlant: value.isSolarPlant,
     };
     this.mutate(
-      target === 'new' ? this.api.create(value.sku, input) : this.api.update(target.id, input),
+      target === 'new' ? this.api.create(value.sku.trim(), input) : this.api.update(target.id, input),
       'Produit enregistré.',
       () => {
         this.close();
         this.load(1);
       },
+      'product',
     );
   }
 
@@ -238,14 +297,24 @@ export class ProductsPage {
   savePrice(): void {
     const product = this.selected();
     if (!product || this.busy() || !this.session.can('products.manage')) return;
+    this.priceForm.markAllAsTouched();
+    if (this.priceForm.invalid) {
+      this.error.set('Corrigez les champs tarifaires signalés avant de continuer.');
+      return;
+    }
     try {
       const { salePrice, purchasePrice } = this.priceForm.getRawValue();
       const sale = decimalInput(salePrice);
       const purchase = purchasePrice.trim() ? decimalInput(purchasePrice) : undefined;
-      this.mutate(this.api.setPrice(product.id, sale, purchase), 'Nouveau tarif enregistré.', () => {
-        this.priceForm.reset();
-        this.detail(product, 'Nouveau tarif enregistré.');
-      });
+      this.mutate(
+        this.api.setPrice(product.id, sale, purchase),
+        'Nouveau tarif enregistré.',
+        () => {
+          this.priceForm.reset();
+          this.detail(product, 'Nouveau tarif enregistré.');
+        },
+        'price',
+      );
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Tarif invalide.');
     }
@@ -269,7 +338,12 @@ export class ProductsPage {
     );
   }
 
-  private mutate<T>(request: Observable<T>, message: string, done: (value: T) => void): void {
+  private mutate<T>(
+    request: Observable<T>,
+    message: string,
+    done: (value: T) => void,
+    validationScope?: 'product' | 'price',
+  ): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
@@ -282,8 +356,71 @@ export class ProductsPage {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.error.set(errorMessage(error));
+        if (!validationScope || !this.routeValidationError(error, validationScope))
+          this.error.set(errorMessage(error));
       },
     });
+  }
+
+  private routeValidationError(error: unknown, scope: 'product' | 'price'): boolean {
+    const body = error instanceof HttpErrorResponse && isRecord(error.error) ? error.error : null;
+    const rawMessages = body?.['message'];
+    const messages = isStringArray(rawMessages)
+      ? rawMessages
+      : typeof rawMessages === 'string'
+        ? [rawMessages]
+        : [errorMessage(error)];
+    const unassigned: string[] = [];
+    let assigned = false;
+
+    for (const message of messages) {
+      const normalized = message.toLocaleLowerCase('fr');
+      if (scope === 'product' && /catégorie, marque ou régime fiscal invalide/.test(normalized)) {
+        const references = [
+          this.form.controls.categoryId,
+          this.form.controls.brandId,
+          this.form.controls.taxRegimeId,
+        ].filter((control) => control.value.trim());
+        references.forEach((control) => this.setFieldError(control, message));
+        if (references.length) {
+          assigned = true;
+          continue;
+        }
+      }
+
+      const fields =
+        scope === 'product'
+          ? [
+              { pattern: /sku|référence produit/, control: this.form.controls.sku },
+              { pattern: /nom du produit|nom/, control: this.form.controls.name },
+              { pattern: /unité/, control: this.form.controls.unit },
+              { pattern: /catégorie/, control: this.form.controls.categoryId },
+              { pattern: /marque/, control: this.form.controls.brandId },
+              { pattern: /régime fiscal|fiscal/, control: this.form.controls.taxRegimeId },
+            ]
+          : [
+              { pattern: /prix de vente|saleprice/, control: this.priceForm.controls.salePrice },
+              {
+                pattern: /prix d’achat|prix d'achat|purchaseprice/,
+                control: this.priceForm.controls.purchasePrice,
+              },
+            ];
+      const matches = fields.filter(({ pattern }) => pattern.test(normalized));
+      if (!matches.length) {
+        unassigned.push(message);
+        continue;
+      }
+      matches.forEach(({ control }) => this.setFieldError(control, message));
+      assigned = true;
+    }
+
+    if (!assigned) return false;
+    this.error.set(unassigned.join(' '));
+    return true;
+  }
+
+  private setFieldError(control: FormControl<string>, message: string): void {
+    control.setErrors({ ...(control.errors ?? {}), server: message });
+    control.markAsTouched();
   }
 }

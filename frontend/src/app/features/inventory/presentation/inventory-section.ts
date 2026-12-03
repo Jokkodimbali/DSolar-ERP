@@ -1,21 +1,31 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { SectionTabsComponent, type SectionTab } from '../../../shared/ui/section-tabs.component';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { UiIconComponent, type UiIcon } from '../../../shared/ui/ui-icon.component';
 
 @Component({
   selector: 'app-inventory-section',
-  imports: [RouterOutlet, SectionTabsComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-section-tabs label="Navigation des stocks" [tabs]="tabs" />
-    <router-outlet />
-  `,
+  templateUrl: './inventory-section.html',
+  styleUrl: './inventory-section.css',
 })
 export class InventorySection {
-  readonly tabs: SectionTab[] = [
-    { label: 'Stocks', path: '/stocks', exact: true },
-    { label: 'Transferts', path: '/stocks/transferts' },
-    { label: 'Inventaires', path: '/stocks/inventaires' },
-    { label: 'Alertes', path: '/stocks/alertes' },
+  readonly tabs: { label: string; description: string; path: string; icon: UiIcon; exact?: boolean }[] = [
+    {
+      label: 'Vue des stocks',
+      description: 'Disponibilités par magasin',
+      path: '/stocks',
+      icon: 'layers',
+      exact: true,
+    },
+    {
+      label: 'Transferts',
+      description: 'Mouvements inter-magasins',
+      path: '/stocks/transferts',
+      icon: 'store',
+    },
+    { label: 'Inventaires', description: 'Comptages et écarts', path: '/stocks/inventaires', icon: 'check' },
+    { label: 'Alertes', description: 'Ruptures et seuils bas', path: '/stocks/alertes', icon: 'alert' },
   ];
+  readonly exactRoute = { exact: true };
 }

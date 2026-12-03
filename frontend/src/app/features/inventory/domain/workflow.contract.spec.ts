@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseCount, parsePage, parseTransfer, parseTransferDetail } from './workflow.contract';
+import {
+  parseCount,
+  parseCountDetail,
+  parsePage,
+  parseTransfer,
+  parseTransferDetail,
+} from './workflow.contract';
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
 const row = {
   id,
@@ -21,22 +27,96 @@ describe('Contrats des opérations de stock', () => {
     expect(() => parseCount({ id, storeId: id, status: 'UNKNOWN' })).toThrow();
   });
   it('conserve les quantités de réception sans conversion flottante', () => {
+    const line = {
+      id,
+      productId: id,
+      product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
+      quantity: '2.5',
+      receivedQuantity: '0.5',
+      damagedQuantity: '0.25',
+      missingQuantity: '0',
+    };
     expect(
       parseTransferDetail({
         ...row,
         events: [],
-        lines: [
-          {
-            id,
-            productId: id,
-            product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
-            quantity: '2.5',
-            receivedQuantity: '0.5',
-            damagedQuantity: '0.25',
-            missingQuantity: '0',
-          },
-        ],
+        lines: [line],
       }).lines[0]?.received,
     ).toBe('0.5');
+    expect(() =>
+      parseTransferDetail({
+        ...row,
+        events: [],
+        lines: [{ ...line, receivedQuantity: '2.5', damagedQuantity: '0.001' }],
+      }),
+    ).toThrow();
+  });
+
+  it('valide la pagination serveur de l’historique des transferts', () => {
+    const detail = parseTransferDetail({
+      ...row,
+      lines: [],
+      events: [{ id, action: 'RECEIPT', createdAt: '2026-11-25T00:00:00Z' }],
+      eventPagination: { page: 2, limit: 20, total: 45, pages: 3 },
+    });
+    expect(detail.eventPagination).toEqual({ page: 2, limit: 20, total: 45, pages: 3 });
+    expect(() =>
+      parseTransferDetail({
+        ...row,
+        lines: [],
+        events: [{ id, action: 'RECEIPT', createdAt: '2026-11-25T00:00:00Z' }],
+        eventPagination: { page: 2, limit: 20, total: 45, pages: 1 },
+      }),
+    ).toThrow();
+  });
+
+  it('valide le compteur et la pagination des lignes de comptage', () => {
+    const detail = parseCountDetail({
+      id,
+      storeId: id,
+      status: 'DRAFT',
+      startedAt: '2026-11-25T00:00:00Z',
+      validatedAt: null,
+      totalLines: 45,
+      countedLines: 12,
+      valuation: { expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 },
+      pagination: { page: 2, limit: 20, total: 45, pages: 3 },
+      lines: [
+        {
+          productId: id,
+          expected: '2.000',
+          unitCost: '18.123456',
+          costSource: 'PERIOD_CMP',
+          costEffectiveAt: '2026-11-25T00:00:00Z',
+          expectedValue: '36.25',
+          counted: null,
+          countedValue: null,
+          reason: null,
+          product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
+        },
+      ],
+    });
+
+    expect(detail).toMatchObject({ totalLines: 45, countedLines: 12, linePage: 2, linePages: 3 });
+    expect(detail).toMatchObject({ expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 });
+    expect(detail.lines[0]).toMatchObject({
+      unitCost: '18.123456',
+      costSource: 'PERIOD_CMP',
+      expectedValue: '36.25',
+    });
+    expect(() =>
+      parseCountDetail({
+        id,
+        storeId: id,
+        status: 'DRAFT',
+        startedAt: '2026-11-25T00:00:00Z',
+        validatedAt: null,
+        totalLines: 45,
+        countedLines: 12,
+        valuation: { expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 },
+        pagination: { page: 2, limit: 20, total: 44, pages: 3 },
+        lines: [],
+      }),
+    ).toThrow();
   });
 });

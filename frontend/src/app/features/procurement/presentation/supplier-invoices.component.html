@@ -101,53 +101,100 @@
     <p class="supplier-invoice-loading" role="status">Chargement de l’historique…</p>
   } @else if (data(); as archive) {
     @if (archive.total) {
-      <div class="supplier-invoice-list">
-        @for (invoice of archive.items; track invoice.id) {
-          <article class="supplier-invoice-record">
-            <span class="supplier-invoice-record-icon"><app-ui-icon name="download" /></span>
-            <div class="supplier-invoice-record-main">
-              <h4>{{ invoice.reference }}</h4>
-              <div class="supplier-invoice-record-meta">
-                <span>Facture du {{ invoice.issuedAt | appDate: 'dd/MM/yyyy' }}</span>
-                @if (invoice.amount) {
-                  <span>{{ money(invoice.amount) }}</span>
-                }
-                <span>{{ formatBytes(invoice.sizeBytes) }} · PDF original</span>
-              </div>
-              <p class="supplier-invoice-integrity" [title]="'Empreinte SHA-256 : ' + invoice.sha256">
-                Empreinte SHA-256 · {{ invoice.sha256.slice(0, 12) }}…
-                <span
-                  >Archivée le {{ invoice.uploadedAt | appDate: 'dd/MM/yyyy HH:mm' }}
-                  @if (invoice.uploadedByName) {
-                    · par {{ invoice.uploadedByName }}
-                  }
-                </span>
-              </p>
-            </div>
-            <div class="supplier-invoice-record-actions">
-              <button
-                class="secondary supplier-invoice-preview"
-                type="button"
-                [disabled]="busy() || !!downloading() || !!previewing()"
-                [attr.aria-label]="'Consulter la facture ' + invoice.reference"
-                (click)="preview(invoice)"
-              >
-                <app-ui-icon name="eye" />
-                {{ previewing() === invoice.id ? 'Ouverture…' : 'Consulter' }}
-              </button>
-              <button
-                class="secondary supplier-invoice-download"
-                type="button"
-                [disabled]="busy() || !!downloading()"
-                [attr.aria-label]="'Télécharger la facture ' + invoice.reference"
-                (click)="download(invoice)"
-              >
-                <app-ui-icon name="download" />
-                {{ downloading() === invoice.id ? 'Vérification…' : 'Télécharger' }}
-              </button>
-            </div>
-          </article>
-        }
+      <div
+        class="ui-table supplier-invoice-table"
+        role="region"
+        aria-label="Historique des factures fournisseur"
+        tabindex="0"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Facture</th>
+              <th scope="col">Date et montant</th>
+              <th scope="col">Archivage et intégrité</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (invoice of archive.items; track invoice.id) {
+              <tr>
+                <td>
+                  <div class="supplier-invoice-document">
+                    <strong>{{ invoice.reference }}</strong>
+                    <span>{{ invoice.fileName }} · {{ formatBytes(invoice.sizeBytes) }} · PDF</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="supplier-invoice-billing">
+                    <span>{{ invoice.issuedAt | appDate: 'dd/MM/yyyy' }}</span>
+                    @if (invoice.amount) {
+                      <strong>{{ money(invoice.amount) }}</strong>
+                    } @else {
+                      <span class="supplier-invoice-unspecified">Montant non renseigné</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <div class="supplier-invoice-archive-meta">
+                    <span>
+                      {{ invoice.uploadedAt | appDate: 'dd/MM/yyyy HH:mm' }}
+                      @if (invoice.uploadedByName) {
+                        · {{ invoice.uploadedByName }}
+                      }
+                    </span>
+                    <span
+                      class="supplier-invoice-integrity"
+                      [title]="'Empreinte SHA-256 complète : ' + invoice.sha256"
+                    >
+                      SHA-256 · {{ invoice.sha256.slice(0, 12) }}…
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="ui-actions supplier-invoice-record-actions">
+                    <button
+                      class="secondary table-action table-action--view table-action--icon"
+                      type="button"
+                      [disabled]="busy() || !!downloading() || !!previewing()"
+                      [attr.title]="
+                        previewing() === invoice.id
+                          ? 'Ouverture de l’aperçu…'
+                          : 'Aperçu de la facture ' + invoice.reference
+                      "
+                      [attr.aria-label]="
+                        previewing() === invoice.id
+                          ? 'Ouverture de l’aperçu'
+                          : 'Aperçu de la facture ' + invoice.reference
+                      "
+                      (click)="preview(invoice)"
+                    >
+                      <app-ui-icon [name]="previewing() === invoice.id ? 'refresh' : 'eye'" />
+                    </button>
+                    <button
+                      class="secondary table-action table-action--info table-action--icon"
+                      type="button"
+                      [disabled]="busy() || !!downloading()"
+                      [attr.title]="
+                        downloading() === invoice.id
+                          ? 'Téléchargement en cours…'
+                          : 'Télécharger la facture ' + invoice.reference
+                      "
+                      [attr.aria-label]="
+                        downloading() === invoice.id
+                          ? 'Téléchargement en cours'
+                          : 'Télécharger la facture ' + invoice.reference
+                      "
+                      (click)="download(invoice)"
+                    >
+                      <app-ui-icon [name]="downloading() === invoice.id ? 'refresh' : 'download'" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
       <app-pagination
         [page]="archive.page"

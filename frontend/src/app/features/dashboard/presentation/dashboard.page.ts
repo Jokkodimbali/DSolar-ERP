@@ -239,7 +239,6 @@ export class DashboardPage {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.data.set(null);
     this.api
       .overview()
       .pipe(

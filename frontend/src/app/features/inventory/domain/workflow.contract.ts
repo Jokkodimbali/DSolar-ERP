@@ -1,6 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
-import { quantityInput } from './stock.contract';
+import { quantityInput, quantityMilliunits } from './stock.contract';
 
 const invalid = (): never => {
   throw new Error('Données de stock invalides.');
@@ -15,6 +15,11 @@ const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? v
 const array = (value: unknown): unknown[] => (Array.isArray(value) ? value : invalid());
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : invalid();
+const amount = (value: unknown, scale: number): string => {
+  if (typeof value !== 'string' || !new RegExp(`^(0|[1-9]\\d{0,15})(\\.\\d{1,${scale}})?$`).test(value))
+    return invalid();
+  return value;
+};
 const transferStatuses = [
   'DRAFT',
   'APPROVED',
@@ -56,27 +61,54 @@ export function parseTransfer(value: unknown) {
 }
 export function parseTransferDetail(value: unknown) {
   const row = record(value);
+  const events = array(row['events']).map((raw) => {
+    const event = record(raw);
+    return { id: storeId(event['id']), action: text(event['action']), createdAt: date(event['createdAt']) };
+  });
+  const rawEventPagination =
+    row['eventPagination'] === undefined
+      ? { page: 1, limit: 20, total: events.length, pages: Math.ceil(events.length / 20) }
+      : record(row['eventPagination']);
+  const eventPage = count(rawEventPagination['page']);
+  const eventLimit = count(rawEventPagination['limit']);
+  const eventTotal = count(rawEventPagination['total']);
+  const eventPages = count(rawEventPagination['pages']);
+  if (
+    eventPage < 1 ||
+    eventLimit < 1 ||
+    eventLimit > 100 ||
+    eventPages !== Math.ceil(eventTotal / eventLimit) ||
+    events.length > eventLimit
+  )
+    return invalid();
   return {
     ...parseTransfer(row),
     lines: array(row['lines']).map((raw) => {
       const line = record(raw);
       const product = record(line['product']);
+      const transferred = quantity(line['quantity']);
+      const received = quantity(line['receivedQuantity']);
+      const damaged = quantity(line['damagedQuantity']);
+      const missing = quantity(line['missingQuantity']);
+      if (
+        quantityMilliunits(received) + quantityMilliunits(damaged) + quantityMilliunits(missing) >
+        quantityMilliunits(transferred)
+      )
+        return invalid();
       return {
         id: storeId(line['id']),
         productId: storeId(line['productId']),
         name: text(product['name']),
         sku: text(product['sku']),
         unit: text(product['unit']),
-        quantity: quantity(line['quantity']),
-        received: quantity(line['receivedQuantity']),
-        damaged: quantity(line['damagedQuantity']),
-        missing: quantity(line['missingQuantity']),
+        quantity: transferred,
+        received,
+        damaged,
+        missing,
       };
     }),
-    events: array(row['events']).map((raw) => {
-      const event = record(raw);
-      return { id: storeId(event['id']), action: text(event['action']), createdAt: date(event['createdAt']) };
-    }),
+    events,
+    eventPagination: { page: eventPage, limit: eventLimit, total: eventTotal, pages: eventPages },
   };
 }
 export function parseCount(value: unknown) {
@@ -91,21 +123,61 @@ export function parseCount(value: unknown) {
 }
 export function parseCountDetail(value: unknown) {
   const row = record(value);
+  const lines = array(row['lines']).map((raw) => {
+    const line = record(raw);
+    const product = record(line['product']);
+    return {
+      productId: storeId(line['productId']),
+      name: text(product['name']),
+      sku: text(product['sku']),
+      unit: text(product['unit']),
+      expected: quantity(line['expected']),
+      unitCost: line['unitCost'] === null ? null : amount(line['unitCost'], 6),
+      costSource:
+        line['costSource'] === null
+          ? null
+          : status(line['costSource'], ['PERIOD_CMP', 'CURRENT_CMP', 'OPENING_IMPORT'] as const),
+      costEffectiveAt: line['costEffectiveAt'] === null ? null : date(line['costEffectiveAt']),
+      expectedValue: line['expectedValue'] === null ? null : amount(line['expectedValue'], 2),
+      counted: line['counted'] === null ? null : quantity(line['counted']),
+      countedValue: line['countedValue'] === null ? null : amount(line['countedValue'], 2),
+      reason: line['reason'] === null ? '' : text(line['reason']),
+    };
+  });
+  const pagination =
+    row['pagination'] === undefined
+      ? { page: 1, limit: Math.max(lines.length, 1), total: lines.length, pages: 1 }
+      : record(row['pagination']);
+  const totalLines = count(row['totalLines'] ?? pagination['total']);
+  const countedLines = count(row['countedLines'] ?? lines.filter((line) => line.counted !== null).length);
+  const linePage = count(pagination['page']);
+  const linePages = count(pagination['pages']);
+  const lineLimit = count(pagination['limit']);
+  const valuation = record(row['valuation']);
+  const expectedValue = amount(valuation['expectedValue'], 2);
+  const countedValue = amount(valuation['countedValue'], 2);
+  const unpricedLines = count(valuation['unpricedLines']);
+  if (
+    linePage < 1 ||
+    lineLimit < 1 ||
+    lineLimit > 100 ||
+    pagination['total'] !== totalLines ||
+    linePages !== Math.ceil(totalLines / lineLimit) ||
+    lines.length > lineLimit ||
+    countedLines > totalLines ||
+    unpricedLines > totalLines
+  )
+    return invalid();
   return {
     ...parseCount(row),
-    lines: array(row['lines']).map((raw) => {
-      const line = record(raw);
-      const product = record(line['product']);
-      return {
-        productId: storeId(line['productId']),
-        name: text(product['name']),
-        sku: text(product['sku']),
-        unit: text(product['unit']),
-        expected: quantity(line['expected']),
-        counted: line['counted'] === null ? null : quantity(line['counted']),
-        reason: line['reason'] === null ? '' : text(line['reason']),
-      };
-    }),
+    lines,
+    totalLines,
+    countedLines,
+    expectedValue,
+    countedValue,
+    unpricedLines,
+    linePage,
+    linePages: Math.max(1, linePages),
   };
 }
 export function parsePage<T>(value: unknown, parse: (row: unknown) => T) {
