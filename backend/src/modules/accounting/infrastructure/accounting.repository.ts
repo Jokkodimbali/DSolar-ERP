@@ -23,6 +23,7 @@ import { pendingSources } from './pending-sources';
 import { ensureSystemAccounting } from './system-accounting';
 import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
 import { calculateWeightedAverageStock } from '../domain/stock-cmp';
+import { loadCompanyDocumentBrand } from '../../../shared/company-document-brand';
 
 const DEFAULT_TIME_ZONE = 'Africa/Dakar';
 
@@ -1415,45 +1416,7 @@ export class AccountingRepository implements AccountingPort {
           },
         },
       });
-      const settings = await tx.companySettings.findFirst({
-        orderBy: { revision: 'desc' },
-        select: {
-          legalName: true,
-          tradeName: true,
-          legalForm: true,
-          taxId: true,
-          registrationNumber: true,
-          address: true,
-          phone: true,
-          email: true,
-          website: true,
-          logoUrl: true,
-          documentFooter: true,
-          timeZone: true,
-        },
-      });
-      const logoId = settings?.logoUrl.match(
-        /^\/api\/v1\/media\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
-      )?.[1];
-      const configuredLogo = logoId
-        ? await tx.imageAsset.findFirst({
-            where: { id: logoId, kind: 'COMPANY_LOGO' },
-            select: { data: true, mimeType: true },
-          })
-        : null;
-      const company = {
-        name: settings?.tradeName.trim() || settings?.legalName.trim() || '',
-        legalName: settings?.legalName.trim() || '',
-        legalForm: settings?.legalForm.trim() || '',
-        taxId: settings?.taxId.trim() || '',
-        registrationNumber: settings?.registrationNumber.trim() || '',
-        address: settings?.address.trim() || '',
-        phone: settings?.phone.trim() || '',
-        email: settings?.email.trim() || '',
-        website: settings?.website.trim() || '',
-        footer: settings?.documentFooter.trim() || '',
-        timeZone: settings?.timeZone || DEFAULT_TIME_ZONE,
-      };
+      const company = await loadCompanyDocumentBrand(tx);
 
       return {
         period: {
@@ -1463,10 +1426,7 @@ export class AccountingRepository implements AccountingPort {
           endsAt: period.endsAt,
           closedAt: period.closedAt,
         },
-        company: {
-          ...company,
-          logo: configuredLogo,
-        },
+        company,
         statements,
         balance: {
           rows: balance.rows.map(({ code, name, debit, credit, balance: net }) => ({

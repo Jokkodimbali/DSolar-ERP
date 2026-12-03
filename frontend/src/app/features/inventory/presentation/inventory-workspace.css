@@ -326,7 +326,44 @@ app-inventory-page {
 .stock-row-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 6px;
+}
+.stock-row-adjust-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #f0cad6;
+  border-radius: 9px;
+  background: #fff7fa;
+  color: var(--stock-rose);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.stock-row-adjust-button:hover:not(:disabled) {
+  border-color: var(--stock-rose);
+  background: #fdeaf0;
+}
+.stock-row-adjust-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--stock-rose) 22%, transparent);
+  outline-offset: 2px;
+}
+.stock-row-adjust-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.stock-row-adjust-button svg {
+  width: 16px;
+  height: 16px;
 }
 .stock-pagination {
   margin-top: 14px;
@@ -452,7 +489,9 @@ app-inventory-page {
 
 .stock-adjustment-modal {
   display: grid;
-  gap: 15px;
+  max-width: 100%;
+  gap: 18px;
+  padding: 30px;
 }
 .stock-modal-heading {
   align-items: flex-start;
@@ -548,6 +587,28 @@ app-inventory-page {
   color: var(--stock-muted);
   font-size: 0.72rem;
   font-weight: 500;
+}
+.stock-adjustment-form .ui-field .stock-field-error {
+  color: #a51f3b;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.stock-adjustment-form [aria-invalid='true'],
+.stock-workflow-page [aria-invalid='true'] {
+  border-color: #c92d4b;
+}
+.stock-adjustment-form [aria-invalid='true']:focus,
+.stock-workflow-page [aria-invalid='true']:focus {
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(201 45 75 / 13%);
+}
+.stock-field-error {
+  display: block;
+  margin: 2px 0 0;
+  color: #a51f3b;
+  font-size: 0.76rem;
+  font-weight: 650;
+  line-height: 1.4;
 }
 .stock-form-span {
   grid-column: 1 / -1;
@@ -683,6 +744,10 @@ app-inventory-page {
   .stock-adjustment-form {
     grid-template-columns: 1fr;
   }
+  .stock-adjustment-modal {
+    gap: 14px;
+    padding: 26px 16px 18px;
+  }
   .stock-form-span {
     grid-column: auto;
   }
@@ -701,7 +766,8 @@ app-inventory-page {
   .stock-primary-button,
   .stock-secondary-button,
   .stock-icon-button,
-  .stock-row-icon {
+  .stock-row-icon,
+  .stock-row-adjust-button {
     transition: none;
   }
 }

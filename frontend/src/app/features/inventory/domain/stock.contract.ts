@@ -36,7 +36,7 @@ export function quantityExceedsAvailable(requested: string, available: string): 
   const milliunits = (value: string, allowNegative = false): bigint => {
     const negative = allowNegative && value.startsWith('-');
     const normalized = quantityInput(negative ? value.slice(1) : value);
-    const [whole, fraction = ''] = normalized.split('.');
+    const [whole = '0', fraction = ''] = normalized.split('.');
     const amount = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
     return negative ? -amount : amount;
   };

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { finalize, forkJoin, of } from 'rxjs';
+import { finalize } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -19,6 +19,7 @@ import { emptyFilters, type Product } from '../../products/domain/product.contra
 import {
   adjustmentInput,
   parsePendingAdjustment,
+  quantityInput,
   unavailable,
   type parseMovements,
   type StockAdjustment,
@@ -61,6 +62,7 @@ export class InventoryPage {
   readonly selectedStore = signal('');
   readonly items = signal<StockItem[] | null>(null);
   readonly loading = signal(false);
+  readonly summaryLoading = signal(false);
   readonly loadingStores = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -84,6 +86,8 @@ export class InventoryPage {
   readonly total = signal(0);
   readonly pages = signal(1);
   readonly detail = signal<{ item: StockItem; balance: StockBalance } | null>(null);
+  private summaryRequest = 0;
+  private summaryStoreId: string | null = null;
 
   applyFilters(search: string, availability: string): void {
     if (this.loading() || this.busy()) return;
@@ -150,7 +154,7 @@ export class InventoryPage {
   }
 
   private restoreAdjustment(): void {
-    if (!this.session.can('inventory.manage', 'products.read')) return;
+    if (!this.session.can('inventory.manage')) return;
     try {
       const command = readPending(this.adjustmentKey(), parsePendingAdjustment);
       if (!command) return;
@@ -211,24 +215,49 @@ export class InventoryPage {
     this.loading.set(true);
     this.error.set('');
     const currentSummary = this.counters();
-    forkJoin({
-      result: this.api.search(id, page, this.query(), this.filter()),
-      counters: refreshSummary || currentSummary === null ? this.api.summary(id) : of(currentSummary),
-    })
+    this.api
+      .search(id, page, this.query(), this.filter())
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: ({ result, counters }) => {
+        next: (result) => {
+          if (this.selectedStore() !== id) return;
           this.items.set(result.items);
-          this.counters.set(counters);
           this.total.set(result.total);
           this.pages.set(result.pages || 1);
           this.page.set(result.page);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+
+    if (refreshSummary || currentSummary === null) {
+      if (!refreshSummary && this.summaryLoading() && this.summaryStoreId === id) return;
+      const request = ++this.summaryRequest;
+      this.summaryStoreId = id;
+      this.summaryLoading.set(true);
+      this.api
+        .summary(id)
+        .pipe(
+          takeUntilDestroyed(this.destroy),
+          finalize(() => {
+            if (request === this.summaryRequest) {
+              this.summaryLoading.set(false);
+              this.summaryStoreId = null;
+            }
+          }),
+        )
+        .subscribe({
+          next: (summary) => {
+            if (request === this.summaryRequest && this.selectedStore() === id) this.counters.set(summary);
+          },
+          error: (error: unknown) => {
+            if (request === this.summaryRequest && this.selectedStore() === id)
+              this.error.set(errorMessage(error));
+          },
+        });
+    }
   }
 
   toggleHistory(): void {
@@ -265,7 +294,8 @@ export class InventoryPage {
       this.busy() ||
       this.editing() ||
       !this.selectedStore() ||
-      !this.session.can('inventory.manage', 'products.read')
+      !this.session.can('inventory.manage') ||
+      (!row && !this.session.can('products.read'))
     )
       return;
     this.error.set('');
@@ -273,6 +303,7 @@ export class InventoryPage {
     this.detail.set(null);
     this.form.reset();
     this.form.enable();
+    this.formErrors.set({ product: '', direction: '', quantity: '', reason: '' });
     this.pending.set(null);
     this.chosen.set(row ? { id: row.productId, name: row.name, sku: row.sku } : null);
     this.productResults.set([]);
@@ -323,7 +354,7 @@ export class InventoryPage {
     if (reason.length < 5 || reason.length > 500)
       errors.reason = 'La justification doit contenir entre 5 et 500 caractères.';
     this.formErrors.set(errors);
-    if (Object.values(errors).some(Boolean)) return;
+    if (!product || Object.values(errors).some(Boolean)) return;
     try {
       this.pending.set(
         adjustmentInput({
@@ -424,7 +455,9 @@ export class InventoryPage {
               this.error.set('');
               return;
             } catch {
-              this.error.set('Le serveur a refusé la quantité, mais la reprise locale n’a pas pu être libérée.');
+              this.error.set(
+                'Le serveur a refusé la quantité, mais la reprise locale n’a pas pu être libérée.',
+              );
               return;
             }
           }

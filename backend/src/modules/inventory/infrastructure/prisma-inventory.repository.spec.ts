@@ -16,9 +16,11 @@ describe('Protection des ajustements manuels', () => {
       findMany: jest.fn(),
       upsert: jest.fn(),
       findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
       updateMany: jest.fn(),
     },
     stockMovement: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn(), count: jest.fn() },
+    auditLog: { create: jest.fn() },
   };
   const transaction = jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx));
   const repository = new PrismaInventoryRepository({ $transaction: transaction } as unknown as PrismaService);
@@ -60,6 +62,34 @@ describe('Protection des ajustements manuels', () => {
     await expect(repository.adjust(input)).rejects.toThrow(ConflictException);
     expect(tx.storeStock.upsert).not.toHaveBeenCalled();
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
+  });
+
+  it('enregistre atomiquement le stock, le mouvement et la trace avec une durée adaptée', async () => {
+    tx.storeStock.findUniqueOrThrow.mockResolvedValue({
+      quantity: new Prisma.Decimal('1'),
+      reserved: new Prisma.Decimal('0'),
+    });
+    tx.storeStock.updateMany.mockResolvedValue({ count: 1 });
+    tx.stockMovement.create.mockResolvedValue({ id: 'movement-id' });
+    tx.auditLog.create.mockResolvedValue({ id: 'audit-id' });
+
+    await expect(
+      repository.adjust({ ...input, operationKey: '123e4567-e89b-42d3-a456-426614174000' }),
+    ).resolves.toEqual({
+      storeId: input.storeId,
+      productId: input.productId,
+      quantity: '1.000',
+      reserved: '0.000',
+      available: '1.000',
+    });
+
+    expect(tx.stockMovement.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      maxWait: 10000,
+      timeout: 30000,
+    });
   });
 
   it('limite la recherche de mouvements au magasin autorisé', async () => {

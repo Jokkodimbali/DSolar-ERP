@@ -126,7 +126,8 @@ export class PrismaTransfersRepository implements TransferRepository {
         where: { id: { in: input.lines.map((l) => l.productId) }, active: true },
         select: { id: true, sku: true, name: true, unit: true },
       });
-      if (products.length !== input.lines.length) throw new ConflictException('Produit inexistant ou inactif.');
+      if (products.length !== input.lines.length)
+        throw new ConflictException('Produit inexistant ou inactif.');
       const stocks = await tx.storeStock.findMany({
         where: { storeId: input.originId, productId: { in: productIds } },
         select: { productId: true, quantity: true, reserved: true },

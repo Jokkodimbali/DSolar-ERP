@@ -7,6 +7,7 @@ describe('StockCountService', () => {
     list: jest.fn(),
     start: jest.fn(),
     get: jest.fn(),
+    exportData: jest.fn(),
     record: jest.fn(),
     validate: jest.fn(),
     cancel: jest.fn(),

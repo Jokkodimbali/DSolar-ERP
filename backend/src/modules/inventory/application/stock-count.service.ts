@@ -20,6 +20,10 @@ export class StockCountService {
     return this.repository.get(id, actorId, query);
   }
 
+  exportData(id: string, actorId: string) {
+    return this.repository.exportData(id, actorId);
+  }
+
   record(id: string, actorId: string, lines: CountLineInput[]) {
     if (!lines.length || lines.length > 100) {
       throw new BadRequestException('Entre 1 et 100 lignes de comptage sont requises.');

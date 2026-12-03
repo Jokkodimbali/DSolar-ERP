@@ -218,23 +218,46 @@
             <p>Choisissez son magasin de destination.</p>
           </div>
         </header>
-        <div class="transfer-route-grid">
-          <div class="transfer-route-stop">
+        <div class="transfer-route-grid" [class.transfer-route-grid--reversed]="routeReversed()">
+          <div class="transfer-route-stop transfer-route-source">
             <small>MAGASIN SOURCE</small>
-            <strong>{{ selectedStoreName() }}</strong>
+            <strong>{{ originStoreName() }}</strong>
           </div>
-          <span class="transfer-route-connector" aria-hidden="true">→</span>
-          <label class="ui-field">
+          <button
+            class="transfer-route-connector"
+            type="button"
+            [disabled]="!!draft() || busy()"
+            aria-label="Inverser les magasins source et destinataire"
+            title="Inverser le trajet"
+            (click)="reverseRoute()"
+          >
+            <span aria-hidden="true">{{ routeReversed() ? '←' : '→' }}</span>
+          </button>
+          <label class="ui-field transfer-route-destination">
             <span>Magasin destinataire <span aria-hidden="true">*</span></span>
-            <select #dest required [attr.aria-invalid]="destinationError() ? 'true' : null" [disabled]="!!draft() || busy()" (change)="changeDestination(dest.value)">
+            <select
+              #dest
+              required
+              [attr.aria-invalid]="destinationError() ? 'true' : null"
+              [attr.aria-describedby]="destinationError() ? 'transfer-destination-error' : null"
+              [disabled]="!!draft() || busy()"
+              (change)="changeDestination(dest.value)"
+            >
               <option value="">Choisir un magasin</option>
               @for (item of activeStores(); track item.id) { @if (item.id !== store()) {
               <option [value]="item.id" [selected]="destination() === item.id">{{ item.name }}</option>
               } }
             </select>
-            @if (destinationError()) { <small class="stock-field-error" role="alert">{{ destinationError() }}</small> }
+            @if (destinationError()) {
+            <small id="transfer-destination-error" class="stock-field-error" role="alert"
+              >{{ destinationError() }}</small
+            >
+            }
           </label>
         </div>
+        @if (routeNotice()) {
+        <p class="transfer-route-notice" role="status">{{ routeNotice() }}</p>
+        }
       </section>
 
       <section class="transfer-form-section" aria-labelledby="transfer-products-heading">
@@ -242,52 +265,60 @@
           <span>2</span>
           <div>
             <h3 id="transfer-products-heading">Produits et quantités</h3>
-            <p>La recherche ne charge que les références utiles.</p>
+            <p>Sélectionnez les références à transférer depuis le magasin source.</p>
           </div>
-          <span class="transfer-line-count">{{ lines().length }} / 100 article(s)</span>
+          <span class="transfer-line-count">{{ lines().length }} sélectionné(s) / 100</span>
         </header>
-        <label class="ui-field transfer-product-search">
-          <span>Ajouter un produit disponible <span aria-hidden="true">*</span></span>
-          <span class="transfer-search-control">
-            <app-ui-icon name="search" />
+        <div class="transfer-product-list-heading">
+          <div>
+            <strong>Catalogue disponible</strong>
+            <small>{{ availableProductTotal() }} référence(s) dans {{ originStoreName() }}</small>
+          </div>
+          <span>{{ availableProductPage() }} / {{ availableProductPages() }}</span>
+        </div>
+        @if (productError()) {
+        <small class="stock-field-error" role="alert">{{ productError() }}</small>
+        } @if (availableProductsLoading()) {
+        <p class="stock-inline-loading" role="status">Chargement des produits disponibles…</p>
+        } @else {
+        <div class="transfer-product-list" aria-label="Produits disponibles">
+          @for (item of availableProducts(); track item.productId) {
+          <label class="transfer-product-option" [class.is-selected]="isProductSelected(item.productId)">
             <input
-              type="search"
-              maxlength="120"
-              placeholder="Rechercher par nom ou référence"
-              [value]="productSearch()"
-              [disabled]="!!draft() || busy() || lines().length >= 100"
-              appDebouncedSearch
-              [appDebouncedSearchBusy]="productSearchLoading()"
-              [appDebouncedSearchDelay]="220"
-              (debouncedSearch)="searchAvailableProducts($event)"
+              type="checkbox"
+              [attr.aria-label]="'Sélectionner ' + item.name"
+              [checked]="isProductSelected(item.productId)"
+              [disabled]="!!draft() || busy() || (!isProductSelected(item.productId) && lines().length >= 100)"
+              (change)="toggleStockProduct(item, $any($event.target).checked)"
             />
-          </span>
-        </label>
-        @if (productError()) { <small class="stock-field-error" role="alert">{{ productError() }}</small> }
-        @if (productSearchLoading()) {
-        <p class="stock-inline-loading" role="status">Recherche des références disponibles…</p>
-        } @if (productSearchResults().length) {
-        <div class="transfer-search-results" role="listbox" aria-label="Produits disponibles">
-          @for (item of productSearchResults(); track item.productId) {
-          <button
-            class="transfer-search-result"
-            type="button"
-            role="option"
-            [disabled]="!!draft() || busy()"
-            (click)="addStockProduct(item)"
-          >
-            <span
-              ><strong>{{ item.name }}</strong
-              ><small>{{ item.sku }} · Disponible : {{ item.available }} {{ item.unit }}</small></span
-            >
-            <app-ui-icon name="plus" />
-          </button>
+            <span class="transfer-product-option-name">
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.sku }} · {{ item.unit }}</small>
+            </span>
+            <span class="transfer-product-available">
+              <small>Disponible</small>
+              <strong>{{ item.available }}</strong>
+            </span>
+          </label>
+          } @empty {
+          <div class="transfer-empty-state">
+            <app-ui-icon name="box" />
+            <p>Aucun produit disponible dans ce magasin source.</p>
+          </div>
           }
         </div>
-        } @else if (productSearch() && !productSearchLoading() && !error()) {
-        <p class="transfer-no-results">Aucune référence disponible ne correspond à cette recherche.</p>
-        }
-
+        @if (availableProductPages() > 1) {
+        <app-pagination
+          [page]="availableProductPage()"
+          [pages]="availableProductPages()"
+          [disabled]="availableProductsLoading() || busy()"
+          (change)="loadAvailableProducts($event)"
+        />
+        } }
+        <div class="transfer-selected-heading">
+          <h4>À transférer</h4>
+          <small>{{ lines().length }} produit(s)</small>
+        </div>
         <div class="transfer-line-list" aria-label="Produits sélectionnés">
           @for (line of lines(); track line.productId; let i = $index) {
           <article class="transfer-line-card">
@@ -306,11 +337,16 @@
                   [value]="line.quantity"
                   inputmode="decimal"
                   [attr.aria-invalid]="lineErrors()[line.productId] ? 'true' : null"
+                  [attr.aria-describedby]="lineErrors()[line.productId] ? 'transfer-quantity-error-' + line.productId : null"
                   [disabled]="!!draft() || busy()"
                   (input)="changeLine(i, amount.value)"
                 /><small>{{ line.unit }}</small>
               </div>
-              @if (lineErrors()[line.productId]) { <small class="stock-field-error" role="alert">{{ lineErrors()[line.productId] }}</small> }
+              @if (lineErrors()[line.productId]) {
+              <small [id]="'transfer-quantity-error-' + line.productId" class="stock-field-error" role="alert"
+                >{{ lineErrors()[line.productId] }}</small
+              >
+              }
             </label>
             <button
               class="stock-icon-button transfer-remove-button"
@@ -324,9 +360,8 @@
             </button>
           </article>
           } @empty {
-          <div class="transfer-empty-state">
-            <app-ui-icon name="box" />
-            <p>Ajoutez au moins un produit pour préparer le transfert.</p>
+          <div class="transfer-selected-empty">
+            <p>Cochez les produits à transférer dans la liste ci-dessus.</p>
           </div>
           }
         </div>
@@ -338,14 +373,14 @@
           La même tentative sera réutilisée. Vérifiez son état dans l’historique avant une nouvelle création.
         </p>
         } @else {
-        <p>Les quantités seront contrôlées par le serveur au moment de l’enregistrement.</p>
+        <p>Les quantités sont vérifiées avant validation, puis revérifiées côté serveur.</p>
         }
         <div class="transfer-editor-actions">
           <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
           <button
             class="primary"
             type="button"
-            [disabled]="busy() || productSearchLoading()"
+            [disabled]="busy() || availableProductsLoading()"
             (click)="saveTransfer()"
           >
             {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
@@ -590,6 +625,26 @@
           <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
           <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
         </div>
+        <div class="stock-export-actions" role="group" aria-label="Télécharger l’inventaire">
+          <button
+            class="stock-export-button stock-export-button--pdf"
+            type="button"
+            [disabled]="busy() || exportingCount() !== null"
+            (click)="downloadCount('pdf')"
+          >
+            <app-ui-icon name="download" />
+            {{ exportingCount() === 'pdf' ? 'Préparation…' : 'Télécharger PDF' }}
+          </button>
+          <button
+            class="stock-export-button stock-export-button--xlsx"
+            type="button"
+            [disabled]="busy() || exportingCount() !== null"
+            (click)="downloadCount('xlsx')"
+          >
+            <app-ui-icon name="download" />
+            {{ exportingCount() === 'xlsx' ? 'Préparation…' : 'Télécharger Excel' }}
+          </button>
+        </div>
       </header>
       <app-feedback [message]="error()" kind="error" />
       <app-feedback [message]="success()" kind="success" />
@@ -601,13 +656,33 @@
       <p class="muted small stock-count-progress">
         Articles comptés : {{ target.countedLines }} / {{ target.totalLines }}
       </p>
+      <section class="stock-count-valuation" aria-label="Valorisation de l’inventaire">
+        <article>
+          <span>Valeur théorique estimée</span>
+          <strong>{{ money(target.expectedValue) }}</strong>
+        </article>
+        <article>
+          <span>Valeur comptée enregistrée</span>
+          <strong>{{ money(target.countedValue) }}</strong>
+        </article>
+        <article class="stock-count-valuation-warning">
+          <span>Lignes sans coût CMP</span>
+          <strong>{{ target.unpricedLines }} / {{ target.totalLines }}</strong>
+        </article>
+        <p>
+          Les coûts sont figés à l’ouverture selon le CMP disponible. La validation corrige les quantités
+          physiques ; la valorisation comptable reste traitée à la clôture périodique.
+        </p>
+      </section>
       <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
         <table>
           <thead>
             <tr>
               <th>Produit</th>
-              <th>Théorique</th>
+              <th>Stock théorique</th>
+              <th>Coût unitaire</th>
               <th>Compté enregistré</th>
+              <th>Valeur comptée</th>
               <th>Quantité comptée</th>
               <th>Justification</th>
               <th>Action</th>
@@ -617,8 +692,22 @@
             @for (line of visibleCountLines(); track line.productId) {
             <tr>
               <td>{{ line.name }} · {{ line.sku }}</td>
-              <td>{{ line.expected }} {{ line.unit }}</td>
+              <td>
+                <strong>{{ line.expected }} {{ line.unit }}</strong>
+                <small class="stock-count-line-value">{{ money(line.expectedValue) }}</small>
+              </td>
+              <td>
+                @if (line.unitCost !== null) {
+                <strong>{{ money(line.unitCost, 6) }} / {{ line.unit }}</strong>
+                <small class="stock-count-line-value">
+                  {{ costSourceLabel(line.costSource) }} · {{ costDate(line.costEffectiveAt!) }}
+                </small>
+                } @else {
+                <span class="stock-count-unpriced">Non valorisé</span>
+                }
+              </td>
               <td>{{ line.counted ?? 'Non compté' }}</td>
+              <td>{{ money(line.countedValue) }}</td>
               <td>
                 <input
                   #actual

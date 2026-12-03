@@ -46,6 +46,9 @@ export class StockWorkflowsApi {
       .get<unknown>(this.count(id), { params: { page, limit: 20 } })
       .pipe(map(parseCountDetail));
   }
+  exportCount(id: string, format: 'pdf' | 'xlsx') {
+    return this.http.get(this.count(id) + '/export/' + format, { responseType: 'blob' });
+  }
   createTransfer(input: TransferInput) {
     return this.http.post<unknown>(apiPath('/inventory/transfers'), input).pipe(map(parseId));
   }

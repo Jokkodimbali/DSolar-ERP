@@ -219,16 +219,16 @@
                 >
                   <app-ui-icon name="eye" />
                 </button>
-                @if (session.can('inventory.manage', 'products.read')) {
+                @if (session.can('inventory.manage')) {
                 <button
-                  class="stock-row-icon stock-row-icon--edit"
+                  class="stock-row-adjust-button"
                   type="button"
-                  title="Ajuster le stock"
-                  aria-label="Ajuster le stock"
+                  [attr.aria-label]="'Ajuster le stock de ' + row.name"
+                  title="Ajuster le stock de ce produit"
                   [disabled]="editing() || busy()"
                   (click)="openAdjustment(row)"
                 >
-                  <app-ui-icon name="edit" />
+                  <app-ui-icon name="edit" /> Ajuster
                 </button>
                 }
               </div>
@@ -353,7 +353,7 @@
       <app-feedback [message]="error()" kind="error" />
       @if (busy()) {
       <p class="stock-inline-loading" role="status">Enregistrement de l’ajustement…</p>
-      } @if (!pending()) {
+      } @if (!pending() && session.can('products.read')) {
       <form
         class="stock-product-search"
         appAutoFilter
@@ -403,19 +403,37 @@
       <form [formGroup]="form" class="stock-adjustment-form" (ngSubmit)="prepare()">
         <label class="ui-field"
           ><span>Sens du mouvement <span aria-hidden="true">*</span></span
-          ><select formControlName="direction" required [attr.aria-invalid]="formErrors().direction ? 'true' : null">
+          ><select
+            formControlName="direction"
+            required
+            [attr.aria-invalid]="formErrors().direction ? 'true' : null"
+            [attr.aria-describedby]="formErrors().direction ? 'stock-direction-error' : null"
+          >
             <option value="IN">Entrée en stock</option>
             <option value="OUT">Sortie de stock</option>
           </select>
-          @if (formErrors().direction) { <small class="stock-field-error" role="alert">{{ formErrors().direction }}</small> }
-        </label
-        >
+          @if (formErrors().direction) {
+          <small id="stock-direction-error" class="stock-field-error" role="alert"
+            >{{ formErrors().direction }}</small
+          >
+          }
+        </label>
         <label class="ui-field"
-          ><span>Quantité <span aria-hidden="true">*</span></span><input formControlName="quantity" inputmode="decimal" placeholder="0,000" required [attr.aria-invalid]="formErrors().quantity ? 'true' : null"
-        /></label>
-        @if (formErrors().quantity) {
-        <small class="stock-field-error stock-form-span" role="alert">{{ formErrors().quantity }}</small>
-        }
+          ><span>Quantité <span aria-hidden="true">*</span></span
+          ><input
+            formControlName="quantity"
+            inputmode="decimal"
+            placeholder="0,000"
+            required
+            [attr.aria-invalid]="formErrors().quantity ? 'true' : null"
+            [attr.aria-describedby]="formErrors().quantity ? 'stock-quantity-error' : null"
+          />
+          @if (formErrors().quantity) {
+          <small id="stock-quantity-error" class="stock-field-error" role="alert"
+            >{{ formErrors().quantity }}</small
+          >
+          }
+        </label>
         <label class="ui-field stock-form-span"
           ><span>Justification obligatoire <span aria-hidden="true">*</span></span
           ><textarea
@@ -424,16 +442,18 @@
             rows="3"
             required
             [attr.aria-invalid]="formErrors().reason ? 'true' : null"
+            [attr.aria-describedby]="formErrors().reason ? 'stock-reason-error' : null"
             placeholder="Décrivez la raison de cette correction"
           ></textarea
           ><small>5 à 500 caractères. La justification sera conservée dans l’historique.</small></label
         >
         @if (formErrors().reason) {
-        <small class="stock-field-error stock-form-span" role="alert">{{ formErrors().reason }}</small>
-        }
-        @if (!pending()) {
+        <small id="stock-reason-error" class="stock-field-error stock-form-span" role="alert"
+          >{{ formErrors().reason }}</small
+        >
+        } @if (!pending()) {
         <div class="stock-modal-actions stock-form-span">
-          <button class="stock-primary-button" type="submit" [disabled]="busy() || !chosen()">
+          <button class="stock-primary-button" type="submit" [disabled]="busy()">
             <app-ui-icon name="check" /> Vérifier l’ajustement
           </button>
         </div>

@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
-import { DebouncedSearchDirective } from '../../../shared/ui/debounced-search.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
@@ -23,12 +22,7 @@ import {
 } from '../infrastructure/pending-stock-operation';
 import { StockWorkflowsApi } from '../infrastructure/stock-workflows.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
-import {
-  isZero,
-  quantityExceedsAvailable,
-  quantityInput,
-  type StockItem,
-} from '../domain/stock.contract';
+import { isZero, quantityExceedsAvailable, quantityInput, type StockItem } from '../domain/stock.contract';
 import {
   labels,
   parsePendingReceipt,
@@ -45,7 +39,6 @@ import {
   selector: 'app-stock-workflows-page',
   imports: [
     AutoFilterSubmitDirective,
-    DebouncedSearchDirective,
     FeedbackComponent,
     PaginationComponent,
     ConfirmComponent,
@@ -98,10 +91,17 @@ export class StockWorkflowsPage {
   readonly countPages = computed(() => this.count()?.linePages ?? 1);
   readonly visibleCountLines = computed(() => this.count()?.lines ?? []);
   readonly countLinesLoading = signal(false);
+  readonly exportingCount = signal<'pdf' | 'xlsx' | null>(null);
   readonly editing = signal(false);
-  readonly productSearch = signal('');
-  readonly productSearchResults = signal<StockItem[]>([]);
-  readonly productSearchLoading = signal(false);
+  readonly availableProducts = signal<StockItem[]>([]);
+  readonly availableProductsLoading = signal(false);
+  readonly availableProductPage = signal(1);
+  readonly availableProductPages = signal(1);
+  readonly availableProductTotal = signal(0);
+  readonly routeReversed = signal(false);
+  readonly routeNotice = signal('');
+  private availableProductRequest = 0;
+  readonly origin = signal('');
   readonly destination = signal('');
   readonly destinationError = signal('');
   readonly productError = signal('');
@@ -123,6 +123,24 @@ export class StockWorkflowsPage {
       timeStyle: 'short',
       timeZone: this.preferences.timeZone(),
     }).format(new Date(value));
+  readonly costDate = (value: string) =>
+    new Intl.DateTimeFormat('fr-SN', {
+      dateStyle: 'short',
+      timeZone: this.preferences.timeZone(),
+    }).format(new Date(value));
+  readonly money = (value: string | null, maximumFractionDigits = 2) => {
+    if (value === null) return 'Non valorisé';
+    const [whole = '0', rawFraction = ''] = value.split('.');
+    const fraction = rawFraction.slice(0, maximumFractionDigits).replace(/0+$/, '').padEnd(2, '0');
+    const groupedWhole = new Intl.NumberFormat('fr-SN', { maximumFractionDigits: 0 }).format(BigInt(whole));
+    return `${groupedWhole}${fraction ? `,${fraction}` : ''} FCFA`;
+  };
+  readonly costSourceLabel = (source: string | null) =>
+    ({
+      PERIOD_CMP: 'CMP périodique',
+      CURRENT_CMP: 'CMP actualisé',
+      OPENING_IMPORT: 'Import initial',
+    })[source ?? ''] ?? 'Non valorisé';
   readonly countReady = computed(() => {
     const target = this.count();
     const fields = this.counted();
@@ -159,8 +177,8 @@ export class StockWorkflowsPage {
   readonly manageable = computed(() => this.session.can('inventory.manage'));
   readonly activeStores = computed(() => this.stores().filter((store) => store.status === 'ACTIVE'));
   readonly selectedActive = computed(() => this.activeStores().some((store) => store.id === this.store()));
-  readonly selectedStoreName = computed(
-    () => this.stores().find((store) => store.id === this.store())?.name ?? 'Magasin source',
+  readonly originStoreName = computed(
+    () => this.stores().find((store) => store.id === this.origin())?.name ?? 'Magasin source',
   );
   readonly title = this.mode === 'counts' ? 'Inventaires physiques' : 'Transferts de stock';
   readonly canOrigin = computed(() =>
@@ -261,8 +279,19 @@ export class StockWorkflowsPage {
     this.transferEventPage.set(1);
     this.countPage.set(1);
     this.transferDetailTab.set('products');
-    this.productSearch.set('');
-    this.productSearchResults.set([]);
+    this.availableProductRequest++;
+    this.availableProductsLoading.set(false);
+    this.availableProducts.set([]);
+    this.availableProductPage.set(1);
+    this.availableProductPages.set(1);
+    this.availableProductTotal.set(0);
+    this.origin.set('');
+    this.destination.set('');
+    this.destinationError.set('');
+    this.productError.set('');
+    this.lineErrors.set({});
+    this.routeReversed.set(false);
+    this.routeNotice.set('');
   }
   open(id: string, message = '', reload = false): void {
     if (this.busy()) return;
@@ -281,49 +310,81 @@ export class StockWorkflowsPage {
         if (reload) this.load(1);
       });
   }
+  downloadCount(format: 'pdf' | 'xlsx'): void {
+    const target = this.count();
+    if (!target || this.busy() || this.exportingCount()) return;
+    this.exportingCount.set(format);
+    this.error.set('');
+    this.api
+      .exportCount(target.id, format)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.exportingCount.set(null)),
+      )
+      .subscribe({
+        next: (blob) => {
+          if (!blob.size) {
+            this.error.set('Le fichier reçu est vide. Réessayez le téléchargement.');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = `inventaire-${target.id.slice(0, 8)}.${format}`;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
   create(): void {
     if (this.busy() || this.loading() || !this.manageable() || !this.selectedActive()) return;
     this.close();
+    this.error.set('');
+    this.success.set('');
     if (this.mode === 'counts') {
       this.confirmation.set('start');
       return;
     }
     this.number.set('TR-' + crypto.randomUUID().toUpperCase());
+    this.origin.set(this.store());
     this.destination.set('');
     this.destinationError.set('');
     this.productError.set('');
     this.lineErrors.set({});
+    this.routeReversed.set(false);
+    this.routeNotice.set('');
     this.lines.set([]);
-    this.productSearch.set('');
-    this.productSearchResults.set([]);
     this.editing.set(true);
+    this.loadAvailableProducts(1);
   }
 
-  searchAvailableProducts(search: string): void {
-    const term = search.trim();
-    this.productSearch.set(term);
-    if (!term) {
-      this.productSearchResults.set([]);
-      return;
-    }
-    if (this.productSearchLoading() || !this.editing() || this.draft()) return;
-    this.productSearchLoading.set(true);
-    this.productSearchResults.set([]);
+  loadAvailableProducts(page = 1): void {
+    const originId = this.origin();
+    if (!originId || !this.editing() || this.draft() || this.busy()) return;
+    const request = ++this.availableProductRequest;
+    this.availableProductsLoading.set(true);
     this.error.set('');
     this.inventory
-      .search(this.store(), 1, term, 'AVAILABLE')
+      .search(originId, page, '', 'AVAILABLE')
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.productSearchLoading.set(false)),
+        finalize(() => {
+          if (request === this.availableProductRequest) this.availableProductsLoading.set(false);
+        }),
       )
       .subscribe({
         next: (result) => {
-          if (this.editing() && this.productSearch() === term) {
-            const selected = new Set(this.lines().map((line) => line.productId));
-            this.productSearchResults.set(result.items.filter((item) => !selected.has(item.productId)));
+          if (request === this.availableProductRequest && this.editing() && this.origin() === originId) {
+            this.availableProducts.set(result.items);
+            this.availableProductPage.set(result.page);
+            this.availableProductPages.set(result.pages || 1);
+            this.availableProductTotal.set(result.total);
           }
         },
-        error: (error: unknown) => this.error.set(errorMessage(error)),
+        error: (error: unknown) => {
+          if (request === this.availableProductRequest) this.error.set(errorMessage(error));
+        },
       });
   }
 
@@ -341,9 +402,45 @@ export class StockWorkflowsPage {
         quantity: '',
       },
     ]);
-    this.productSearch.set('');
-    this.productSearchResults.set([]);
     this.productError.set('');
+    this.routeNotice.set('');
+  }
+  isProductSelected(productId: string): boolean {
+    return this.lines().some((line) => line.productId === productId);
+  }
+  toggleStockProduct(item: StockItem, selected: boolean): void {
+    if (selected) this.addStockProduct(item);
+    else {
+      const index = this.lines().findIndex((line) => line.productId === item.productId);
+      if (index >= 0) this.removeLine(index);
+    }
+  }
+  reverseRoute(): void {
+    if (this.draft() || this.busy()) return;
+    const destinationId = this.destination();
+    if (!destinationId) {
+      this.destinationError.set('Choisissez d’abord un magasin destinataire pour inverser le trajet.');
+      return;
+    }
+    const previousOrigin = this.origin();
+    this.origin.set(destinationId);
+    this.destination.set(previousOrigin);
+    this.routeReversed.update((reversed) => !reversed);
+    this.destinationError.set('');
+    const hadSelectedProducts = this.lines().length > 0;
+    this.lines.set([]);
+    this.lineErrors.set({});
+    this.productError.set('');
+    this.availableProducts.set([]);
+    this.availableProductPage.set(1);
+    this.availableProductPages.set(1);
+    this.availableProductTotal.set(0);
+    this.routeNotice.set(
+      hadSelectedProducts
+        ? 'Trajet inversé. La sélection a été réinitialisée : choisissez les produits disponibles dans le nouveau magasin source.'
+        : 'Trajet inversé. La liste affiche maintenant les produits disponibles dans le nouveau magasin source.',
+    );
+    this.loadAvailableProducts(1);
   }
   changeDestination(id: string): void {
     this.destination.set(id);
@@ -367,8 +464,7 @@ export class StockWorkflowsPage {
       this.lines.update((lines) =>
         lines.map((line, i) => (i === index ? { ...line, quantity: value } : line)),
       );
-      if (productId)
-        this.lineErrors.update((errors) => ({ ...errors, [productId]: '' }));
+      if (productId) this.lineErrors.update((errors) => ({ ...errors, [productId]: '' }));
     }
   }
   saveTransfer(): void {
@@ -378,7 +474,7 @@ export class StockWorkflowsPage {
         const destinationId = this.destination();
         const destinationValid =
           !!destinationId &&
-          destinationId !== this.store() &&
+          destinationId !== this.origin() &&
           this.activeStores().some((store) => store.id === destinationId);
         this.destinationError.set(
           destinationValid ? '' : 'Choisissez un magasin destinataire actif, différent du magasin source.',
@@ -389,7 +485,8 @@ export class StockWorkflowsPage {
           try {
             const quantity = quantityInput(line.quantity, true);
             if (quantityExceedsAvailable(quantity, line.available)) {
-              errors[line.productId] = `La quantité dépasse le stock disponible (${line.available} ${line.unit}).`;
+              errors[line.productId] =
+                `La quantité dépasse le stock disponible (${line.available} ${line.unit}).`;
               return [];
             }
             return [{ productId: line.productId, quantity }];
@@ -410,31 +507,36 @@ export class StockWorkflowsPage {
         }
         this.draft.set({
           number: this.number(),
-          originId: this.store(),
+          originId: this.origin(),
           destinationId: this.destination(),
           lines,
         });
       }
       const input = this.draft();
       if (input)
-        this.run(this.api.createTransfer(input), 'Transfert créé.', (id) => {
-          this.open(id, 'Transfert créé.', true);
-        }, (error) => {
-          const message = errorMessage(error);
-          const line = this.lines().find((item) => message.includes(item.sku));
-          if (
-            error instanceof HttpErrorResponse &&
-            error.status === 409 &&
-            message.startsWith('Stock insuffisant') &&
-            line
-          ) {
-            this.draft.set(null);
-            this.lineErrors.update((errors) => ({ ...errors, [line.productId]: message }));
-            this.error.set('');
-            return;
-          }
-          this.error.set(message);
-        });
+        this.run(
+          this.api.createTransfer(input),
+          'Transfert créé.',
+          (id) => {
+            this.open(id, 'Transfert créé.', true);
+          },
+          (error) => {
+            const message = errorMessage(error);
+            const line = this.lines().find((item) => message.includes(item.sku));
+            if (
+              error instanceof HttpErrorResponse &&
+              error.status === 409 &&
+              message.startsWith('Stock insuffisant') &&
+              line
+            ) {
+              this.draft.set(null);
+              this.lineErrors.update((errors) => ({ ...errors, [line.productId]: message }));
+              this.error.set('');
+              return;
+            }
+            this.error.set(message);
+          },
+        );
     } catch (error: unknown) {
       this.validationError(error);
     }
@@ -612,7 +714,8 @@ export class StockWorkflowsPage {
     this.confirmation.set(null);
     if (action === 'start') {
       this.run(this.api.startCount(this.store()), 'Inventaire ouvert.', (id) => {
-        this.open(id, 'Inventaire ouvert.', true);
+        this.load(1);
+        this.open(id, 'Inventaire ouvert.');
       });
       return;
     }

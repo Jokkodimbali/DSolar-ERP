@@ -15,6 +15,11 @@ const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? v
 const array = (value: unknown): unknown[] => (Array.isArray(value) ? value : invalid());
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : invalid();
+const amount = (value: unknown, scale: number): string => {
+  if (typeof value !== 'string' || !new RegExp(`^(0|[1-9]\\d{0,15})(\\.\\d{1,${scale}})?$`).test(value))
+    return invalid();
+  return value;
+};
 const transferStatuses = [
   'DRAFT',
   'APPROVED',
@@ -100,7 +105,15 @@ export function parseCountDetail(value: unknown) {
       sku: text(product['sku']),
       unit: text(product['unit']),
       expected: quantity(line['expected']),
+      unitCost: line['unitCost'] === null ? null : amount(line['unitCost'], 6),
+      costSource:
+        line['costSource'] === null
+          ? null
+          : status(line['costSource'], ['PERIOD_CMP', 'CURRENT_CMP', 'OPENING_IMPORT'] as const),
+      costEffectiveAt: line['costEffectiveAt'] === null ? null : date(line['costEffectiveAt']),
+      expectedValue: line['expectedValue'] === null ? null : amount(line['expectedValue'], 2),
       counted: line['counted'] === null ? null : quantity(line['counted']),
+      countedValue: line['countedValue'] === null ? null : amount(line['countedValue'], 2),
       reason: line['reason'] === null ? '' : text(line['reason']),
     };
   });
@@ -113,6 +126,10 @@ export function parseCountDetail(value: unknown) {
   const linePage = count(pagination['page']);
   const linePages = count(pagination['pages']);
   const lineLimit = count(pagination['limit']);
+  const valuation = record(row['valuation']);
+  const expectedValue = amount(valuation['expectedValue'], 2);
+  const countedValue = amount(valuation['countedValue'], 2);
+  const unpricedLines = count(valuation['unpricedLines']);
   if (
     linePage < 1 ||
     lineLimit < 1 ||
@@ -120,7 +137,8 @@ export function parseCountDetail(value: unknown) {
     pagination['total'] !== totalLines ||
     linePages !== Math.ceil(totalLines / lineLimit) ||
     lines.length > lineLimit ||
-    countedLines > totalLines
+    countedLines > totalLines ||
+    unpricedLines > totalLines
   )
     return invalid();
   return {
@@ -128,6 +146,9 @@ export function parseCountDetail(value: unknown) {
     lines,
     totalLines,
     countedLines,
+    expectedValue,
+    countedValue,
+    unpricedLines,
     linePage,
     linePages: Math.max(1, linePages),
   };

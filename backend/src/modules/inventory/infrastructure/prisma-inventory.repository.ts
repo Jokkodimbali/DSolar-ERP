@@ -384,7 +384,13 @@ export class PrismaInventoryRepository implements InventoryRepository {
           });
           return this.format(storeId, productId, updated.quantity, updated.reserved);
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          // Stock movements trigger accounting-period locking in PostgreSQL. Allow
+          // enough time for that lock and for remote database round trips to finish.
+          maxWait: 10000,
+          timeout: 30000,
+        },
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

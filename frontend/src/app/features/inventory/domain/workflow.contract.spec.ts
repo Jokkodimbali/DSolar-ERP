@@ -55,12 +55,18 @@ describe('Contrats des opérations de stock', () => {
       validatedAt: null,
       totalLines: 45,
       countedLines: 12,
+      valuation: { expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 },
       pagination: { page: 2, limit: 20, total: 45, pages: 3 },
       lines: [
         {
           productId: id,
           expected: '2.000',
+          unitCost: '18.123456',
+          costSource: 'PERIOD_CMP',
+          costEffectiveAt: '2026-11-25T00:00:00Z',
+          expectedValue: '36.25',
           counted: null,
+          countedValue: null,
           reason: null,
           product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
         },
@@ -68,6 +74,12 @@ describe('Contrats des opérations de stock', () => {
     });
 
     expect(detail).toMatchObject({ totalLines: 45, countedLines: 12, linePage: 2, linePages: 3 });
+    expect(detail).toMatchObject({ expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 });
+    expect(detail.lines[0]).toMatchObject({
+      unitCost: '18.123456',
+      costSource: 'PERIOD_CMP',
+      expectedValue: '36.25',
+    });
     expect(() =>
       parseCountDetail({
         id,
@@ -77,6 +89,7 @@ describe('Contrats des opérations de stock', () => {
         validatedAt: null,
         totalLines: 45,
         countedLines: 12,
+        valuation: { expectedValue: '36.25', countedValue: '0.00', unpricedLines: 0 },
         pagination: { page: 2, limit: 20, total: 44, pages: 3 },
         lines: [],
       }),
