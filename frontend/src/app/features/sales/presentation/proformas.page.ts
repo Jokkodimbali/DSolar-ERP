@@ -10,6 +10,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
@@ -42,6 +43,7 @@ import {
     FeedbackComponent,
     PageHeaderComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
   ],

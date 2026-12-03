@@ -34,9 +34,10 @@
                     {{ item.sku }} · {{ item.available }} {{ item.unit }} disponible(s)
                   </p>
                 </div>
-                <span class="ui-status" [class.stock-critical]="item.severity === 'OUT_OF_STOCK'">
-                  {{ item.severity === 'OUT_OF_STOCK' ? 'Rupture' : 'Stock faible' }}
-                </span>
+                <app-status-badge
+                  [status]="item.severity"
+                  [label]="item.severity === 'OUT_OF_STOCK' ? 'Rupture' : 'Stock faible'"
+                />
               </div>
             } @empty {
               <p class="muted small">Aucune alerte enregistrée.</p>
@@ -91,11 +92,9 @@
                     <td>{{ order.number }}</td>
                     <td>{{ order.customerName }}</td>
                     <td>{{ order.total }}</td>
-                    <td>{{ order.status }}</td>
+                    <td><app-status-badge [status]="order.status" [label]="order.status" /></td>
                     <td>
-                      <span class="dashboard-payment" [class.paid]="order.paymentStatus === 'Payée'">{{
-                        order.paymentStatus
-                      }}</span>
+                      <app-status-badge [status]="order.paymentStatus" [label]="order.paymentStatus" />
                     </td>
                     <td>{{ order.createdAt | appDate: 'shortDate' }}</td>
                     <td>

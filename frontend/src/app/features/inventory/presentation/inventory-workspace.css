@@ -425,20 +425,37 @@ app-inventory-page {
   color: var(--stock-ink);
 }
 .stock-history-search {
-  margin: 16px 0 10px;
+  margin: 0;
+}
+.stock-history-modal {
+  display: grid;
+  gap: 16px;
+  padding: 26px;
+}
+.stock-history-modal .stock-modal-heading {
+  padding-right: 42px;
+}
+.stock-history-modal .stock-search-field {
+  gap: 7px;
+  color: var(--stock-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 .stock-movement-list {
   display: grid;
-  max-height: min(54vh, 520px);
+  max-height: min(50dvh, 440px);
   overflow: auto;
-  margin-top: 12px;
+  padding: 0 13px;
+  border: 1px solid var(--stock-line);
+  border-radius: 12px;
+  background: #fff;
 }
 .stock-movement-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 10px;
-  padding: 13px 2px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 2px;
   border-bottom: 1px solid #edf1ef;
 }
 .stock-movement-row:last-child {
@@ -475,16 +492,39 @@ app-inventory-page {
   font-size: 0.8rem;
 }
 .stock-movement-quantity {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #edf8f1;
   color: #226845;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .stock-movement-quantity--negative {
+  background: #fff0f2;
   color: #a81e36;
 }
 .stock-movement-quantity small {
   font-size: 0.72rem;
   font-weight: 600;
+}
+.stock-history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--stock-muted);
+  font-size: 0.78rem;
+}
+.stock-history-footer app-pagination {
+  margin-left: auto;
+}
+.stock-history-modal .stock-empty-note {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--stock-line);
+  border-radius: 12px;
+  background: #f8faf9;
+  text-align: center;
 }
 
 .stock-adjustment-modal {
@@ -748,6 +788,13 @@ app-inventory-page {
     gap: 14px;
     padding: 26px 16px 18px;
   }
+  .stock-history-modal {
+    gap: 13px;
+    padding: 22px 16px 16px;
+  }
+  .stock-history-modal .stock-modal-heading {
+    padding-right: 38px;
+  }
   .stock-form-span {
     grid-column: auto;
   }
@@ -756,9 +803,18 @@ app-inventory-page {
   }
   .stock-movement-row {
     grid-template-columns: 30px minmax(0, 1fr);
+    align-items: start;
   }
   .stock-movement-quantity {
     grid-column: 2;
+    justify-self: start;
+  }
+  .stock-history-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .stock-history-footer app-pagination {
+    margin-left: 0;
   }
 }
 

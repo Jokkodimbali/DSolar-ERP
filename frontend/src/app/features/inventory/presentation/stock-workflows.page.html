@@ -119,9 +119,7 @@
             <td>{{ row.destination }}</td>
             <td>{{ date(row.createdAt) }}</td>
             <td>
-              <span class="ui-status" [class.ui-status-active]="row.status === 'RECEIVED'"
-                >{{ labels[row.status] }}</span
-              >
+              <app-status-badge [status]="row.status" [label]="labels[row.status]" />
             </td>
             <td>
               <button
@@ -161,21 +159,49 @@
             <td>{{ date(row.startedAt) }}</td>
             <td>{{ row.validatedAt ? date(row.validatedAt) : '—' }}</td>
             <td>
-              <span class="ui-status" [class.ui-status-active]="row.status === 'VALIDATED'"
-                >{{ labels[row.status] }}</span
-              >
+              <app-status-badge [status]="row.status" [label]="labels[row.status]" />
             </td>
             <td>
-              <button
-                class="secondary table-action table-action--view table-action--icon"
-                type="button"
-                title="Voir les détails"
-                aria-label="Voir les détails"
-                [disabled]="busy()"
-                (click)="open(row.id)"
+              <div
+                class="stock-history-actions"
+                role="group"
+                [attr.aria-label]="'Actions pour l’inventaire ' + row.id.slice(0, 8)"
               >
-                <app-ui-icon name="eye" /> Détails
-              </button>
+                <button
+                  class="secondary table-action table-action--view table-action--icon"
+                  type="button"
+                  title="Voir les détails"
+                  aria-label="Voir les détails"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="open(row.id)"
+                >
+                  <app-ui-icon name="eye" /> Détails
+                </button>
+                <button
+                  class="stock-history-download stock-history-download--pdf"
+                  type="button"
+                  [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation du PDF…' : 'Télécharger en PDF'"
+                  [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en PDF'"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="downloadCount('pdf', row.id)"
+                >
+                  <app-ui-icon name="download" />
+                  {{ exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation…' :
+                  'PDF' }}
+                </button>
+                <button
+                  class="stock-history-download stock-history-download--xlsx"
+                  type="button"
+                  [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation du fichier Excel…' : 'Télécharger en Excel'"
+                  [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en Excel'"
+                  [disabled]="busy() || exportingCount() !== null"
+                  (click)="downloadCount('xlsx', row.id)"
+                >
+                  <app-ui-icon name="download" />
+                  {{ exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation…' :
+                  'Excel' }}
+                </button>
+              </div>
             </td>
           </tr>
           } @empty {
@@ -489,7 +515,7 @@
         [page]="transferEventPage()"
         [pages]="transferEventPages()"
         [disabled]="busy()"
-        (change)="transferEventPage.set($event)"
+        (change)="loadTransferEventPage($event)"
       />
       }
       <footer class="stock-detail-actions">
@@ -630,19 +656,21 @@
             class="stock-export-button stock-export-button--pdf"
             type="button"
             [disabled]="busy() || exportingCount() !== null"
-            (click)="downloadCount('pdf')"
+            (click)="downloadCount('pdf', target.id)"
           >
             <app-ui-icon name="download" />
-            {{ exportingCount() === 'pdf' ? 'Préparation…' : 'Télécharger PDF' }}
+            {{ exportingCount()?.id === target.id && exportingCount()?.format === 'pdf' ? 'Préparation…' :
+            'Télécharger PDF' }}
           </button>
           <button
             class="stock-export-button stock-export-button--xlsx"
             type="button"
             [disabled]="busy() || exportingCount() !== null"
-            (click)="downloadCount('xlsx')"
+            (click)="downloadCount('xlsx', target.id)"
           >
             <app-ui-icon name="download" />
-            {{ exportingCount() === 'xlsx' ? 'Préparation…' : 'Télécharger Excel' }}
+            {{ exportingCount()?.id === target.id && exportingCount()?.format === 'xlsx' ? 'Préparation…' :
+            'Télécharger Excel' }}
           </button>
         </div>
       </header>

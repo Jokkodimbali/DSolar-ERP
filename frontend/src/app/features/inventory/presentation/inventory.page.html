@@ -277,7 +277,7 @@
       </button>
     </header>
     @if (historyOpen()) {
-    <app-modal label="Journal des mouvements" (closed)="historyOpen.set(false)" [wide]="true">
+    <app-modal label="Journal des mouvements" (closed)="historyOpen.set(false)" [compact]="true">
       <section class="stock-history-modal">
         <header class="stock-modal-heading">
           <div>
@@ -326,12 +326,15 @@
           </article>
           }
         </div>
-        <app-pagination
-          [page]="data.page"
-          [pages]="data.pages || 1"
-          [disabled]="historyLoading()"
-          (change)="loadHistory($event)"
-        />
+        <footer class="stock-history-footer">
+          <span>{{ data.total }} mouvement(s)</span>
+          <app-pagination
+            [page]="data.page"
+            [pages]="data.pages || 1"
+            [disabled]="historyLoading()"
+            (change)="loadHistory($event)"
+          />
+        </footer>
         } @else if (!historyLoading()) {
         <p class="stock-empty-note">Aucun mouvement ne correspond à cette recherche.</p>
         } }

@@ -6,6 +6,7 @@ import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import type { parseNotificationPage } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
@@ -17,6 +18,7 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
     ApplicationDatePipe,
     FeedbackComponent,
     PageHeaderComponent,
+    StatusBadgeComponent,
     UiIconComponent,
   ],
   templateUrl: './notifications.page.html',

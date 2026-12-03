@@ -32,15 +32,16 @@ export function quantityInput(value: string, positive = false): string {
   return normalized;
 }
 
+export function quantityMilliunits(value: string, allowNegative = false): bigint {
+  const negative = allowNegative && value.startsWith('-');
+  const normalized = quantityInput(negative ? value.slice(1) : value);
+  const [whole = '0', fraction = ''] = normalized.split('.');
+  const amount = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
+  return negative ? -amount : amount;
+}
+
 export function quantityExceedsAvailable(requested: string, available: string): boolean {
-  const milliunits = (value: string, allowNegative = false): bigint => {
-    const negative = allowNegative && value.startsWith('-');
-    const normalized = quantityInput(negative ? value.slice(1) : value);
-    const [whole = '0', fraction = ''] = normalized.split('.');
-    const amount = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
-    return negative ? -amount : amount;
-  };
-  return milliunits(quantityInput(requested, true)) > milliunits(available, true);
+  return quantityMilliunits(quantityInput(requested, true)) > quantityMilliunits(available, true);
 }
 
 function quantity(value: unknown): string {
@@ -66,12 +67,21 @@ export function parseBalance(value: unknown, expectedStore: string, expectedProd
     (expectedProduct !== undefined && value['productId'] !== expectedProduct)
   )
     throw new Error('Solde de stock incohérent.');
+  const total = quantity(value['quantity']);
+  const reserved = quantity(value['reserved']);
+  const available = signedQuantity(value['available']);
+  if (
+    quantityMilliunits(total) < quantityMilliunits(reserved) ||
+    quantityMilliunits(available, true) < 0n ||
+    quantityMilliunits(available, true) !== quantityMilliunits(total) - quantityMilliunits(reserved)
+  )
+    throw new Error('Solde de stock incohérent.');
   return {
     storeId: storeId(value['storeId']),
     productId: storeId(value['productId']),
-    quantity: quantity(value['quantity']),
-    reserved: quantity(value['reserved']),
-    available: signedQuantity(value['available']),
+    quantity: total,
+    reserved,
+    available,
   };
 }
 

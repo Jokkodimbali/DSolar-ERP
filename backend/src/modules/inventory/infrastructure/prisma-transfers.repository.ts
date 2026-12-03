@@ -197,7 +197,8 @@ export class PrismaTransfersRepository implements TransferRepository {
     );
   }
 
-  get(id: string, actorId: string) {
+  get(id: string, actorId: string, query: ListCriteria = {}) {
+    const { page, limit, skip } = pageBounds(query);
     return this.prisma.$transaction(
       async (tx) => {
         const transfer = await tx.stockTransfer.findFirst({
@@ -206,10 +207,6 @@ export class PrismaTransfersRepository implements TransferRepository {
             origin: { select: { name: true, status: true } },
             destination: { select: { name: true, status: true } },
             lines: { include: { product: { select: { name: true, sku: true, unit: true } } } },
-            events: {
-              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-              select: { id: true, action: true, createdAt: true },
-            },
           },
         });
         if (!transfer) throw new NotFoundException('Transfert introuvable.');
@@ -219,7 +216,22 @@ export class PrismaTransfersRepository implements TransferRepository {
           [transfer.originId, transfer.destinationId],
           'Accès au transfert non autorisé.',
         );
-        return transfer;
+        const where = { transferId: id };
+        const [total, events] = await Promise.all([
+          tx.stockTransferEvent.count({ where }),
+          tx.stockTransferEvent.findMany({
+            where,
+            skip,
+            take: limit,
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { id: true, action: true, createdAt: true },
+          }),
+        ]);
+        return {
+          ...transfer,
+          events,
+          eventPagination: { page, limit, total, pages: Math.ceil(total / limit) },
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

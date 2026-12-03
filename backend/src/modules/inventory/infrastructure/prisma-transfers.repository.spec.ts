@@ -139,6 +139,46 @@ describe('PrismaTransfersRepository receipt validation', () => {
   });
 });
 
+describe('PrismaTransfersRepository transfer detail pagination', () => {
+  it('limite les événements au lot demandé et retourne le compteur complet', async () => {
+    const transfer = {
+      id: 'transfer-id',
+      originId: 'origin',
+      destinationId: 'destination',
+      lines: [],
+      origin: { name: 'Dakar', status: 'ACTIVE' },
+      destination: { name: 'Thiès', status: 'ACTIVE' },
+    };
+    const events = [{ id: 'event-id', action: 'RECEIPT', createdAt: new Date('2026-12-03T10:00:00Z') }];
+    const tx = {
+      stockTransfer: { findFirst: jest.fn().mockResolvedValue(transfer) },
+      stockTransferEvent: {
+        count: jest.fn().mockResolvedValue(45),
+        findMany: jest.fn().mockResolvedValue(events),
+      },
+      user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      userStoreAccess: { findMany: jest.fn().mockResolvedValue([{ storeId: 'origin' }]) },
+    };
+    const repository = new PrismaTransfersRepository({
+      $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    } as unknown as PrismaService);
+
+    await expect(repository.get('transfer-id', 'actor', { page: 2, limit: 20 })).resolves.toMatchObject({
+      id: 'transfer-id',
+      events,
+      eventPagination: { page: 2, limit: 20, total: 45, pages: 3 },
+    });
+    expect(tx.stockTransferEvent.count).toHaveBeenCalledWith({ where: { transferId: 'transfer-id' } });
+    expect(tx.stockTransferEvent.findMany).toHaveBeenCalledWith({
+      where: { transferId: 'transfer-id' },
+      skip: 20,
+      take: 20,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, action: true, createdAt: true },
+    });
+  });
+});
+
 describe('PrismaTransfersRepository transfer stock validation', () => {
   const input = {
     originId: 'origin',

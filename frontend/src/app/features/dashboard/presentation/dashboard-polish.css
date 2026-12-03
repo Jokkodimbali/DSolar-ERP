@@ -234,18 +234,6 @@ app-dashboard-page .dashboard-primary .ui-table td {
   padding: 10px 6px;
   border-color: #edf0f3;
 }
-.dashboard-payment {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: 20px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 0.72rem;
-}
-.dashboard-payment.paid {
-  color: var(--success);
-  background: #e7f8ed;
-}
 .dashboard-more {
   width: 100%;
   display: flex;

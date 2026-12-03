@@ -1,6 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
-import { quantityInput } from './stock.contract';
+import { quantityInput, quantityMilliunits } from './stock.contract';
 
 const invalid = (): never => {
   throw new Error('Données de stock invalides.');
@@ -61,27 +61,54 @@ export function parseTransfer(value: unknown) {
 }
 export function parseTransferDetail(value: unknown) {
   const row = record(value);
+  const events = array(row['events']).map((raw) => {
+    const event = record(raw);
+    return { id: storeId(event['id']), action: text(event['action']), createdAt: date(event['createdAt']) };
+  });
+  const rawEventPagination =
+    row['eventPagination'] === undefined
+      ? { page: 1, limit: 20, total: events.length, pages: Math.ceil(events.length / 20) }
+      : record(row['eventPagination']);
+  const eventPage = count(rawEventPagination['page']);
+  const eventLimit = count(rawEventPagination['limit']);
+  const eventTotal = count(rawEventPagination['total']);
+  const eventPages = count(rawEventPagination['pages']);
+  if (
+    eventPage < 1 ||
+    eventLimit < 1 ||
+    eventLimit > 100 ||
+    eventPages !== Math.ceil(eventTotal / eventLimit) ||
+    events.length > eventLimit
+  )
+    return invalid();
   return {
     ...parseTransfer(row),
     lines: array(row['lines']).map((raw) => {
       const line = record(raw);
       const product = record(line['product']);
+      const transferred = quantity(line['quantity']);
+      const received = quantity(line['receivedQuantity']);
+      const damaged = quantity(line['damagedQuantity']);
+      const missing = quantity(line['missingQuantity']);
+      if (
+        quantityMilliunits(received) + quantityMilliunits(damaged) + quantityMilliunits(missing) >
+        quantityMilliunits(transferred)
+      )
+        return invalid();
       return {
         id: storeId(line['id']),
         productId: storeId(line['productId']),
         name: text(product['name']),
         sku: text(product['sku']),
         unit: text(product['unit']),
-        quantity: quantity(line['quantity']),
-        received: quantity(line['receivedQuantity']),
-        damaged: quantity(line['damagedQuantity']),
-        missing: quantity(line['missingQuantity']),
+        quantity: transferred,
+        received,
+        damaged,
+        missing,
       };
     }),
-    events: array(row['events']).map((raw) => {
-      const event = record(raw);
-      return { id: storeId(event['id']), action: text(event['action']), createdAt: date(event['createdAt']) };
-    }),
+    events,
+    eventPagination: { page: eventPage, limit: eventLimit, total: eventTotal, pages: eventPages },
   };
 }
 export function parseCount(value: unknown) {

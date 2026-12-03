@@ -278,9 +278,7 @@
             <td>{{ receipt.number }}</td>
             <td>{{ storeName(receipt.storeId) }}</td>
             <td>
-              <span class="ui-status" [class.ui-status-active]="receipt.status === 'CONFIRMED'"
-                >{{ labels[receipt.status] }}</span
-              >
+              <app-status-badge [status]="receipt.status" [label]="labels[receipt.status]" />
             </td>
             <td>{{ (receipt.receivedAt | appDate:'dd/MM/yyyy') || '—' }}</td>
             <td>{{ receipt.lines.length }}</td>

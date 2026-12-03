@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { RouterLink } from '@angular/router';
 import { ProductThumbnailComponent } from '../../../shared/ui/product-thumbnail.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
@@ -22,7 +23,14 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 
 @Component({
   selector: 'app-dashboard-operations',
-  imports: [FeedbackComponent, UiIconComponent, RouterLink, ProductThumbnailComponent, ApplicationDatePipe],
+  imports: [
+    FeedbackComponent,
+    UiIconComponent,
+    RouterLink,
+    ProductThumbnailComponent,
+    ApplicationDatePipe,
+    StatusBadgeComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-operations.component.html',
 })

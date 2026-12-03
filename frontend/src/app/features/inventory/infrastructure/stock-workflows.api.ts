@@ -38,8 +38,10 @@ export class StockWorkflowsApi {
       })
       .pipe(map((value) => parsePage(value, parseCount)));
   }
-  transferDetail(id: string) {
-    return this.http.get<unknown>(this.transfer(id)).pipe(map(parseTransferDetail));
+  transferDetail(id: string, eventPage = 1) {
+    return this.http
+      .get<unknown>(this.transfer(id), { params: { page: eventPage, limit: 20 } })
+      .pipe(map(parseTransferDetail));
   }
   countDetail(id: string, page = 1) {
     return this.http

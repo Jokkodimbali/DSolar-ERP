@@ -56,7 +56,12 @@
         <tr>
           <td>{{ item.title }}</td>
           <td>{{ item.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ item.read ? 'Lue' : 'Non lue' }}</td>
+          <td>
+            <app-status-badge
+              [status]="item.read ? 'READ' : 'UNREAD'"
+              [label]="item.read ? 'Lue' : 'Non lue'"
+            />
+          </td>
           <td>
             @if (!item.read) {
             <button

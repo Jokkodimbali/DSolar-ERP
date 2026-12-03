@@ -336,18 +336,29 @@ export class PrismaInventoryRepository implements InventoryRepository {
             create: { storeId, productId, quantity: new Prisma.Decimal(0), reserved: new Prisma.Decimal(0) },
             update: {},
           });
+          const current =
+            command.direction === 'OUT'
+              ? await tx.storeStock.findUniqueOrThrow({
+                  where: { storeId_productId: { storeId, productId } },
+                })
+              : null;
+          if (current && current.quantity.minus(current.reserved).lt(amount)) {
+            throw new ConflictException(
+              `Stock disponible insuffisant : ${current.quantity.minus(current.reserved).toFixed(3)} disponible(s).`,
+            );
+          }
           const changed = await tx.storeStock.updateMany({
             where: {
               storeId,
               productId,
-              ...(command.direction === 'OUT'
-                ? { quantity: { gte: amount }, reserved: { lte: new Prisma.Decimal(0) } }
-                : {}),
+              ...(current ? { quantity: current.quantity, reserved: current.reserved } : {}),
             },
             data: { quantity: { increment: signed } },
           });
           if (changed.count !== 1) {
-            throw new ConflictException('Stock insuffisant ou stock réservé : ajustement refusé.');
+            throw new ConflictException(
+              'Le stock a changé simultanément : ajustement refusé, actualisez puis réessayez.',
+            );
           }
           const movement = await tx.stockMovement.create({
             data: {

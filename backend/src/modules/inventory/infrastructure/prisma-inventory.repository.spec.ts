@@ -92,6 +92,49 @@ describe('Protection des ajustements manuels', () => {
     });
   });
 
+  it('autorise une sortie égale au stock libre même si une partie du stock est réservée', async () => {
+    tx.storeStock.findUniqueOrThrow
+      .mockResolvedValueOnce({ quantity: new Prisma.Decimal('20'), reserved: new Prisma.Decimal('5') })
+      .mockResolvedValueOnce({ quantity: new Prisma.Decimal('5'), reserved: new Prisma.Decimal('5') });
+    tx.storeStock.updateMany.mockResolvedValue({ count: 1 });
+    tx.stockMovement.create.mockResolvedValue({ id: 'movement-id' });
+    tx.auditLog.create.mockResolvedValue({ id: 'audit-id' });
+
+    await expect(repository.adjust({ ...input, direction: 'OUT', quantity: '15' })).resolves.toMatchObject({
+      quantity: '5.000',
+      reserved: '5.000',
+      available: '0.000',
+    });
+
+    expect(tx.storeStock.updateMany).toHaveBeenCalledWith({
+      where: {
+        storeId: input.storeId,
+        productId: input.productId,
+        quantity: new Prisma.Decimal('20'),
+        reserved: new Prisma.Decimal('5'),
+      },
+      data: { quantity: { increment: new Prisma.Decimal('-15') } },
+    });
+    expect(tx.stockMovement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ quantity: new Prisma.Decimal('-15') }),
+    });
+  });
+
+  it('refuse une sortie qui toucherait le stock réservé', async () => {
+    tx.storeStock.findUniqueOrThrow.mockResolvedValue({
+      quantity: new Prisma.Decimal('20'),
+      reserved: new Prisma.Decimal('5'),
+    });
+
+    await expect(repository.adjust({ ...input, direction: 'OUT', quantity: '15.001' })).rejects.toThrow(
+      'Stock disponible insuffisant : 15.000 disponible(s).',
+    );
+
+    expect(tx.storeStock.updateMany).not.toHaveBeenCalled();
+    expect(tx.stockMovement.create).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
   it('limite la recherche de mouvements au magasin autorisé', async () => {
     tx.stockMovement.count.mockResolvedValue(1);
     tx.stockMovement.findMany.mockResolvedValue([

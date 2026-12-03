@@ -134,7 +134,12 @@
           <td>{{ money(payment.amount) }}</td>
           <td>{{ labels[payment.method] }}</td>
           <td>{{ payment.receivedAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé' }}</td>
+          <td>
+            <app-status-badge
+              [status]="payment.status"
+              [label]="payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé'"
+            />
+          </td>
           <td>
             <div class="ui-actions">
               <app-sales-document-button

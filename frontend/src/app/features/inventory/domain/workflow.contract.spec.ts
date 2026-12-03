@@ -27,23 +27,47 @@ describe('Contrats des opérations de stock', () => {
     expect(() => parseCount({ id, storeId: id, status: 'UNKNOWN' })).toThrow();
   });
   it('conserve les quantités de réception sans conversion flottante', () => {
+    const line = {
+      id,
+      productId: id,
+      product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
+      quantity: '2.5',
+      receivedQuantity: '0.5',
+      damagedQuantity: '0.25',
+      missingQuantity: '0',
+    };
     expect(
       parseTransferDetail({
         ...row,
         events: [],
-        lines: [
-          {
-            id,
-            productId: id,
-            product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
-            quantity: '2.5',
-            receivedQuantity: '0.5',
-            damagedQuantity: '0.25',
-            missingQuantity: '0',
-          },
-        ],
+        lines: [line],
       }).lines[0]?.received,
     ).toBe('0.5');
+    expect(() =>
+      parseTransferDetail({
+        ...row,
+        events: [],
+        lines: [{ ...line, receivedQuantity: '2.5', damagedQuantity: '0.001' }],
+      }),
+    ).toThrow();
+  });
+
+  it('valide la pagination serveur de l’historique des transferts', () => {
+    const detail = parseTransferDetail({
+      ...row,
+      lines: [],
+      events: [{ id, action: 'RECEIPT', createdAt: '2026-11-25T00:00:00Z' }],
+      eventPagination: { page: 2, limit: 20, total: 45, pages: 3 },
+    });
+    expect(detail.eventPagination).toEqual({ page: 2, limit: 20, total: 45, pages: 3 });
+    expect(() =>
+      parseTransferDetail({
+        ...row,
+        lines: [],
+        events: [{ id, action: 'RECEIPT', createdAt: '2026-11-25T00:00:00Z' }],
+        eventPagination: { page: 2, limit: 20, total: 45, pages: 1 },
+      }),
+    ).toThrow();
   });
 
   it('valide le compteur et la pagination des lignes de comptage', () => {

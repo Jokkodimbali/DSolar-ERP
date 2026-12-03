@@ -7,6 +7,7 @@ import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
@@ -41,6 +42,7 @@ import {
     AutoFilterSubmitDirective,
     FeedbackComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     ConfirmComponent,
     ModalComponent,
     UiIconComponent,
@@ -79,19 +81,13 @@ export class StockWorkflowsPage {
     return lines.slice(start, start + 20);
   });
   readonly transferEventPage = signal(1);
-  readonly transferEventPages = computed(() =>
-    Math.max(1, Math.ceil((this.transfer()?.events.length ?? 0) / 20)),
-  );
-  readonly visibleTransferEvents = computed(() => {
-    const events = this.transfer()?.events ?? [];
-    const start = (this.transferEventPage() - 1) * 20;
-    return events.slice(start, start + 20);
-  });
+  readonly transferEventPages = computed(() => Math.max(1, this.transfer()?.eventPagination.pages ?? 1));
+  readonly visibleTransferEvents = computed(() => this.transfer()?.events ?? []);
   readonly countPage = signal(1);
   readonly countPages = computed(() => this.count()?.linePages ?? 1);
   readonly visibleCountLines = computed(() => this.count()?.lines ?? []);
   readonly countLinesLoading = signal(false);
-  readonly exportingCount = signal<'pdf' | 'xlsx' | null>(null);
+  readonly exportingCount = signal<{ id: string; format: 'pdf' | 'xlsx' } | null>(null);
   readonly editing = signal(false);
   readonly availableProducts = signal<StockItem[]>([]);
   readonly availableProductsLoading = signal(false);
@@ -299,6 +295,7 @@ export class StockWorkflowsPage {
     if (this.mode === 'transfers')
       this.run(this.api.transferDetail(id), message, (value) => {
         this.transfer.set(value);
+        this.transferEventPage.set(value.eventPagination.page);
         this.restoreReceipt(value.id);
         if (reload) this.load(1);
       });
@@ -310,13 +307,12 @@ export class StockWorkflowsPage {
         if (reload) this.load(1);
       });
   }
-  downloadCount(format: 'pdf' | 'xlsx'): void {
-    const target = this.count();
-    if (!target || this.busy() || this.exportingCount()) return;
-    this.exportingCount.set(format);
+  downloadCount(format: 'pdf' | 'xlsx', countId = this.count()?.id): void {
+    if (!countId || this.busy() || this.exportingCount()) return;
+    this.exportingCount.set({ id: countId, format });
     this.error.set('');
     this.api
-      .exportCount(target.id, format)
+      .exportCount(countId, format)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.exportingCount.set(null)),
@@ -330,12 +326,28 @@ export class StockWorkflowsPage {
           const url = URL.createObjectURL(blob);
           const anchor = document.createElement('a');
           anchor.href = url;
-          anchor.download = `inventaire-${target.id.slice(0, 8)}.${format}`;
+          anchor.download = `inventaire-${countId.slice(0, 8)}.${format}`;
           anchor.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+  loadTransferEventPage(page: number): void {
+    const target = this.transfer();
+    if (
+      !target ||
+      this.busy() ||
+      page < 1 ||
+      page > this.transferEventPages() ||
+      page === this.transferEventPage()
+    )
+      return;
+    this.run(this.api.transferDetail(target.id, page), '', (updated) => {
+      if (this.transfer()?.id !== target.id) return;
+      this.transfer.set(updated);
+      this.transferEventPage.set(updated.eventPagination.page);
+    });
   }
   create(): void {
     if (this.busy() || this.loading() || !this.manageable() || !this.selectedActive()) return;

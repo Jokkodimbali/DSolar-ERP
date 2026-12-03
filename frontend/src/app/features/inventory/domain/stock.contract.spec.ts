@@ -30,6 +30,25 @@ describe('Contrats de stock', () => {
     expect(() => parseStock([{ ...item, quantity: 2.5 }], id)).toThrow();
   });
 
+  it('rejette un solde si le disponible ne correspond pas au physique moins les réservations', () => {
+    expect(() => parseStock([{ ...item, available: '0.501' }], id)).toThrow();
+    expect(() => parseStock([{ ...item, quantity: '1.500' }], id)).toThrow();
+    expect(() => parseStock([{ ...item, available: '-0.500' }], id)).toThrow();
+    expect(
+      parseStock(
+        [
+          {
+            ...item,
+            quantity: '999999999999999.999',
+            reserved: '999999999999999.998',
+            available: '0.001',
+          },
+        ],
+        id,
+      )[0]?.available,
+    ).toBe('0.001');
+  });
+
   it('contrôle la pagination et les compteurs serveur', () => {
     expect(
       parseStockPage({ items: [item], pagination: { page: 1, limit: 10, total: 1, pages: 1 } }, id).total,

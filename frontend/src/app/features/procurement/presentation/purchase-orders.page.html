@@ -295,11 +295,7 @@
             <td>{{ order.supplier.name }}</td>
             <td>{{ order.orderedAt | appDate:'dd/MM/yyyy' }}</td>
             <td>
-              <span
-                class="ui-status"
-                [class.ui-status-active]="order.status === 'CONFIRMED' || order.status === 'DELIVERED'"
-                >{{ labels[order.status] }}</span
-              >
+              <app-status-badge [status]="order.status" [label]="labels[order.status]" />
             </td>
             <td>{{ order.lines.length }}</td>
             <td>

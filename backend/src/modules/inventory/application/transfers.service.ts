@@ -45,8 +45,8 @@ export class TransfersService {
     return this.repository.list(storeId, actorId, query);
   }
 
-  get(id: string, actorId: string) {
-    return this.repository.get(id, actorId);
+  get(id: string, actorId: string, query: ListCriteria) {
+    return this.repository.get(id, actorId, query);
   }
   approve(id: string, actorId: string) {
     return this.repository.approve(id, actorId);

@@ -11,6 +11,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -51,6 +52,7 @@ import {
     EmptyStateComponent,
     FeedbackComponent,
     PaginationComponent,
+    StatusBadgeComponent,
     ReceiptSerialRegistrationComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

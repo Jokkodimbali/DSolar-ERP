@@ -167,9 +167,7 @@
           <td>{{ customerNames()[item.customerId] || item.customerId }}</td>
           <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
           <td>
-            <span class="ui-status" [class.ui-status-active]="item.status === 'ACCEPTED'"
-              >{{ labels[item.status] }}</span
-            >
+            <app-status-badge [status]="item.status" [label]="labels[item.status]" />
           </td>
           <td>{{ money(item.total) }}</td>
           <td>

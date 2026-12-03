@@ -91,6 +91,41 @@
 .ui-status-active {
   color: var(--success);
 }
+.ui-status--success {
+  border-color: #c7e8d2;
+  background: #eaf7ef;
+  color: #1f6b40;
+}
+.ui-status--pending {
+  border-color: #f0dfa8;
+  background: #fff6df;
+  color: #805700;
+}
+.ui-status--progress {
+  border-color: #cbdcf7;
+  background: #edf4ff;
+  color: #285a9a;
+}
+.ui-status--warning {
+  border-color: #f2d1ac;
+  background: #fff2e6;
+  color: #975314;
+}
+.ui-status--danger {
+  border-color: #f1c7d0;
+  background: #fff0f2;
+  color: #a92146;
+}
+.ui-status--info {
+  border-color: #c5e0ed;
+  background: #edf8fc;
+  color: #24647e;
+}
+.ui-status--neutral {
+  border-color: #dce2e6;
+  background: #f1f3f5;
+  color: #52616b;
+}
 
 .ui-empty {
   padding: 24px 12px;
@@ -371,6 +406,41 @@
 .workspace-main .page .ui-status-active {
   background: #e7f8ed;
   color: var(--success);
+}
+.workspace-main .page .ui-status--success {
+  border: 0;
+  background: #e7f8ed;
+  color: #1f6b40;
+}
+.workspace-main .page .ui-status--pending {
+  border: 0;
+  background: #fff6df;
+  color: #805700;
+}
+.workspace-main .page .ui-status--progress {
+  border: 0;
+  background: #edf4ff;
+  color: #285a9a;
+}
+.workspace-main .page .ui-status--warning {
+  border: 0;
+  background: #fff2e6;
+  color: #975314;
+}
+.workspace-main .page .ui-status--danger {
+  border: 0;
+  background: #fff0f2;
+  color: #a92146;
+}
+.workspace-main .page .ui-status--info {
+  border: 0;
+  background: #edf8fc;
+  color: #24647e;
+}
+.workspace-main .page .ui-status--neutral {
+  border: 0;
+  background: #f1f3f5;
+  color: #52616b;
 }
 .workspace-main .page .ui-empty {
   display: grid;
