@@ -6,7 +6,12 @@
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <section class="panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); search(term.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading()"
+    (submit)="$event.preventDefault(); search(term.value)"
+  >
     <label class="ui-field"
       >Rechercher<input
         #term

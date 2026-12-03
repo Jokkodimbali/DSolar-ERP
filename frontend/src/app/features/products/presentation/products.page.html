@@ -180,6 +180,8 @@
   </div>
   <form
     class="ui-toolbar product-filters"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
     (submit)="$event.preventDefault(); applyFilters({ search: term.value, active: active.value, categoryId: category.value, brandId: brand.value, taxRegimeId: tax.value, isSolarPlant: solar.value })"
   >
     <label class="ui-field"

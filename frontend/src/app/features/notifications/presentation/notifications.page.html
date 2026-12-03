@@ -8,7 +8,12 @@
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 <section class="panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(status.value, query.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="busy()"
+    (submit)="$event.preventDefault(); filter(status.value, query.value)"
+  >
     <label class="ui-field">
       Statut
       <select #status [value]="read()" [disabled]="busy()">

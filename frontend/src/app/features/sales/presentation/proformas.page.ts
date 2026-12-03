@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
@@ -33,6 +34,7 @@ import {
 @Component({
   selector: 'app-proformas-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,

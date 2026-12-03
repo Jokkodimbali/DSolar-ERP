@@ -12,8 +12,7 @@
 
 .supplier-invoice-heading,
 .supplier-invoice-history-heading,
-.supplier-invoice-form-heading,
-.supplier-invoice-record {
+.supplier-invoice-form-heading {
   display: flex;
   align-items: center;
 }
@@ -93,7 +92,6 @@
 }
 
 .supplier-invoice-form-mark,
-.supplier-invoice-record-icon,
 .supplier-invoice-empty > span {
   display: grid;
   flex: 0 0 38px;
@@ -107,7 +105,6 @@
 }
 
 .supplier-invoice-form-mark app-ui-icon,
-.supplier-invoice-record-icon app-ui-icon,
 .supplier-invoice-empty app-ui-icon {
   display: block;
   width: 18px;
@@ -202,8 +199,6 @@
 
 .supplier-invoice-submit button,
 .supplier-invoice-history-heading button,
-.supplier-invoice-download,
-.supplier-invoice-record-actions button,
 .supplier-invoice-preview-actions button,
 .supplier-invoice-preview-retry {
   display: inline-flex;
@@ -218,7 +213,7 @@
 
 .supplier-invoice-submit app-ui-icon,
 .supplier-invoice-history-heading app-ui-icon,
-.supplier-invoice-download app-ui-icon {
+.supplier-invoice-preview-actions app-ui-icon {
   display: inline-flex;
   width: 16px;
   height: 16px;
@@ -236,100 +231,64 @@
   font-size: 0.75rem;
 }
 
-.supplier-invoice-record {
-  gap: 13px;
+.supplier-invoice-table table {
+  min-width: 820px;
+}
+
+.supplier-invoice-table th:last-child,
+.supplier-invoice-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.supplier-invoice-document,
+.supplier-invoice-billing,
+.supplier-invoice-archive-meta {
+  display: grid;
   min-width: 0;
-  padding: 14px 12px;
-  border-top: 1px solid var(--supplier-invoice-line);
+  gap: 4px;
 }
 
-.supplier-invoice-record:first-child {
-  border-top: 0;
-}
-
-.supplier-invoice-record-icon {
-  flex-basis: 42px;
-  width: 42px;
-  height: 42px;
-  border-color: #edc8d3;
-  background: #fff3f7;
-  color: var(--supplier-invoice-rose);
-}
-
-.supplier-invoice-record-main {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.supplier-invoice-record h4 {
-  margin: 0;
+.supplier-invoice-document strong,
+.supplier-invoice-billing strong {
   color: var(--supplier-invoice-ink);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 760;
   overflow-wrap: anywhere;
 }
 
-.supplier-invoice-record-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 5px;
-  color: #4f696e;
-  font-size: 0.75rem;
-}
-
-.supplier-invoice-integrity {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 6px 0 0;
-  color: #657d80;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.65rem;
-  line-height: 1.45;
+.supplier-invoice-document span,
+.supplier-invoice-billing span,
+.supplier-invoice-archive-meta > span:first-child {
+  color: #536c70;
+  font-size: 0.72rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-}
-
-.supplier-invoice-integrity span {
-  font-family: inherit;
-}
-
-.supplier-invoice-download {
-  flex: 0 0 auto;
-  padding: 0 12px;
-  border-color: #b9d8ce;
-  background: #f2f9f6;
-  color: var(--supplier-invoice-teal-dark);
-}
-
-.supplier-invoice-download:hover:not(:disabled) {
-  background: #e4f2ed;
 }
 
 .supplier-invoice-record-actions {
   display: flex;
-  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: max-content;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
-.supplier-invoice-record-actions app-ui-icon,
+.supplier-invoice-integrity {
+  color: var(--muted, #60767a);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.64rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .supplier-invoice-preview-actions app-ui-icon,
 .supplier-invoice-preview-retry app-ui-icon {
   display: inline-flex;
   width: 16px;
   height: 16px;
-}
-
-.supplier-invoice-preview {
-  padding: 0 12px;
-  border-color: #edc8d3;
-  background: #fff3f7;
-  color: #a51c4c;
-}
-
-.supplier-invoice-preview:hover:not(:disabled) {
-  background: #fbe5ed;
 }
 
 .supplier-invoice-preview-dialog {
@@ -483,24 +442,6 @@
 
   .supplier-invoice-history-heading {
     flex-direction: column;
-  }
-
-  .supplier-invoice-record {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding-inline: 2px;
-  }
-
-  .supplier-invoice-record-main {
-    flex-basis: calc(100% - 58px);
-  }
-
-  .supplier-invoice-record-actions {
-    width: 100%;
-  }
-
-  .supplier-invoice-record-actions button {
-    flex: 1 1 0;
   }
 
   .supplier-invoice-preview-dialog {

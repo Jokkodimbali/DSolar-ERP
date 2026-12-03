@@ -99,7 +99,12 @@
 />
 } } } @else {
 <section class="panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); search(term.value, statusInput.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    (submit)="$event.preventDefault(); search(term.value, statusInput.value)"
+  >
     <label class="ui-field"
       >Recherche
       <input

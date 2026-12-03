@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -30,6 +31,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 @Component({
   selector: 'app-invoices-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,

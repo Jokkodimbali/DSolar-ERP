@@ -46,7 +46,12 @@
         <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
       </div>
       <p class="muted">Référence : {{ reference() }}</p>
-      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)">
+      <form
+        class="ui-toolbar"
+        appAutoFilter
+        [appAutoFilterBusy]="optionsLoading() || busy()"
+        (submit)="$event.preventDefault(); lookup(orderQuery.value, 1)"
+      >
         <label class="ui-field"
           >Rechercher une commande
           <input #orderQuery type="search" aria-label="Rechercher une commande" maxlength="120"
@@ -221,6 +226,8 @@
   <section class="panel goods-receipt-list">
     <form
       class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
       (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
     >
       <label class="ui-field"

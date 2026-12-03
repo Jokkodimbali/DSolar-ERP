@@ -314,6 +314,8 @@
   <section class="finance-search-panel" aria-label="Recherche de la session">
     <form
       class="finance-filter-bar finance-session-search"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
       (submit)="$event.preventDefault(); searchSession(term.value)"
     >
       <label class="ui-field"

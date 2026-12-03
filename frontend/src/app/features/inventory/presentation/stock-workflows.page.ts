@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -37,6 +38,7 @@ import {
 @Component({
   selector: 'app-stock-workflows-page',
   imports: [
+    AutoFilterSubmitDirective,
     PageHeaderComponent,
     FeedbackComponent,
     PaginationComponent,

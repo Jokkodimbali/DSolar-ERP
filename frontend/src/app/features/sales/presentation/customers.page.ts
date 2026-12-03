@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -25,6 +26,7 @@ import { CustomersApi } from '../infrastructure/customers.api';
 @Component({
   selector: 'app-customers-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,
     EmptyStateComponent,

@@ -120,7 +120,12 @@
 />
 }
 <section class="panel proforma-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)"
+  >
     <label class="ui-field"
       >Rechercher
       <input #queryInput type="search" maxlength="120" placeholder="Référence ou client" [value]="query()"

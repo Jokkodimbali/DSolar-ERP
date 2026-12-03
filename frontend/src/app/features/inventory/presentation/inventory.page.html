@@ -112,7 +112,12 @@
       <button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Fermer</button>
     </div>
     @if (!pending()) {
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); searchProducts(term.value)">
+    <form
+      class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); searchProducts(term.value)"
+    >
       <label class="ui-field"
         >Produit <input #term type="search" maxlength="120" placeholder="Rechercher dans le catalogue"
       /></label>
@@ -186,7 +191,12 @@
     <h2>État du stock</h2>
     <span class="muted small">{{ total() }} référence(s)</span>
   </div>
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); applyFilters(stockQuery.value, status.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    (submit)="$event.preventDefault(); applyFilters(stockQuery.value, status.value)"
+  >
     <label class="ui-field"
       >Recherche
       <input #stockQuery type="search" placeholder="Nom ou référence SKU" [value]="query()" maxlength="120"
@@ -303,7 +313,12 @@
     </button>
   </div>
   @if (historyOpen()) {
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); searchHistory(historyTerm.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="historyLoading()"
+    (submit)="$event.preventDefault(); searchHistory(historyTerm.value)"
+  >
     <label class="ui-field"
       >Produit
       <input #historyTerm type="search" maxlength="120" [value]="historyQuery()" placeholder="Nom ou SKU"

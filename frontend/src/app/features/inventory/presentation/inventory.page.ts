@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -38,6 +39,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 @Component({
   selector: 'app-inventory-page',
   imports: [
+    AutoFilterSubmitDirective,
     ReactiveFormsModule,
     PageHeaderComponent,
     FeedbackComponent,

@@ -49,6 +49,8 @@
         <h3>Fournisseur actif</h3>
         <form
           class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="optionsLoading() || busy()"
           (submit)="$event.preventDefault(); lookup('supplier', supplierQuery.value, 1)"
         >
           <label class="ui-field"
@@ -80,7 +82,12 @@
         } @if (supplier(); as selected) {
         <p>Fournisseur sélectionné : <strong>{{ selected.name }}</strong></p>
         <h3>Produits actifs</h3>
-        <form class="ui-toolbar" (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)">
+        <form
+          class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="optionsLoading() || busy()"
+          (submit)="$event.preventDefault(); lookup('product', productQuery.value, 1)"
+        >
           <label class="ui-field"
             >Rechercher un produit <input #productQuery type="search" maxlength="120"
           /></label>
@@ -242,7 +249,12 @@
   />
   }
   <section class="panel purchase-order-list">
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(query.value, state.value)">
+    <form
+      class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); filter(query.value, state.value)"
+    >
       <label class="ui-field"
         >Recherche <input #query type="search" maxlength="120" placeholder="Référence ou fournisseur"
       /></label>

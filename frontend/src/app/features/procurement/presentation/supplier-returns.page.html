@@ -47,7 +47,12 @@
           Fermer
         </button>
       </div>
-      <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)">
+      <form
+        class="ui-toolbar"
+        appAutoFilter
+        [appAutoFilterBusy]="receiptLoading() || busy()"
+        (submit)="$event.preventDefault(); lookupReceipts(receiptQuery.value, 1)"
+      >
         <label class="ui-field">
           Rechercher une réception
           <input #receiptQuery type="search" maxlength="120" />
@@ -142,7 +147,12 @@
             Fermer la sélection
           </button>
         </div>
-        <form class="ui-toolbar" (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)">
+        <form
+          class="ui-toolbar"
+          appAutoFilter
+          [appAutoFilterBusy]="serialLoading() || busy()"
+          (submit)="$event.preventDefault(); lookupSerials(serialQuery.value, 1)"
+        >
           <label class="ui-field">
             Rechercher un numéro
             <input #serialQuery type="search" maxlength="120" [value]="serialSearch()" />
@@ -332,6 +342,8 @@
   <section class="panel supplier-return-list">
     <form
       class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
       (submit)="$event.preventDefault(); filter(query.value, state.value, storeFilter.value)"
     >
       <label class="ui-field"

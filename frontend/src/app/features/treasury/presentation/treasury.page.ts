@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -39,6 +40,7 @@ type SessionSection = 'situation' | 'movements' | 'reconciliation';
 @Component({
   selector: 'app-treasury-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,

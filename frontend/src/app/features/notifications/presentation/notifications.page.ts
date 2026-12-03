@@ -2,6 +2,7 @@ import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -11,7 +12,13 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [ApplicationDatePipe, FeedbackComponent, PageHeaderComponent, UiIconComponent],
+  imports: [
+    AutoFilterSubmitDirective,
+    ApplicationDatePipe,
+    FeedbackComponent,
+    PageHeaderComponent,
+    UiIconComponent,
+  ],
   templateUrl: './notifications.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

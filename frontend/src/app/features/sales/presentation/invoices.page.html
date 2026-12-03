@@ -140,7 +140,12 @@
 />
 }
 <section class="panel invoice-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter(term.value, state.value)">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    (submit)="$event.preventDefault(); filter(term.value, state.value)"
+  >
     <label class="ui-field"
       >Rechercher<input
         #term

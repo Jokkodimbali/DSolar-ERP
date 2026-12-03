@@ -62,6 +62,8 @@
         @if (kind() !== 'proforma' && !edit()) {
         <form
           class="document-order-search"
+          appAutoFilter
+          [appAutoFilterBusy]="loading() || busy()"
           (submit)="$event.preventDefault(); searchOrders(orderSearch.value)"
         >
           <label class="ui-field">
@@ -132,7 +134,9 @@
                 type="search"
                 maxlength="120"
                 [value]="productQuery()"
-                (keydown.enter)="$event.preventDefault(); searchProducts(productQueryInput.value)"
+                appDebouncedSearch
+                [appDebouncedSearchBusy]="referencesLoading() || busy()"
+                (debouncedSearch)="searchProducts($event)"
               />
             </label>
             <button

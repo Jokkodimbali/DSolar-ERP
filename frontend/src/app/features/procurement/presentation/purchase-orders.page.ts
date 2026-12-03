@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
@@ -39,6 +40,7 @@ type DraftLine = PurchaseDraftLine & { label: string };
 @Component({
   selector: 'app-purchase-orders-page',
   imports: [
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ConfirmComponent,
     ModalComponent,

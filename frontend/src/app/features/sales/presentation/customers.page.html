@@ -110,7 +110,12 @@
 </app-modal>
 }
 <section class="panel customer-list-panel">
-  <form class="ui-toolbar" (submit)="$event.preventDefault(); filter()">
+  <form
+    class="ui-toolbar"
+    appAutoFilter
+    [appAutoFilterBusy]="loading() || busy()"
+    (submit)="$event.preventDefault(); filter()"
+  >
     <label class="ui-field"
       >Rechercher
       <input

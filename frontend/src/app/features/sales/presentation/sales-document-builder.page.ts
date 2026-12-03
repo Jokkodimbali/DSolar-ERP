@@ -12,6 +12,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { catchError, filter, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
+import { DebouncedSearchDirective } from '../../../shared/ui/debounced-search.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -97,6 +99,8 @@ function lineForm(line?: Partial<LineDraft>) {
 @Component({
   selector: 'app-sales-document-builder',
   imports: [
+    DebouncedSearchDirective,
+    AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,
     RouterLink,

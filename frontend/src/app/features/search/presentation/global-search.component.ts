@@ -18,9 +18,11 @@ import { SessionService } from '../../auth/application/session.service';
 import type { SearchGroup } from '../domain/search.contract';
 import { SearchApi } from '../infrastructure/search.api';
 
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 @Component({
   selector: 'app-global-search',
   imports: [
+    AutoFilterSubmitDirective,
     DismissOutsideDirective,
     ReactiveFormsModule,
     FeedbackComponent,
@@ -57,7 +59,7 @@ export class GlobalSearchComponent {
 
   search(): void {
     const query = this.query.value.trim();
-    if (this.busy() || !this.session.authenticated() || this.query.invalid || query.length < 2) return;
+    if (this.busy() || !this.session.authenticated() || this.query.invalid || query.length < 1) return;
     const epoch = this.session.sessionVersion();
     this.submitted.set(query);
     this.groups.set([]);

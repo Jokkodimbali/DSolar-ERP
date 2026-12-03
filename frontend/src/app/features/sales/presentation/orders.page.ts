@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap } from 'rxjs';
+import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -25,6 +26,7 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
 @Component({
   selector: 'app-orders-page',
   imports: [
+    AutoFilterSubmitDirective,
     PageHeaderComponent,
     FeedbackComponent,
     RouterLink,

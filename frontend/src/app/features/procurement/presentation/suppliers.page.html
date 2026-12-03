@@ -112,7 +112,10 @@
       </div>
       } @if (session.can('users.manage') && detailTabReady().invoices) {
       <div class="supplier-workspace-pane" [hidden]="detailTab() !== 'invoices'">
-        <app-supplier-invoices [supplierId]="supplier.id" />
+        <app-supplier-invoices
+          [supplierId]="supplier.id"
+          [previewLatestOnOpen]="previewLatestInvoiceFor() === supplier.id"
+        />
       </div>
       }
     </section>
@@ -225,7 +228,12 @@
   />
   }
   <section class="panel supplier-list-panel">
-    <form class="ui-toolbar" (submit)="$event.preventDefault(); applyFilters()">
+    <form
+      class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); applyFilters()"
+    >
       <label class="ui-field"
         >Rechercher
         <input
@@ -288,6 +296,16 @@
                   <app-ui-icon name="eye" /> Détails
                 </button>
                 @if (session.can('users.manage')) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--view table-action--icon supplier-invoice-preview-shortcut"
+                  [attr.title]="'Aperçu de la dernière facture de ' + supplier.name"
+                  [attr.aria-label]="'Aperçu de la dernière facture de ' + supplier.name"
+                  [disabled]="busy()"
+                  (click)="view(supplier, 'invoices', true)"
+                >
+                  <app-ui-icon name="eye" />
+                </button>
                 <button
                   type="button"
                   class="secondary table-action supplier-invoice-shortcut"

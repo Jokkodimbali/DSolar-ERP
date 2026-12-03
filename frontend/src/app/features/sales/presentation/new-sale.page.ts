@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { finalize, map, of, switchMap, type Observable } from 'rxjs';
+import { DebouncedSearchDirective } from '../../../shared/ui/debounced-search.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -40,6 +41,7 @@ function lineForm(line?: LineDraft) {
 @Component({
   selector: 'app-new-sale-page',
   imports: [
+    DebouncedSearchDirective,
     ReactiveFormsModule,
     PageHeaderComponent,
     FeedbackComponent,

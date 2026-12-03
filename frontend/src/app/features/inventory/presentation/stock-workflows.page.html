@@ -31,11 +31,16 @@
         }
       </select></label
     >
-    <form class="ui-toolbar" (submit)="$event.preventDefault()">
+    <form
+      class="ui-toolbar"
+      appAutoFilter
+      [appAutoFilterBusy]="loading() || busy()"
+      (submit)="$event.preventDefault(); filter($any($event.target).querySelector('input, select').value)"
+    >
       @if (mode === 'counts') {
       <label class="ui-field"
         >Statut
-        <select #term (change)="filter(term.value)">
+        <select #term>
           <option value="">Tous</option>
           <option value="DRAFT">Brouillons</option>
           <option value="VALIDATED">Validés</option>
@@ -44,16 +49,8 @@
       >
       } @else {
       <label class="ui-field"
-        >Recherche
-        <input
-          #term
-          type="search"
-          maxlength="120"
-          placeholder="Référence du transfert"
-          (keyup.enter)="filter(term.value)" /></label
-      ><button class="secondary" type="button" [disabled]="loading() || busy()" (click)="filter(term.value)">
-        Rechercher
-      </button>
+        >Recherche <input #term type="search" maxlength="120" placeholder="Référence du transfert" /></label
+      ><button class="secondary" type="submit" [disabled]="loading() || busy()">Rechercher</button>
       }
     </form>
   </div>

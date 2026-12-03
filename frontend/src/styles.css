@@ -1979,11 +1979,17 @@ app-dashboard-page app-page-header .muted {
   height: 100dvh;
 }
 .sidebar .brand {
-  padding: 0 12px 12px;
+  justify-items: center;
+  margin: 0 2px 14px;
+  padding: 10px 12px;
+  border: 1px solid #e4ebe8;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(8 28 34 / 12%);
 }
 .company-logo {
   width: 148px;
-  max-height: 92px;
+  max-height: 76px;
 }
 .sidebar nav {
   display: grid;
@@ -2308,7 +2314,9 @@ app-dashboard-page app-page-header .muted {
     display: none;
   }
   .sidebar-collapsed .sidebar .brand {
-    padding-inline: 0;
+    margin-inline: 0;
+    padding: 5px;
+    border-radius: 11px;
   }
 }
 .dashboard-see-all,
