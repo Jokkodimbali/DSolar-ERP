@@ -13,11 +13,13 @@ import {
 import type { ElementRef } from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { ModalComponent } from '../../../shared/ui/modal.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { SupplierInvoicesApi } from '../infrastructure/supplier-invoices.api';
@@ -42,6 +44,7 @@ function localDate(): string {
     FeedbackComponent,
     UiIconComponent,
     PaginationComponent,
+    ModalComponent,
   ],
   templateUrl: './supplier-invoices.component.html',
   styleUrl: './supplier-invoices.component.css',
@@ -52,12 +55,17 @@ export class SupplierInvoicesComponent implements OnInit {
   private readonly api = inject(SupplierInvoicesApi);
   private readonly destroy = inject(DestroyRef);
   private readonly dom = inject(DOCUMENT);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly session = inject(SessionService);
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly downloading = signal<string | null>(null);
+  readonly previewing = signal<string | null>(null);
+  readonly previewInvoice = signal<SupplierInvoice | null>(null);
+  readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  readonly previewError = signal('');
   readonly error = signal('');
   readonly success = signal('');
   readonly selectedFile = signal<File | null>(null);
@@ -65,6 +73,15 @@ export class SupplierInvoicesComponent implements OnInit {
   readonly data = signal<SupplierInvoicePage | null>(null);
   readonly money = formatMoney;
   private fileCheckVersion = 0;
+  private previewRequestVersion = 0;
+  private previewObjectUrl = '';
+
+  constructor() {
+    this.destroy.onDestroy(() => {
+      this.previewRequestVersion++;
+      this.releasePreviewUrl();
+    });
+  }
 
   readonly form = new FormGroup({
     reference: new FormControl('', {
@@ -149,6 +166,7 @@ export class SupplierInvoicesComponent implements OnInit {
     const file = this.selectedFile();
     if (this.form.invalid || !file) {
       if (!file) this.error.set('Choisissez le PDF original de la facture fournisseur.');
+      else this.error.set('Complétez les champs obligatoires avant d’enregistrer la facture.');
       return;
     }
     const { reference, issuedAt, amount } = this.form.getRawValue();
@@ -199,7 +217,10 @@ export class SupplierInvoicesComponent implements OnInit {
           let url = '';
           let anchor: HTMLAnchorElement | null = null;
           try {
-            url = URL.createObjectURL(blob);
+            // Certains navigateurs ouvrent les blobs application/pdf dans leur lecteur
+            // malgré l’attribut download. Le type générique force ici l’enregistrement.
+            const downloadBlob = new Blob([blob], { type: 'application/octet-stream' });
+            url = URL.createObjectURL(downloadBlob);
             anchor = this.dom.createElement('a');
             anchor.href = url;
             anchor.download = supplierInvoiceFilename(invoice);
@@ -215,6 +236,58 @@ export class SupplierInvoicesComponent implements OnInit {
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+
+  preview(invoice: SupplierInvoice): void {
+    if (!this.session.can('users.manage') || this.busy() || this.downloading() || this.previewing()) return;
+    const requestVersion = ++this.previewRequestVersion;
+    const sessionVersion = this.session.sessionVersion();
+    this.releasePreviewUrl();
+    this.previewInvoice.set(invoice);
+    this.previewError.set('');
+    this.previewing.set(invoice.id);
+    this.api
+      .preview(this.supplierId(), invoice)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          if (this.previewRequestVersion === requestVersion) this.previewing.set(null);
+        }),
+      )
+      .subscribe({
+        next: (blob) => {
+          if (this.previewRequestVersion !== requestVersion) return;
+          if (this.session.sessionVersion() !== sessionVersion || !this.session.can('users.manage')) {
+            this.closePreview();
+            return;
+          }
+          try {
+            this.previewObjectUrl = URL.createObjectURL(blob);
+            this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl));
+          } catch {
+            this.previewError.set(
+              'Impossible d’ouvrir l’aperçu de cette facture. Téléchargez le PDF pour le consulter.',
+            );
+          }
+        },
+        error: (error: unknown) => {
+          if (this.previewRequestVersion === requestVersion) this.previewError.set(errorMessage(error));
+        },
+      });
+  }
+
+  closePreview(): void {
+    this.previewRequestVersion++;
+    this.previewing.set(null);
+    this.previewInvoice.set(null);
+    this.previewError.set('');
+    this.releasePreviewUrl();
+  }
+
+  private releasePreviewUrl(): void {
+    this.previewUrl.set(null);
+    if (this.previewObjectUrl) URL.revokeObjectURL(this.previewObjectUrl);
+    this.previewObjectUrl = '';
   }
 
   formatBytes(sizeBytes: number): string {

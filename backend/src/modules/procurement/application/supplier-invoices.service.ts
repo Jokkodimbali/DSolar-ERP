@@ -69,7 +69,20 @@ export class SupplierInvoicesService {
   }
 
   async download(supplierId: string, invoiceId: string, actorId: string) {
-    const invoice = await this.invoices.findForDownload(supplierId, invoiceId);
+    return this.accessPdf(supplierId, invoiceId, actorId, 'download');
+  }
+
+  async preview(supplierId: string, invoiceId: string, actorId: string) {
+    return this.accessPdf(supplierId, invoiceId, actorId, 'preview');
+  }
+
+  private async accessPdf(
+    supplierId: string,
+    invoiceId: string,
+    actorId: string,
+    action: 'download' | 'preview',
+  ) {
+    const invoice = await this.invoices.findForAccess(supplierId, invoiceId);
     if (!invoice) throw new NotFoundException('Facture fournisseur introuvable.');
 
     const data = Buffer.from(invoice.data);
@@ -77,7 +90,8 @@ export class SupplierInvoicesService {
     if (data.length !== invoice.sizeBytes || sha256 !== invoice.sha256)
       throw new InternalServerErrorException('L’intégrité de cette archive PDF ne peut pas être vérifiée.');
 
-    await this.invoices.recordDownload(actorId, invoice);
+    if (action === 'preview') await this.invoices.recordPreview(actorId, invoice);
+    else await this.invoices.recordDownload(actorId, invoice);
     return { data, fileName: `facture-fournisseur-${invoice.id}.pdf` };
   }
 

@@ -42,6 +42,7 @@ export interface SupplierInvoicesPort {
     actorId: string,
     input: SupplierInvoiceCreateInput,
   ): Promise<SupplierInvoiceMetadata>;
-  findForDownload(supplierId: string, invoiceId: string): Promise<SupplierInvoiceFile | null>;
+  findForAccess(supplierId: string, invoiceId: string): Promise<SupplierInvoiceFile | null>;
   recordDownload(actorId: string, invoice: SupplierInvoiceMetadata): Promise<void>;
+  recordPreview(actorId: string, invoice: SupplierInvoiceMetadata): Promise<void>;
 }

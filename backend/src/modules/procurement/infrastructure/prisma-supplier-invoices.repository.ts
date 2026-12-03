@@ -109,7 +109,7 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
     }
   }
 
-  async findForDownload(supplierId: string, invoiceId: string): Promise<SupplierInvoiceFile | null> {
+  async findForAccess(supplierId: string, invoiceId: string): Promise<SupplierInvoiceFile | null> {
     const row = await this.prisma.supplierInvoice.findFirst({
       where: { id: invoiceId, supplierId },
       select: { ...invoiceMetadata, data: true },
@@ -119,10 +119,22 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
   }
 
   async recordDownload(actorId: string, invoice: SupplierInvoiceMetadata): Promise<void> {
+    await this.recordAccess(actorId, invoice, 'SUPPLIER_INVOICE_DOWNLOADED');
+  }
+
+  async recordPreview(actorId: string, invoice: SupplierInvoiceMetadata): Promise<void> {
+    await this.recordAccess(actorId, invoice, 'SUPPLIER_INVOICE_PREVIEWED');
+  }
+
+  private async recordAccess(
+    actorId: string,
+    invoice: SupplierInvoiceMetadata,
+    action: 'SUPPLIER_INVOICE_DOWNLOADED' | 'SUPPLIER_INVOICE_PREVIEWED',
+  ): Promise<void> {
     await this.prisma.auditLog.create({
       data: {
         actorId,
-        action: 'SUPPLIER_INVOICE_DOWNLOADED',
+        action,
         entityType: 'SupplierInvoice',
         entityId: invoice.id,
         payload: {

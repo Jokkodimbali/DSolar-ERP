@@ -12,7 +12,7 @@ describe('Procurement endpoint authorization', () => {
     expect(Reflect.getMetadata(GUARDS_METADATA, SupplierInvoicesController)).toContain(AccessGuard);
     expect(Reflect.getMetadata(REQUIRED_PERMISSIONS, SupplierInvoicesController)).toEqual(['users.manage']);
     const prototype = SupplierInvoicesController.prototype as unknown as Record<string, unknown>;
-    for (const method of ['list', 'upload', 'download']) {
+    for (const method of ['list', 'upload', 'download', 'preview']) {
       expect(typeof prototype[method]).toBe('function');
     }
   });

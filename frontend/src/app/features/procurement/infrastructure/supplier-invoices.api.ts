@@ -40,10 +40,18 @@ export class SupplierInvoicesApi {
   }
 
   download(supplier: string, invoice: SupplierInvoice) {
+    return this.fetchPdf(supplier, invoice, 'download');
+  }
+
+  preview(supplier: string, invoice: SupplierInvoice) {
+    return this.fetchPdf(supplier, invoice, 'preview');
+  }
+
+  private fetchPdf(supplier: string, invoice: SupplierInvoice, action: 'download' | 'preview') {
     const id = supplierId(supplier);
     const invoiceId = supplierInvoiceId(invoice.id);
     return this.http
-      .get(`${this.path(id)}/${invoiceId}/download`, { responseType: 'blob' })
+      .get(`${this.path(id)}/${invoiceId}/${action}`, { responseType: 'blob' })
       .pipe(switchMap((blob) => from(verifySupplierInvoicePdf(blob, invoice))));
   }
 

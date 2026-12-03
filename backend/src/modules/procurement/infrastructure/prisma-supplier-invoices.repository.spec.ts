@@ -97,6 +97,30 @@ describe('PrismaSupplierInvoicesRepository', () => {
     });
   });
 
+  it('audits invoice consultations with the supplier, reference and checksum', async () => {
+    const auditLog = { create: jest.fn().mockResolvedValue({}) };
+    const repository = new PrismaSupplierInvoicesRepository({ auditLog } as unknown as PrismaService);
+    const invoice = {
+      id: invoiceId,
+      supplierId,
+      reference: 'FAC-2026-04',
+      sha256: 'c'.repeat(64),
+      sizeBytes: 96,
+    } as Parameters<typeof repository.recordPreview>[1];
+
+    await repository.recordPreview(actorId, invoice);
+
+    expect(auditLog.create).toHaveBeenCalledWith({
+      data: {
+        actorId,
+        action: 'SUPPLIER_INVOICE_PREVIEWED',
+        entityType: 'SupplierInvoice',
+        entityId: invoiceId,
+        payload: { supplierId, reference: invoice.reference, sha256: invoice.sha256, sizeBytes: 96 },
+      },
+    });
+  });
+
   it('keeps an existing archive untouched when the exact PDF is uploaded again', async () => {
     const duplicate = new Prisma.PrismaClientKnownRequestError('Unique archive', {
       code: 'P2002',

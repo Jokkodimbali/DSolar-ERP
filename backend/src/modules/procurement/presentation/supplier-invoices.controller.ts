@@ -100,6 +100,23 @@ export class SupplierInvoicesController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Get(':id/invoices/:invoiceId/preview')
+  @ApiOperation({ summary: 'Consulter le PDF original d’une facture fournisseur' })
+  @ApiProduces('application/pdf')
+  async preview(
+    @Param('id', ParseUUIDPipe) supplierId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @CurrentUserId() actorId: string,
+  ) {
+    const file = await this.invoices.preview(supplierId, invoiceId, actorId);
+    if (!file.data.length) throw new BadRequestException('Archive PDF vide.');
+    return new StreamableFile(file.data, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${file.fileName}"`,
+    });
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Get(':id/invoices/:invoiceId/download')
   @ApiOperation({ summary: 'Télécharger le PDF original d’une facture fournisseur' })
   @ApiProduces('application/pdf')

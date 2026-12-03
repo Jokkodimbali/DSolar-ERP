@@ -80,13 +80,9 @@
     </label>
 
     <div class="supplier-invoice-submit">
-      <button
-        class="primary"
-        type="submit"
-        [disabled]="busy() || loading() || checkingFile() || !selectedFile() || form.invalid"
-      >
+      <button class="primary" type="submit" [disabled]="busy() || loading() || checkingFile()">
         <app-ui-icon [name]="busy() ? 'refresh' : 'plus'" />
-        {{ busy() ? 'Archivage…' : 'Archiver la facture' }}
+        {{ checkingFile() ? 'Vérification…' : busy() ? 'Enregistrement…' : 'Enregistrer la facture' }}
       </button>
     </div>
   </form>
@@ -128,16 +124,28 @@
                 </span>
               </p>
             </div>
-            <button
-              class="secondary supplier-invoice-download"
-              type="button"
-              [disabled]="busy() || !!downloading()"
-              [attr.aria-label]="'Télécharger la facture ' + invoice.reference"
-              (click)="download(invoice)"
-            >
-              <app-ui-icon name="download" />
-              {{ downloading() === invoice.id ? 'Vérification…' : 'Télécharger' }}
-            </button>
+            <div class="supplier-invoice-record-actions">
+              <button
+                class="secondary supplier-invoice-preview"
+                type="button"
+                [disabled]="busy() || !!downloading() || !!previewing()"
+                [attr.aria-label]="'Consulter la facture ' + invoice.reference"
+                (click)="preview(invoice)"
+              >
+                <app-ui-icon name="eye" />
+                {{ previewing() === invoice.id ? 'Ouverture…' : 'Consulter' }}
+              </button>
+              <button
+                class="secondary supplier-invoice-download"
+                type="button"
+                [disabled]="busy() || !!downloading()"
+                [attr.aria-label]="'Télécharger la facture ' + invoice.reference"
+                (click)="download(invoice)"
+              >
+                <app-ui-icon name="download" />
+                {{ downloading() === invoice.id ? 'Vérification…' : 'Télécharger' }}
+              </button>
+            </div>
           </article>
         }
       </div>
@@ -156,3 +164,40 @@
     }
   }
 </section>
+
+@if (previewInvoice(); as invoice) {
+  <app-modal [label]="'Facture fournisseur ' + invoice.reference" [wide]="true" (closed)="closePreview()">
+    <section class="supplier-invoice-preview-dialog" aria-label="Aperçu de la facture fournisseur">
+      <header class="supplier-invoice-preview-heading">
+        <div>
+          <p>ARCHIVE FOURNISSEUR</p>
+          <h2>{{ invoice.reference }}</h2>
+        </div>
+        <div class="supplier-invoice-preview-actions">
+          <button class="secondary" type="button" [disabled]="!!downloading()" (click)="download(invoice)">
+            <app-ui-icon name="download" />
+            {{ downloading() === invoice.id ? 'Préparation…' : 'Télécharger le PDF' }}
+          </button>
+          <button class="secondary supplier-invoice-return" type="button" (click)="closePreview()">
+            <app-ui-icon name="chevron-left" /> Retour aux factures
+          </button>
+        </div>
+      </header>
+
+      @if (previewing() === invoice.id) {
+        <p class="supplier-invoice-preview-state" role="status">Vérification et ouverture du PDF…</p>
+      } @else if (previewError()) {
+        <app-feedback [message]="previewError()" kind="error" />
+        <button class="secondary supplier-invoice-preview-retry" type="button" (click)="preview(invoice)">
+          <app-ui-icon name="refresh" /> Réessayer
+        </button>
+      } @else if (previewUrl(); as url) {
+        <iframe
+          class="supplier-invoice-pdf-frame"
+          [src]="url"
+          [title]="'Aperçu du PDF ' + invoice.reference"
+        ></iframe>
+      }
+    </section>
+  </app-modal>
+}

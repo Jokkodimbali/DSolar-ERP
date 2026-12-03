@@ -123,6 +123,7 @@ const actionLabels: Readonly<Record<string, string>> = {
   SUPPLIER_UPDATED: 'Fournisseur modifié',
   SUPPLIER_INVOICE_ARCHIVED: 'Facture fournisseur archivée',
   SUPPLIER_INVOICE_DOWNLOADED: 'Facture fournisseur téléchargée',
+  SUPPLIER_INVOICE_PREVIEWED: 'Facture fournisseur consultée',
   SUPPLIER_RETURN_CANCELLED: 'Retour fournisseur annulé',
   SUPPLIER_RETURN_CONFIRMED: 'Retour fournisseur confirmé',
   SUPPLIER_RETURN_CREDIT_RECORDED: 'Avoir fournisseur enregistré',

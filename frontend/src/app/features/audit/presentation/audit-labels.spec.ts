@@ -13,6 +13,7 @@ describe('Libellés du journal d’audit', () => {
     ['SUPPLIER_ACTIVATED', 'Fournisseur activé'],
     ['SUPPLIER_INVOICE_ARCHIVED', 'Facture fournisseur archivée'],
     ['SUPPLIER_INVOICE_DOWNLOADED', 'Facture fournisseur téléchargée'],
+    ['SUPPLIER_INVOICE_PREVIEWED', 'Facture fournisseur consultée'],
     ['TRANSFER_CLOSED_WITH_DISCREPANCY', 'Transfert clôturé avec écart'],
     ['LOW_STOCK', 'Alerte de stock faible'],
   ])('traduit l’action %s', (action, expected) => {

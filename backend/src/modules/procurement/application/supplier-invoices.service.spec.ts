@@ -54,10 +54,10 @@ describe('SupplierInvoicesService', () => {
 
   it('does not record a download when stored bytes fail the integrity check', async () => {
     const invoice = { ...metadata(), data: Buffer.from('%PDF-1.7\n%%EOF\n') };
-    const findForDownload = jest.fn().mockResolvedValue(invoice);
+    const findForAccess = jest.fn().mockResolvedValue(invoice);
     const recordDownload = jest.fn();
     const service = new SupplierInvoicesService({
-      findForDownload,
+      findForAccess,
       recordDownload,
     } as unknown as SupplierInvoicesPort);
 
@@ -69,10 +69,10 @@ describe('SupplierInvoicesService', () => {
 
   it('verifies the file before recording and returning a download', async () => {
     const invoice = { ...metadata(), data: pdf };
-    const findForDownload = jest.fn().mockResolvedValue(invoice);
+    const findForAccess = jest.fn().mockResolvedValue(invoice);
     const recordDownload = jest.fn().mockResolvedValue(undefined);
     const service = new SupplierInvoicesService({
-      findForDownload,
+      findForAccess,
       recordDownload,
     } as unknown as SupplierInvoicesPort);
 
@@ -81,5 +81,21 @@ describe('SupplierInvoicesService', () => {
       fileName: `facture-fournisseur-${invoiceId}.pdf`,
     });
     expect(recordDownload).toHaveBeenCalledWith(actorId, invoice);
+  });
+
+  it('verifies a preview before recording a consultation', async () => {
+    const invoice = { ...metadata(), data: pdf };
+    const findForAccess = jest.fn().mockResolvedValue(invoice);
+    const recordPreview = jest.fn().mockResolvedValue(undefined);
+    const service = new SupplierInvoicesService({
+      findForAccess,
+      recordPreview,
+    } as unknown as SupplierInvoicesPort);
+
+    await expect(service.preview(supplierId, invoiceId, actorId)).resolves.toEqual({
+      data: pdf,
+      fileName: `facture-fournisseur-${invoiceId}.pdf`,
+    });
+    expect(recordPreview).toHaveBeenCalledWith(actorId, invoice);
   });
 });
