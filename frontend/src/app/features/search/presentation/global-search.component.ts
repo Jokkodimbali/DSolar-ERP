@@ -41,6 +41,7 @@ export class GlobalSearchComponent {
   readonly open = signal(false);
   readonly busy = signal(false);
   readonly submitted = signal('');
+  readonly searchingFor = signal('');
   readonly groups = signal<SearchGroup[]>([]);
 
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
@@ -61,22 +62,22 @@ export class GlobalSearchComponent {
     const query = this.query.value.trim();
     if (this.busy() || !this.session.authenticated() || this.query.invalid || query.length < 1) return;
     const epoch = this.session.sessionVersion();
-    this.submitted.set(query);
-    this.groups.set([]);
+    this.searchingFor.set(query);
     this.open.set(true);
     this.busy.set(true);
-    this.query.disable();
     this.api
       .search(query)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => {
-          this.query.enable();
           this.busy.set(false);
         }),
       )
       .subscribe((groups) => {
-        if (epoch === this.session.sessionVersion() && this.session.authenticated()) this.groups.set(groups);
+        if (epoch === this.session.sessionVersion() && this.session.authenticated()) {
+          this.submitted.set(query);
+          this.groups.set(groups);
+        }
       });
   }
 }

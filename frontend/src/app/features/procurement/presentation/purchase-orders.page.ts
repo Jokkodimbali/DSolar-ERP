@@ -130,7 +130,6 @@ export class PurchaseOrdersPage {
       .subscribe({
         next: (value) => this.result.set(value),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

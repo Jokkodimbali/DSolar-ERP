@@ -1,0 +1,478 @@
+/* Identité commerciale : palette de la comptabilité, avec une hiérarchie propre aux ventes. */
+.sales-workspace {
+  --sales-rose: var(--accent, #cf1751);
+  --sales-rose-soft: var(--accent-soft, #fce7ed);
+  --sales-ink: var(--ink, #17343c);
+  --sales-muted: var(--muted, #526a70);
+  --sales-line: var(--line, #e2eae8);
+  --sales-canvas: var(--canvas, #f4f7f6);
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+  color: var(--sales-ink);
+}
+
+.sales-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+  padding: 22px 25px;
+  border: 1px solid var(--sales-line);
+  border-left: 5px solid var(--sales-rose);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 18px #17343c08;
+}
+
+.sales-masthead-copy {
+  min-width: 0;
+}
+
+.sales-kicker {
+  margin: 0 0 6px;
+  color: var(--sales-rose);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.sales-masthead h2 {
+  margin: 0;
+  color: var(--sales-ink);
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.sales-masthead-copy > p:last-child {
+  margin: 7px 0 0;
+  color: var(--sales-muted);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.sales-masthead-note {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  border: 1px solid #f3ccd8;
+  border-radius: 14px;
+  background: #fff8fa;
+  color: var(--sales-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.sales-masthead-note strong {
+  color: var(--sales-ink);
+  font-size: 0.82rem;
+}
+
+.sales-masthead-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--sales-rose-soft);
+  color: var(--sales-rose);
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.sales-workspace app-section-tabs.sales-section-tabs {
+  display: block;
+  min-width: 0;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid var(--sales-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px #17343c06;
+}
+
+.sales-workspace app-section-tabs.sales-section-tabs .section-tabs {
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border: 0;
+  scrollbar-width: thin;
+}
+
+.sales-workspace app-section-tabs.sales-section-tabs .section-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--sales-muted);
+  font-size: 0.87rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sales-workspace app-section-tabs.sales-section-tabs .section-tabs a:hover {
+  background: #fff5f8;
+  color: var(--sales-rose);
+}
+
+.sales-workspace app-section-tabs.sales-section-tabs .section-tabs a.active {
+  border-color: #f1bdce;
+  background: var(--sales-rose-soft);
+  color: #9f123e;
+}
+
+.sales-page {
+  display: grid;
+  align-content: start;
+  gap: 17px;
+  min-width: 0;
+  color: var(--sales-ink);
+}
+
+.sales-page app-page-header .page-heading {
+  align-items: center;
+  min-width: 0;
+  padding: 19px 22px;
+  border: 1px solid var(--sales-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px #17343c07;
+}
+
+.sales-page app-page-header .eyebrow {
+  color: var(--sales-rose);
+}
+
+.sales-page app-page-header h1 {
+  color: var(--sales-ink);
+  font-size: clamp(1.45rem, 2.1vw, 1.85rem);
+  letter-spacing: -0.035em;
+}
+
+.sales-page app-page-header .muted {
+  max-width: 70ch;
+  color: var(--sales-muted);
+  font-size: 0.93rem;
+}
+
+.sales-page > .panel,
+.sales-page section.panel {
+  min-width: 0;
+  border: 1px solid var(--sales-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 18px #17343c08;
+}
+
+.sales-page section.panel > h2,
+.sales-page section.panel > .dashboard-report-heading h2,
+.sales-page section.panel > .page-heading h2 {
+  color: var(--sales-ink);
+  letter-spacing: -0.025em;
+}
+
+.sales-page .ui-toolbar {
+  align-items: end;
+  padding: 13px;
+  border: 1px solid #edf1f0;
+  border-radius: 13px;
+  background: #f8faf9;
+}
+
+.sales-page .ui-field {
+  color: #314e55;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.sales-page .ui-field :is(input, select, textarea) {
+  border: 1px solid #d5e1df;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--sales-ink);
+}
+
+.sales-page .ui-field :is(input, select, textarea):focus {
+  border-color: var(--sales-rose);
+  outline: 3px solid #cf17511a;
+}
+
+.sales-page .primary {
+  border-color: var(--sales-rose);
+  background: var(--sales-rose);
+  color: #fff;
+  font-weight: 750;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.sales-page .primary:hover:not(:disabled) {
+  border-color: #a90f40;
+  background: #a90f40;
+  box-shadow: 0 3px 9px #9f123e24;
+}
+
+.sales-page .secondary {
+  border-color: #d6e1df;
+  background: #fff;
+  color: var(--sales-ink);
+  font-weight: 700;
+}
+
+.sales-page .secondary:hover:not(:disabled) {
+  border-color: #e6a2b8;
+  background: #fff6f9;
+  color: #9f123e;
+}
+
+.sales-page .ui-table {
+  border: 1px solid var(--sales-line);
+  border-radius: 13px;
+  background: #fff;
+}
+
+.sales-page .ui-table th {
+  background: #f3f7f6;
+  color: #49636a;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.sales-page .ui-table td {
+  color: #29464e;
+  font-size: 0.87rem;
+  vertical-align: middle;
+}
+
+.sales-page .ui-table tbody tr:hover {
+  background: #fff9fb;
+}
+
+.sales-page .ui-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sales-page .list-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 1px 0 12px;
+  padding: 7px 11px;
+  border: 1px solid #f0d0da;
+  border-radius: 999px;
+  background: #fff8fa;
+  color: var(--sales-muted);
+  font-size: 0.82rem;
+}
+
+.sales-page .list-summary strong {
+  color: var(--sales-rose);
+  font-size: 0.96rem;
+}
+
+.sales-page .sales-refresh-status {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--sales-rose);
+  border-radius: 8px;
+  background: #fff8fa;
+  color: #8f123b;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.sales-page .metrics {
+  gap: 10px;
+}
+
+.sales-page .metrics > div {
+  min-width: 0;
+  padding: 14px 15px;
+  border: 1px solid #e5ecea;
+  border-radius: 12px;
+  background: #f8faf9;
+}
+
+.sales-page .metrics dt {
+  color: var(--sales-muted);
+  font-size: 0.73rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.sales-page .metrics dd {
+  margin: 5px 0 0;
+  color: var(--sales-ink);
+  font-size: 1.02rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.sales-page .ui-status,
+.sales-page app-status-badge {
+  font-weight: 750;
+}
+
+.sales-page--orders .ui-table,
+.sales-page--proformas .proforma-list-panel .ui-table,
+.sales-page--invoices .invoice-list-panel .ui-table,
+.sales-page--customers .customer-list-panel .ui-table,
+.sales-page--credits > section.panel .ui-table {
+  box-shadow: inset 0 3px #fce7ed;
+}
+
+.sales-page--customers .customer-list-panel {
+  border-top: 3px solid #dbece8;
+}
+
+.sales-page--payments > section.panel:nth-of-type(2) {
+  border-top: 3px solid #e8b2c3;
+}
+
+.sales-page--allocations > section.panel:nth-of-type(2n) {
+  border-left: 3px solid #dcece8;
+}
+
+.sales-page .record-detail {
+  border-top: 3px solid var(--sales-rose);
+}
+
+.sales-page .record-editor {
+  border-color: #efc9d5;
+  background: #fff;
+}
+
+.sales-page .document-created {
+  border-left: 4px solid #0d766e;
+}
+
+.sales-page--builder {
+  display: block;
+}
+
+.sales-page--builder .document-editor,
+.sales-page--builder .document-preview-column {
+  border: 1px solid var(--sales-line);
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 6px 20px #17343c0a;
+}
+
+.sales-page--builder .document-form-section {
+  border-color: #e6ecea;
+}
+
+.sales-page--builder .document-line {
+  border-color: #e1e9e7;
+  border-radius: 13px;
+  background: #fbfcfc;
+}
+
+.sales-page--builder .proforma-stepper {
+  border-color: #e4eae9;
+  background: #f8faf9;
+}
+
+.sales-page--builder .proforma-stepper > button.active {
+  background: var(--sales-rose-soft);
+  color: #8f123b;
+}
+
+.sales-page--builder .proforma-stepper > button > span:first-child,
+.sales-page--builder .document-step,
+.sales-page--builder .document-section-heading > span {
+  background: var(--sales-rose-soft);
+  color: var(--sales-rose);
+}
+
+.sales-page--builder app-page-header .page-heading {
+  padding: 17px 19px;
+  border-left: 4px solid var(--sales-rose);
+  border-radius: 13px;
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .sales-workspace {
+    gap: 12px;
+  }
+
+  .sales-masthead {
+    align-items: flex-start;
+    padding: 17px;
+  }
+
+  .sales-masthead-note {
+    display: none;
+  }
+
+  .sales-workspace app-section-tabs.sales-section-tabs {
+    padding: 4px;
+  }
+
+  .sales-workspace app-section-tabs.sales-section-tabs .section-tabs a {
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: 0.82rem;
+  }
+
+  .sales-page {
+    gap: 12px;
+  }
+
+  .sales-page app-page-header .page-heading {
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .sales-page app-page-header .ui-actions {
+    justify-content: flex-start;
+  }
+
+  .sales-page .ui-toolbar {
+    padding: 10px;
+  }
+
+  .sales-page .metrics > div {
+    padding: 11px;
+  }
+}
+
+@media (max-width: 520px) {
+  .sales-masthead {
+    border-left-width: 4px;
+    border-radius: 14px;
+  }
+
+  .sales-page app-page-header .page-heading {
+    display: grid;
+    gap: 12px;
+    border-radius: 13px;
+  }
+
+  .sales-page app-page-header .ui-actions {
+    width: 100%;
+  }
+
+  .sales-page app-page-header .ui-actions > :is(a, button) {
+    flex: 1 1 auto;
+  }
+
+  .sales-page .ui-table td .ui-actions {
+    width: auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}

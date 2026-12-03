@@ -313,7 +313,6 @@ export class InventoryPage {
   searchProducts(term: string): void {
     if (this.productLoading() || this.pending() || !this.editing()) return;
     this.productLoading.set(true);
-    this.productResults.set([]);
     this.productsApi
       .search(1, { ...emptyFilters, active: 'true', search: term.trim() })
       .pipe(

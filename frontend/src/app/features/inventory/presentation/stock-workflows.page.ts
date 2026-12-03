@@ -236,10 +236,7 @@ export class StockWorkflowsPage {
             this.transfers.set(value.items);
             done(value);
           },
-          error: (error: unknown) => {
-            this.transfers.set([]);
-            this.error.set(errorMessage(error));
-          },
+          error: (error: unknown) => this.error.set(errorMessage(error)),
         });
     } else {
       this.api
@@ -253,10 +250,7 @@ export class StockWorkflowsPage {
             this.counts.set(value.items);
             done(value);
           },
-          error: (error: unknown) => {
-            this.counts.set([]);
-            this.error.set(errorMessage(error));
-          },
+          error: (error: unknown) => this.error.set(errorMessage(error)),
         });
     }
   }

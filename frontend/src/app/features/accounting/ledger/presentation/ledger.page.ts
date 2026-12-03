@@ -44,7 +44,6 @@ export class LedgerPage {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.entries.set(null);
     this.cursors = [undefined];
     const periodId = requestedPeriodId ?? (this.periodId() || undefined);
     this.api
@@ -66,7 +65,7 @@ export class LedgerPage {
       .subscribe({
         next: ({ overview, entries }) => {
           this.overview.set(overview);
-          if (entries) this.entries.set(entries);
+          this.entries.set(entries);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -74,12 +73,6 @@ export class LedgerPage {
 
   select(id: string): void {
     if (this.loading() || !this.workspace()?.periods.some((period) => period.id === id)) return;
-    this.periodId.set(id);
-    this.accountId.set('');
-    this.cursors = [undefined];
-    this.overview.set(null);
-    this.entries.set(null);
-    this.view.set('summary');
     this.load(false, id);
   }
 
@@ -184,7 +177,6 @@ export class LedgerPage {
     if (this.loading() || !this.periodId()) return;
     this.loading.set(true);
     this.error.set('');
-    this.entries.set(null);
     this.api
       .entries(this.periodId(), this.accountId() || undefined, cursors[cursors.length - 1])
       .pipe(

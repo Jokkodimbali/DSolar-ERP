@@ -31,6 +31,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-invoices-page',
+  host: { class: 'sales-page sales-page--invoices' },
   imports: [
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -134,7 +135,6 @@ export class InvoicesPage {
               );
         },
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

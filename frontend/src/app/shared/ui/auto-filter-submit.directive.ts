@@ -8,7 +8,7 @@ import type { OnChanges, OnDestroy } from '@angular/core';
 })
 export class AutoFilterSubmitDirective implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) appAutoFilterBusy = false;
-  @Input() appAutoFilterDelay = 250;
+  @Input() appAutoFilterDelay = 150;
 
   private readonly element = inject<ElementRef<HTMLFormElement>>(ElementRef);
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -64,8 +64,9 @@ export class AutoFilterSubmitDirective implements OnChanges, OnDestroy {
     this.schedule(0);
   }
 
-  @HostListener('submit')
-  onSubmit(): void {
+  @HostListener('submit', ['$event'])
+  onSubmit(event: SubmitEvent): void {
+    event.preventDefault();
     this.clearTimer();
     if (!this.appAutoFilterBusy) this.pending = false;
   }

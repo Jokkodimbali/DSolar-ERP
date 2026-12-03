@@ -103,6 +103,7 @@
     class="ui-toolbar"
     appAutoFilter
     [appAutoFilterBusy]="loading() || busy()"
+    [appAutoFilterDelay]="150"
     (submit)="$event.preventDefault(); search(term.value, statusInput.value)"
   >
     <label class="ui-field"
@@ -113,18 +114,18 @@
         maxlength="120"
         placeholder="Référence ou client"
         [value]="query()"
-        [disabled]="loading()"
+        [disabled]="busy()"
     /></label>
     <label class="ui-field">
       Statut
-      <select #statusInput [value]="status()" [disabled]="loading()">
+      <select #statusInput [value]="status()" [disabled]="busy()">
         <option value="">Tous</option>
         @for (status of statuses; track status) {
         <option [value]="status">{{ labels[status] }}</option>
         }
       </select>
     </label>
-    <button class="secondary" type="submit" [disabled]="loading()">Rechercher</button>
+    <button class="secondary" type="submit" [disabled]="busy()">Rechercher</button>
   </form>
   @if (result(); as data) {
   <div class="ui-table" tabindex="0" role="region" aria-label="Commandes">

@@ -72,7 +72,6 @@ export class DashboardOperationsComponent {
     if (this.alertsLoading() || !this.session.can('stores.read', 'inventory.read')) return;
     this.alertsLoading.set(true);
     this.alertsError.set('');
-    this.alerts.set(null);
     this.api
       .alerts()
       .pipe(
@@ -95,7 +94,6 @@ export class DashboardOperationsComponent {
     if (this.ordersLoading() || !this.session.can('sales.read')) return;
     this.ordersLoading.set(true);
     this.ordersError.set('');
-    this.orders.set(null);
     this.api
       .orders()
       .pipe(

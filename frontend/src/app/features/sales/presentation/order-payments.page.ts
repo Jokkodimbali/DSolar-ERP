@@ -30,6 +30,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-order-payments-page',
+  host: { class: 'sales-page sales-page--payments' },
   imports: [
     ApplicationDatePipe,
     RouterLink,

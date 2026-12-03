@@ -17,7 +17,7 @@ import type { OnChanges, OnDestroy } from '@angular/core';
 })
 export class DebouncedSearchDirective implements OnChanges, OnDestroy {
   @Input({ transform: booleanAttribute }) appDebouncedSearchBusy = false;
-  @Input() appDebouncedSearchDelay = 250;
+  @Input() appDebouncedSearchDelay = 150;
   @Output() readonly debouncedSearch = new EventEmitter<string>();
 
   private readonly element = inject<ElementRef<HTMLInputElement>>(ElementRef);

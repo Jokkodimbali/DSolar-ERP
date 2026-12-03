@@ -58,7 +58,7 @@
       </header>
 
       <form (submit)="$event.preventDefault(); search()">
-        <fieldset class="audit-filter-fields" [disabled]="loading()">
+        <fieldset class="audit-filter-fields">
           <label class="ui-field">
             <span>Action</span>
             <select #action [value]="draft().action" (change)="update('action', action.value)">

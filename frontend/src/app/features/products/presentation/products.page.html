@@ -60,6 +60,32 @@
       </div>
     </header>
 
+    @if (session.can('sales.manage') && saleSelection().length) {
+    <div class="products-sale-selection" role="region" aria-label="Sélection des produits pour la vente">
+      <div class="products-sale-selection-copy">
+        <strong
+          >{{ saleSelection().length }} produit{{ saleSelection().length > 1 ? 's' : '' }} sélectionné{{
+          saleSelection().length > 1 ? 's' : '' }}</strong
+        >
+        <span>Les lignes seront reprises dans le formulaire de vente avec les tarifs disponibles.</span>
+      </div>
+      <div class="products-sale-selection-actions">
+        <button class="products-primary-action" type="button" [disabled]="busy()" (click)="prepareSale()">
+          <app-ui-icon name="cart" />
+          Préparer la vente
+        </button>
+        <button
+          class="products-reset-button"
+          type="button"
+          [disabled]="busy()"
+          (click)="clearSaleSelection()"
+        >
+          Vider la sélection
+        </button>
+      </div>
+    </div>
+    }
+
     <form
       #filtersForm
       class="products-filter-form"
@@ -156,6 +182,21 @@
           <tr>
             <td data-label="Produit">
               <div class="products-product-cell">
+                @if (session.can('sales.manage')) {
+                <label class="products-selection-control">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelectedForSale(product.id)"
+                    [disabled]="!product.active || busy()"
+                    [attr.aria-label]="
+                      isSelectedForSale(product.id)
+                        ? 'Retirer ' + product.name + ' de la vente'
+                        : 'Ajouter ' + product.name + ' à la vente'
+                    "
+                    (change)="toggleSaleSelection(product)"
+                  />
+                </label>
+                }
                 <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
                 <div class="products-product-name">
                   <strong>{{ product.name }}</strong>
@@ -256,7 +297,22 @@
           </div>
         </dl>
         <footer class="products-card-footer">
-          <span>Actions</span>
+          @if (session.can('sales.manage')) {
+          <label class="products-selection-control products-selection-control--card">
+            <input
+              type="checkbox"
+              [checked]="isSelectedForSale(product.id)"
+              [disabled]="!product.active || busy()"
+              [attr.aria-label]="
+                isSelectedForSale(product.id)
+                  ? 'Retirer ' + product.name + ' de la vente'
+                  : 'Ajouter ' + product.name + ' à la vente'
+              "
+              (change)="toggleSaleSelection(product)"
+            />
+            <span>{{ isSelectedForSale(product.id) ? 'Ajouté' : 'Ajouter' }}</span>
+          </label>
+          }
           <div class="products-row-actions" role="group" [attr.aria-label]="'Actions pour ' + product.name">
             <button
               class="secondary table-action table-action--view table-action--icon"

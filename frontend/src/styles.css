@@ -3125,6 +3125,33 @@ app-dashboard-page app-page-header .muted {
   display: grid;
   gap: 12px;
 }
+.document-catalogue-prefill {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  padding: 13px 15px;
+  border: 1px solid #efc7d4;
+  border-radius: 12px;
+  background: #fff7fa;
+  color: #76233f;
+}
+.document-catalogue-prefill p,
+.document-catalogue-prefill small {
+  margin: 0;
+  color: #5f6f73;
+}
+.document-catalogue-prefill p {
+  font-size: 0.82rem;
+}
+.document-catalogue-prefill small {
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+.document-catalogue-loading {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
 .document-pending {
   padding: 20px;
   border: 1px solid var(--line);
@@ -3680,4 +3707,15 @@ app-dashboard-page app-page-header .muted {
 .stock-row-icon svg {
   width: 18px;
   height: 18px;
+}
+
+.list-refresh-status {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 650;
 }

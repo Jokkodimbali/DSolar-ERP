@@ -1,7 +1,7 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent, type UiIcon } from '../../../shared/ui/ui-icon.component';
@@ -48,6 +48,8 @@ export class AuditPage {
   });
   private cursors: (string | undefined)[] = [undefined];
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingSearch = false;
+  private pendingRefresh = false;
 
   constructor() {
     this.destroy.onDestroy(() => this.clearSearchTimer());
@@ -206,7 +208,7 @@ export class AuditPage {
     this.searchTimer = setTimeout(() => {
       this.searchTimer = null;
       this.applyDraft(false);
-    }, 350);
+    }, 150);
   }
 
   private clearSearchTimer(): void {
@@ -217,13 +219,18 @@ export class AuditPage {
   }
 
   private applyDraft(force: boolean): void {
-    if (this.loading() || !this.session.can('users.manage')) return;
+    if (!this.session.can('users.manage')) return;
+    if (this.loading()) {
+      this.pendingSearch = true;
+      this.pendingRefresh ||= force;
+      return;
+    }
     try {
       const filters = normalizeFilters(this.draft());
       this.error.set('');
       if (!force && this.page() && this.summary() && this.sameFilters(filters, this.active())) return;
       this.active.set(filters);
-      this.fetch([undefined]);
+      this.fetch([undefined], true);
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Filtres invalides.');
     }
@@ -238,20 +245,26 @@ export class AuditPage {
     if (this.cursors.length > 1) this.fetch(this.cursors.slice(0, -1));
   }
 
-  private fetch(cursors: (string | undefined)[]): void {
+  private fetch(cursors: (string | undefined)[], refreshSummary = false): void {
     if (this.loading() || !this.session.can('users.manage')) return;
     this.loading.set(true);
     this.error.set('');
-    this.page.set(null);
-    this.summary.set(null);
     const filters = this.active();
     forkJoin({
       page: this.api.list(filters, cursors[cursors.length - 1]),
-      summary: this.api.summary(filters),
+      summary:
+        refreshSummary || !this.summary() ? this.api.summary(filters) : of(this.summary()!),
     })
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          this.loading.set(false);
+          if (!this.pendingSearch) return;
+          const refresh = this.pendingRefresh;
+          this.pendingSearch = false;
+          this.pendingRefresh = false;
+          this.applyDraft(refresh);
+        }),
       )
       .subscribe({
         next: ({ page, summary }) => {

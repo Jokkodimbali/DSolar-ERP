@@ -16,6 +16,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 
 @Component({
   selector: 'app-credit-directory-page',
+  host: { class: 'sales-page sales-page--credits' },
   imports: [
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -49,7 +50,6 @@ export class CreditDirectoryPage {
     if (this.loading()) return;
     this.error.set('');
     this.loading.set(true);
-    this.result.set(null);
     this.api
       .search(page, this.query())
       .pipe(

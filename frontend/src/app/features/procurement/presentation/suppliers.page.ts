@@ -134,7 +134,6 @@ export class SuppliersPage {
       .subscribe({
         next: (result) => this.result.set(result),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

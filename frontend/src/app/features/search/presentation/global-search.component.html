@@ -3,6 +3,7 @@
     class="global-search-form"
     appAutoFilter
     [appAutoFilterBusy]="busy()"
+    [appAutoFilterDelay]="150"
     (submit)="search(); $event.preventDefault()"
   >
     <label class="sr-only" for="global-query">Rechercher dans l’ERP</label>
@@ -31,7 +32,9 @@
         <h2>Résultats : {{ submitted() }}</h2>
         <button type="button" class="secondary" (click)="open.set(false)">Fermer</button>
       </div>
-      <app-feedback [message]="busy() ? 'Recherche en cours…' : ''" />
+      <app-feedback
+        [message]="busy() ? 'Recherche de « ' + searchingFor() + ' » en cours…' : ''"
+      />
       @for (group of groups(); track group.label) {
         <section class="search-group">
           <h3>{{ group.label }} · {{ group.total }}</h3>

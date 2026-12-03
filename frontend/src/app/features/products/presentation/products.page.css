@@ -163,6 +163,73 @@
   padding: 19px;
 }
 
+.products-sale-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border: 1px solid #efc7d4;
+  border-radius: 12px;
+  background: #fff7fa;
+}
+
+.products-sale-selection-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.products-sale-selection-copy strong {
+  color: #76233f;
+  font-size: 0.84rem;
+}
+
+.products-sale-selection-copy span {
+  color: #6b7478;
+  font-size: 0.73rem;
+}
+
+.products-sale-selection-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.products-selection-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  color: #526c71;
+  cursor: pointer;
+}
+
+.products-selection-control input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #c91f50;
+  cursor: pointer;
+}
+
+.products-selection-control input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.products-selection-control input:focus-visible {
+  outline: 3px solid #cf175126;
+  outline-offset: 2px;
+}
+
+.products-selection-control--card span {
+  font-size: 0.65rem;
+  font-weight: 720;
+  white-space: nowrap;
+}
+
 .products-catalogue-heading,
 .products-price-heading {
   justify-content: space-between;
@@ -529,14 +596,6 @@
   gap: 10px;
   padding-top: 10px;
   border-top: 1px solid #edf1f0;
-}
-
-.products-card-footer > span {
-  color: #71868a;
-  font-size: 0.68rem;
-  font-weight: 740;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .products-card-footer .products-row-actions {
@@ -997,6 +1056,15 @@
   .products-catalogue-tools {
     justify-content: space-between;
     width: 100%;
+  }
+
+  .products-sale-selection {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .products-sale-selection-actions {
+    flex-wrap: wrap;
   }
 
   .products-filter-form {

@@ -26,6 +26,7 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
 
 @Component({
   selector: 'app-orders-page',
+  host: { class: 'sales-page sales-page--orders' },
   imports: [
     AutoFilterSubmitDirective,
     PageHeaderComponent,
@@ -165,7 +166,6 @@ export class OrdersPage {
     if (this.loading() || page < 1) return;
     this.loading.set(true);
     this.error.set('');
-    this.result.set(null);
     this.page.set(page);
     this.api
       .list(page, this.query(), this.status())

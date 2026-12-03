@@ -256,9 +256,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des réceptions…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des réceptions…</p>
+    }
     <p class="muted small">{{ data.total }} réception(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des réceptions" tabindex="0">
       <table>
@@ -304,6 +305,8 @@
       heading="Aucune réception"
       description="Modifiez les filtres ou créez un bon de réception."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des réceptions…</p>
     }
     <app-pagination
       [page]="data.page"

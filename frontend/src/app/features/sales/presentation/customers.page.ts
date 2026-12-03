@@ -25,6 +25,7 @@ import { CustomersApi } from '../infrastructure/customers.api';
 
 @Component({
   selector: 'app-customers-page',
+  host: { class: 'sales-page sales-page--customers' },
   imports: [
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -94,7 +95,6 @@ export class CustomersPage {
       .subscribe({
         next: (result) => this.result.set(result),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

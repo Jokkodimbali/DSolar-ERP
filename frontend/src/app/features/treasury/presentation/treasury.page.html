@@ -282,7 +282,6 @@
       type="button"
       [class.is-active]="sessionSection() === 'situation'"
       [attr.aria-pressed]="sessionSection() === 'situation'"
-      [disabled]="loading()"
       (click)="sessionSection.set('situation')"
     >
       <app-ui-icon name="dashboard" /> Situation
@@ -291,7 +290,6 @@
       type="button"
       [class.is-active]="sessionSection() === 'movements'"
       [attr.aria-pressed]="sessionSection() === 'movements'"
-      [disabled]="loading()"
       (click)="sessionSection.set('movements')"
     >
       <app-ui-icon name="refresh" /> Mouvements @if (movements(); as movementPage) {
@@ -302,7 +300,6 @@
       type="button"
       [class.is-active]="sessionSection() === 'reconciliation'"
       [attr.aria-pressed]="sessionSection() === 'reconciliation'"
-      [disabled]="loading()"
       (click)="sessionSection.set('reconciliation')"
     >
       <app-ui-icon name="check" /> Rapprochements @if (candidates(); as candidatePage) {
@@ -316,6 +313,7 @@
       class="finance-filter-bar finance-session-search"
       appAutoFilter
       [appAutoFilterBusy]="loading() || busy()"
+      [appAutoFilterDelay]="150"
       (submit)="$event.preventDefault(); searchSession(term.value)"
     >
       <label class="ui-field"
@@ -325,7 +323,7 @@
           maxlength="120"
           [placeholder]="sessionSection() === 'movements' ? 'Ex. règlement, dépense…' : 'Ex. CMD-…'"
           [value]="sessionSection() === 'movements' ? movementSearch() : candidateSearch()"
-          [disabled]="loading() || busy()"
+          [disabled]="busy()"
       /></label>
       <button
         type="submit"
@@ -539,8 +537,8 @@
     <app-pagination
       [page]="data.page"
       [pages]="data.pages || 1"
-      [disabled]="busy() || !!confirmation()"
-      (change)="details($event, candidates()?.page ?? 1)"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (change)="loadMovements($event)"
     />
   </section>
   } } @if (reversingMovement(); as movement) {
@@ -621,8 +619,8 @@
     <app-pagination
       [page]="data.page"
       [pages]="data.pages || 1"
-      [disabled]="busy() || !!confirmation()"
-      (change)="details(movements()?.page ?? 1, $event)"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (change)="loadCandidates($event)"
     />
   </section>
   } } } @if (confirmation(); as action) {

@@ -34,6 +34,7 @@ import {
 
 @Component({
   selector: 'app-proformas-page',
+  host: { class: 'sales-page sales-page--proformas' },
   imports: [
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -125,7 +126,6 @@ export class ProformasPage {
           );
         },
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });

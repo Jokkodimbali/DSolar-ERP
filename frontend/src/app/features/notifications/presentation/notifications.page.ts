@@ -50,7 +50,6 @@ export class NotificationsPage {
     if (this.busy() || page < 1) return;
     this.busy.set(true);
     this.error.set('');
-    this.data.set(null);
     this.api
       .history(page, this.read(), this.search())
       .pipe(

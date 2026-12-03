@@ -13,7 +13,20 @@
 
   <app-feedback [message]="error()" kind="error" />
 
-  @if (created(); as result) {
+  @if (prefilledFromCatalogue()) {
+  <aside class="document-catalogue-prefill" role="note">
+    <strong>Produits repris depuis le catalogue</strong>
+    <p>La quantité initiale est 1. Vérifiez les tarifs, les magasins et le stock avant de continuer.</p>
+    <small
+      >Le parcours commercial crée d’abord un devis pro forma; la facture est créée après validation et
+      conversion en commande.</small
+    >
+  </aside>
+  } @if (cataloguePrefillLoading()) {
+  <p class="document-catalogue-loading" role="status">
+    Chargement des tarifs et des stocks des produits sélectionnés…
+  </p>
+  } @if (created(); as result) {
   <section class="panel document-created" role="status">
     <div>
       <p class="eyebrow">{{ savedAction() === 'updated' ? 'DOCUMENT MIS À JOUR' : 'DOCUMENT ENREGISTRÉ' }}</p>
@@ -51,7 +64,7 @@
           Type de document
           <select
             [value]="kind()"
-            [disabled]="busy() || !!edit()"
+            [disabled]="busy() || !!edit() || prefilledFromCatalogue()"
             (change)="selectKind($any($event.target).value)"
           >
             <option value="proforma">Devis pro forma</option>
@@ -64,6 +77,7 @@
           class="document-order-search"
           appAutoFilter
           [appAutoFilterBusy]="loading() || busy()"
+          [appAutoFilterDelay]="150"
           (submit)="$event.preventDefault(); searchOrders(orderSearch.value)"
         >
           <label class="ui-field">
@@ -135,14 +149,15 @@
                 maxlength="120"
                 [value]="productQuery()"
                 appDebouncedSearch
-                [appDebouncedSearchBusy]="referencesLoading() || busy()"
+                [appDebouncedSearchDelay]="150"
+                [appDebouncedSearchBusy]="referencesLoading() || cataloguePrefillLoading() || busy()"
                 (debouncedSearch)="searchProducts($event)"
               />
             </label>
             <button
               type="button"
               class="secondary"
-              [disabled]="referencesLoading()"
+              [disabled]="referencesLoading() || cataloguePrefillLoading()"
               (click)="searchProducts(productQueryInput.value)"
             >
               Rechercher
@@ -152,7 +167,7 @@
             <app-pagination
               [page]="productPage().page"
               [pages]="productPage().pages || 1"
-              [disabled]="referencesLoading()"
+              [disabled]="referencesLoading() || cataloguePrefillLoading()"
               (change)="searchProducts(productQuery(), $event)"
             />
           </div>
@@ -215,7 +230,7 @@
               <button
                 class="secondary document-remove-line"
                 type="button"
-                [disabled]="form.controls.lines.length <= 1"
+                [disabled]="cataloguePrefillLoading() || form.controls.lines.length <= 1"
                 (click)="removeLine(i)"
               >
                 Retirer cet article
@@ -225,7 +240,7 @@
             <button
               class="secondary add-document-line"
               type="button"
-              [disabled]="form.controls.lines.length >= 100"
+              [disabled]="cataloguePrefillLoading() || form.controls.lines.length >= 100"
               (click)="addLine()"
             >
               <app-ui-icon name="plus" /> Ajouter un autre produit

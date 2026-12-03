@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { AbstractControl } from '@angular/forms';
+import { Router } from '@angular/router';
 import { finalize, forkJoin, type Observable } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
@@ -58,6 +59,7 @@ const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
 })
 export class ProductsPage {
   private readonly api = inject(ProductsApi);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
   readonly loading = signal(false);
@@ -66,6 +68,7 @@ export class ProductsPage {
   readonly success = signal('');
   readonly result = signal<ReturnType<typeof parseProductPage> | null>(null);
   readonly viewMode = signal<'list' | 'cards'>('list');
+  readonly saleSelection = signal<Product[]>([]);
   readonly filters = signal<ProductFilters>(emptyFilters);
   readonly categories = signal<Reference[]>([]);
   readonly brands = signal<Reference[]>([]);
@@ -151,7 +154,6 @@ export class ProductsPage {
       .subscribe({
         next: (value) => this.result.set(value),
         error: (error: unknown) => {
-          this.result.set(null);
           this.error.set(errorMessage(error));
         },
       });
@@ -159,6 +161,39 @@ export class ProductsPage {
 
   nameOf(references: readonly Reference[], id: string | null): string {
     return references.find((ref) => ref.id === id)?.name ?? '—';
+  }
+
+  isSelectedForSale(productId: string): boolean {
+    return this.saleSelection().some((product) => product.id === productId);
+  }
+
+  toggleSaleSelection(product: Product): void {
+    if (!product.active || !this.session.can('sales.manage') || this.busy()) return;
+    const current = this.saleSelection();
+    if (current.some((item) => item.id === product.id)) {
+      this.error.set('');
+      this.saleSelection.set(current.filter((item) => item.id !== product.id));
+      return;
+    }
+    if (current.length >= 100) {
+      this.error.set('Une vente ne peut pas contenir plus de 100 produits.');
+      return;
+    }
+    this.error.set('');
+    this.saleSelection.set([...current, product]);
+  }
+
+  clearSaleSelection(): void {
+    if (this.busy()) return;
+    this.saleSelection.set([]);
+  }
+
+  prepareSale(): void {
+    const productIds = this.saleSelection().map((product) => product.id);
+    if (!productIds.length || productIds.length > 100 || !this.session.can('sales.manage')) return;
+    void this.router.navigate(['/ventes/nouvelle'], {
+      state: { catalogueProductIds: productIds },
+    });
   }
 
   close(): void {

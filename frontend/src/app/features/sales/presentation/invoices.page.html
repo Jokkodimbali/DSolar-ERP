@@ -144,6 +144,7 @@
     class="ui-toolbar"
     appAutoFilter
     [appAutoFilterBusy]="loading() || busy()"
+    [appAutoFilterDelay]="150"
     (submit)="$event.preventDefault(); filter(term.value, state.value)"
   >
     <label class="ui-field"
@@ -167,9 +168,10 @@
       Actualiser
     </button>
   </form>
+  @if (result(); as data) {
   @if (loading()) {
-  <p role="status">Chargement des factures…</p>
-  } @else if (result(); as data) {
+  <p class="sales-refresh-status" role="status">Mise à jour des factures…</p>
+  }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>facture(s) trouvée(s)</span></div>
   <div class="ui-table" role="region" aria-label="Liste des factures" tabindex="0">
     <table>
@@ -238,5 +240,7 @@
     [disabled]="busy() || !!pending()"
     (change)="load($event)"
   />
+  } @else if (loading()) {
+  <p class="sales-refresh-status" role="status">Chargement initial des factures…</p>
   }
 </section>

@@ -21,6 +21,7 @@ type Action =
 
 @Component({
   selector: 'app-payment-allocations-page',
+  host: { class: 'sales-page sales-page--allocations' },
   imports: [
     RouterLink,
     ConfirmComponent,

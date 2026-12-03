@@ -272,9 +272,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des commandes…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des commandes…</p>
+    }
     <p class="muted small">{{ data.total }} commande(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des commandes fournisseurs" tabindex="0">
       <table>
@@ -320,6 +321,8 @@
       heading="Aucune commande fournisseur"
       description="Modifiez les filtres ou créez une commande."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des commandes…</p>
     }
     <app-pagination
       [page]="data.page"

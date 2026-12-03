@@ -372,9 +372,10 @@
         Actualiser
       </button>
     </form>
+    @if (result(); as data) {
     @if (loading()) {
-    <p role="status">Chargement des retours…</p>
-    } @else if (result(); as data) {
+    <p class="list-refresh-status" role="status">Mise à jour des retours…</p>
+    }
     <p class="muted small">{{ data.total }} retour(s)</p>
     <div class="ui-table" role="region" aria-label="Liste des retours fournisseurs" tabindex="0">
       <table>
@@ -420,6 +421,8 @@
       heading="Aucun retour fournisseur"
       description="Modifiez les filtres pour consulter les retours enregistrés."
     />
+    } @else if (loading()) {
+    <p class="list-refresh-status" role="status">Chargement initial des retours…</p>
     }
     <app-pagination
       [page]="data.page"

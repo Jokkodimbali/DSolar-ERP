@@ -8,8 +8,25 @@ import { SessionService } from '../../auth/application/session.service';
   imports: [RouterOutlet, SectionTabsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-section-tabs label="Navigation des ventes" [tabs]="tabs()" />
-    <router-outlet />
+    <div class="sales-workspace">
+      <section class="sales-masthead" aria-labelledby="sales-workspace-title">
+        <div class="sales-masthead-copy">
+          <p class="sales-kicker">ESPACE COMMERCIAL</p>
+          <h2 id="sales-workspace-title">Ventes & relation client</h2>
+          <p>Un suivi clair des commandes, documents commerciaux et encaissements.</p>
+        </div>
+        <div class="sales-masthead-note" aria-hidden="true">
+          <span class="sales-masthead-mark">V</span>
+          <span>Cycle commercial<br /><strong>devis · commande · facture</strong></span>
+        </div>
+      </section>
+      <app-section-tabs
+        class="sales-section-tabs"
+        label="Navigation des ventes"
+        [tabs]="tabs()"
+      />
+      <router-outlet />
+    </div>
   `,
 })
 export class SalesSection {
