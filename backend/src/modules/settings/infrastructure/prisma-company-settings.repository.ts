@@ -21,6 +21,8 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
         email: true,
         website: true,
         logoUrl: true,
+        stampUrl: true,
+        signatureUrl: true,
         bankName: true,
         bankAccount: true,
         documentFooter: true,
@@ -77,6 +79,18 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
               !(await tx.imageAsset.findFirst({ where: { id, kind: 'COMPANY_LOGO' }, select: { id: true } }))
             )
               throw new ConflictException('Le logo téléversé est introuvable.');
+          }
+          for (const [url, kind, label] of [
+            [input.stampUrl, 'COMPANY_STAMP', 'Le cachet'],
+            [input.signatureUrl, 'COMPANY_SIGNATURE', 'La signature'],
+          ] as const) {
+            if (!url) continue;
+            const id = url.split('/').pop();
+            if (
+              !id ||
+              !(await tx.imageAsset.findFirst({ where: { id, kind }, select: { id: true } }))
+            )
+              throw new ConflictException(`${label} téléversé est introuvable.`);
           }
           const created = await tx.companySettings.create({
             data: { ...input, revision: expectedRevision + 1 },

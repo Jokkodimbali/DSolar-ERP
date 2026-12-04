@@ -29,7 +29,7 @@ export class PrismaImageRepository implements ImageRepository {
     return user;
   }
 
-  private async authorizeCompanyLogoRead(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
+  private async authorizeCompanyBrandRead(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
     const user = await tx.user.findFirst({
       where: {
         id: actorId,
@@ -39,7 +39,17 @@ export class PrismaImageRepository implements ImageRepository {
             role: {
               OR: [
                 { code: { in: ['ADMIN', 'MAGASINIER'] } },
-                { permissions: { some: { permission: { code: 'sales.read' } } } },
+                {
+                  permissions: {
+                    some: {
+                      permission: {
+                        code: {
+                          in: ['sales.read', 'sales.manage', 'products.read', 'stores.read'],
+                        },
+                      },
+                    },
+                  },
+                },
               ],
             },
           },
@@ -56,10 +66,12 @@ export class PrismaImageRepository implements ImageRepository {
         const user = await this.authorize(
           tx,
           actorId,
-          input.kind === 'COMPANY_LOGO' ? 'users.manage' : 'products.manage',
+          input.kind === 'PRODUCT_PHOTO' ? 'products.manage' : 'users.manage',
         );
-        if (input.kind === 'COMPANY_LOGO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
-          throw new ForbiddenException('Seul le super administrateur peut téléverser le logo.');
+        if (input.kind !== 'PRODUCT_PHOTO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
+          throw new ForbiddenException(
+            'Seul le super administrateur peut téléverser les éléments de marque.',
+          );
         if (
           input.kind === 'PRODUCT_PHOTO' &&
           (!input.productId ||
@@ -100,7 +112,7 @@ export class PrismaImageRepository implements ImageRepository {
         if (!activeUser) throw new ForbiddenException('Accès aux images non autorisé.');
         const item = await tx.imageAsset.findUnique({ where: { id }, select: { kind: true } });
         if (!item) return null;
-        if (item.kind === 'COMPANY_LOGO') await this.authorizeCompanyLogoRead(tx, actorId);
+        if (item.kind !== 'PRODUCT_PHOTO') await this.authorizeCompanyBrandRead(tx, actorId);
         else await this.authorize(tx, actorId, 'products.read');
         return tx.imageAsset.findUnique({ where: { id }, select: { mimeType: true, data: true } });
       },

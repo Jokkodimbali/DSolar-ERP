@@ -98,30 +98,34 @@
             </header>
 
             @if (group.id === 'identity') {
-            <div class="settings-logo-card">
-              <div class="settings-logo-preview">
-                @if (logoPreview()) {
-                <img [src]="logoPreview()" alt="Aperçu du logo de l’entreprise" />
-                } @else {
-                <span>Aucun logo configuré</span>
-                }
-              </div>
-              <div class="settings-logo-copy">
-                <strong>Logo de l’entreprise</strong>
-                <p>Il apparaît sur les documents générés par l’application.</p>
-                <div class="settings-logo-actions">
-                  <label class="settings-file-button">
-                    <app-ui-icon name="edit" /> Choisir une image
-                    <input #file type="file" accept="image/png,image/jpeg" (change)="upload(file)" />
-                  </label>
-                  @if (draft().logoUrl) {
-                  <button type="button" class="settings-text-button" (click)="removeLogo()">
-                    Retirer le logo personnalisé
-                  </button>
+            <div class="settings-company-assets">
+              @for (asset of companyAssets; track asset.key) {
+              <div class="settings-logo-card">
+                <div class="settings-logo-preview">
+                  @if (assetPreviews[asset.key]()) {
+                  <img [src]="assetPreviews[asset.key]()" [alt]="'Aperçu : ' + asset.title" />
+                  } @else {
+                  <span>Aucune image configurée</span>
                   }
                 </div>
-                <small>Format PNG ou JPEG · 2 Mo maximum</small>
+                <div class="settings-logo-copy">
+                  <strong>{{ asset.title }}</strong>
+                  <p>{{ asset.description }}</p>
+                  <div class="settings-logo-actions">
+                    <label class="settings-file-button">
+                      <app-ui-icon name="edit" /> Choisir une image
+                      <input #file type="file" accept="image/png,image/jpeg" (change)="upload(file, asset.key)" />
+                    </label>
+                    @if (draft()[asset.field]) {
+                    <button type="button" class="settings-text-button" (click)="removeAsset(asset.key)">
+                      Retirer
+                    </button>
+                    }
+                  </div>
+                  <small>Format PNG ou JPEG · 2 Mo maximum</small>
+                </div>
               </div>
+              }
             </div>
             }
 

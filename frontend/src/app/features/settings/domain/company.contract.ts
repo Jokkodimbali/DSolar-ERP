@@ -19,6 +19,8 @@ export const companyFields = [
 export type CompanyField = (typeof companyFields)[number]['key'];
 export type CompanyInput = Record<CompanyField, string> & {
   logoUrl: string;
+  stampUrl: string;
+  signatureUrl: string;
   notificationsEnabled: boolean;
   lowStockThreshold: number;
 };
@@ -67,6 +69,8 @@ export type CompanyBrand = Pick<
   | 'email'
   | 'website'
   | 'logoUrl'
+  | 'stampUrl'
+  | 'signatureUrl'
   | 'bankName'
   | 'bankAccount'
   | 'documentFooter'
@@ -82,6 +86,8 @@ export function logoPath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/api/v1/media/images/')) return invalid();
   return '/api/v1/media/images/' + storeId(value.slice('/api/v1/media/images/'.length));
 }
+
+export const companyImagePath = logoPath;
 
 export function blankCompany(): CompanyInput {
   return {
@@ -99,6 +105,8 @@ export function blankCompany(): CompanyInput {
     documentFooter: '',
     timeZone: 'Africa/Dakar',
     logoUrl: '',
+    stampUrl: '',
+    signatureUrl: '',
     notificationsEnabled: true,
     lowStockThreshold: 5,
   };
@@ -116,6 +124,8 @@ export function blankCompanyBrand(): CompanyBrand {
     email: '',
     website: '',
     logoUrl: '',
+    stampUrl: '',
+    signatureUrl: '',
     bankName: '',
     bankAccount: '',
     documentFooter: '',
@@ -149,6 +159,8 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
     throw new Error('Le fuseau horaire est invalide.');
   }
   result.logoUrl = logoPath(value['logoUrl']);
+  result.stampUrl = companyImagePath(value['stampUrl'] ?? '');
+  result.signatureUrl = companyImagePath(value['signatureUrl'] ?? '');
   const threshold = value['lowStockThreshold'];
   const notifications = value['notificationsEnabled'];
   if (
@@ -196,6 +208,8 @@ export function parseCompanyBrand(value: unknown): CompanyBrand {
     email: input.email,
     website: input.website,
     logoUrl: input.logoUrl,
+    stampUrl: input.stampUrl,
+    signatureUrl: input.signatureUrl,
     bankName: input.bankName,
     bankAccount: input.bankAccount,
     documentFooter: input.documentFooter,
@@ -203,10 +217,12 @@ export function parseCompanyBrand(value: unknown): CompanyBrand {
   };
 }
 
-export function parseLogo(value: unknown): string {
+export function parseCompanyImage(value: unknown): string {
   if (!isRecord(value) || (value['mimeType'] !== 'image/png' && value['mimeType'] !== 'image/jpeg'))
     return invalid();
   const path = logoPath(value['url']);
   if (!path || path !== '/api/v1/media/images/' + storeId(value['id'])) return invalid();
   return path;
 }
+
+export const parseLogo = parseCompanyImage;

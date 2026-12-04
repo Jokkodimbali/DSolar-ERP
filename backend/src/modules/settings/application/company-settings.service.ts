@@ -31,6 +31,8 @@ export class CompanySettingsService {
       email: input.email.trim(),
       website: input.website.trim(),
       logoUrl: input.logoUrl.trim(),
+      stampUrl: input.stampUrl.trim(),
+      signatureUrl: input.signatureUrl.trim(),
       bankName: input.bankName.trim(),
       bankAccount: input.bankAccount.trim(),
       documentFooter: input.documentFooter.trim(),
@@ -46,13 +48,21 @@ export class CompanySettingsService {
         'Fuseau horaire invalide. Utilisez un identifiant IANA, par exemple Africa/Dakar.',
       );
     }
-    if (
-      normalized.logoUrl &&
-      !/^\/api\/v1\/media\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        normalized.logoUrl,
+    for (const [label, path] of [
+      ['Le logo', normalized.logoUrl],
+      ['Le cachet', normalized.stampUrl],
+      ['La signature', normalized.signatureUrl],
+    ]) {
+      if (
+        path &&
+        !/^\/api\/v1\/media\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          path,
+        )
       )
-    )
-      throw new BadRequestException('Le logo doit être téléversé depuis le formulaire de l’entreprise.');
+        throw new BadRequestException(
+          `${label} doit être téléversé depuis le formulaire des paramètres de l’entreprise.`,
+        );
+    }
     for (const value of [normalized.website]) {
       if (!value) continue;
       try {

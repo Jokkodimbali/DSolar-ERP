@@ -19,7 +19,9 @@ import { StoresApi } from '../../stores/infrastructure/stores.api';
 import { CustomersApi } from '../infrastructure/customers.api';
 import { ProformaApi } from '../infrastructure/proforma.api';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
+import { SalesWhatsAppShareButtonComponent } from './sales-whatsapp-share-button.component';
 import type { ConvertedOrder } from '../domain/proforma-conversion.contract';
+import type { Customer } from '../domain/customer.contract';
 import {
   actionLabels,
   expectedStatus,
@@ -47,6 +49,7 @@ import {
     StatusBadgeComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
+    SalesWhatsAppShareButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proformas.page.html',
@@ -66,6 +69,7 @@ export class ProformasPage {
   readonly result = signal<ReturnType<typeof parseProformaPage> | null>(null);
   readonly detail = signal<Proforma | null>(null);
   readonly customerNames = signal<Record<string, string>>({});
+  readonly customerDetails = signal<Record<string, Customer>>({});
   readonly productNames = signal<Record<string, string>>({});
   readonly storeNames = signal<Record<string, string>>({});
   readonly query = signal('');
@@ -131,17 +135,24 @@ export class ProformasPage {
       });
   }
 
-  private loadCustomerNames(ids: string[]): void {
-    const missing = [...new Set(ids)].filter((id) => !this.customerNames()[id]);
+  private loadCustomerNames(ids: string[], includeDetails = false): void {
+    const missing = [...new Set(ids)].filter(
+      (id) => !this.customerNames()[id] || (includeDetails && !this.customerDetails()[id]),
+    );
     if (!missing.length) return;
     forkJoin(missing.map((id) => this.customers.get(id).pipe(catchError(() => of(null)))))
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe((items) =>
+      .subscribe((items) => {
+        const validCustomers = items.filter((item): item is Customer => item !== null);
         this.customerNames.update((names) => ({
           ...names,
-          ...Object.fromEntries(items.filter((item) => item !== null).map((item) => [item.id, item.name])),
-        })),
-      );
+          ...Object.fromEntries(validCustomers.map((item) => [item.id, item.name])),
+        }));
+        this.customerDetails.update((details) => ({
+          ...details,
+          ...Object.fromEntries(validCustomers.map((item) => [item.id, item])),
+        }));
+      });
   }
 
   close(): void {
@@ -170,7 +181,7 @@ export class ProformasPage {
           }
           this.detail.set(item);
           this.checkLink(item);
-          this.loadCustomerNames([item.customerId]);
+          this.loadCustomerNames([item.customerId], true);
           if (!this.session.can('products.read')) return;
           const ids = [...new Set(item.lines.map((line) => line.productId))];
           forkJoin(ids.map((productId) => this.products.get(productId).pipe(catchError(() => of(null)))))

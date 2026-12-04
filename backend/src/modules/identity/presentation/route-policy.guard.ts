@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Type } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { AccessGuard, REQUIRED_PERMISSIONS } from './access.guard';
+import { AccessGuard, REQUIRED_ANY_PERMISSIONS, REQUIRED_PERMISSIONS } from './access.guard';
 import { AUTHENTICATED_ONLY, INTERNAL_PERMISSIONS, PUBLIC_ROUTE } from './route-policy';
 
 @Injectable()
@@ -14,17 +14,24 @@ export class RoutePolicyGuard implements CanActivate {
     const isPublic = this.reflector.get<boolean>(PUBLIC_ROUTE, handler) === true;
     const authOnly = this.reflector.get<boolean>(AUTHENTICATED_ONLY, handler) === true;
     const required = this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, [handler, controller]);
+    const requiredAny = this.reflector.getAllAndOverride<string[]>(REQUIRED_ANY_PERMISSIONS, [
+      handler,
+      controller,
+    ]);
+    const declaredPermissions = [...(required ?? []), ...(requiredAny ?? [])];
     const guards = [
       ...(this.reflector.get<Type<CanActivate>[]>(GUARDS_METADATA, controller) ?? []),
       ...(this.reflector.get<Type<CanActivate>[]>(GUARDS_METADATA, handler) ?? []),
     ];
-    if (isPublic && !authOnly && !required?.length && !guards.includes(AccessGuard)) return true;
+    if (isPublic && !authOnly && !declaredPermissions.length && !guards.includes(AccessGuard)) return true;
     if (!isPublic && guards.includes(AccessGuard)) {
-      if (authOnly && !required?.length) return true;
+      if (authOnly && !declaredPermissions.length) return true;
       if (
         !authOnly &&
-        required?.length &&
-        required.every((permission) => INTERNAL_PERMISSIONS.some((allowed) => allowed === permission))
+        declaredPermissions.length > 0 &&
+        declaredPermissions.every((permission) =>
+          INTERNAL_PERMISSIONS.some((allowed) => allowed === permission),
+        )
       )
         return true;
     }

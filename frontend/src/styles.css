@@ -2341,7 +2341,18 @@ app-dashboard-page app-page-header .muted {
 }
 
 .workspace-main .page:has(app-sales-document-builder) {
-  max-width: 1560px;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: calc(100dvh - 76px);
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .workspace-main .page:has(app-sales-document-builder) {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
 }
 .document-builder {
   display: grid;
@@ -2485,6 +2496,24 @@ app-dashboard-page app-page-header .muted {
 .document-save {
   width: 100%;
   min-height: 48px;
+}
+.sales-page--builder .document-save-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.sales-page--builder .document-save-actions .document-save {
+  width: auto;
+}
+.sales-page--builder .document-pdf-unavailable {
+  min-height: 48px;
+  white-space: nowrap;
+}
+.sales-page--builder .document-download-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
 }
 .document-preview-column {
   position: sticky;
@@ -3180,6 +3209,13 @@ app-dashboard-page app-page-header .muted {
 .document-created p:last-child {
   margin: 0;
 }
+.document-created-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
 @media (max-width: 960px) {
   .document-builder {
     grid-template-columns: minmax(0, 1fr);
@@ -3189,6 +3225,14 @@ app-dashboard-page app-page-header .muted {
   }
 }
 @media (max-width: 560px) {
+  .sales-page--builder .document-save-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sales-page--builder .document-save-actions .document-save,
+  .sales-page--builder .document-pdf-unavailable,
+  .sales-page--builder .document-save-actions app-sales-document-button {
+    width: 100%;
+  }
   .document-toolbar {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3718,4 +3762,24 @@ app-dashboard-page app-page-header .muted {
   color: var(--ink);
   font-size: 0.84rem;
   font-weight: 650;
+}
+.settings-company-assets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.settings-company-assets .settings-logo-card {
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+}
+.settings-company-assets .settings-logo-preview {
+  width: 82px;
+  height: 68px;
+}
+@media (max-width: 760px) {
+  .settings-company-assets {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -24,6 +24,12 @@
       label="Télécharger le devis PDF"
       [disabled]="busy() || !!pending()"
     />
+    <app-sales-whatsapp-share-button
+      [document]="{ kind: 'proforma', id: item.id }"
+      [reference]="item.number"
+      [recipientName]="customerNames()[item.customerId] || item.customerName || item.customerId"
+      [recipientPhone]="customerDetails()[item.customerId]?.phone || null"
+    />
     <button class="secondary" type="button" [disabled]="busy() || !!pending()" (click)="close()">
       Fermer
     </button>
@@ -145,8 +151,7 @@
       Actualiser
     </button>
   </form>
-  @if (result(); as data) {
-  @if (loading()) {
+  @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des devis…</p>
   }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>devis trouvé(s)</span></div>

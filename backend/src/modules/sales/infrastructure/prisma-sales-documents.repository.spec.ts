@@ -69,6 +69,8 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
       bankAccount: '',
       documentFooter: 'Pied de page actuel',
       logoUrl: '',
+      stampUrl: '',
+      signatureUrl: '',
       timeZone: 'Europe/Paris',
     };
     tx.proforma.findFirst.mockResolvedValue({

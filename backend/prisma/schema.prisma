@@ -1088,6 +1088,8 @@ model CompanySettings {
   email String @db.VarChar(254)
   website String @db.VarChar(300)
   logoUrl String @db.VarChar(500)
+  stampUrl String @db.VarChar(500)
+  signatureUrl String @db.VarChar(500)
   bankName String @db.VarChar(180)
   bankAccount String @db.VarChar(180)
   documentFooter String @db.VarChar(500)

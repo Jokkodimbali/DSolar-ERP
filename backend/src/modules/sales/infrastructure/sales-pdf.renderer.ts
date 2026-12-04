@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { CompanyDocumentIdentity, SalesDocument, SalesPdfPort } from '../application/sales-documents.port';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  CommercialDocument,
+  CompanyDocumentIdentity,
+  SalesDocument,
+  SalesPdfPort,
+} from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
+import { formatPdfDate as date, numberFr, renderCommercialPdf } from './commercial-pdf';
 import { renderTextPdf } from './text-pdf';
+
+const APPLICATION_LOGO = preparePdfImage(
+  readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.png')),
+  'image/png',
+);
 
 function companyIdentity(document: SalesDocument): CompanyDocumentIdentity {
   const configured = document.company;
@@ -20,12 +33,14 @@ function companyIdentity(document: SalesDocument): CompanyDocumentIdentity {
     bankAccount: configured?.bankAccount.trim() ?? '',
     documentFooter: configured?.documentFooter.trim() ?? '',
     timeZone: configured?.timeZone?.trim() || undefined,
+    stampUrl: configured?.stampUrl?.trim() || undefined,
+    signatureUrl: configured?.signatureUrl?.trim() || undefined,
   };
 }
 
 const TITLES = {
   INVOICE: 'FACTURE',
-  PROFORMA: 'PROFORMA',
+  PROFORMA: 'DEVIS PRO FORMA',
   DELIVERY: 'BON DE LIVRAISON',
   PAYMENT: 'JUSTIFICATIF DE PAIEMENT',
   CREDIT_NOTE: 'AVOIR CLIENT',
@@ -53,23 +68,11 @@ const METHODS: Record<string, string> = {
   CHEQUE: 'Chèque',
 };
 
-function date(value: Date | null, timeZone = 'Africa/Dakar'): string {
-  return value
-    ? new Intl.DateTimeFormat('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone,
-      }).format(value)
-    : 'Non émis';
+function isCommercialDocument(document: SalesDocument): document is CommercialDocument {
+  return document.kind === 'INVOICE' || document.kind === 'PROFORMA';
 }
 
-function numberFr(value: string): string {
-  const [whole, decimals] = value.split('.');
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (decimals === undefined ? '' : ',' + decimals);
-}
-
-function detail(document: SalesDocument): string[] {
+function detail(document: Exclude<SalesDocument, { kind: 'INVOICE' | 'PROFORMA' }>): string[] {
   switch (document.kind) {
     case 'DELIVERY':
       return [
@@ -125,26 +128,6 @@ function detail(document: SalesDocument): string[] {
         'TOTAL TTC : ' + numberFr(document.amount) + ' FCFA',
         'Avoir financier ; aucun mouvement de stock implicite.',
       ];
-    default:
-      return [
-        ...(document.expiresAt
-          ? ['Expiration : ' + date(document.expiresAt, document.company?.timeZone)]
-          : []),
-        '',
-        'DÉTAIL DES PRODUITS (FCFA / XOF)',
-        ...document.lines.flatMap((line, index) => [
-          '',
-          index + 1 + '. ' + line.sku + ' | ' + line.name,
-          'Quantité : ' + numberFr(line.quantity) + ' | Prix unitaire HT : ' + numberFr(line.unitPrice),
-          'Remise HT : ' + numberFr(line.discount) + ' | TVA : ' + numberFr(line.taxRate) + ' %',
-          ...(line.taxAmount === undefined ? [] : ['Montant TVA : ' + numberFr(line.taxAmount)]),
-          'Total ligne TTC : ' + numberFr(line.total),
-        ]),
-        '',
-        ...(document.totalHt === undefined ? [] : ['TOTAL HT : ' + numberFr(document.totalHt) + ' FCFA']),
-        ...(document.totalTax === undefined ? [] : ['TOTAL TVA : ' + numberFr(document.totalTax) + ' FCFA']),
-        'TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA',
-      ];
   }
 }
 
@@ -154,21 +137,30 @@ export class SalesPdfRenderer implements SalesPdfPort {
     const title = TITLES[document.kind];
     const status = STATUS[document.status] ?? document.status;
     const company = companyIdentity(document);
-    const legalForm = company.legalName
-      .toLocaleLowerCase('fr')
-      .endsWith(company.legalForm.toLocaleLowerCase('fr'))
-      ? ''
-      : company.legalForm;
+    const invalid = ['DRAFT', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(document.status);
+    const heading = invalid ? title + ' - NON VALIDE' : title;
+    const logo = document.logo
+      ? preparePdfImage(document.logo.data, document.logo.mimeType)
+      : isCommercialDocument(document)
+        ? APPLICATION_LOGO
+        : undefined;
+    if (isCommercialDocument(document)) {
+      const stamp = document.stamp
+        ? preparePdfImage(document.stamp.data, document.stamp.mimeType)
+        : undefined;
+      const signature = document.signature
+        ? preparePdfImage(document.signature.data, document.signature.mimeType)
+        : undefined;
+      return Buffer.from(renderCommercialPdf(document, company, heading, status, logo, stamp, signature), 'ascii');
+    }
     const rows = [
       company.legalName,
       company.tradeName !== company.legalName ? company.tradeName : '',
-      legalForm,
       company.taxId ? 'NINEA : ' + company.taxId : '',
       company.registrationNumber ? 'RCCM : ' + company.registrationNumber : '',
       company.address,
       company.phone,
       company.email,
-      company.website,
       'Statut : ' + status,
       'Date : ' + date(document.issuedAt, document.company?.timeZone),
       '',
@@ -178,21 +170,11 @@ export class SalesPdfRenderer implements SalesPdfPort {
       ...(document.customer.phone ? ['Téléphone : ' + document.customer.phone] : []),
       '',
       ...detail(document),
-      ...(document.kind === 'INVOICE' || document.kind === 'PROFORMA'
-        ? [
-            company.bankName ? 'Banque : ' + company.bankName : '',
-            company.bankAccount ? 'Compte : ' + company.bankAccount : '',
-          ].filter(Boolean)
-        : []),
       ...(company.documentFooter ? [company.documentFooter] : []),
       '',
       'Document interne généré depuis les données enregistrées.',
       'Libellés et coordonnées issus des fiches actuelles.',
     ];
-    // Short warning on every page, within the fixed-width heading area.
-    const invalid = ['DRAFT', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(document.status);
-    const heading = invalid ? title + ' - NON VALIDE' : title;
-    const logo = document.logo ? preparePdfImage(document.logo.data, document.logo.mimeType) : undefined;
     return Buffer.from(renderTextPdf(heading, rows, logo, document.number), 'ascii');
   }
 }

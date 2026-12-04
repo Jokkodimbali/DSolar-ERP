@@ -18,6 +18,8 @@ const companySettingsFields = {
   bankAccount: true,
   documentFooter: true,
   logoUrl: true,
+  stampUrl: true,
+  signatureUrl: true,
   timeZone: true,
 } as const;
 const companySettings = { select: companySettingsFields } as const;
@@ -25,7 +27,7 @@ type CompanySettingsRecord = Prisma.CompanySettingsGetPayload<{
   select: typeof companySettingsFields;
 }>;
 
-const customer = { select: { name: true, address: true, taxId: true, phone: true } } as const;
+const customer = { select: { name: true, address: true, taxId: true, phone: true, email: true } } as const;
 const product = { select: { name: true, sku: true } } as const;
 const line = {
   quantity: true,
@@ -73,7 +75,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     });
   }
 
-  private async logo(tx: Prisma.TransactionClient, url: string | undefined) {
+  private async image(tx: Prisma.TransactionClient, url: string | undefined, kind: string) {
     if (
       !url ||
       !/^\/api\/v1\/media\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url)
@@ -82,9 +84,21 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     const id = url.split('/').pop();
     if (!id) return null;
     return tx.imageAsset.findFirst({
-      where: { id, kind: 'COMPANY_LOGO' },
+      where: { id, kind },
       select: { mimeType: true, data: true },
     });
+  }
+
+  private async companyImages(
+    tx: Prisma.TransactionClient,
+    company: CompanySettingsRecord | null | undefined,
+  ) {
+    const [logo, stamp, signature] = await Promise.all([
+      this.image(tx, company?.logoUrl, 'COMPANY_LOGO'),
+      this.image(tx, company?.stampUrl, 'COMPANY_STAMP'),
+      this.image(tx, company?.signatureUrl, 'COMPANY_SIGNATURE'),
+    ]);
+    return { logo, stamp, signature };
   }
 
   find(
@@ -125,7 +139,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
               : item.status;
           return {
             kind,
-            logo: await this.logo(tx, company?.logoUrl),
+            ...(await this.companyImages(tx, company)),
             company,
             number: item.number,
             status,
@@ -156,7 +170,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           const company = await this.companyForDocument(tx, item.companySettings, item.status);
           return {
             kind,
-            logo: await this.logo(tx, company?.logoUrl),
+            ...(await this.companyImages(tx, company)),
             company,
             number: item.number,
             status: item.status,
@@ -190,7 +204,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           if (!item) return null;
           return {
             kind,
-            logo: await this.logo(tx, item.companySettings?.logoUrl),
+            ...(await this.companyImages(tx, item.companySettings)),
             company: item.companySettings,
             number: item.id,
             status: item.reversals.length ? 'REVERSED' : 'RECEIVED',
@@ -227,7 +241,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           if (!item) return null;
           return {
             kind,
-            logo: await this.logo(tx, item.invoice.companySettings?.logoUrl),
+            ...(await this.companyImages(tx, item.invoice.companySettings)),
             company: item.invoice.companySettings,
             number: item.number,
             status: item.issuedAt ? 'ISSUED' : 'DRAFT',
@@ -264,7 +278,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         const company = await this.companyForDocument(tx, item.companySettings, item.status);
         return {
           kind,
-          logo: await this.logo(tx, company?.logoUrl),
+          ...(await this.companyImages(tx, company)),
           company,
           number: item.number,
           status: item.status,

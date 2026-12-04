@@ -10,7 +10,7 @@ describe('Documents PDF commerciaux', () => {
     number: 'FAC-1',
     status: 'DRAFT',
     issuedAt: null,
-    customer: { name: 'Client', address: null, taxId: null, phone: null },
+    customer: { name: 'Client', address: null, taxId: null, phone: null, email: null },
     lines: [
       {
         sku: 'SOL',
@@ -33,7 +33,8 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('BROUILLON - NON VALIDE', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('012685254', 'latin1').toString('hex'));
-    expect(data).not.toContain('/Subtype /Image');
+    expect(data).toContain('/Subtype /Image');
+    expect(data).toContain('/Logo Do');
   });
   it('intègre le logo téléversé comme image PDF sans modifier les montants', () => {
     const png = Buffer.from(
@@ -46,6 +47,29 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain('/Subtype /Image');
     expect(data).toContain('/Logo Do');
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
+  });
+  it('pagine une longue facture A4 et réserve le cachet et la signature de l’entreprise sur la dernière page', () => {
+    const lines = Array.from({ length: 50 }, (_, index) => ({
+      ...doc.lines[0],
+      sku: 'SOL-' + (index + 1),
+      name: 'Centrale solaire numéro ' + (index + 1),
+    }));
+    const data = new SalesPdfRenderer()
+      .render({
+        ...doc,
+        number: 'FAC-50',
+        lines,
+        totalHt: '5000.00',
+        totalTax: '900.00',
+        totalTtc: '5900.00',
+      })
+      .toString('ascii');
+    expect(Number(data.match(/\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
+    expect(data).toContain('/MediaBox [0 0 595 842]');
+    for (const value of ['TOTAL TTC : 5 900,00 FCFA', "CACHET ET SIGNATURE DE L'ENTREPRISE"]) {
+      expect(data.split(Buffer.from(value, 'latin1').toString('hex'))).toHaveLength(2);
+    }
+    expect(data.split(Buffer.from('SIGNATURE DU CLIENT', 'latin1').toString('hex'))).toHaveLength(1);
   });
   it('génère un avoir avec la référence de facture et les montants fiscaux enregistrés', () => {
     const data = new SalesPdfRenderer()

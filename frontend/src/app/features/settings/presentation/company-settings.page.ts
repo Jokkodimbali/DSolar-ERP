@@ -23,6 +23,9 @@ import {
 } from '../domain/company.contract';
 import { CompanySettingsApi } from '../infrastructure/company-settings.api';
 
+type CompanyAssetKey = 'logo' | 'stamp' | 'signature';
+type CompanyAssetField = 'logoUrl' | 'stampUrl' | 'signatureUrl';
+
 type SettingsSection = 'company' | 'catalogue' | 'users' | 'stores' | 'expenses' | 'cash-registers';
 
 @Component({
@@ -51,6 +54,18 @@ export class CompanySettingsPage {
   readonly saved = signal<CompanySettings | null>(null);
   readonly draft = signal(blankCompany());
   readonly logoPreview = signal('');
+  readonly stampPreview = signal('');
+  readonly signaturePreview = signal('');
+  readonly assetPreviews = {
+    logo: this.logoPreview,
+    stamp: this.stampPreview,
+    signature: this.signaturePreview,
+  };
+  readonly companyAssets = [
+    { key: 'logo', field: 'logoUrl', title: 'Logo de l’entreprise', description: 'Il apparaît sur les documents générés par l’application.' },
+    { key: 'stamp', field: 'stampUrl', title: 'Cachet de l’entreprise', description: 'Le cachet est placé au bas des devis et des factures.' },
+    { key: 'signature', field: 'signatureUrl', title: 'Signature de l’entreprise', description: 'La signature est placée au bas des devis et des factures.' },
+  ] as const;
   readonly pending = signal<CompanySettings | null>(null);
   readonly busy = signal(false);
   readonly reloadRequired = signal(false);
@@ -93,11 +108,12 @@ export class CompanySettingsPage {
       fields: companyFields.filter((field) => field.group === 'preferences'),
     },
   ];
-  private logoObjectUrl = '';
+  private readonly assetPaths = new Map<CompanyAssetKey, string>();
+  private readonly assetObjectUrls = new Map<CompanyAssetKey, string>();
 
   constructor() {
     this.destroy.onDestroy(() => {
-      if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
+      this.assetObjectUrls.forEach((url) => URL.revokeObjectURL(url));
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       const section = params.get('section');
@@ -168,7 +184,9 @@ export class CompanySettingsPage {
           this.saved.set(value);
           this.draft.set(value.input);
           this.preferences.updateFromCompany(value.input);
-          this.loadLogoPreview(value.input.logoUrl);
+          this.loadAssetPreview('logo', value.input.logoUrl);
+          this.loadAssetPreview('stamp', value.input.stampUrl);
+          this.loadAssetPreview('signature', value.input.signatureUrl);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -186,14 +204,13 @@ export class CompanySettingsPage {
     this.draft.update((draft) => ({ ...draft, notificationsEnabled: value }));
   }
 
-  removeLogo(): void {
-    this.draft.update((draft) => ({ ...draft, logoUrl: '' }));
-    if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
-    this.logoObjectUrl = '';
-    this.logoPreview.set('');
+  removeAsset(asset: CompanyAssetKey): void {
+    const field = this.assetField(asset);
+    this.draft.update((draft) => ({ ...draft, [field]: '' }));
+    this.loadAssetPreview(asset, '');
   }
 
-  upload(input: HTMLInputElement): void {
+  upload(input: HTMLInputElement, asset: CompanyAssetKey): void {
     const file = input.files?.[0];
     input.value = '';
     if (!file || !this.ready()) return;
@@ -205,24 +222,35 @@ export class CompanySettingsPage {
     this.error.set('');
     this.success.set('');
     this.api
-      .upload(file)
+      .upload(file, asset)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.busy.set(false)),
       )
       .subscribe({
-        next: (logoUrl) => {
-          this.draft.update((draft) => ({ ...draft, logoUrl }));
-          this.loadLogoPreview(logoUrl);
-          this.success.set('Logo téléversé. Enregistrez les paramètres pour l’utiliser.');
+        next: (url) => {
+          const field = this.assetField(asset);
+          this.draft.update((draft) => ({ ...draft, [field]: url }));
+          this.loadAssetPreview(asset, url);
+          const title = this.companyAssets.find((item) => item.key === asset)?.title ?? 'Image';
+          this.success.set(`${title} téléversé. Enregistrez les paramètres pour l’utiliser.`);
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
   }
 
-  private loadLogoPreview(path: string): void {
+  private assetField(asset: CompanyAssetKey): CompanyAssetField {
+    return asset === 'logo' ? 'logoUrl' : asset === 'stamp' ? 'stampUrl' : 'signatureUrl';
+  }
+
+  private loadAssetPreview(asset: CompanyAssetKey, path: string): void {
+    this.assetPaths.set(asset, path);
+    const preview = this.assetPreviews[asset];
+    const previousUrl = this.assetObjectUrls.get(asset);
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    this.assetObjectUrls.delete(asset);
     if (!path) {
-      this.logoPreview.set('');
+      preview.set('');
       return;
     }
     this.api
@@ -232,11 +260,13 @@ export class CompanySettingsPage {
         catchError(() => of(null)),
       )
       .subscribe((blob) => {
+        if (this.assetPaths.get(asset) !== path) return;
         if (!blob || !['image/png', 'image/jpeg'].includes(blob.type)) return;
         const nextUrl = URL.createObjectURL(blob);
-        if (this.logoObjectUrl) URL.revokeObjectURL(this.logoObjectUrl);
-        this.logoObjectUrl = nextUrl;
-        this.logoPreview.set(nextUrl);
+        const currentUrl = this.assetObjectUrls.get(asset);
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        this.assetObjectUrls.set(asset, nextUrl);
+        preview.set(nextUrl);
       });
   }
 
@@ -288,7 +318,9 @@ export class CompanySettingsPage {
     const saved = this.saved();
     if (saved && this.ready()) {
       this.draft.set(saved.input);
-      this.loadLogoPreview(saved.input.logoUrl);
+      this.loadAssetPreview('logo', saved.input.logoUrl);
+      this.loadAssetPreview('stamp', saved.input.stampUrl);
+      this.loadAssetPreview('signature', saved.input.signatureUrl);
     }
   }
 }

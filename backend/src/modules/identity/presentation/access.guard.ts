@@ -19,8 +19,11 @@ import {
 import { AuthenticatedRequest } from './current-user.decorator';
 
 export const REQUIRED_PERMISSIONS = 'required_permissions';
+export const REQUIRED_ANY_PERMISSIONS = 'required_any_permissions';
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
+export const RequireAnyPermissions = (...permissions: string[]) =>
+  SetMetadata(REQUIRED_ANY_PERMISSIONS, permissions);
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
@@ -55,7 +58,15 @@ export class AccessGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]) ?? [];
-    if (!user.isAdmin && !required.every((p) => user.permissions.includes(p))) {
+    const requiredAny =
+      this.reflector.getAllAndOverride<string[]>(REQUIRED_ANY_PERMISSIONS, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? [];
+    const missingRequired = !required.every((permission) => user.permissions.includes(permission));
+    const missingAny =
+      requiredAny.length > 0 && !requiredAny.some((permission) => user.permissions.includes(permission));
+    if (!user.isAdmin && (missingRequired || missingAny)) {
       throw new ForbiddenException('Accès non autorisé.');
     }
     request.identity = { id: user.id, sessionId: session.id };

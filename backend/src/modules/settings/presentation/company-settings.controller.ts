@@ -25,6 +25,8 @@ class CompanySettingsCompanySettingsDto implements CompanySettingsInput {
   @IsString() @MaxLength(254) @SwaggerField({ type: String, maxLength: 254 }) email!: string;
   @IsString() @MaxLength(300) @SwaggerField({ type: String, maxLength: 300 }) website!: string;
   @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) logoUrl!: string;
+  @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) stampUrl!: string;
+  @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) signatureUrl!: string;
   @IsString() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) bankName!: string;
   @IsString() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) bankAccount!: string;
   @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) documentFooter!: string;

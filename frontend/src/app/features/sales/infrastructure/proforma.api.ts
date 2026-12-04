@@ -32,7 +32,7 @@ export class ProformaApi {
       .pipe(map((result) => ({ ...result, items: result.items.map(({ id, name }) => ({ id, name })) })));
   }
 
-  productOptions(page: number, search: string) {
+  productOptions(page: number, search = '') {
     return this.products.search(page, { ...emptyFilters, active: 'true', search }).pipe(
       map((result) => ({
         ...result,

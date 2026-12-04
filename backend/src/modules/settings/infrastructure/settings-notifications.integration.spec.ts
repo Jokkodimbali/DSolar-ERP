@@ -60,6 +60,8 @@ integration('Paramètres et notifications PostgreSQL', () => {
         email: '',
         website: '',
         logoUrl: '',
+        stampUrl: '',
+        signatureUrl: '',
         bankName: '',
         bankAccount: '',
         documentFooter: '',
