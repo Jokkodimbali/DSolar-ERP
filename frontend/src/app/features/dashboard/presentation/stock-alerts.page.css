@@ -330,8 +330,7 @@
     padding: 12px 10px 12px 14px;
   }
   .stock-alert-item app-product-thumbnail {
-    width: 34px;
-    height: 34px;
+    --product-thumbnail-size: 34px;
   }
   .stock-alert-product strong {
     max-width: 150px;

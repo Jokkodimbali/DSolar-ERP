@@ -1,0 +1,151 @@
+<section class="profile-page" aria-labelledby="profile-title">
+  <header class="profile-hero">
+    <div class="profile-hero-copy">
+      <span class="profile-hero-icon" aria-hidden="true"><app-ui-icon name="user" /></span>
+      <div>
+        <p class="profile-eyebrow">ESPACE PERSONNEL</p>
+        <h1 id="profile-title">Mon compte</h1>
+        <p class="profile-intro">Gérez vos informations personnelles et la sécurité de votre compte.</p>
+      </div>
+    </div>
+
+    @if (identity(); as user) {
+    <div class="profile-identity" aria-label="Identité du compte">
+      <span class="profile-identity-avatar" aria-hidden="true"><app-ui-icon name="user" /></span>
+      <span class="profile-identity-copy">
+        <strong>{{ user.nomComplet }}</strong>
+        <small>{{ user.email }}</small>
+      </span>
+    </div>
+    }
+  </header>
+
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+
+  @if (loading() && !identity()) {
+  <div class="profile-loading" role="status" aria-live="polite">
+    <span aria-hidden="true"></span>Chargement de votre profil…
+  </div>
+  } @if (identity()) {
+  <form class="profile-form" [formGroup]="form" (ngSubmit)="save()">
+    <section class="profile-panel" aria-labelledby="profile-details-title">
+      <header class="profile-panel-heading">
+        <span class="profile-section-number" aria-hidden="true">01</span>
+        <div>
+          <h2 id="profile-details-title">Informations personnelles</h2>
+          <p>Ces informations identifient votre compte dans l’application.</p>
+        </div>
+      </header>
+
+      <div class="profile-fields">
+        <label class="ui-field">
+          Nom complet
+          <input
+            formControlName="fullName"
+            maxlength="180"
+            autocomplete="name"
+            required
+            [attr.aria-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
+          />
+          @if (form.controls.fullName.touched && form.controls.fullName.hasError('required')) {
+          <small class="field-error">Le nom complet est obligatoire.</small>
+          } @else if (form.controls.fullName.touched && form.controls.fullName.hasError('minlength')) {
+          <small class="field-error">Saisissez au moins 2 caractères.</small>
+          }
+        </label>
+
+        <label class="ui-field">
+          Adresse électronique
+          <input
+            formControlName="email"
+            type="email"
+            maxlength="254"
+            autocomplete="email"
+            required
+            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          />
+          @if (form.controls.email.touched && form.controls.email.hasError('required')) {
+          <small class="field-error">L’adresse électronique est obligatoire.</small>
+          } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
+          <small class="field-error">Saisissez une adresse électronique valide.</small>
+          }
+        </label>
+      </div>
+    </section>
+
+    <section class="profile-panel" aria-labelledby="profile-security-title">
+      <header class="profile-panel-heading">
+        <span class="profile-section-number" aria-hidden="true">02</span>
+        <div>
+          <h2 id="profile-security-title">Sécurité du compte</h2>
+          <p>Confirmez les modifications avec votre mot de passe actuel.</p>
+        </div>
+      </header>
+
+      <div class="profile-fields profile-security-fields">
+        <label class="ui-field profile-field-wide">
+          Mot de passe actuel
+          <input
+            formControlName="currentPassword"
+            type="password"
+            maxlength="1024"
+            autocomplete="current-password"
+            required
+            [attr.aria-invalid]="form.controls.currentPassword.touched && form.controls.currentPassword.invalid"
+          />
+          @if (form.controls.currentPassword.touched && form.controls.currentPassword.invalid) {
+          <small class="field-error">Le mot de passe actuel est obligatoire pour confirmer.</small>
+          }
+        </label>
+
+        <label class="ui-field">
+          Nouveau mot de passe
+          <input
+            formControlName="newPassword"
+            type="password"
+            minlength="6"
+            maxlength="1024"
+            autocomplete="new-password"
+            [attr.aria-invalid]="form.controls.newPassword.touched && form.controls.newPassword.invalid"
+          />
+          @if (form.controls.newPassword.touched && form.controls.newPassword.hasError('minlength')) {
+          <small class="field-error">Le nouveau mot de passe doit contenir au moins 6 caractères.</small>
+          }
+        </label>
+
+        <label class="ui-field">
+          Confirmer le nouveau mot de passe
+          <input
+            formControlName="confirmNewPassword"
+            type="password"
+            minlength="6"
+            maxlength="1024"
+            autocomplete="new-password"
+            [attr.aria-invalid]="
+                form.controls.confirmNewPassword.touched && form.controls.confirmNewPassword.invalid
+              "
+          />
+          @if ( form.controls.confirmNewPassword.touched &&
+          form.controls.confirmNewPassword.hasError('minlength') ) {
+          <small class="field-error">Saisissez au moins 6 caractères.</small>
+          }
+        </label>
+      </div>
+
+      <app-feedback [message]="passwordError()" kind="error" />
+      <p class="profile-security-note">
+        Laissez les deux champs du nouveau mot de passe vides pour conserver le mot de passe actuel.
+      </p>
+    </section>
+
+    <footer class="profile-form-footer">
+      <p>Le mot de passe actuel est requis pour enregistrer vos modifications.</p>
+      <button class="primary profile-save" type="submit" [disabled]="loading() || saving()">
+        <app-ui-icon name="check" />
+        {{ saving() ? 'Enregistrement…' : 'Enregistrer les modifications' }}
+      </button>
+    </footer>
+  </form>
+  }
+</section>

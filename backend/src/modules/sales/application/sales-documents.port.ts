@@ -16,15 +16,25 @@ export interface CompanyDocumentIdentity {
   bankAccount: string;
   documentFooter: string;
   timeZone?: string;
+  stampUrl?: string;
+  signatureUrl?: string;
 }
 
 interface DocumentBase {
   logo?: { mimeType: string; data: Uint8Array } | null;
+  stamp?: { mimeType: string; data: Uint8Array } | null;
+  signature?: { mimeType: string; data: Uint8Array } | null;
   company?: CompanyDocumentIdentity | null;
   number: string;
   status: string;
   issuedAt: Date | null;
-  customer: { name: string; address: string | null; taxId: string | null; phone: string | null };
+  customer: {
+    name: string;
+    address: string | null;
+    taxId: string | null;
+    phone: string | null;
+    email: string | null;
+  };
 }
 
 export interface CommercialDocument extends DocumentBase {
@@ -33,6 +43,7 @@ export interface CommercialDocument extends DocumentBase {
   lines: {
     sku: string;
     name: string;
+    store?: string;
     quantity: string;
     unitPrice: string;
     discount: string;

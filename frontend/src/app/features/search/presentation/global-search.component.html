@@ -1,66 +1,90 @@
 <div class="global-search" [appDismissOutside]="open()" (dismissed)="dismiss($event)">
   <form
     class="global-search-form"
+    role="search"
     appAutoFilter
     [appAutoFilterBusy]="busy()"
     [appAutoFilterDelay]="150"
     (submit)="search(); $event.preventDefault()"
   >
-    <label class="sr-only" for="global-query">Rechercher dans l’ERP</label>
-    <button
-      type="submit"
-      class="secondary"
-      aria-label="Rechercher"
-      [disabled]="busy() || query.invalid || query.value.trim().length < 1"
-    >
-      <app-ui-icon name="search" />
-    </button>
+    <label class="sr-only" for="global-query">Rechercher dans l’application</label>
+    <span class="global-search-icon" aria-hidden="true"><app-ui-icon name="search" /></span>
     <input
       #searchField
       id="global-query"
       type="search"
       [formControl]="query"
-      placeholder="Rechercher un produit, une commande, un client…"
+      placeholder="Rechercher un produit, client, devis…"
       maxlength="120"
       autocomplete="off"
+      aria-controls="global-search-results"
+      [attr.aria-expanded]="open()"
+      aria-autocomplete="list"
     />
-    <kbd class="search-shortcut" aria-hidden="true">Ctrl + K</kbd>
+    <kbd class="search-shortcut" aria-hidden="true">Ctrl / ⌘ K</kbd>
   </form>
+
   @if (open()) {
-    <section class="panel search-panel" aria-label="Résultats de recherche">
-      <div class="page-heading">
-        <h2>Résultats : {{ submitted() }}</h2>
-        <button type="button" class="secondary" (click)="open.set(false)">Fermer</button>
-      </div>
-      <app-feedback
-        [message]="busy() ? 'Recherche de « ' + searchingFor() + ' » en cours…' : ''"
-      />
-      @for (group of groups(); track group.label) {
-        <section class="search-group">
-          <h3>{{ group.label }} · {{ group.total }}</h3>
-          @if (group.error) {
-            <app-feedback [message]="group.error" kind="error" />
-          } @else {
-            @for (item of group.items; track item.id) {
-              <div class="search-result">
-                <strong>{{ item.title }}</strong>
-                @if (item.subtitle) {
-                  <span class="muted small">{{ item.subtitle }}</span>
-                }
-              </div>
-            } @empty {
-              <p class="muted small">Aucun résultat.</p>
-            }
-            @if (group.total > group.items.length) {
-              <p class="muted small">Affichage des 5 premiers résultats. Précisez votre recherche.</p>
-            }
-          }
-        </section>
-      } @empty {
-        @if (!busy()) {
-          <app-empty-state heading="Aucune source accessible" />
-        }
+    <section
+      id="global-search-results"
+      class="search-panel"
+      role="region"
+      aria-label="Résultats de recherche"
+      aria-live="polite"
+      [attr.aria-busy]="busy()"
+    >
+      <header class="search-panel-heading">
+        <div>
+          <p class="search-panel-eyebrow">RECHERCHE GLOBALE</p>
+          <h2>Résultats pour « {{ submitted() || searchingFor() }} »</h2>
+        </div>
+        <button
+          type="button"
+          class="search-panel-close"
+          aria-label="Fermer les résultats"
+          (click)="open.set(false)"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+
+      @if (busy()) {
+        <p class="search-loading" role="status"><span aria-hidden="true"></span>Recherche en cours…</p>
       }
+
+      <div class="search-panel-content">
+        @for (group of groups(); track group.label) {
+          <section class="search-group" [attr.aria-label]="group.label">
+            <h3>
+              {{ group.label }} <span>{{ group.total }}</span>
+            </h3>
+            @if (group.error) {
+              <app-feedback [message]="group.error" kind="error" />
+            } @else {
+              @for (item of group.items; track item.id) {
+                <article class="search-result">
+                  <strong>{{ item.title }}</strong>
+                  @if (item.subtitle) {
+                    <span>{{ item.subtitle }}</span>
+                  }
+                </article>
+              } @empty {
+                <p class="search-empty">Aucun résultat dans cette rubrique.</p>
+              }
+              @if (group.total > group.items.length) {
+                <p class="search-more">Affichage des 5 premiers résultats. Précisez votre recherche.</p>
+              }
+            }
+          </section>
+        } @empty {
+          @if (!busy()) {
+            <app-empty-state
+              heading="Aucune rubrique accessible"
+              description="Aucun résultat ne peut être affiché avec vos autorisations actuelles."
+            />
+          }
+        }
+      </div>
     </section>
   }
 </div>

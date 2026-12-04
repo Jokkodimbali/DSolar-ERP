@@ -1,4 +1,5 @@
 import { preparePdfImage } from '../../../shared/pdf-image';
+import { drawPdfImage } from '../../../shared/pdf-drawing';
 import { createXlsxZip } from '../../../shared/xlsx-zip';
 import type { AccountingExportData } from '../application/accounting.port';
 
@@ -104,9 +105,11 @@ export class AccountingExportRenderer {
       pages.push(page);
       page.commands.push(`q 0.09 0.20 0.24 rg 0 742 595 100 re f Q`);
       if (logo) {
-        const scale = Math.min(150 / logo.width, 68 / logo.height);
         page.commands.push(
-          `q ${(logo.width * scale).toFixed(2)} 0 0 ${(logo.height * scale).toFixed(2)} 34 758 cm /Logo Do Q`,
+          drawPdfImage('Logo', logo, {
+            area: { x: 34, y: 758, width: 150, height: 68 },
+            alignment: 'bottom-left',
+          }),
         );
       }
       const companyTextX = logo ? 205 : 34;

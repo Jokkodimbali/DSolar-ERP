@@ -1,8 +1,8 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, distinctUntilChanged, finalize, forkJoin, map, of } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
@@ -13,13 +13,16 @@ import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
+import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { ProductsApi } from '../../products/infrastructure/products.api';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import { CustomersApi } from '../infrastructure/customers.api';
 import { ProformaApi } from '../infrastructure/proforma.api';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
+import { SalesWhatsAppShareButtonComponent } from './sales-whatsapp-share-button.component';
 import type { ConvertedOrder } from '../domain/proforma-conversion.contract';
+import type { Customer } from '../domain/customer.contract';
 import {
   actionLabels,
   expectedStatus,
@@ -47,6 +50,7 @@ import {
     StatusBadgeComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
+    SalesWhatsAppShareButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proformas.page.html',
@@ -57,6 +61,8 @@ export class ProformasPage {
   private readonly products = inject(ProductsApi);
   private readonly stores = inject(StoresApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  readonly preferences = inject(ApplicationPreferencesService);
   readonly session = inject(SessionService);
   readonly labels = proformaLabels;
   readonly statuses = proformaStatuses;
@@ -65,7 +71,9 @@ export class ProformasPage {
   readonly money = formatMoney;
   readonly result = signal<ReturnType<typeof parseProformaPage> | null>(null);
   readonly detail = signal<Proforma | null>(null);
+  readonly routeDetail = signal(false);
   readonly customerNames = signal<Record<string, string>>({});
+  readonly customerDetails = signal<Record<string, Customer>>({});
   readonly productNames = signal<Record<string, string>>({});
   readonly storeNames = signal<Record<string, string>>({});
   readonly query = signal('');
@@ -78,9 +86,24 @@ export class ProformasPage {
   readonly linkedOrder = signal<ConvertedOrder | null>(null);
   readonly linkChecked = signal(false);
   readonly linkLoading = signal(false);
+  private detailRequestId = 0;
 
   constructor() {
-    this.load(1);
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((id) => {
+        this.routeDetail.set(!!id);
+        if (id) {
+          this.open(id);
+        } else {
+          this.detail.set(null);
+          this.load(1);
+        }
+      });
     if (this.session.can('stores.read')) {
       this.stores
         .list(true)
@@ -131,26 +154,40 @@ export class ProformasPage {
       });
   }
 
-  private loadCustomerNames(ids: string[]): void {
-    const missing = [...new Set(ids)].filter((id) => !this.customerNames()[id]);
+  private loadCustomerNames(ids: string[], includeDetails = false): void {
+    const missing = [...new Set(ids)].filter(
+      (id) => !this.customerNames()[id] || (includeDetails && !this.customerDetails()[id]),
+    );
     if (!missing.length) return;
     forkJoin(missing.map((id) => this.customers.get(id).pipe(catchError(() => of(null)))))
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe((items) =>
+      .subscribe((items) => {
+        const validCustomers = items.filter((item): item is Customer => item !== null);
         this.customerNames.update((names) => ({
           ...names,
-          ...Object.fromEntries(items.filter((item) => item !== null).map((item) => [item.id, item.name])),
-        })),
-      );
+          ...Object.fromEntries(validCustomers.map((item) => [item.id, item.name])),
+        }));
+        this.customerDetails.update((details) => ({
+          ...details,
+          ...Object.fromEntries(validCustomers.map((item) => [item.id, item])),
+        }));
+      });
   }
 
-  close(): void {
-    if (this.busy() || this.pending()) return;
-    this.detail.set(null);
+  editState(item: Proforma) {
+    const productIds = [...new Set(item.lines.map((line) => line.productId))];
+    return {
+      proforma: item,
+      customer: this.customerDetails()[item.customerId] ?? null,
+      customerName: this.customerNames()[item.customerId] ?? item.customerName,
+      productNames: Object.fromEntries(
+        productIds.flatMap((id) => (this.productNames()[id] ? [[id, this.productNames()[id]]] : [])),
+      ),
+    };
   }
 
   open(id: string): void {
-    if (this.busy() || this.pending() || this.loading() || this.linkLoading()) return;
+    const requestId = ++this.detailRequestId;
     this.detail.set(null);
     this.linkedOrder.set(null);
     this.linkChecked.set(false);
@@ -160,17 +197,20 @@ export class ProformasPage {
       .get(id)
       .pipe(
         takeUntilDestroyed(this.destroy),
-        finalize(() => this.busy.set(false)),
+        finalize(() => {
+          if (requestId === this.detailRequestId) this.busy.set(false);
+        }),
       )
       .subscribe({
         next: (item) => {
+          if (requestId !== this.detailRequestId) return;
           if (item.id !== id) {
             this.error.set('Identifiant de devis incohérent.');
             return;
           }
           this.detail.set(item);
           this.checkLink(item);
-          this.loadCustomerNames([item.customerId]);
+          this.loadCustomerNames([item.customerId], true);
           if (!this.session.can('products.read')) return;
           const ids = [...new Set(item.lines.map((line) => line.productId))];
           forkJoin(ids.map((productId) => this.products.get(productId).pipe(catchError(() => of(null)))))
@@ -186,7 +226,9 @@ export class ProformasPage {
               })),
             );
         },
-        error: (error: unknown) => this.error.set(errorMessage(error)),
+        error: (error: unknown) => {
+          if (requestId === this.detailRequestId) this.error.set(errorMessage(error));
+        },
       });
   }
 
@@ -328,14 +370,14 @@ export class ProformasPage {
             this.checkLink(updated);
             this.success.set('Statut du devis : ' + this.labels[updated.status] + '.');
           }
-          this.load(1);
+          if (!this.routeDetail()) this.load(1);
         },
         error: (error: unknown) => {
           this.busy.set(false);
           this.pending.set(null);
-          this.detail.set(null);
+          if (!this.routeDetail()) this.detail.set(null);
           this.error.set(errorMessage(error) + ' Consultez de nouveau le devis avant toute nouvelle action.');
-          this.load(1);
+          if (!this.routeDetail()) this.load(1);
         },
       });
   }

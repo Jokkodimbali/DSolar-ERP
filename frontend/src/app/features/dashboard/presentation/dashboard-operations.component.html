@@ -1,7 +1,7 @@
 <div class="dashboard-grid dashboard-primary">
   <ng-content select="[dashboardRevenue]" />
   @if (session.can('stores.read', 'inventory.read')) {
-    <section class="panel">
+    <section class="panel dashboard-alerts-panel">
       <div class="dashboard-report-heading">
         <h2 class="ui-section-title"><app-ui-icon name="layers" /> Alertes de stock</h2>
         <a class="dashboard-see-all" routerLink="/stocks/alertes">Voir tout →</a>
@@ -54,7 +54,7 @@
     </section>
   }
   @if (session.can('sales.read')) {
-    <section class="panel">
+    <section class="panel dashboard-orders-panel">
       <div class="dashboard-report-heading">
         <h2 class="ui-section-title"><app-ui-icon name="cart" /> Dernières commandes</h2>
         <a class="dashboard-see-all" routerLink="/ventes/commandes">Voir tout →</a>
@@ -96,7 +96,7 @@
                     <td>
                       <app-status-badge [status]="order.paymentStatus" [label]="order.paymentStatus" />
                     </td>
-                    <td>{{ order.createdAt | appDate: 'shortDate' }}</td>
+                    <td>{{ order.createdAt ? (order.createdAt | appDate: 'shortDate') : '—' }}</td>
                     <td>
                       <a
                         class="dashboard-see-all"
@@ -113,11 +113,29 @@
         } @else {
           <div class="dashboard-empty">
             <span class="dashboard-empty-icon"><app-ui-icon name="cart" /></span>
-            <strong>Aucune commande</strong>
-            <p>Les dernières commandes accessibles apparaîtront ici.</p>
+            <strong>Aucune commande accessible</strong>
+            <p>Les commandes de vos magasins autorisés apparaîtront ici.</p>
+            @if (session.can('sales.manage')) {
+              <a class="dashboard-empty-action" routerLink="/ventes/nouvelle">Créer une commande</a>
+            } @else {
+              <a class="dashboard-empty-action" routerLink="/ventes/commandes">Ouvrir les commandes</a>
+            }
           </div>
         }
+      } @else if (!ordersLoading() && !ordersError()) {
+        <div class="dashboard-empty">
+          <span class="dashboard-empty-icon"><app-ui-icon name="cart" /></span>
+          <strong>Les commandes n’ont pas été chargées</strong>
+          <p>Actualisez le tableau de bord pour réessayer.</p>
+        </div>
       }
+    </section>
+  } @else {
+    <section class="panel dashboard-orders-panel dashboard-orders-restricted">
+      <div class="dashboard-report-heading">
+        <h2 class="ui-section-title"><app-ui-icon name="cart" /> Dernières commandes</h2>
+      </div>
+      <p>Votre compte n’a pas l’autorisation de consulter les ventes (sales.read).</p>
     </section>
   }
   <ng-content select="[dashboardActivity]" />

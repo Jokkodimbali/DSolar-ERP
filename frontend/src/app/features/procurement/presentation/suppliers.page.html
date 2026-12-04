@@ -259,8 +259,7 @@
     </form>
     @if (loading() && !result()) {
     <p role="status">Chargement des fournisseurs…</p>
-    } @else {
-    @if (loading()) {
+    } @else { @if (loading()) {
     <p class="list-refresh-status" role="status">Mise à jour des fournisseurs…</p>
     }
     <div class="list-summary">

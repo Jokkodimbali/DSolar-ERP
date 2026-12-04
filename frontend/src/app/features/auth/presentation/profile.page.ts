@@ -4,129 +4,17 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
+import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../application/session.service';
 import { ProfileApi } from '../infrastructure/profile.api';
 import type { PublicIdentity } from '../domain/auth.contract';
 
 @Component({
   selector: 'app-profile-page',
-  imports: [ReactiveFormsModule, PageHeaderComponent, FeedbackComponent],
+  imports: [ReactiveFormsModule, FeedbackComponent, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-page-header
-      eyebrow="MON ESPACE"
-      heading="Mon compte"
-      description="Modifiez votre nom et votre adresse électronique. Le mot de passe actuel confirme les changements."
-    />
-    <app-feedback [message]="loading() ? 'Vérification du compte…' : ''" />
-    <app-feedback [message]="error()" kind="error" />
-    <app-feedback [message]="success()" kind="success" />
-    @if (identity(); as user) {
-      <section class="panel">
-        <h2>Informations personnelles</h2>
-        <form [formGroup]="form" (ngSubmit)="save()" class="profile-form">
-          <label class="ui-field">
-            Nom complet
-            <input formControlName="fullName" maxlength="180" autocomplete="name" required />
-            @if (form.controls.fullName.touched && form.controls.fullName.hasError('required')) {
-              <small class="field-error">Le nom complet est obligatoire.</small>
-            } @else if (form.controls.fullName.touched && form.controls.fullName.hasError('minlength')) {
-              <small class="field-error">Saisissez au moins 2 caractères.</small>
-            }
-          </label>
-          <label class="ui-field">
-            Adresse électronique
-            <input formControlName="email" type="email" maxlength="254" autocomplete="email" required />
-            @if (form.controls.email.touched && form.controls.email.hasError('required')) {
-              <small class="field-error">L’adresse électronique est obligatoire.</small>
-            } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
-              <small class="field-error">Saisissez une adresse électronique valide.</small>
-            }
-          </label>
-          <label class="ui-field">
-            Mot de passe actuel
-            <input
-              formControlName="currentPassword"
-              type="password"
-              maxlength="1024"
-              autocomplete="current-password"
-              required
-            />
-            @if (form.controls.currentPassword.touched && form.controls.currentPassword.invalid) {
-              <small class="field-error">Le mot de passe actuel est obligatoire pour confirmer.</small>
-            }
-          </label>
-          <h3>Changer de mot de passe</h3>
-          <p class="muted small">Laissez ces champs vides pour conserver votre mot de passe actuel.</p>
-          <label class="ui-field">
-            Nouveau mot de passe
-            <input
-              formControlName="newPassword"
-              type="password"
-              minlength="6"
-              maxlength="1024"
-              autocomplete="new-password"
-            />
-            @if (form.controls.newPassword.touched && form.controls.newPassword.hasError('minlength')) {
-              <small class="field-error">Le nouveau mot de passe doit contenir au moins 6 caractères.</small>
-            }
-          </label>
-          <label class="ui-field">
-            Confirmer le nouveau mot de passe
-            <input
-              formControlName="confirmNewPassword"
-              type="password"
-              minlength="6"
-              maxlength="1024"
-              autocomplete="new-password"
-            />
-            @if (
-              form.controls.confirmNewPassword.touched &&
-              form.controls.confirmNewPassword.hasError('minlength')
-            ) {
-              <small class="field-error">Saisissez au moins 6 caractères.</small>
-            }
-          </label>
-          <app-feedback [message]="passwordError()" kind="error" />
-          <div class="ui-actions">
-            <button class="primary" type="submit" [disabled]="loading() || saving()">
-              {{ saving() ? 'Enregistrement…' : 'Enregistrer les modifications' }}
-            </button>
-          </div>
-        </form>
-      </section>
-      <section class="panel">
-        <h2>Accès au compte</h2>
-        <dl class="metrics">
-          <div>
-            <dt>Magasins affectés</dt>
-            <dd>{{ user.magasinsAutorises.length }}</dd>
-          </div>
-        </dl>
-        <h3>Autorisations effectives</h3>
-        @if (!user.permissions.length) {
-          <p class="muted">Aucune permission attribuée.</p>
-        }
-        <ul class="permission-list">
-          @for (permission of user.permissions; track permission) {
-            <li>{{ permission }}</li>
-          }
-        </ul>
-        <p class="muted small">Les droits et les magasins affectés sont gérés par votre administrateur.</p>
-      </section>
-    }
-  `,
-  styles: `
-    .profile-form {
-      display: grid;
-      gap: 1rem;
-      max-width: 42rem;
-    }
-    .field-error {
-      color: var(--danger, #a52222);
-    }
-  `,
+  templateUrl: './profile.page.html',
+  styleUrl: './profile.page.css',
 })
 export class ProfilePage {
   private readonly api = inject(ProfileApi);

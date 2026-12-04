@@ -6,8 +6,12 @@
   --accounting-mint: var(--brand-mint);
   --accounting-line: var(--line);
   --accounting-canvas: var(--canvas);
-  --accounting-brand: var(--accent, #cf1751);
-  --accounting-brand-soft: var(--accent-soft, #fce7ed);
+  --accounting-brand: var(--brand-teal);
+  --accounting-brand-soft: var(--brand-mint);
+  --accounting-accent-border: #b9d8ce;
+  --accounting-accent-dark: var(--brand-teal-dark);
+  --accent: var(--accounting-brand);
+  --accent-soft: var(--accounting-brand-soft);
   display: grid;
   gap: 22px;
   min-width: 0;
@@ -81,7 +85,7 @@
   width: 58px;
   height: 58px;
   place-items: center;
-  border: 1px solid #f1c4d2;
+  border: 1px solid var(--accounting-accent-border);
   border-radius: 18px;
   background: var(--accounting-brand);
   box-shadow:
@@ -110,7 +114,7 @@
 }
 
 .accounting-overline {
-  color: #f1b3c7;
+  color: var(--brand-mint);
 }
 
 .accounting-identity h1 {
@@ -150,7 +154,7 @@
   place-items: center;
   border-radius: 10px;
   background: #ffffff12;
-  color: #f1b3c7;
+  color: var(--brand-mint);
 }
 
 .accounting-masthead-note-mark svg {
@@ -200,7 +204,7 @@
   padding: 0 15px;
   border: 1px solid #ffffff16;
   border-radius: 10px;
-  color: #f1b3c7;
+  color: var(--brand-mint);
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -211,10 +215,10 @@
 }
 
 .accounting-navigation a.is-active {
-  border-color: #f1b3c77a;
+  border-color: color-mix(in srgb, var(--brand-mint) 48%, transparent);
   background: var(--accounting-brand-soft);
   box-shadow: 0 2px 7px #06181b24;
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
 }
 
 .accounting-navigation svg {
@@ -566,8 +570,8 @@
   background: #edf6f9;
   color: #37768a;
 }
-.accounting-symbol-rose {
-  border-color: #f1c4d2;
+.accounting-symbol-brand {
+  border-color: var(--accounting-accent-border);
   background: var(--accounting-brand-soft);
   color: var(--accounting-brand);
 }
@@ -623,10 +627,10 @@
   gap: 0.35rem;
   margin: 0.9rem 0 1.2rem;
   padding: 0.9rem 1rem;
-  border: 1px solid #f1c4d2;
+  border: 1px solid var(--accounting-accent-border);
   border-radius: 0.75rem;
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
   font-size: 0.93rem;
   line-height: 1.5;
 }
@@ -722,9 +726,9 @@
 }
 
 .accounting-state-pill.is-warning {
-  border-color: #f1c4d2;
+  border-color: var(--accounting-accent-border);
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
 }
 .accounting-state-pill.is-warning::before {
   width: 6px;
@@ -789,9 +793,9 @@
   font-size: 0.8rem;
   font-weight: 850;
 }
-.accounting-index-rose {
+.accounting-index-brand {
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
 }
 .accounting-value-list {
   display: grid;
@@ -843,10 +847,10 @@
   align-items: start;
   gap: 12px;
   padding: 17px;
-  border: 1px solid #f1c4d2;
+  border: 1px solid var(--accounting-accent-border);
   border-radius: 13px;
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
 }
 .accounting-missing-state > app-ui-icon {
   width: 23px;
@@ -856,10 +860,10 @@
   display: inline-flex;
   margin: 9px 6px 0 0;
   padding: 5px 8px;
-  border: 1px solid #f1c4d2;
+  border: 1px solid var(--accounting-accent-border);
   border-radius: 7px;
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -1815,9 +1819,9 @@
 
 .finance-status-draft,
 .finance-status-approved {
-  border-color: #f1c4d2;
+  border-color: var(--accounting-accent-border);
   background: var(--accounting-brand-soft);
-  color: #8a123c;
+  color: var(--accounting-accent-dark);
 }
 
 .finance-status-approved {

@@ -58,7 +58,59 @@ describe('Contrats opérationnels du tableau de bord', () => {
     expect(result?.customerName).toBe('Client CI');
     expect(result?.status).toBe('Confirmée');
     expect(result?.paymentStatus).toBe('Impayée');
-    expect(() => parseRecentOrders({ items: [{ ...order, paymentStatus: 'UNKNOWN' }] })).toThrow();
+    expect(parseRecentOrders({ items: [{ ...order, paymentStatus: 'UNKNOWN' }] })[0]?.paymentStatus).toBe(
+      'Autre',
+    );
     expect(parseRecentOrders({ items: [] })).toEqual([]);
+  });
+
+  it('garde les cinq commandes les plus récentes si le serveur renvoie une page plus grande', () => {
+    const order = {
+      id,
+      number: 'CMD-01',
+      customer: { name: 'Client CI' },
+      total: '1250.00',
+      status: 'CONFIRMED',
+      paymentStatus: 'UNPAID',
+      createdAt: '2026-12-04T12:00:00.000Z',
+    };
+
+    const result = parseRecentOrders({
+      items: Array.from({ length: 20 }, (_, index) => ({
+        ...order,
+        id: id.replace(/.$/, String(index % 10)),
+        number: `CMD-${index}`,
+      })),
+    });
+
+    expect(result).toHaveLength(5);
+    expect(result[0]?.number).toBe('CMD-0');
+    expect(result[4]?.number).toBe('CMD-4');
+  });
+
+  it('conserve une commande quand des informations secondaires sont absentes ou inconnues', () => {
+    const result = parseRecentOrders({
+      items: [
+        {
+          id,
+          number: 123,
+          customer: {},
+          total: 'montant invalide',
+          status: 'IN_PROGRESS',
+          paymentStatus: null,
+          createdAt: 'date invalide',
+        },
+      ],
+    })[0];
+
+    expect(result).toMatchObject({
+      id,
+      number: '—',
+      customerName: '—',
+      total: '—',
+      status: 'Autre',
+      paymentStatus: 'Autre',
+      createdAt: null,
+    });
   });
 });

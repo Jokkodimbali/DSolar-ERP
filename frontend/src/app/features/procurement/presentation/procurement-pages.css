@@ -4,8 +4,7 @@
   --procurement-teal: var(--brand-teal, #0d766e);
   --procurement-teal-dark: var(--brand-teal-dark, #075e58);
   --procurement-mint: var(--brand-mint, #e7f4f0);
-  --procurement-rose: var(--accent, #cf1751);
-  --procurement-rose-soft: var(--accent-soft, #fce7ed);
+  --procurement-accent-border: #b9d8ce;
   --procurement-line: var(--line, #e2eae8);
   display: grid;
   gap: 18px;
@@ -34,10 +33,10 @@
   width: 54px;
   height: 54px;
   place-items: center;
-  border: 1px solid #e9c5d0;
+  border: 1px solid var(--procurement-accent-border);
   border-radius: 17px;
-  background: var(--procurement-rose-soft);
-  color: var(--procurement-rose);
+  background: var(--procurement-mint);
+  color: var(--procurement-teal-dark);
 }
 
 .procurement-page-icon app-ui-icon {
@@ -115,7 +114,7 @@
 .procurement-page-heading--suppliers {
   padding: 18px 21px;
   border: 1px solid var(--procurement-line);
-  border-left: 5px solid var(--procurement-rose);
+  border-left: 5px solid var(--procurement-teal);
   border-radius: 17px;
   background: #fff;
   box-shadow: 0 5px 17px #17343c08;
@@ -140,7 +139,7 @@
 }
 
 .procurement-page-heading--orders .procurement-page-kicker {
-  color: var(--procurement-rose);
+  color: var(--procurement-teal-dark);
 }
 
 /* Les réceptions mettent l'accent sur le contrôle physique des entrées. */
@@ -170,17 +169,17 @@
   color: var(--procurement-teal);
 }
 
-/* Les retours sont repérés par un liseré rose, sans dégradé. */
+/* Les retours sont repérés par un liseré vert, sans dégradé. */
 .procurement-page-heading--returns {
   padding: 17px 20px;
-  border-top: 3px solid var(--procurement-rose);
+  border-top: 3px solid var(--procurement-teal);
   border-bottom: 1px solid var(--procurement-line);
   background: #fff;
 }
 
 .procurement-page-heading--returns .procurement-page-icon {
   border-radius: 50% 50% 7px 50%;
-  background: #fff4f7;
+  background: var(--procurement-mint);
 }
 
 .procurement-view .panel {
@@ -348,7 +347,7 @@
 
 .procurement-view .record-detail .eyebrow,
 .procurement-view .supplier-detail .eyebrow {
-  color: var(--procurement-rose);
+  color: var(--procurement-teal-dark);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -401,8 +400,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px 20px;
-  border-left: 4px solid var(--procurement-rose);
-  background: #fff9fb;
+  border-left: 4px solid var(--procurement-teal);
+  background: var(--procurement-mint);
 }
 
 .procurement-view .pending-operation h2,
@@ -471,7 +470,7 @@
 }
 
 .procurement-view .supplier-purchases {
-  border-top: 3px solid var(--procurement-rose);
+  border-top: 3px solid var(--procurement-teal);
 }
 
 @media (max-width: 850px) {

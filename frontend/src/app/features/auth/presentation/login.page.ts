@@ -12,14 +12,15 @@ import { errorMessage } from '../../../core/api/http-error';
     <section class="login-panel" aria-labelledby="login-title">
       <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
         <header class="login-heading">
-          <span class="login-key" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="8" cy="15" r="4.25" />
-              <path d="m11.2 11.8 8.3-8.3 2 2-2.3 2.3 1.5 1.5-2.2 2.2-1.5-1.5-2.8 2.8" />
-            </svg>
-          </span>
+          <div class="login-brand">
+            <span class="login-brand-logo">
+              <img src="/d-solar-and-agri.svg" alt="Logo D-Solar and Agri" />
+            </span>
+            <span class="login-brand-name">D-Solar <strong>ERP</strong></span>
+          </div>
+          <p class="login-eyebrow">ESPACE SÉCURISÉ</p>
           <h1 id="login-title">Connexion</h1>
-          <p>Bienvenue sur D-Solar and Agri.</p>
+          <p>Accédez à votre espace de gestion D-Solar and Agri.</p>
         </header>
         <div class="login-fields">
           <label for="email">Adresse électronique</label>
@@ -48,6 +49,7 @@ import { errorMessage } from '../../../core/api/http-error';
               [type]="revealPassword() ? 'text' : 'password'"
               autocomplete="current-password"
               formControlName="password"
+              placeholder="Saisissez votre mot de passe"
             />
             <button
               class="password-toggle"
@@ -81,7 +83,7 @@ import { errorMessage } from '../../../core/api/http-error';
         @if (error()) {
           <p class="field-error" role="alert">{{ error() }}</p>
         }
-        <button class="primary login-submit" type="submit" [disabled]="busy()">
+        <button class="login-submit" type="submit" [disabled]="busy()">
           {{ busy() ? 'Connexion en cours…' : 'Se connecter' }}
           @if (!busy()) {
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
@@ -96,105 +98,137 @@ import { errorMessage } from '../../../core/api/http-error';
   styles: `
     .login-layout {
       min-height: 100dvh;
+      width: 100%;
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
-      padding: 28px 18px;
-      background: #f5f4f1;
+      padding: clamp(20px, 5vh, 52px) 18px;
+      position: relative;
+      overflow: hidden;
+      background: #f1f6f3;
+    }
+    .login-layout::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 6px;
+      background: #075e58;
     }
     .login-panel {
       width: 100%;
       display: grid;
       place-items: center;
+      position: relative;
     }
     .login-card {
-      width: min(100%, 512px);
-      padding: 48px;
-      border: 1px solid #edf0f4;
-      border-radius: 40px;
+      width: min(100%, 460px);
+      padding: clamp(26px, 4vw, 42px);
+      border: 1px solid #dce9e3;
+      border-radius: 24px;
       background: #fff;
-      box-shadow: 0 20px 42px #1720330b;
+      box-shadow: 0 22px 56px #17343c12;
     }
     .login-heading {
       display: grid;
       justify-items: center;
       text-align: center;
-      margin-bottom: 46px;
+      margin-bottom: 30px;
     }
-    .login-key {
+    .login-brand {
       display: grid;
       place-items: center;
-      width: 48px;
-      height: 48px;
-      margin-bottom: 24px;
-      color: white;
-      border-radius: 16px;
-      background: #d41450;
-      box-shadow: 0 8px 15px #d4145024;
+      gap: 6px;
+      margin-bottom: 18px;
     }
-    .login-key svg {
-      width: 25px;
-      height: 25px;
-      stroke: currentColor;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
+    .login-brand-logo {
+      display: grid;
+      width: 112px;
+      height: 72px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid #edf2ef;
+      border-radius: 14px;
+      background: #fff;
+    }
+    .login-brand-logo img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      padding: 4px;
+      object-fit: contain;
+    }
+    .login-brand-name {
+      color: #193b35;
+      font-size: 0.76rem;
+      font-weight: 780;
+      letter-spacing: 0.045em;
+    }
+    .login-brand-name strong {
+      color: #0d766e;
+    }
+    .login-eyebrow {
+      margin: 0 0 7px;
+      color: #0d766e !important;
+      font-size: 0.66rem !important;
+      font-weight: 800;
+      letter-spacing: 0.12em;
     }
     .login-heading h1 {
-      margin: 0 0 10px;
-      font-size: 2.25rem;
+      margin: 0 0 8px;
+      color: #193b35;
+      font-size: 1.9rem;
+      font-weight: 780;
       line-height: 1.1;
-      letter-spacing: -0.055em;
+      letter-spacing: -0.04em;
     }
     .login-heading p {
       margin: 0;
-      color: #64748b;
-      font-size: 1rem;
+      color: #637a72;
+      font-size: 0.9rem;
+      line-height: 1.5;
     }
     .login-fields {
       display: grid;
-      gap: 9px;
+      gap: 10px;
     }
     .login-fields > label,
     .password-label label {
       margin: 0;
-      color: #8291a7;
-      font-size: 0.74rem;
-      font-weight: 650;
-      letter-spacing: 0.035em;
-      text-transform: uppercase;
+      color: #34564d;
+      font-size: 0.82rem;
+      font-weight: 700;
     }
     .login-fields > input,
     .password-control input {
       width: 100%;
       min-width: 0;
-      height: 58px;
-      padding: 0 19px;
-      color: #172033;
-      border: 1px solid #dce5f2;
-      border-radius: 16px;
+      height: 50px;
+      padding: 0 14px;
+      color: #193b35;
+      border: 1px solid #d7e4de;
+      border-radius: 10px;
       outline: none;
-      background: #e8effc;
-      font-size: 0.98rem;
+      background: #fbfdfc;
+      font-size: 0.9rem;
       transition:
         border-color 150ms ease,
         box-shadow 150ms ease;
     }
     .login-fields > input:focus,
     .password-control input:focus {
-      border-color: #9cb4dc;
-      box-shadow: 0 0 0 3px #dce8fb;
+      border-color: #5ca58e;
+      box-shadow: 0 0 0 3px #dcefe7;
     }
     .password-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-top: 15px;
+      margin-top: 8px;
     }
     .login-help {
-      color: #d41450;
-      font-size: 0.67rem;
+      color: #0d766e;
+      font-size: 0.7rem;
       font-weight: 700;
-      text-transform: uppercase;
     }
     .password-control {
       position: relative;
@@ -205,13 +239,13 @@ import { errorMessage } from '../../../core/api/http-error';
     .password-toggle {
       position: absolute;
       top: 0;
-      right: 10px;
+      right: 5px;
       display: grid;
       place-items: center;
       width: 40px;
       height: 100%;
       padding: 0;
-      color: #899bb4;
+      color: #55736a;
       border: 0;
       background: transparent;
       cursor: pointer;
@@ -226,47 +260,68 @@ import { errorMessage } from '../../../core/api/http-error';
       stroke-linejoin: round;
     }
     .login-submit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      min-height: 53px;
-      margin-top: 30px;
+      min-height: 50px;
+      margin-top: 22px;
+      padding: 0 16px;
       border: 0;
-      border-radius: 15px;
-      background: #171d2d;
+      border-radius: 10px;
+      background: #0d766e;
       color: white;
-      box-shadow: 0 9px 15px #171d2d12;
+      box-shadow: 0 5px 13px #0d766e24;
+      cursor: pointer;
       font-size: 0.9rem;
+      font-weight: 750;
       gap: 10px;
+      transition:
+        background-color 140ms ease,
+        box-shadow 140ms ease,
+        transform 140ms ease;
     }
     .login-submit:hover:not(:disabled) {
-      background: #242d43;
+      transform: translateY(-1px);
+      background: #075e58;
+      box-shadow: 0 7px 16px #075e5824;
+    }
+    .login-submit:focus-visible,
+    .password-toggle:focus-visible {
+      outline: 3px solid #8bc5ae;
+      outline-offset: 3px;
+    }
+    .login-submit:disabled {
+      cursor: wait;
+      opacity: 0.7;
     }
     .login-footer {
-      margin: 29px 0 0;
-      color: #64748b;
+      margin: 22px 0 0;
+      color: #657a72;
       text-align: center;
-      font-size: 0.78rem;
-      line-height: 1.6;
+      font-size: 0.73rem;
+      line-height: 1.55;
     }
     .login-footer span {
       margin: 0 5px;
-      color: #c4cbd5;
+      color: #9eb5aa;
     }
     .field-error {
       margin: 2px 0 5px;
     }
     @media (max-width: 520px) {
       .login-layout {
-        padding: 18px 14px;
+        padding: 22px 14px;
       }
       .login-card {
-        padding: 36px 24px;
-        border-radius: 30px;
+        padding: 28px 22px;
+        border-radius: 18px;
       }
       .login-heading {
-        margin-bottom: 36px;
+        margin-bottom: 24px;
       }
       .login-heading h1 {
-        font-size: 2rem;
+        font-size: 1.7rem;
       }
       .login-footer span {
         display: none;

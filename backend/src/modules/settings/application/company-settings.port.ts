@@ -11,6 +11,8 @@ export interface CompanySettingsInput {
   email: string;
   website: string;
   logoUrl: string;
+  stampUrl: string;
+  signatureUrl: string;
   bankName: string;
   bankAccount: string;
   documentFooter: string;
@@ -37,6 +39,8 @@ export type CompanyDocumentBrand = Pick<
   | 'email'
   | 'website'
   | 'logoUrl'
+  | 'stampUrl'
+  | 'signatureUrl'
   | 'bankName'
   | 'bankAccount'
   | 'documentFooter'

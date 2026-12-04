@@ -40,6 +40,24 @@ export class ImageController {
     return this.images.upload(actorId, 'COMPANY_LOGO', file?.buffer);
   }
 
+  @Post('company/stamp')
+  @RequirePermissions('users.manage')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', uploadLimits))
+  @SuccessMessage('Cachet téléversé avec succès.')
+  stamp(@CurrentUserId() actorId: string, @UploadedFile() file?: UploadedImage) {
+    return this.images.upload(actorId, 'COMPANY_STAMP', file?.buffer);
+  }
+
+  @Post('company/signature')
+  @RequirePermissions('users.manage')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', uploadLimits))
+  @SuccessMessage('Signature téléversée avec succès.')
+  signature(@CurrentUserId() actorId: string, @UploadedFile() file?: UploadedImage) {
+    return this.images.upload(actorId, 'COMPANY_SIGNATURE', file?.buffer);
+  }
+
   @Post('products/:id/photo')
   @RequirePermissions('products.manage')
   @ApiConsumes('multipart/form-data')

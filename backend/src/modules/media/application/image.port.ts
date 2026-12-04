@@ -1,6 +1,6 @@
 export const IMAGE_REPOSITORY = Symbol('IMAGE_REPOSITORY');
 
-export type ImageKind = 'COMPANY_LOGO' | 'PRODUCT_PHOTO';
+export type ImageKind = 'COMPANY_LOGO' | 'COMPANY_STAMP' | 'COMPANY_SIGNATURE' | 'PRODUCT_PHOTO';
 export type ImageMime = 'image/png' | 'image/jpeg';
 
 export interface ImageInput {

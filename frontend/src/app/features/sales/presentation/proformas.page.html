@@ -1,33 +1,29 @@
+@if (routeDetail()) { @if (detail(); as item) {
 <app-page-header
-  eyebrow="VENTES"
-  heading="Devis proforma"
-  description="Suivez les devis, leur validité et leurs étapes commerciales."
+  eyebrow="VENTES · DEVIS PROFORMA"
+  [heading]="item.number"
+  [description]="(customerNames()[item.customerId] || item.customerName || item.customerId) + ' · ' + labels[item.status]"
 >
-  @if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
-  <a routerLink="/ventes/nouvelle" class="primary"><app-ui-icon name="plus" /> Nouveau devis</a>
-  }
+  <a class="secondary" routerLink="/ventes/proformas">
+    <app-ui-icon name="chevron-left" /> Retour à la liste des devis
+  </a>
+  <app-sales-document-button
+    [document]="{ kind: 'proforma', id: item.id }"
+    label="Télécharger le PDF"
+    [disabled]="busy() || !!pending()"
+  />
+  <app-sales-whatsapp-share-button
+    [document]="{ kind: 'proforma', id: item.id }"
+    [reference]="item.number"
+    [total]="item.total"
+    [companyName]="preferences.companyBrand().tradeName || preferences.companyBrand().legalName || 'L’équipe commerciale'"
+    [recipientName]="customerNames()[item.customerId] || item.customerName || item.customerId"
+    [recipientPhone]="item.customerPhone || customerDetails()[item.customerId]?.phone || null"
+  />
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
-@if (detail(); as item) {
 <section class="panel record-detail proforma-detail">
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow">DEVIS PROFORMA</p>
-      <h2>{{ item.number }}</h2>
-      <p class="muted small">
-        {{ customerNames()[item.customerId] || item.customerId }} · {{ labels[item.status] }}
-      </p>
-    </div>
-    <app-sales-document-button
-      [document]="{ kind: 'proforma', id: item.id }"
-      label="Télécharger le devis PDF"
-      [disabled]="busy() || !!pending()"
-    />
-    <button class="secondary" type="button" [disabled]="busy() || !!pending()" (click)="close()">
-      Fermer
-    </button>
-  </div>
   <dl class="metrics">
     <div>
       <dt>Client</dt>
@@ -35,11 +31,11 @@
     </div>
     <div>
       <dt>Statut</dt>
-      <dd>{{ labels[item.status] }}</dd>
+      <dd><app-status-badge [status]="item.status" [label]="labels[item.status]" /></dd>
     </div>
     <div>
       <dt>Validité</dt>
-      <dd>{{ (item.expiresAt | appDate:'dd/MM/yyyy HH:mm') || 'Sans échéance' }}</dd>
+      <dd>{{ (item.expiresAt | appDate: 'dd/MM/yyyy HH:mm') || 'Sans échéance' }}</dd>
     </div>
     <div>
       <dt>Total TTC</dt>
@@ -94,9 +90,13 @@
   } } @if (session.can('sales.manage')) {
   <div class="ui-actions">
     @if (item.status === 'DRAFT' && session.can('sales.read', 'products.read', 'stores.read')) {
-    <a class="secondary table-action" [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
-      ><app-ui-icon name="edit" /> Modifier le brouillon</a
+    <a
+      class="secondary table-action table-action--edit"
+      [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
+      [state]="editState(item)"
     >
+      <app-ui-icon name="edit" /> Modifier le brouillon
+    </a>
     } @for (action of actions(item); track action) {
     <button
       type="button"
@@ -110,15 +110,36 @@
   </div>
   }
 </section>
-} @if (pending(); as action) {
-<app-confirm
-  [heading]="actionLabels[action] + ' ?'"
-  [description]="action === 'convert' ? 'Une seule commande brouillon sera associée à ce devis. Aucun stock ne sera réservé avant sa confirmation.' : 'Le serveur vérifiera à nouveau le statut, les droits d’accès et les règles commerciales avant d’enregistrer cette opération.'"
-  [busy]="busy()"
-  (confirmed)="apply()"
-  (cancelled)="pending.set(null)"
+} @else {
+<app-page-header
+  eyebrow="VENTES · DEVIS PROFORMA"
+  heading="Ouverture du devis"
+  description="Chargement des informations du devis."
+>
+  <a class="secondary" routerLink="/ventes/proformas">
+    <app-ui-icon name="chevron-left" /> Retour à la liste des devis
+  </a>
+</app-page-header>
+<app-feedback [message]="error()" kind="error" />
+@if (busy()) {
+<p class="sales-refresh-status" role="status">Ouverture du devis…</p>
+} @else {
+<app-empty-state
+  heading="Devis introuvable"
+  description="Le devis demandé n’est pas accessible ou n’existe plus."
 />
-}
+} } } @else {
+<app-page-header
+  eyebrow="VENTES"
+  heading="Devis proforma"
+  description="Suivez les devis, leur validité et leurs étapes commerciales."
+>
+  @if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
+  <a routerLink="/ventes/nouvelle" class="primary"><app-ui-icon name="plus" /> Nouveau devis</a>
+  }
+</app-page-header>
+<app-feedback [message]="error()" kind="error" />
+<app-feedback [message]="success()" kind="success" />
 <section class="panel proforma-list-panel">
   <form
     class="ui-toolbar"
@@ -127,12 +148,12 @@
     [appAutoFilterDelay]="150"
     (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)"
   >
-    <label class="ui-field"
-      >Rechercher
-      <input #queryInput type="search" maxlength="120" placeholder="Référence ou client" [value]="query()"
-    /></label>
-    <label class="ui-field"
-      >Statut
+    <label class="ui-field">
+      Rechercher
+      <input #queryInput type="search" maxlength="120" placeholder="Référence ou client" [value]="query()" />
+    </label>
+    <label class="ui-field">
+      Statut
       <select #statusInput [value]="status()">
         <option value="">Tous</option>
         @for (status of statuses; track status) {
@@ -145,8 +166,7 @@
       Actualiser
     </button>
   </form>
-  @if (result(); as data) {
-  @if (loading()) {
+  @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des devis…</p>
   }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>devis trouvé(s)</span></div>
@@ -167,23 +187,19 @@
         <tr>
           <td>{{ item.number }}</td>
           <td>{{ customerNames()[item.customerId] || item.customerId }}</td>
-          <td>{{ item.createdAt | appDate:'dd/MM/yyyy' }}</td>
-          <td>
-            <app-status-badge [status]="item.status" [label]="labels[item.status]" />
-          </td>
+          <td>{{ item.createdAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td><app-status-badge [status]="item.status" [label]="labels[item.status]" /></td>
           <td>{{ money(item.total) }}</td>
           <td>
             <div class="ui-actions">
-              <button
-                type="button"
+              <a
                 class="secondary table-action table-action--view table-action--icon"
-                [disabled]="busy() || !!pending()"
                 title="Voir les détails du devis"
                 aria-label="Voir les détails du devis"
-                (click)="open(item.id)"
+                [routerLink]="['/ventes/proformas', item.id]"
               >
                 <app-ui-icon name="eye" /> Détails
-              </button>
+              </a>
               @if (item.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
               'stores.read')) {
               <a
@@ -191,8 +207,10 @@
                 title="Modifier le devis"
                 aria-label="Modifier le devis"
                 [routerLink]="['/ventes/nouvelle', 'proforma', item.id]"
-                ><app-ui-icon name="edit" /> Modifier</a
+                [state]="editState(item)"
               >
+                <app-ui-icon name="edit" /> Modifier
+              </a>
               } @if (session.can('sales.manage')) { @for (action of actions(item); track action) {
               <button
                 type="button"
@@ -207,6 +225,20 @@
                 <app-ui-icon [name]="action === 'cancel' ? 'trash' : 'check'" /> {{ actionLabels[action] }}
               </button>
               } }
+              <app-sales-whatsapp-share-button
+                [compact]="true"
+                [document]="{ kind: 'proforma', id: item.id }"
+                [reference]="item.number"
+                [total]="item.total"
+                [companyName]="preferences.companyBrand().tradeName || preferences.companyBrand().legalName || 'L’équipe commerciale'"
+                [recipientName]="customerNames()[item.customerId] || item.customerName || item.customerId"
+                [recipientPhone]="item.customerPhone || customerDetails()[item.customerId]?.phone || null"
+              />
+              <app-sales-document-button
+                [compact]="true"
+                [document]="{ kind: 'proforma', id: item.id }"
+                label="Télécharger le PDF"
+              />
             </div>
           </td>
         </tr>
@@ -230,3 +262,12 @@
   <p class="sales-refresh-status" role="status">Chargement initial des devis…</p>
   }
 </section>
+} @if (pending(); as action) {
+<app-confirm
+  [heading]="actionLabels[action] + ' ?'"
+  [description]="action === 'convert' ? 'Une seule commande brouillon sera associée à ce devis. Aucun stock ne sera réservé avant sa confirmation.' : 'Le serveur vérifiera à nouveau le statut, les droits d’accès et les règles commerciales avant d’enregistrer cette opération.'"
+  [busy]="busy()"
+  (confirmed)="apply()"
+  (cancelled)="pending.set(null)"
+/>
+}

@@ -168,8 +168,7 @@
       Actualiser
     </button>
   </form>
-  @if (result(); as data) {
-  @if (loading()) {
+  @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des factures…</p>
   }
   <div class="list-summary"><strong>{{ data.total }}</strong><span>facture(s) trouvée(s)</span></div>
@@ -193,6 +192,11 @@
           <td>{{ money(invoice.totalTtc) }}</td>
           <td>
             <div class="ui-actions">
+              <app-sales-document-button
+                [document]="{ kind: 'invoice', id: invoice.id }"
+                label="Télécharger PDF"
+                [disabled]="busy() || !!pending()"
+              />
               <button
                 class="secondary table-action table-action--view table-action--icon"
                 type="button"

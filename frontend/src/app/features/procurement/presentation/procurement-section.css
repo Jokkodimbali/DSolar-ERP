@@ -1,4 +1,7 @@
 :host {
+  --procurement-accent-border: #b9d8ce;
+  --accent: var(--brand-teal);
+  --accent-soft: var(--brand-mint);
   display: block;
   min-width: 0;
 }
@@ -8,8 +11,6 @@
   --procurement-teal: var(--brand-teal, #0d766e);
   --procurement-teal-dark: var(--brand-teal-dark, #075e58);
   --procurement-mint: var(--brand-mint, #e7f4f0);
-  --procurement-rose: var(--accent, #cf1751);
-  --procurement-rose-soft: var(--accent-soft, #fce7ed);
   position: relative;
   display: grid;
   gap: 22px;
@@ -66,9 +67,9 @@
   width: 58px;
   height: 58px;
   place-items: center;
-  border: 1px solid #f2b6ca;
+  border: 1px solid var(--procurement-accent-border, #b9d8ce);
   border-radius: 18px;
-  background: var(--procurement-rose, #cf1751);
+  background: var(--procurement-teal, #0d766e);
   color: #17343c;
   box-shadow:
     inset 0 1px #ffffff75,
@@ -84,7 +85,7 @@
 
 .procurement-hub-eyebrow {
   margin: 0 0 7px;
-  color: #efafc4;
+  color: var(--procurement-mint, #e7f4f0);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.15em;
@@ -161,10 +162,10 @@
 }
 
 .procurement-navigation-item.is-active {
-  border-color: #efafc48c;
-  background: #fce7ed;
+  border-color: color-mix(in srgb, var(--procurement-mint, #e7f4f0) 56%, transparent);
+  background: var(--procurement-mint, #e7f4f0);
   box-shadow: 0 3px 10px #06181b24;
-  color: #79143a;
+  color: var(--procurement-teal-dark, #075e58);
 }
 
 .procurement-navigation-step {
@@ -177,7 +178,7 @@
 }
 
 .is-active .procurement-navigation-step {
-  color: #9a5270;
+  color: var(--procurement-teal-dark, #075e58);
 }
 
 .procurement-navigation-icon {
@@ -189,13 +190,13 @@
   border: 1px solid #ffffff18;
   border-radius: 11px;
   background: #ffffff0c;
-  color: #f1b3c7;
+  color: var(--procurement-mint, #e7f4f0);
 }
 
 .is-active .procurement-navigation-icon {
-  border-color: #e8bdca;
-  background: #fff7fa;
-  color: var(--procurement-rose, #cf1751);
+  border-color: var(--procurement-accent-border, #b9d8ce);
+  background: var(--procurement-mint, #e7f4f0);
+  color: var(--procurement-teal-dark, #075e58);
 }
 
 .procurement-navigation-copy {
@@ -231,7 +232,7 @@
 }
 
 .is-active .procurement-navigation-arrow {
-  color: #9d3159;
+  color: var(--procurement-teal-dark, #075e58);
 }
 
 .procurement-route-content {

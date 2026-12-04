@@ -7,7 +7,7 @@ import {
   parseApplicationPreferences,
   parseCompany,
   parseCompanyBrand,
-  parseLogo,
+  parseCompanyImage,
   type CompanySettings,
 } from '../domain/company.contract';
 
@@ -45,9 +45,9 @@ export class CompanySettingsApi {
     );
   }
 
-  upload(file: File) {
+  upload(file: File, kind: 'logo' | 'stamp' | 'signature') {
     const body = new FormData();
     body.append('file', file);
-    return this.http.post<unknown>(apiPath('/media/company/logo'), body).pipe(map(parseLogo));
+    return this.http.post<unknown>(apiPath('/media/company/' + kind), body).pipe(map(parseCompanyImage));
   }
 }

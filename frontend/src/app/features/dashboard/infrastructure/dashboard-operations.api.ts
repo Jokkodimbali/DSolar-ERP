@@ -45,6 +45,6 @@ export class DashboardOperationsApi {
   orders() {
     return this.http
       .get<unknown>(apiPath('/sales-orders/search'), { params: { page: 1, limit: 5 } })
-      .pipe(map(parseRecentOrders));
+      .pipe(map((value) => parseRecentOrders(value)));
   }
 }

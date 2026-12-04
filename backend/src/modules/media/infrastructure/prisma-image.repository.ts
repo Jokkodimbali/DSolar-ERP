@@ -9,7 +9,11 @@ const metadata = { id: true, mimeType: true, createdAt: true } as const;
 export class PrismaImageRepository implements ImageRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async authorize(tx: Prisma.TransactionClient, actorId: string, permission?: string) {
+  private async authorize(
+    tx: Prisma.TransactionClient | PrismaService,
+    actorId: string,
+    permission?: string,
+  ) {
     const user = await tx.user.findFirst({
       where: {
         id: actorId,
@@ -29,7 +33,10 @@ export class PrismaImageRepository implements ImageRepository {
     return user;
   }
 
-  private async authorizeCompanyLogoRead(tx: Prisma.TransactionClient, actorId: string): Promise<void> {
+  private async authorizeCompanyBrandRead(
+    tx: Prisma.TransactionClient | PrismaService,
+    actorId: string,
+  ): Promise<void> {
     const user = await tx.user.findFirst({
       where: {
         id: actorId,
@@ -39,7 +46,17 @@ export class PrismaImageRepository implements ImageRepository {
             role: {
               OR: [
                 { code: { in: ['ADMIN', 'MAGASINIER'] } },
-                { permissions: { some: { permission: { code: 'sales.read' } } } },
+                {
+                  permissions: {
+                    some: {
+                      permission: {
+                        code: {
+                          in: ['sales.read', 'sales.manage', 'products.read', 'stores.read'],
+                        },
+                      },
+                    },
+                  },
+                },
               ],
             },
           },
@@ -56,10 +73,12 @@ export class PrismaImageRepository implements ImageRepository {
         const user = await this.authorize(
           tx,
           actorId,
-          input.kind === 'COMPANY_LOGO' ? 'users.manage' : 'products.manage',
+          input.kind === 'PRODUCT_PHOTO' ? 'products.manage' : 'users.manage',
         );
-        if (input.kind === 'COMPANY_LOGO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
-          throw new ForbiddenException('Seul le super administrateur peut téléverser le logo.');
+        if (input.kind !== 'PRODUCT_PHOTO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
+          throw new ForbiddenException(
+            'Seul le super administrateur peut téléverser les éléments de marque.',
+          );
         if (
           input.kind === 'PRODUCT_PHOTO' &&
           (!input.productId ||
@@ -90,35 +109,21 @@ export class PrismaImageRepository implements ImageRepository {
     );
   }
 
-  get(actorId: string, id: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const activeUser = await tx.user.findFirst({
-          where: { id: actorId, status: 'ACTIVE' },
-          select: { id: true },
-        });
-        if (!activeUser) throw new ForbiddenException('Accès aux images non autorisé.');
-        const item = await tx.imageAsset.findUnique({ where: { id }, select: { kind: true } });
-        if (!item) return null;
-        if (item.kind === 'COMPANY_LOGO') await this.authorizeCompanyLogoRead(tx, actorId);
-        else await this.authorize(tx, actorId, 'products.read');
-        return tx.imageAsset.findUnique({ where: { id }, select: { mimeType: true, data: true } });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+  async get(actorId: string, id: string) {
+    const item = await this.prisma.imageAsset.findUnique({ where: { id }, select: { kind: true } });
+    if (!item) return null;
+    if (item.kind !== 'PRODUCT_PHOTO') await this.authorizeCompanyBrandRead(this.prisma, actorId);
+    else await this.authorize(this.prisma, actorId, 'products.read');
+    return this.prisma.imageAsset.findUnique({ where: { id }, select: { mimeType: true, data: true } });
   }
 
   latestProduct(actorId: string, productId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await this.authorize(tx, actorId, 'products.read');
-        return tx.imageAsset.findFirst({
-          where: { kind: 'PRODUCT_PHOTO', productId },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          select: metadata,
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    return this.authorize(this.prisma, actorId, 'products.read').then(() =>
+      this.prisma.imageAsset.findFirst({
+        where: { kind: 'PRODUCT_PHOTO', productId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: metadata,
+      }),
     );
   }
 }

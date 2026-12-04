@@ -53,6 +53,13 @@ export function parseProforma(value: unknown) {
   const id = storeId(row['id']);
   const status = proformaStatuses.find((item) => item === row['status']) ?? invalid();
   const total = decimal(row['total'], 2, 16);
+  const rawCustomerPhone = row['customerPhone'];
+  const customerPhone =
+    rawCustomerPhone === undefined || rawCustomerPhone === null
+      ? null
+      : typeof rawCustomerPhone === 'string' && rawCustomerPhone.length <= 50
+        ? rawCustomerPhone.trim() || null
+        : invalid();
   if (!Array.isArray(row['lines'])) return invalid();
   const lines = row['lines'].map((raw: unknown) => {
     const line = record(raw);
@@ -83,6 +90,7 @@ export function parseProforma(value: unknown) {
     number: text(row['number']),
     customerId: storeId(row['customerId']),
     customerName: row['customerName'] === undefined ? null : text(row['customerName']),
+    customerPhone,
     status,
     createdAt: date(row['createdAt']),
     issuedAt: row['issuedAt'] === null ? null : date(row['issuedAt']),

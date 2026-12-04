@@ -32,7 +32,7 @@ export class ProformaApi {
       .pipe(map((result) => ({ ...result, items: result.items.map(({ id, name }) => ({ id, name })) })));
   }
 
-  productOptions(page: number, search: string) {
+  productOptions(page: number, search = '') {
     return this.products.search(page, { ...emptyFilters, active: 'true', search }).pipe(
       map((result) => ({
         ...result,
@@ -82,7 +82,7 @@ export class ProformaApi {
     );
   }
 
-  options(item: Proforma | null) {
+  options(item: Proforma | null = null) {
     const ids = [...new Set(item?.lines.map((line) => line.productId) ?? [])];
     return forkJoin({
       customers: this.customerOptions(1, ''),
@@ -98,6 +98,32 @@ export class ProformaApi {
             ),
           )
         : of([]),
+    });
+  }
+
+  editingCatalogOptions() {
+    return forkJoin({
+      products: this.productOptions(1, ''),
+      stores: this.stores.list(true),
+    });
+  }
+
+  editingDocumentOptions(item: Proforma) {
+    const ids = [...new Set(item.lines.map((line) => line.productId))];
+    const storeIds = [...new Set(item.lines.map((line) => line.storeId))];
+    return forkJoin({
+      customer: this.customers.get(item.customerId),
+      selectedProducts: this.commercialOptions(ids, storeIds).pipe(
+        catchError(() =>
+          forkJoin(ids.map((id) => this.products.get(id))).pipe(
+            map((products) =>
+              products
+                .filter((product) => product.active)
+                .map(({ id, name, sku }): SaleOption => ({ id, name, sku })),
+            ),
+          ),
+        ),
+      ),
     });
   }
 

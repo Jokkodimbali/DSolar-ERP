@@ -2,7 +2,7 @@
   --supplier-invoice-ink: var(--ink, #17343c);
   --supplier-invoice-teal: var(--brand-teal, #0d766e);
   --supplier-invoice-teal-dark: var(--brand-teal-dark, #075e58);
-  --supplier-invoice-rose: var(--accent, #cf1751);
+  --supplier-invoice-accent: var(--brand-teal-dark, #075e58);
   --supplier-invoice-line: var(--line, #e2eae8);
   display: grid;
   gap: 18px;
@@ -34,7 +34,7 @@
 
 .supplier-invoice-kicker {
   margin: 0 0 6px;
-  color: var(--supplier-invoice-rose);
+  color: var(--supplier-invoice-accent);
   font-size: 0.66rem;
   font-weight: 820;
   letter-spacing: 0.12em;
@@ -312,7 +312,7 @@
 
 .supplier-invoice-preview-heading p {
   margin: 0 0 4px;
-  color: var(--supplier-invoice-rose);
+  color: var(--supplier-invoice-accent);
   font-size: 0.66rem;
   font-weight: 820;
   letter-spacing: 0.12em;
@@ -345,9 +345,9 @@
 }
 
 .supplier-invoice-preview-actions .supplier-invoice-return {
-  border-color: #edc8d3;
-  background: #fff3f7;
-  color: #a51c4c;
+  border-color: var(--procurement-accent-border, #b9d8ce);
+  background: var(--brand-mint, #e7f4f0);
+  color: var(--brand-teal-dark, #075e58);
 }
 
 .supplier-invoice-preview-state {

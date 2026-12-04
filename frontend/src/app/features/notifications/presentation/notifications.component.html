@@ -8,7 +8,9 @@
     #trigger
     class="secondary notification-trigger"
     type="button"
-    aria-label="Notifications"
+    data-notification-trigger
+    aria-label="Ouvrir le centre de notifications"
+    aria-controls="notification-popover"
     [attr.aria-expanded]="open()"
     (click)="open.set(!open())"
   >
@@ -19,50 +21,84 @@
       }
     }
   </button>
+
   @if (open()) {
-    <section class="panel notification-panel" aria-label="Centre de notifications">
-      <div class="dashboard-report-heading">
-        <h2 class="ui-section-title"><app-ui-icon name="bell" />Notifications</h2>
-        <a routerLink="/notifications" (click)="open.set(false)">Tout afficher</a>
-        <button type="button" class="secondary" (click)="open.set(false)">Fermer</button>
-      </div>
+    <section
+      id="notification-popover"
+      class="notification-panel"
+      role="dialog"
+      aria-labelledby="notification-popover-title"
+    >
+      <header class="notification-panel-heading">
+        <span class="notification-panel-mark" aria-hidden="true"><app-ui-icon name="bell" /></span>
+        <div>
+          <p class="notification-panel-eyebrow">CENTRE DE NOTIFICATIONS</p>
+          <h2 id="notification-popover-title">Vos alertes</h2>
+          @if (feed(); as current) {
+            @if (current.enabled) {
+              <p>
+                {{ current.unread }} notification{{ current.unread > 1 ? 's' : '' }} non lue{{
+                  current.unread > 1 ? 's' : ''
+                }}
+              </p>
+            }
+          }
+        </div>
+        <button type="button" class="notification-close" aria-label="Fermer" (click)="open.set(false)">
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+
       <app-feedback [message]="connectionError()" kind="error" />
       <app-feedback [message]="mutationError()" kind="error" />
       <app-feedback [message]="success()" kind="success" />
+
       @if (feed(); as current) {
         @if (current.enabled) {
-          <button
-            type="button"
-            class="notification-text-action"
-            [disabled]="busy() || !current.unread"
-            (click)="mark()"
-          >
-            Tout marquer comme lu
-          </button>
-          @for (item of current.items; track item.id) {
-            <article class="notification-item" [class.notification-unread]="!item.read">
-              <span class="notification-symbol"><app-ui-icon name="bell" /></span>
-              <div class="notification-text">
-                <strong>{{ item.title }}</strong>
-                <p class="muted small">{{ date(item.createdAt) }} · {{ item.read ? 'Lue' : 'Non lue' }}</p>
-              </div>
-              @if (!item.read) {
-                <button
-                  type="button"
-                  class="notification-text-action"
-                  [disabled]="busy()"
-                  (click)="mark(item.id)"
-                >
-                  Marquer comme lue
-                </button>
+          @if (current.items.length) {
+            <div class="notification-popover-list" role="list" aria-label="Notifications récentes">
+              @for (item of current.items; track item.id) {
+                <article class="notification-popover-item" [class.is-unread]="!item.read" role="listitem">
+                  <span class="notification-popover-icon" [class.is-read]="item.read" aria-hidden="true">
+                    <app-ui-icon [name]="item.read ? 'check' : 'bell'" />
+                  </span>
+                  <div class="notification-popover-copy">
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ date(item.createdAt) }} · {{ item.read ? 'Lue' : 'À lire' }}</small>
+                  </div>
+                  @if (!item.read) {
+                    <button
+                      type="button"
+                      class="notification-popover-read"
+                      [disabled]="busy()"
+                      [attr.aria-label]="'Marquer comme lue : ' + item.title"
+                      title="Marquer comme lue"
+                      (click)="mark(item.id)"
+                    >
+                      <app-ui-icon name="check" />
+                    </button>
+                  }
+                </article>
               }
-            </article>
-          } @empty {
+            </div>
+          } @else {
             <app-empty-state
-              heading="Aucune notification"
-              description="Les activités autorisées apparaîtront ici."
+              heading="Tout est à jour"
+              description="Les prochaines alertes s’afficheront ici."
             />
           }
+          <footer class="notification-panel-footer">
+            <button
+              type="button"
+              class="notification-mark-all"
+              [disabled]="busy() || !current.unread"
+              (click)="mark()"
+            >
+              <app-ui-icon name="check" />
+              Tout marquer comme lu
+            </button>
+            <a routerLink="/notifications" (click)="open.set(false)">Voir l’historique</a>
+          </footer>
         } @else {
           <app-empty-state
             heading="Notifications désactivées"
@@ -70,7 +106,10 @@
           />
         }
       } @else {
-        <app-feedback message="Connexion au service de notifications…" />
+        <div class="notification-panel-loading" role="status" aria-live="polite">
+          <span aria-hidden="true"></span>
+          Connexion au service de notifications…
+        </div>
       }
     </section>
   }

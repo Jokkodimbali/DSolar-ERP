@@ -59,9 +59,9 @@
   min-width: 35px;
   height: 35px;
   padding: 0;
-  border-color: #edc8d3;
-  background: #fff3f7;
-  color: var(--accent, #cf1751);
+  border-color: var(--procurement-accent-border, #b9d8ce);
+  background: var(--brand-mint, #e7f4f0);
+  color: var(--brand-teal-dark, #075e58);
 }
 
 .supplier-invoice-shortcut app-ui-icon {
@@ -110,12 +110,12 @@
 }
 
 .supplier-detail-navigation button.is-active {
-  border-bottom-color: var(--accent, #cf1751);
+  border-bottom-color: var(--brand-teal, #0d766e);
 }
 
 .supplier-detail-navigation button:focus-visible,
 .supplier-back-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent, #cf1751) 34%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand-teal, #0d766e) 34%, transparent);
   outline-offset: 2px;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .supplier-workspace .supplier-detail {
-  border-top-color: var(--accent, #cf1751);
+  border-top-color: var(--brand-teal, #0d766e);
 }
 
 .supplier-workspace .supplier-detail h3 {

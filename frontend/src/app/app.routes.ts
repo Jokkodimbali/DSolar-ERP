@@ -235,6 +235,16 @@ export const routes: Routes = [
               import('./features/sales/presentation/proformas.page').then((m) => m.ProformasPage),
           },
           {
+            path: 'proformas/:id/modifier',
+            redirectTo: 'nouvelle/proforma/:id',
+          },
+          {
+            path: 'proformas/:id',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/proformas.page').then((m) => m.ProformasPage),
+          },
+          {
             path: 'reglements/commande/:id/affectations',
             canActivate: [ordersReadGuard],
             loadComponent: () =>
@@ -291,10 +301,6 @@ export const routes: Routes = [
             canActivate: [ordersReadGuard],
             loadComponent: () =>
               import('./features/sales/presentation/orders.page').then((m) => m.OrdersPage),
-          },
-          {
-            path: 'proformas/:id/modifier',
-            redirectTo: 'nouvelle/proforma/:id',
           },
           {
             path: 'nouvelle/:kind/:id/:orderId',

@@ -24,6 +24,7 @@ export type UiIcon =
   | 'check'
   | 'plus'
   | 'download'
+  | 'message'
   | 'chevron-left';
 
 const paths: Record<UiIcon, string> = {
@@ -50,6 +51,8 @@ const paths: Record<UiIcon, string> = {
   check: 'm5 12 4 4L19 6',
   plus: 'M12 5v14 M5 12h14',
   download: 'M12 3v12 M7 10l5 5 5-5 M4 21h16',
+  message:
+    'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-4-.98L3 21l1.98-5.5A8.5 8.5 0 1 1 21 11.5z M8 11.5h.01 M12.5 11.5h.01 M17 11.5h.01',
   'chevron-left': 'm15 18-6-6 6-6 M20 12H9',
 };
 

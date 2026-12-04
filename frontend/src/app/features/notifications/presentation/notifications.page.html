@@ -1,110 +1,212 @@
-<app-page-header
-  eyebrow="ESPACE DE TRAVAIL"
-  heading="Centre de notifications"
-  description="Consultez les alertes et activités accessibles à votre compte. La cloche reste synchronisée en temps réel."
->
-  <button type="button" class="secondary" [disabled]="busy()" (click)="load(1)">Actualiser</button>
-</app-page-header>
-<app-feedback [message]="error()" kind="error" />
-<app-feedback [message]="success()" kind="success" />
-<section class="panel">
-  <form
-    class="ui-toolbar"
-    appAutoFilter
-    [appAutoFilterBusy]="busy()"
-    (submit)="$event.preventDefault(); filter(status.value, query.value)"
+<section class="notification-center" aria-labelledby="notification-center-title">
+  <header class="notification-center-hero">
+    <div class="notification-center-identity">
+      <span class="notification-center-mark" aria-hidden="true"><app-ui-icon name="bell" /></span>
+      <div>
+        <p class="notification-center-eyebrow">ESPACE DE TRAVAIL</p>
+        <h1 id="notification-center-title">Centre de notifications</h1>
+        <p class="notification-center-description">
+          Retrouvez les alertes et les opérations importantes de votre espace.
+        </p>
+      </div>
+    </div>
+    <div class="notification-center-actions">
+      <button
+        type="button"
+        class="notification-refresh"
+        [disabled]="busy()"
+        (click)="load(data()?.page || 1)"
+      >
+        <app-ui-icon name="refresh" />
+        Actualiser
+      </button>
+      <button
+        type="button"
+        class="notification-mark-all"
+        [disabled]="busy() || marking() || !data()?.enabled || !data()?.unread"
+        (click)="mark()"
+      >
+        <app-ui-icon name="check" />
+        Tout marquer comme lu
+      </button>
+    </div>
+  </header>
+
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+
+  @if (busy()) {
+  <p class="notification-loading" role="status" aria-live="polite">
+    <span class="notification-loading-dot" aria-hidden="true"></span>
+    Actualisation des notifications…
+  </p>
+  } @if (data(); as current) { @if (current.enabled) {
+  <section class="notification-summary" aria-label="Résumé des notifications">
+    <article class="notification-summary-card notification-summary-card--unread">
+      <span class="notification-summary-icon"><app-ui-icon name="bell" /></span>
+      <div>
+        <span class="notification-summary-label">À traiter</span>
+        <strong>{{ current.unread }}</strong>
+        <small>
+          notification{{ current.unread > 1 ? 's' : '' }} non lue{{ current.unread > 1 ? 's' : '' }}
+        </small>
+      </div>
+    </article>
+    <article class="notification-summary-card">
+      <span class="notification-summary-icon"><app-ui-icon name="trend" /></span>
+      <div>
+        <span class="notification-summary-label">Résultats</span>
+        <strong>{{ current.total }}</strong>
+        <small>dans votre historique filtré</small>
+      </div>
+    </article>
+    <article class="notification-summary-card notification-summary-card--page">
+      <span class="notification-summary-icon"><app-ui-icon name="layers" /></span>
+      <div>
+        <span class="notification-summary-label">Affichage</span>
+        <strong>{{ current.items.length }} <small>sur {{ current.total }}</small></strong>
+        <small>page {{ current.page }} sur {{ current.pages || 1 }}</small>
+      </div>
+    </article>
+  </section>
+
+  <section
+    class="notification-history"
+    aria-labelledby="notification-history-title"
+    [attr.aria-busy]="busy()"
   >
-    <label class="ui-field">
-      Statut
-      <select #status [value]="read()" [disabled]="busy()">
-        <option value="">Toutes</option>
-        <option value="false">Non lues</option>
-        <option value="true">Lues</option>
-      </select>
-    </label>
-    <label class="ui-field">
-      Recherche
-      <input #query type="search" maxlength="120" [value]="search()" />
-    </label>
-    <button type="submit" class="primary" [disabled]="busy()">Rechercher</button>
-  </form>
-</section>
-@if (busy()) {
-<p role="status">Chargement des notifications…</p>
-} @if (data(); as current) {
-<section class="panel">
-  @if (current.enabled) {
-  <div class="ui-toolbar">
-    <strong>{{ current.unread }} non lue(s) au total</strong>
-    <span>{{ current.total }} résultat(s)</span>
-    <button type="button" class="secondary" [disabled]="busy() || !current.unread" (click)="mark()">
-      Tout marquer comme lu
-    </button>
-  </div>
-  <div class="ui-table" role="region" aria-label="Notifications" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Notification</th>
-          <th scope="col">Date</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of current.items; track item.id) {
-        <tr>
-          <td>{{ item.title }}</td>
-          <td>{{ item.createdAt | appDate:'dd/MM/yyyy HH:mm' }}</td>
-          <td>
+    <header class="notification-history-heading">
+      <div>
+        <p class="notification-section-eyebrow">VOTRE ACTIVITÉ</p>
+        <h2 id="notification-history-title">Historique</h2>
+        <p>Les nouvelles alertes apparaissent en tête de liste.</p>
+      </div>
+      <span class="notification-history-count">
+        {{ current.total }} résultat{{ current.total > 1 ? 's' : '' }}
+      </span>
+    </header>
+
+    <form
+      class="notification-filters"
+      appAutoFilter
+      [appAutoFilterBusy]="busy()"
+      (submit)="$event.preventDefault(); filter(status.value, query.value)"
+      aria-label="Filtres des notifications"
+    >
+      <label class="notification-search-field">
+        <span class="notification-field-label">Rechercher</span>
+        <span class="notification-input-wrap">
+          <app-ui-icon name="search" />
+          <input
+            #query
+            type="search"
+            maxlength="120"
+            placeholder="Rechercher dans vos notifications"
+            [value]="search()"
+            autocomplete="off"
+          />
+        </span>
+      </label>
+      <label class="notification-status-field">
+        <span class="notification-field-label">État</span>
+        <select #status [value]="read()">
+          <option value="">Toutes les notifications</option>
+          <option value="false">À lire</option>
+          <option value="true">Déjà lues</option>
+        </select>
+      </label>
+      @if (read() || search()) {
+      <button type="button" class="notification-reset" (click)="resetFilters()">Réinitialiser</button>
+      }
+      <p class="notification-filter-hint">La recherche et les filtres s’appliquent automatiquement.</p>
+    </form>
+
+    @if (current.items.length) {
+    <div class="notification-list" role="list" aria-label="Liste des notifications">
+      @for (item of current.items; track item.id) {
+      <article class="notification-record" [class.is-unread]="!item.read" role="listitem">
+        <span class="notification-record-icon" [class.is-read]="item.read" aria-hidden="true">
+          <app-ui-icon [name]="item.read ? 'check' : 'bell'" />
+        </span>
+        <div class="notification-record-content">
+          <div class="notification-record-title-row">
+            <h3>{{ item.title }}</h3>
             <app-status-badge
               [status]="item.read ? 'READ' : 'UNREAD'"
-              [label]="item.read ? 'Lue' : 'Non lue'"
+              [label]="item.read ? 'Lue' : 'À lire'"
             />
-          </td>
-          <td>
-            @if (!item.read) {
-            <button
-              type="button"
-              class="secondary table-action table-action--success"
-              title="Marquer comme lue"
-              [disabled]="busy()"
-              (click)="mark(item.id)"
-            >
-              <app-ui-icon name="check" /> Marquer comme lue
-            </button>
-            }
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="4">Aucune notification correspondante.</td>
-        </tr>
+          </div>
+          <p class="notification-record-date">
+            <app-ui-icon name="clock" />
+            {{ item.createdAt | appDate:'dd/MM/yyyy à HH:mm' }}
+          </p>
+        </div>
+        @if (!item.read) {
+        <button
+          type="button"
+          class="notification-record-action"
+          [disabled]="busy() || marking()"
+          [attr.aria-label]="'Marquer comme lue : ' + item.title"
+          (click)="mark(item.id)"
+        >
+          <app-ui-icon name="check" />
+          <span>Marquer comme lue</span>
+        </button>
         }
-      </tbody>
-    </table>
-  </div>
-  <div class="ui-actions">
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || current.page <= 1"
-      (click)="load(current.page - 1)"
-    >
-      Précédent
-    </button>
-    <span>Page {{ current.page }} / {{ current.pages || 1 }}</span>
-    <button
-      type="button"
-      class="secondary"
-      [disabled]="busy() || current.page >= current.pages"
-      (click)="load(current.page + 1)"
-    >
-      Suivant
-    </button>
-  </div>
+      </article>
+      }
+    </div>
+    } @else {
+    <div class="notification-empty">
+      <span class="notification-empty-icon"><app-ui-icon name="check" /></span>
+      <h3>{{ read() || search() ? 'Aucun résultat' : 'Tout est à jour' }}</h3>
+      <p>
+        {{ read() || search() ? 'Aucune notification ne correspond à ces critères.' : 'Les alertes et
+        activités accessibles apparaîtront ici.' }}
+      </p>
+      @if (read() || search()) {
+      <button type="button" class="notification-empty-action" (click)="resetFilters()">
+        Effacer les filtres
+      </button>
+      }
+    </div>
+    }
+
+    <footer class="notification-pagination">
+      <span>Page <strong>{{ current.page }}</strong> sur {{ current.pages || 1 }}</span>
+      <div>
+        <button
+          type="button"
+          class="notification-page-button"
+          [disabled]="busy() || current.page <= 1"
+          (click)="load(current.page - 1)"
+        >
+          <app-ui-icon name="chevron-left" />
+          Précédent
+        </button>
+        <button
+          type="button"
+          class="notification-page-button"
+          [disabled]="busy() || current.page >= current.pages"
+          (click)="load(current.page + 1)"
+        >
+          Suivant
+          <app-ui-icon class="notification-next-icon" name="chevron-left" />
+        </button>
+      </div>
+    </footer>
+  </section>
   } @else {
-  <p>Les notifications sont désactivées dans les paramètres de l’application.</p>
+  <section class="notification-disabled" role="status">
+    <span class="notification-disabled-icon"><app-ui-icon name="bell" /></span>
+    <div>
+      <h2>Notifications désactivées</h2>
+      <p>Les notifications sont désactivées dans les paramètres de l’application.</p>
+    </div>
+  </section>
+  } } @else if (busy()) {
+  <section class="notification-history-skeleton" aria-label="Chargement de l’historique">
+    <span></span><span></span><span></span>
+  </section>
   }
 </section>
-}

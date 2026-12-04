@@ -20,11 +20,7 @@ import { SessionService } from '../../auth/application/session.service';
           <span>Cycle commercial<br /><strong>devis · commande · facture</strong></span>
         </div>
       </section>
-      <app-section-tabs
-        class="sales-section-tabs"
-        label="Navigation des ventes"
-        [tabs]="tabs()"
-      />
+      <app-section-tabs class="sales-section-tabs" label="Navigation des ventes" [tabs]="tabs()" />
       <router-outlet />
     </div>
   `,

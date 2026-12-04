@@ -1,0 +1,34 @@
+:host {
+  display: inline-block;
+  flex: 0 0 var(--product-thumbnail-size, 40px);
+  width: var(--product-thumbnail-size, 40px);
+  height: var(--product-thumbnail-size, 40px);
+  vertical-align: middle;
+}
+
+.stock-product-icon {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--product-thumbnail-border, #dce6e4);
+  border-radius: var(--product-thumbnail-radius, 10px);
+  background: var(--product-thumbnail-background, #f5f8f7);
+  color: var(--product-thumbnail-color, #52716a);
+}
+
+.stock-product-icon img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  object-fit: contain;
+}
+
+.stock-product-icon app-ui-icon {
+  width: 18px;
+  height: 18px;
+}
