@@ -30,7 +30,7 @@ export interface RecentOrder {
   readonly total: string;
   readonly status: string;
   readonly paymentStatus: string;
-  readonly createdAt: string;
+  readonly createdAt: string | null;
 }
 
 function invalid(): never {
@@ -118,23 +118,49 @@ const paymentStatuses: Record<string, string> = {
 };
 
 export function parseRecentOrders(value: unknown, limit = 5): RecentOrder[] {
-  if (!isRecord(value) || !Array.isArray(value['items']) || value['items'].length > limit) return invalid();
-  return value['items'].map((item: unknown) => {
-    if (!isRecord(item)) return invalid();
-    const status = text(item['status']);
-    const paymentStatus = text(item['paymentStatus']);
-    if (!Object.hasOwn(orderStatuses, status) || !Object.hasOwn(paymentStatuses, paymentStatus))
-      return invalid();
-    const createdAt = text(item['createdAt']);
-    if (!Number.isFinite(Date.parse(createdAt))) return invalid();
-    return {
-      id: storeId(item['id']),
-      number: text(item['number']),
-      customerName: isRecord(item['customer']) ? text(item['customer']['name']) : '—',
-      total: formatMoney(text(item['total'])),
-      status: orderStatuses[status] ?? invalid(),
-      paymentStatus: paymentStatuses[paymentStatus] ?? invalid(),
-      createdAt,
-    };
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 100 ||
+    !isRecord(value) ||
+    !Array.isArray(value['items'])
+  )
+    return invalid();
+  return value['items'].slice(0, limit).flatMap((item: unknown): RecentOrder[] => {
+    if (!isRecord(item)) return [];
+    let id: string;
+    try {
+      id = storeId(item['id']);
+    } catch {
+      return [];
+    }
+    const orderStatus = item['status'];
+    const paymentStatus = item['paymentStatus'];
+    const customer = isRecord(item['customer']) ? item['customer']['name'] : item['customerName'];
+    const amount = item['total'];
+    const createdAt =
+      typeof item['createdAt'] === 'string' && Number.isFinite(Date.parse(item['createdAt']))
+        ? item['createdAt']
+        : null;
+    let total = '—';
+    if (typeof amount === 'string' || (typeof amount === 'number' && Number.isFinite(amount))) {
+      try {
+        total = formatMoney(String(amount));
+      } catch {
+        total = '—';
+      }
+    }
+    return [
+      {
+        id,
+        number: typeof item['number'] === 'string' && item['number'].trim() ? item['number'] : '—',
+        customerName: typeof customer === 'string' && customer.trim() ? customer : '—',
+        total,
+        status: typeof orderStatus === 'string' ? (orderStatuses[orderStatus] ?? 'Autre') : 'Autre',
+        paymentStatus:
+          typeof paymentStatus === 'string' ? (paymentStatuses[paymentStatus] ?? 'Autre') : 'Autre',
+        createdAt,
+      },
+    ];
   });
 }

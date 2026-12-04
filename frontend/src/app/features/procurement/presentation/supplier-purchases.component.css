@@ -1,5 +1,5 @@
 .supplier-purchases {
-  border-top: 3px solid var(--accent, #cf1751);
+  border-top: 3px solid var(--brand-teal, #0d766e);
   background: #fff;
 }
 
@@ -57,10 +57,10 @@
 .supplier-purchases > p:last-child {
   margin: 0;
   padding: 12px 14px;
-  border-left: 3px solid var(--accent, #cf1751);
+  border-left: 3px solid var(--brand-teal, #0d766e);
   border-radius: 0 9px 9px 0;
-  background: #fff5f8;
-  color: #6e4657;
+  background: var(--brand-mint, #e7f4f0);
+  color: var(--brand-teal-dark, #075e58);
   font-size: 0.82rem;
   line-height: 1.5;
 }

@@ -36,84 +36,130 @@ import { ApplicationPreferencesService } from '../features/settings/application/
       dismissExceptions="[data-menu-trigger]"
       (dismissed)="dismissNavigation($event, menuTrigger)"
     >
-      <a class="brand" routerLink="/" (click)="menuOpen.set(false)"
-        ><img class="company-logo" src="d-solar-and-agri.svg" width="245" height="160" alt="D-Solar and Agri"
-      /></a>
-      <button
-        type="button"
-        class="sidebar-collapse dashboard-icon-action"
-        (click)="collapsed.set(!collapsed())"
-        [attr.aria-expanded]="!collapsed()"
-        aria-controls="main-navigation"
-        [attr.aria-label]="collapsed() ? 'Développer le menu' : 'Réduire le menu'"
-      >
-        {{ collapsed() ? '»' : '«' }}
-      </button>
-      <nav>
-        @if (!session.can('sales.read', 'users.manage')) {
-          <a
-            routerLink="/"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: true }"
-            (click)="menuOpen.set(false)"
-            aria-label="Accueil"
-            ><app-ui-icon name="home" /><span class="nav-text">Accueil</span></a
-          >
-        }
-        @if (session.can('sales.read', 'users.manage')) {
-          <a
-            routerLink="/tableau-de-bord"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Tableau de bord"
-            ><app-ui-icon name="dashboard" /><span class="nav-text">Tableau de bord</span></a
-          >
-        }
-        @if (session.can('sales.read')) {
-          <a routerLink="/ventes" routerLinkActive="active" (click)="menuOpen.set(false)" aria-label="Ventes"
-            ><app-ui-icon name="cart" /><span class="nav-text">Ventes</span></a
-          >
-        }
-        @if (session.can('products.read')) {
-          <a
-            routerLink="/produits"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Produits"
-          >
-            <app-ui-icon name="layers" /><span class="nav-text">Produits</span>
-          </a>
-        }
-        @if (session.can('stores.read', 'inventory.read')) {
-          <a routerLink="/stocks" routerLinkActive="active" (click)="menuOpen.set(false)" aria-label="Stocks"
-            ><app-ui-icon name="box" /><span class="nav-text">Stocks</span></a
-          >
-        }
-        @if (session.can('inventory.read')) {
-          <a
-            routerLink="/approvisionnements"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Fournisseurs"
-            ><app-ui-icon name="box" /><span class="nav-text">Fournisseurs</span></a
-          >
-        } @else if (session.can('users.manage')) {
-          <a
-            routerLink="/approvisionnements/retours"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Fournisseurs"
-            ><app-ui-icon name="box" /><span class="nav-text">Fournisseurs</span></a
-          >
+      <div class="sidebar-brand-row">
+        <a class="brand" routerLink="/" (click)="menuOpen.set(false)">
+          <img
+            class="company-logo"
+            src="d-solar-and-agri.svg"
+            width="245"
+            height="160"
+            alt="D-Solar and Agri"
+          />
+        </a>
+        <button
+          type="button"
+          class="sidebar-collapse"
+          (click)="collapsed.set(!collapsed())"
+          [attr.aria-expanded]="!collapsed()"
+          aria-controls="main-navigation"
+          [attr.aria-label]="collapsed() ? 'Développer le menu' : 'Réduire le menu'"
+        >
+          <app-ui-icon name="chevron-left" [class.is-collapsed]="collapsed()" />
+        </button>
+        <button
+          type="button"
+          class="sidebar-dismiss"
+          (click)="menuOpen.set(false)"
+          aria-label="Fermer le menu"
+        >
+          <app-ui-icon name="chevron-left" />
+        </button>
+      </div>
+      <nav class="sidebar-navigation" aria-label="Rubriques de navigation">
+        <div class="sidebar-group">
+          <span class="sidebar-group-title">Espace de travail</span>
+          @if (!session.can('sales.read', 'users.manage')) {
+            <a
+              routerLink="/"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              (click)="menuOpen.set(false)"
+              aria-label="Accueil"
+              title="Accueil"
+              ><app-ui-icon name="home" /><span class="nav-text">Accueil</span></a
+            >
+          }
+          @if (session.can('sales.read', 'users.manage')) {
+            <a
+              routerLink="/tableau-de-bord"
+              routerLinkActive="active"
+              (click)="menuOpen.set(false)"
+              aria-label="Tableau de bord"
+              title="Tableau de bord"
+              ><app-ui-icon name="dashboard" /><span class="nav-text">Tableau de bord</span></a
+            >
+          }
+        </div>
+        @if (
+          session.can('sales.read', 'products.read', 'stores.read', 'inventory.read') ||
+          session.can('users.manage')
+        ) {
+          <div class="sidebar-group">
+            <span class="sidebar-group-title">Opérations</span>
+            @if (session.can('sales.read')) {
+              <a
+                routerLink="/ventes"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Ventes"
+                title="Ventes"
+                ><app-ui-icon name="cart" /><span class="nav-text">Ventes</span></a
+              >
+            }
+            @if (session.can('products.read')) {
+              <a
+                routerLink="/produits"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Produits"
+                title="Produits"
+              >
+                <app-ui-icon name="layers" /><span class="nav-text">Produits</span>
+              </a>
+            }
+            @if (session.can('stores.read', 'inventory.read')) {
+              <a
+                routerLink="/stocks"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Stocks"
+                title="Stocks"
+                ><app-ui-icon name="box" /><span class="nav-text">Stocks</span></a
+              >
+            }
+            @if (session.can('inventory.read')) {
+              <a
+                routerLink="/approvisionnements"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Fournisseurs"
+                title="Fournisseurs"
+                ><app-ui-icon name="store" /><span class="nav-text">Fournisseurs</span></a
+              >
+            } @else if (session.can('users.manage')) {
+              <a
+                routerLink="/approvisionnements/retours"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Fournisseurs"
+                title="Fournisseurs"
+                ><app-ui-icon name="store" /><span class="nav-text">Fournisseurs</span></a
+              >
+            }
+          </div>
         }
         @if (session.can('users.manage', 'sales.read')) {
-          <a
-            [routerLink]="session.can('users.manage') ? '/comptabilite' : '/comptabilite/tresorerie'"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Comptabilité"
-            ><app-ui-icon name="layers" /><span class="nav-text">Comptabilité</span></a
-          >
+          <div class="sidebar-group">
+            <span class="sidebar-group-title">Pilotage</span>
+            <a
+              [routerLink]="session.can('users.manage') ? '/comptabilite' : '/comptabilite/tresorerie'"
+              routerLinkActive="active"
+              (click)="menuOpen.set(false)"
+              aria-label="Comptabilité"
+              title="Comptabilité"
+              ><app-ui-icon name="wallet" /><span class="nav-text">Comptabilité</span></a
+            >
+          </div>
         }
         @if (
           session.can('users.manage') ||
@@ -121,21 +167,28 @@ import { ApplicationPreferencesService } from '../features/settings/application/
           session.can('stores.manage') ||
           session.can('sales.manage')
         ) {
-          <a
-            routerLink="/audit"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Journal d’audit"
-            ><app-ui-icon name="clock" /><span class="nav-text">Journal d’audit</span></a
-          >
-          <a
-            routerLink="/parametres"
-            routerLinkActive="active"
-            (click)="menuOpen.set(false)"
-            aria-label="Paramètres"
-            ><app-ui-icon name="layers" /><span class="nav-text">Paramètres</span></a
-          >
+          <div class="sidebar-group">
+            <span class="sidebar-group-title">Administration</span>
+            <a
+              routerLink="/audit"
+              routerLinkActive="active"
+              (click)="menuOpen.set(false)"
+              aria-label="Journal d’audit"
+              title="Journal d’audit"
+              ><app-ui-icon name="clock" /><span class="nav-text">Journal d’audit</span></a
+            >
+            <a
+              routerLink="/parametres"
+              routerLinkActive="active"
+              (click)="menuOpen.set(false)"
+              aria-label="Paramètres"
+              title="Paramètres"
+              ><app-ui-icon name="settings" /><span class="nav-text">Paramètres</span></a
+            >
+          </div>
         }
+      </nav>
+      <div class="sidebar-bottom">
         <button
           type="button"
           class="sidebar-notifications"
@@ -145,8 +198,13 @@ import { ApplicationPreferencesService } from '../features/settings/application/
         >
           <app-ui-icon name="bell" /><span class="nav-text">Notifications</span>
         </button>
-      </nav>
-      <div class="sidebar-footer">D-Solar and Agri<br /><small>Application interne</small></div>
+        <div class="sidebar-footer">
+          <span class="sidebar-footer-mark"><app-ui-icon name="store" /></span>
+          <span class="sidebar-footer-copy"
+            ><strong>D-Solar and Agri</strong><small>Gestion intégrée</small></span
+          >
+        </div>
+      </div>
     </aside>
     <div class="workspace-main">
       <header class="topbar">
@@ -193,10 +251,33 @@ import { ApplicationPreferencesService } from '../features/settings/application/
               </span>
               <span class="account-chevron" aria-hidden="true">⌄</span>
             </summary>
-            <div class="account-dropdown panel">
-              <a routerLink="/utilisateurs/mon-compte" (click)="closeAccount($event)">Mon compte</a>
-              <button type="button" class="secondary" [disabled]="loggingOut()" (click)="logout()">
-                Déconnexion
+            <div class="account-dropdown panel" aria-label="Menu du compte">
+              <div class="account-dropdown-heading">
+                <span class="account-dropdown-avatar"><app-ui-icon name="user" /></span>
+                <span class="account-dropdown-identity">
+                  <strong>{{ session.user()?.nomComplet }}</strong>
+                  <small>{{ session.can('users.manage') ? 'Administrateur' : 'Espace personnel' }}</small>
+                </span>
+              </div>
+              <a
+                class="account-dropdown-profile"
+                routerLink="/utilisateurs/mon-compte"
+                (click)="closeAccount($event)"
+              >
+                <app-ui-icon name="user" />
+                <span>
+                  <strong>Mon profil</strong>
+                  <small>Identité et sécurité du compte</small>
+                </span>
+              </a>
+              <div class="account-dropdown-divider" role="separator"></div>
+              <button
+                type="button"
+                class="secondary account-dropdown-logout"
+                [disabled]="loggingOut()"
+                (click)="logout()"
+              >
+                {{ loggingOut() ? 'Déconnexion…' : 'Déconnexion' }}
               </button>
             </div>
           </details>

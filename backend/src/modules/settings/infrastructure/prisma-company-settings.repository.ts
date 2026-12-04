@@ -86,10 +86,7 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
           ] as const) {
             if (!url) continue;
             const id = url.split('/').pop();
-            if (
-              !id ||
-              !(await tx.imageAsset.findFirst({ where: { id, kind }, select: { id: true } }))
-            )
+            if (!id || !(await tx.imageAsset.findFirst({ where: { id, kind }, select: { id: true } })))
               throw new ConflictException(`${label} téléversé est introuvable.`);
           }
           const created = await tx.companySettings.create({

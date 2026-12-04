@@ -31,6 +31,7 @@ import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './global-search.component.html',
+  styleUrl: './global-search.component.css',
   host: { '(document:keydown)': 'shortcut($event)' },
 })
 export class GlobalSearchComponent {

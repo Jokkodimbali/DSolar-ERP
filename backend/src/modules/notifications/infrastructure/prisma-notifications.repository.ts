@@ -13,8 +13,13 @@ import {
 export class PrismaNotificationsRepository implements NotificationsPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async scope(tx: Prisma.TransactionClient, actorId: string): Promise<Prisma.AuditLogWhereInput> {
-    const users = await tx.$queryRaw<Array<{ roleCodes: string[]; permissions: string[]; stores: string[] }>>(
+  private async scope(
+    client: Pick<Prisma.TransactionClient, '$queryRaw'>,
+    actorId: string,
+  ): Promise<Prisma.AuditLogWhereInput> {
+    const users = await client.$queryRaw<
+      Array<{ roleCodes: string[]; permissions: string[]; stores: string[] }>
+    >(
       Prisma.sql`
         SELECT
           ARRAY(
@@ -71,109 +76,104 @@ export class PrismaNotificationsRepository implements NotificationsPort {
     };
   }
 
-  feed(actorId: string, query?: NotificationQuery): Promise<NotificationFeed> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const where = await this.scope(tx, actorId);
-        const settings = await tx.companySettings.findFirst({
-          orderBy: { revision: 'desc' },
-          select: { notificationsEnabled: true },
-        });
-        const page = query?.page ?? 1;
-        const limit = query?.limit ?? 50;
-        if (settings?.notificationsEnabled === false)
-          return {
-            enabled: false,
-            unread: 0,
-            items: [],
-            ...(query ? { pagination: { page, limit, total: 0, pages: 0 } } : {}),
-          };
-        const search = query?.search?.trim();
-        const matchingActions = search
-          ? Object.entries(ADMIN_EVENTS)
-              .filter(([action, title]) =>
-                (action + ' ' + title).toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')),
-              )
-              .map(([action]) => action)
-          : [];
-        const filtered: Prisma.AuditLogWhereInput = {
-          AND: [
-            where,
-            ...(query?.action ? [{ action: query.action }] : []),
-            ...(query?.storeId
-              ? [
+  async feed(actorId: string, query?: NotificationQuery): Promise<NotificationFeed> {
+    const [where, settings] = await Promise.all([
+      this.scope(this.prisma, actorId),
+      this.prisma.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: { notificationsEnabled: true },
+      }),
+    ]);
+    const page = query?.page ?? 1;
+    const limit = query?.limit ?? 50;
+    if (settings?.notificationsEnabled === false)
+      return {
+        enabled: false,
+        unread: 0,
+        items: [],
+        ...(query ? { pagination: { page, limit, total: 0, pages: 0 } } : {}),
+      };
+    const search = query?.search?.trim();
+    const matchingActions = search
+      ? Object.entries(ADMIN_EVENTS)
+          .filter(([action, title]) =>
+            (action + ' ' + title).toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')),
+          )
+          .map(([action]) => action)
+      : [];
+    const filtered: Prisma.AuditLogWhereInput = {
+      AND: [
+        where,
+        ...(query?.action ? [{ action: query.action }] : []),
+        ...(query?.storeId
+          ? [
+              {
+                OR: [
+                  { storeId: query.storeId },
                   {
-                    OR: [
-                      { storeId: query.storeId },
-                      {
-                        entityType: 'StockTransfer',
-                        action: { in: Object.keys(TRANSFER_EVENTS) },
-                        payload: { path: ['destinationId'], equals: query.storeId },
-                      },
-                    ],
+                    entityType: 'StockTransfer',
+                    action: { in: Object.keys(TRANSFER_EVENTS) },
+                    payload: { path: ['destinationId'], equals: query.storeId },
                   },
-                ]
-              : []),
-            ...(query?.read === undefined
-              ? []
-              : [
-                  {
-                    notificationReads: query.read
-                      ? { some: { userId: actorId } }
-                      : { none: { userId: actorId } },
-                  },
-                ]),
-            ...(search
-              ? [
-                  {
-                    OR: [
-                      { action: { in: matchingActions } },
-                      { entityId: { contains: search, mode: 'insensitive' as const } },
-                    ],
-                  },
-                ]
-              : []),
-          ],
-        };
-        const [rows, unread, total] = await Promise.all([
-          tx.auditLog.findMany({
-            where: filtered,
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: limit,
-            skip: (page - 1) * limit,
-            select: {
-              id: true,
-              action: true,
-              entityType: true,
-              entityId: true,
-              storeId: true,
-              createdAt: true,
-              notificationReads: { where: { userId: actorId }, select: { auditId: true } },
-            },
-          }),
-          tx.auditLog.count({
-            where: { AND: [where, { notificationReads: { none: { userId: actorId } } }] },
-          }),
-          tx.auditLog.count({ where: filtered }),
-        ]);
-        return {
-          enabled: true,
-          unread,
-          ...(query ? { pagination: { page, limit, total, pages: Math.ceil(total / limit) } } : {}),
-          items: rows.map((row) => ({
-            id: row.id,
-            action: row.action,
-            title: notificationTitle(row.action),
-            entityType: row.entityType,
-            entityId: row.entityId,
-            storeId: row.storeId,
-            createdAt: row.createdAt,
-            read: row.notificationReads.length > 0,
-          })),
-        };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+                ],
+              },
+            ]
+          : []),
+        ...(query?.read === undefined
+          ? []
+          : [
+              {
+                notificationReads: query.read ? { some: { userId: actorId } } : { none: { userId: actorId } },
+              },
+            ]),
+        ...(search
+          ? [
+              {
+                OR: [
+                  { action: { in: matchingActions } },
+                  { entityId: { contains: search, mode: 'insensitive' as const } },
+                ],
+              },
+            ]
+          : []),
+      ],
+    };
+    const [rows, unread, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: filtered,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+        skip: (page - 1) * limit,
+        select: {
+          id: true,
+          action: true,
+          entityType: true,
+          entityId: true,
+          storeId: true,
+          createdAt: true,
+          notificationReads: { where: { userId: actorId }, select: { auditId: true } },
+        },
+      }),
+      this.prisma.auditLog.count({
+        where: { AND: [where, { notificationReads: { none: { userId: actorId } } }] },
+      }),
+      this.prisma.auditLog.count({ where: filtered }),
+    ]);
+    return {
+      enabled: true,
+      unread,
+      ...(query ? { pagination: { page, limit, total, pages: Math.ceil(total / limit) } } : {}),
+      items: rows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        title: notificationTitle(row.action),
+        entityType: row.entityType,
+        entityId: row.entityId,
+        storeId: row.storeId,
+        createdAt: row.createdAt,
+        read: row.notificationReads.length > 0,
+      })),
+    };
   }
 
   mark(actorId: string, id?: string): Promise<number> {

@@ -1,11 +1,10 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, type Subscription } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
-import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import type { parseNotificationPage } from '../domain/notification.contract';
@@ -17,11 +16,11 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     FeedbackComponent,
-    PageHeaderComponent,
     StatusBadgeComponent,
     UiIconComponent,
   ],
   templateUrl: './notifications.page.html',
+  styleUrl: './notifications.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationsPage {
@@ -29,59 +28,87 @@ export class NotificationsPage {
   private readonly destroy = inject(DestroyRef);
   readonly data = signal<ReturnType<typeof parseNotificationPage> | null>(null);
   readonly busy = signal(false);
+  readonly marking = signal(false);
   readonly error = signal('');
   readonly success = signal('');
   readonly read = signal<'' | 'true' | 'false'>('');
   readonly search = signal('');
+  private historyRequest: Subscription | null = null;
+  private historyRequestId = 0;
 
   constructor() {
     this.load(1);
   }
 
   filter(read: string, search: string): void {
-    if (this.busy()) return;
     if (read !== '' && read !== 'true' && read !== 'false') return;
+    const normalizedSearch = search.trim();
+    const changed = read !== this.read() || normalizedSearch !== this.search();
     this.read.set(read);
-    this.search.set(search.trim());
+    this.search.set(normalizedSearch);
+    if (!changed && this.data()?.page === 1) return;
+    this.success.set('');
     this.load(1);
   }
 
+  resetFilters(): void {
+    this.filter('', '');
+  }
+
   load(page: number): void {
-    if (this.busy() || page < 1) return;
+    if (page < 1) return;
+    const requestId = ++this.historyRequestId;
+    this.historyRequest?.unsubscribe();
+    this.historyRequest = null;
     this.busy.set(true);
     this.error.set('');
-    this.api
+    const request = this.api
       .history(page, this.read(), this.search())
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.busy.set(false)),
-      )
+      .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (value) => this.data.set(value),
-        error: (error: unknown) => this.error.set(errorMessage(error)),
+        next: (value) => {
+          if (this.historyRequestId !== requestId) return;
+          const lastPage = value.pages || 1;
+          if (page > lastPage) {
+            this.load(lastPage);
+            return;
+          }
+          this.data.set(value);
+        },
+        error: (error: unknown) => {
+          if (this.historyRequestId !== requestId) return;
+          this.error.set(errorMessage(error));
+          this.historyRequest = null;
+          this.busy.set(false);
+        },
+        complete: () => {
+          if (this.historyRequestId !== requestId) return;
+          this.historyRequest = null;
+          this.busy.set(false);
+        },
       });
+    if (this.busy()) this.historyRequest = request;
   }
 
   mark(id?: string): void {
     const data = this.data();
-    if (this.busy() || !data?.enabled || !data.unread) return;
+    if (this.busy() || this.marking() || !data?.enabled || !data.unread) return;
     if (id && !data.items.some((item) => item.id === id && !item.read)) return;
-    this.busy.set(true);
+    this.marking.set(true);
     this.error.set('');
     this.success.set('');
     this.api
       .mark(id)
-      .pipe(takeUntilDestroyed(this.destroy))
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.marking.set(false)),
+      )
       .subscribe({
         next: (message) => {
-          this.busy.set(false);
           this.success.set(message);
-          this.load(1);
+          this.load(this.data()?.page ?? data.page);
         },
-        error: (error: unknown) => {
-          this.busy.set(false);
-          this.error.set(errorMessage(error));
-        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
       });
   }
 }

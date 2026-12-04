@@ -96,7 +96,7 @@
                     <td>
                       <app-status-badge [status]="order.paymentStatus" [label]="order.paymentStatus" />
                     </td>
-                    <td>{{ order.createdAt | appDate: 'shortDate' }}</td>
+                    <td>{{ order.createdAt ? (order.createdAt | appDate: 'shortDate') : '—' }}</td>
                     <td>
                       <a
                         class="dashboard-see-all"

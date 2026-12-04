@@ -17,6 +17,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
   imports: [RouterLink, DismissOutsideDirective, FeedbackComponent, EmptyStateComponent, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notifications.component.html',
+  styleUrl: './notifications.component.css',
 })
 export class NotificationsComponent {
   private readonly api = inject(NotificationsApi);
@@ -104,6 +105,14 @@ export class NotificationsComponent {
       .subscribe({
         next: (message) => {
           if (epoch !== this.session.sessionVersion()) return;
+          const current = this.feed();
+          if (current) {
+            this.feed.set({
+              ...current,
+              unread: id ? Math.max(0, current.unread - 1) : 0,
+              items: current.items.map((item) => (id && item.id !== id ? item : { ...item, read: true })),
+            });
+          }
           this.success.set(message);
           this.generation.update((value) => value + 1);
         },

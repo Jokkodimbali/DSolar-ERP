@@ -251,8 +251,7 @@
   margin: 0;
 }
 .workspace-main .page .primary,
-.workspace-main .page .secondary,
-.login-card .primary {
+.workspace-main .page .secondary {
   min-height: 40px;
   padding: 8px 14px;
   border-radius: var(--ui-control-radius);
