@@ -30,7 +30,8 @@
               "src/app/features/accounting/ledger/presentation/accounting-workspace.css",
               "src/app/features/inventory/presentation/inventory-workspace.css",
               "src/app/features/inventory/presentation/stock-workflows.page.css",
-              "src/app/features/sales/presentation/sales-workspace.css"
+              "src/app/features/sales/presentation/sales-workspace.css",
+              "src/app/features/dashboard/presentation/dashboard-redesign.css"
             ]
           },
           "configurations": {

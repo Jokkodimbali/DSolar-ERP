@@ -24,8 +24,7 @@
     <button class="primary" type="submit" [disabled]="loading()">Rechercher</button>
     <button class="secondary" type="button" [disabled]="loading()" (click)="load()">Actualiser</button>
   </form>
-  @if (result(); as data) {
-  @if (loading()) {
+  @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des avoirs…</p>
   }
   <p class="muted small">{{ data.total }} avoir(s)</p>

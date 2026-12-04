@@ -151,7 +151,10 @@ export class SalesPdfRenderer implements SalesPdfPort {
       const signature = document.signature
         ? preparePdfImage(document.signature.data, document.signature.mimeType)
         : undefined;
-      return Buffer.from(renderCommercialPdf(document, company, heading, status, logo, stamp, signature), 'ascii');
+      return Buffer.from(
+        renderCommercialPdf(document, company, title, status, logo, stamp, signature),
+        'ascii',
+      );
     }
     const rows = [
       company.legalName,

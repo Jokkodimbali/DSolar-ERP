@@ -24,6 +24,7 @@ import { UiIconComponent } from './ui-icon.component';
       }
     </span>
   `,
+  styleUrl: './product-thumbnail.component.css',
 })
 export class ProductThumbnailComponent {
   private readonly photos = inject(ProductPhotoCacheService);

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { preparePdfImage } from '../../../shared/pdf-image';
+import { drawPdfImage, PDF_LOGO_RADIUS, roundedPdfRect } from '../../../shared/pdf-drawing';
 import { createXlsxZip, type XlsxZipEntry } from '../../../shared/xlsx-zip';
 import type { InventoryCountExportData } from '../application/stock-count.port';
 
@@ -116,10 +117,14 @@ export class InventoryCountExportRenderer {
       pages.push(page);
       page.commands.push(`q 0.09 0.20 0.24 rg 0 515 842 80 re f Q`);
       if (logo) {
-        box(18, 522, 155, 64, 'FFFFFF');
-        const scale = Math.min(140 / logo.width, 58 / logo.height);
+        const logoBox = { x: 18, y: 522, width: 155, height: 64, radius: PDF_LOGO_RADIUS };
+        page.commands.push(roundedPdfRect(logoBox, '1 1 1'));
         page.commands.push(
-          `q ${(logo.width * scale).toFixed(2)} 0 0 ${(logo.height * scale).toFixed(2)} 28 526 cm /Logo Do Q`,
+          drawPdfImage('Logo', logo, {
+            area: { x: 28, y: 526, width: 140, height: 58 },
+            clip: logoBox,
+            alignment: 'bottom-left',
+          }),
         );
       }
       const brandX = logo ? 190 : 30;

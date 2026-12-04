@@ -62,9 +62,24 @@ export class CompanySettingsPage {
     signature: this.signaturePreview,
   };
   readonly companyAssets = [
-    { key: 'logo', field: 'logoUrl', title: 'Logo de l’entreprise', description: 'Il apparaît sur les documents générés par l’application.' },
-    { key: 'stamp', field: 'stampUrl', title: 'Cachet de l’entreprise', description: 'Le cachet est placé au bas des devis et des factures.' },
-    { key: 'signature', field: 'signatureUrl', title: 'Signature de l’entreprise', description: 'La signature est placée au bas des devis et des factures.' },
+    {
+      key: 'logo',
+      field: 'logoUrl',
+      title: 'Logo de l’entreprise',
+      description: 'Il apparaît sur les documents générés par l’application.',
+    },
+    {
+      key: 'stamp',
+      field: 'stampUrl',
+      title: 'Cachet de l’entreprise',
+      description: 'Le cachet est placé au bas des devis et des factures.',
+    },
+    {
+      key: 'signature',
+      field: 'signatureUrl',
+      title: 'Signature de l’entreprise',
+      description: 'La signature est placée au bas des devis et des factures.',
+    },
   ] as const;
   readonly pending = signal<CompanySettings | null>(null);
   readonly busy = signal(false);

@@ -372,8 +372,7 @@
         Actualiser
       </button>
     </form>
-    @if (result(); as data) {
-    @if (loading()) {
+    @if (result(); as data) { @if (loading()) {
     <p class="list-refresh-status" role="status">Mise à jour des retours…</p>
     }
     <p class="muted small">{{ data.total }} retour(s)</p>

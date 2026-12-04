@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -64,8 +65,17 @@ export class DashboardOperationsComponent {
       if (this.alertsLoading()) this.refreshAlertsAfterLoad = true;
       else this.loadAlerts();
     });
+    effect(() => {
+      const canReadSales = this.session.can('sales.read');
+      untracked(() => {
+        if (canReadSales) this.loadOrders();
+        else {
+          this.orders.set(null);
+          this.ordersError.set('');
+        }
+      });
+    });
     this.loadAlerts();
-    this.loadOrders();
   }
 
   loadAlerts(): void {

@@ -114,7 +114,12 @@
                   <div class="settings-logo-actions">
                     <label class="settings-file-button">
                       <app-ui-icon name="edit" /> Choisir une image
-                      <input #file type="file" accept="image/png,image/jpeg" (change)="upload(file, asset.key)" />
+                      <input
+                        #file
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        (change)="upload(file, asset.key)"
+                      />
                     </label>
                     @if (draft()[asset.field]) {
                     <button type="button" class="settings-text-button" (click)="removeAsset(asset.key)">

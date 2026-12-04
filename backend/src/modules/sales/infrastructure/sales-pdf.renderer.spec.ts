@@ -31,10 +31,38 @@ describe('Documents PDF commerciaux', () => {
     const data = new SalesPdfRenderer().render(doc).toString('ascii');
     expect(data.startsWith('%PDF-1.4')).toBe(true);
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
-    expect(data).toContain(Buffer.from('BROUILLON - NON VALIDE', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('APERÇU · BROUILLON', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('012685254', 'latin1').toString('hex'));
     expect(data).toContain('/Subtype /Image');
     expect(data).toContain('/Logo Do');
+    expect(data).toContain(' W n ');
+  });
+  it('affiche toutes les lignes de l’adresse de l’entreprise dans l’entête', () => {
+    const address =
+      'Cité Arafat, Villa 24, Route de Nioro, Commune de Passy, Département de Foundiougne, Région de Fatick, Sénégal';
+    const data = new SalesPdfRenderer()
+      .render({
+        ...doc,
+        kind: 'PROFORMA',
+        company: {
+          legalName: 'D-Solar and Agri',
+          tradeName: 'D-Solar and Agri',
+          taxId: '',
+          registrationNumber: '',
+          legalForm: '',
+          address,
+          phone: '',
+          email: '',
+          website: '',
+          bankName: '',
+          bankAccount: '',
+          documentFooter: '',
+        },
+      })
+      .toString('ascii');
+
+    expect(data).toContain(Buffer.from('Cité Arafat, Villa 24', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('Région de Fatick, Sénégal', 'latin1').toString('hex'));
   });
   it('augmente la taille du texte sur toutes les sections du devis proforma', () => {
     const data = new SalesPdfRenderer()
@@ -43,8 +71,47 @@ describe('Documents PDF commerciaux', () => {
 
     expect(data).toContain('/F3 12 Tf');
     expect(data).toContain('/F3 9.6 Tf');
-    expect(data).toContain('/F2 8 Tf');
-    expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain('/F2 9.4 Tf');
+    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 118,00 FCFA', 'latin1').toString('hex'));
+  });
+  it('garde sur une page un devis de six lignes avec son total et sa zone de signature', () => {
+    const products = [
+      'Panneau solaire monocristallin 550 W',
+      'Pompe solaire immergée 2 HP',
+      'Batterie lithium 5 kWh',
+      'Onduleur hybride 5 kW',
+      'Régulateur MPPT 40 A',
+      'Câble solaire 6 mm² (mètre)',
+    ];
+    const lines = products.map((name, index) => ({
+      ...doc.lines[0],
+      sku: 'PROD-' + index,
+      name,
+    }));
+    const data = new SalesPdfRenderer()
+      .render({
+        ...doc,
+        kind: 'PROFORMA',
+        number: 'PF-SIX-LINES',
+        customer: {
+          ...doc.customer,
+          address:
+            'Cité Arafat, Villa 24, Route de Nioro, Commune de Passy, Département de Foundiougne, Région de Fatick, Sénégal',
+        },
+        lines,
+        totalHt: '1600000.00',
+        totalTax: '288000.00',
+        totalTtc: '1888000.00',
+      })
+      .toString('ascii');
+
+    expect(Number(data.match(/\/Count (\d+)/)?.[1])).toBe(1);
+    expect(data).not.toContain(Buffer.from('Suite du document à la page suivante', 'latin1').toString('hex'));
+    for (const name of products) expect(data).toContain(Buffer.from(name, 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('Cité Arafat, Villa 24', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('Région de Fatick, Sénégal', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 1 888 000,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from("CACHET ET SIGNATURE DE L'ENTREPRISE", 'latin1').toString('hex'));
   });
   it('intègre le logo téléversé comme image PDF sans modifier les montants', () => {
     const png = Buffer.from(

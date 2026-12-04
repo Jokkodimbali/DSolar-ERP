@@ -252,8 +252,7 @@ export class AuditPage {
     const filters = this.active();
     forkJoin({
       page: this.api.list(filters, cursors[cursors.length - 1]),
-      summary:
-        refreshSummary || !this.summary() ? this.api.summary(filters) : of(this.summary()!),
+      summary: refreshSummary || !this.summary() ? this.api.summary(filters) : of(this.summary()!),
     })
       .pipe(
         takeUntilDestroyed(this.destroy),

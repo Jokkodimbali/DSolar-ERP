@@ -1,5 +1,6 @@
 // Small static PDF 1.4 writer: base fonts, encoded text, no scripts or attachments.
 import { PdfImage } from '../../../shared/pdf-image';
+import { drawPdfImage } from '../../../shared/pdf-drawing';
 
 const WIDTH = 90;
 const ROWS = 49;
@@ -72,9 +73,7 @@ export function renderPdfPages(
         '] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>' +
         (imageResources.length
           ? ' /XObject << ' +
-            imageResources
-              .map(([name]) => '/' + name + ' ' + imageIds.get(name)?.image + ' 0 R')
-              .join(' ') +
+            imageResources.map(([name]) => '/' + name + ' ' + imageIds.get(name)?.image + ' 0 R').join(' ') +
             ' >>'
           : '') +
         ' >> /Contents ' +
@@ -143,17 +142,15 @@ export function renderTextPdf(title: string, rows: string[], image?: PdfImage, r
   });
   const pages: string[][] = [];
   for (let i = 0; i < lines.length || i === 0; i += rowsPerPage) pages.push(lines.slice(i, i + rowsPerPage));
-  const scale = image ? Math.min(185 / image.width, 105 / image.height) : 0;
   const contents = pages.map(
     (page, i) =>
       [
         ...(image
           ? [
-              'q ' +
-                (image.width * scale).toFixed(3) +
-                ' 0 0 ' +
-                (image.height * scale).toFixed(3) +
-                ' 45 720 cm /Logo Do Q',
+              drawPdfImage('Logo', image, {
+                area: { x: 45, y: 720, width: 185, height: 105 },
+                alignment: 'bottom-left',
+              }),
             ]
           : []),
         'q',

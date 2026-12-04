@@ -1,9 +1,10 @@
 <section class="panel dashboard-featured period-panel">
-  <div class="dashboard-report-heading">
-    <h2 class="ui-section-title">
-      <app-ui-icon name="trend" />
-      {{ mode() === 'revenue' ? 'Évolution de la facturation' : 'Évolution des commandes' }}
-    </h2>
+  <div class="period-chart-heading">
+    <div class="period-chart-title">
+      <span class="dashboard-section-kicker">ANALYSE MENSUELLE</span>
+      <h2>{{ mode() === 'revenue' ? 'Évolution de la facturation' : 'Évolution des commandes' }}</h2>
+      <p>Les résultats sont regroupés par semaine calendaire pour une lecture plus claire.</p>
+    </div>
     <div class="chart-segments" role="group" aria-label="Indicateur du graphique">
       <button type="button" [attr.aria-pressed]="mode() === 'revenue'" (click)="mode.set('revenue')">
         Facturation
@@ -13,11 +14,25 @@
       </button>
     </div>
   </div>
+  <div class="period-chart-summary">
+    <div class="period-chart-total">
+      <small>{{ mode() === 'revenue' ? 'FACTURATION NETTE DU MOIS' : 'COMMANDES DU MOIS' }}</small>
+      <strong>{{ summaryValue() }}</strong>
+      <span>{{
+        mode() === 'revenue' ? 'Factures émises, avoirs déduits' : 'Toutes les commandes accessibles'
+      }}</span>
+    </div>
+    <div class="period-chart-period">
+      <small>PÉRIODE SÉLECTIONNÉE</small>
+      <strong>{{ periodLabel() }}</strong>
+      <span>{{ weeks().length }} semaines calendaires · {{ stats()?.days?.length ?? 0 }} jours</span>
+    </div>
+  </div>
   @if (stats()) {
     <div
       class="revenue-chart daily-chart"
       [style.grid-template-columns]="'repeat(' + plot().bars.length + ', minmax(0, 1fr))'"
-      aria-label="Évolution quotidienne, valeurs exactes dans le détail"
+      [attr.aria-label]="mode() === 'revenue' ? 'Facturation hebdomadaire' : 'Commandes hebdomadaires'"
     >
       <div class="chart-grid" aria-hidden="true">
         @for (tick of plot().axis; track $index) {
@@ -47,17 +62,25 @@
               }
             </div>
           </div>
-          <span>{{ i % 5 === 0 || i === plot().bars.length - 1 ? bar.label : ' ' }}</span>
+          <span>{{ bar.label }}</span>
         </div>
       }
     </div>
+    <p class="period-chart-note">
+      {{
+        mode() === 'revenue'
+          ? 'Facturation nette par semaine calendaire.'
+          : 'Nombre de commandes par semaine calendaire.'
+      }}
+      Survolez une barre pour afficher sa valeur exacte.
+    </p>
     <details class="period-values">
-      <summary class="report-values">Valeurs quotidiennes</summary>
-      <div class="ui-table" role="region" aria-label="Valeurs quotidiennes" tabindex="0">
+      <summary class="report-values">Détail par période</summary>
+      <div class="ui-table" role="region" aria-label="Détail par période" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th scope="col">Jour</th>
+              <th scope="col">Semaine</th>
               <th scope="col">Valeur</th>
             </tr>
           </thead>

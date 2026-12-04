@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
-import type { PeriodStats } from '../domain/dashboard-period.contract';
+import { formatMoney } from '../domain/dashboard.contract';
+import { aggregatePeriodWeeks, type PeriodStats } from '../domain/dashboard-period.contract';
 import { revenueAxis, revenueChart } from '../domain/dashboard-reports.contract';
 
 @Component({
@@ -13,25 +14,46 @@ export class PeriodChartComponent {
   readonly stats = input<PeriodStats | null>(null);
   readonly loading = input(false);
   readonly mode = signal<'revenue' | 'orders'>('revenue');
+  readonly weeks = computed(() => {
+    const stats = this.stats();
+    return stats ? aggregatePeriodWeeks(stats.month, stats.days) : [];
+  });
+  readonly periodLabel = computed(() => {
+    const month = this.stats()?.month;
+    if (!month) return '—';
+    return new Intl.DateTimeFormat('fr-SN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+      new Date(`${month}-01T00:00:00Z`),
+    );
+  });
+  readonly summaryValue = computed(() => {
+    const stats = this.stats();
+    if (!stats) return '—';
+    return this.mode() === 'revenue'
+      ? formatMoney(stats.revenue)
+      : `${stats.orders} commande${stats.orders > 1 ? 's' : ''}`;
+  });
 
   readonly plot = computed(() => {
-    const days = this.stats()?.days ?? [];
+    const weeks = this.weeks();
     if (this.mode() === 'revenue') {
-      const amounts = days.map((day) => day.revenue);
+      const amounts = weeks.map((week) => week.revenue);
       return {
         axis: revenueAxis(amounts),
-        bars: revenueChart(amounts).map((bar, index) => ({ ...bar, label: String(index + 1) })),
+        bars: revenueChart(amounts).map((bar, index) => ({
+          ...bar,
+          label: weeks[index]?.label ?? bar.label,
+        })),
       };
     }
-    const maximum = days.reduce((max, day) => Math.max(max, day.orders), 0);
+    const maximum = weeks.reduce((max, week) => Math.max(max, week.orders), 0);
     const step = Math.ceil(maximum / 4);
     const peak = step * 4;
     return {
       axis: peak ? [4, 3, 2, 1, 0].map((n) => String(n * step)) : ['', '', '', '', '0'],
-      bars: days.map((day) => ({
-        label: String(day.day),
-        amount: String(day.orders) + ' commande(s)',
-        height: peak ? (day.orders / peak) * 100 : 0,
+      bars: weeks.map((week) => ({
+        label: week.label,
+        amount: String(week.orders) + ' commande(s)',
+        height: peak ? (week.orders / peak) * 100 : 0,
         negative: false,
       })),
     };

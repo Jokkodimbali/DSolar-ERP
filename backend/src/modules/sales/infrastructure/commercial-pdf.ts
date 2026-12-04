@@ -1,10 +1,11 @@
 import { PdfImage } from '../../../shared/pdf-image';
+import { drawPdfImage, PDF_LOGO_RADIUS, roundedPdfRect } from '../../../shared/pdf-drawing';
 import { CommercialDocument, CompanyDocumentIdentity } from '../application/sales-documents.port';
 import { pdfText, renderPdfPages } from './text-pdf';
 
 const PAGE_WIDTH = 595;
 const TABLE_TOP = 574;
-const LAST_ROW_BOTTOM = 332;
+const LAST_ROW_BOTTOM = 314;
 const REGULAR_ROW_BOTTOM = 70;
 const COLORS = {
   header: '0.10 0.23 0.21',
@@ -86,33 +87,29 @@ function initials(value: string): string {
 function prepareLines(document: CommercialDocument, largeText: boolean): PreparedLine[] {
   const nameWidth = largeText ? 45 : 52;
   const detailWidth = largeText ? 56 : 64;
-  const nameLeading = largeText ? 10.5 : 9;
-  const detailLeading = largeText ? 9 : 8;
+  const nameLeading = 9;
+  const detailLeading = 8;
   return document.lines.map((row) => {
-    const name = wrap(row.sku + ' · ' + row.name, nameWidth);
-    const tax = row.taxAmount === undefined ? '' : ' · taxe ' + numberFr(row.taxAmount);
-    const detail = wrap(
-      'Remise HT ' + numberFr(row.discount) + ' · TVA ' + numberFr(row.taxRate) + ' %' + tax,
-      detailWidth,
-    );
-    const padding = largeText ? 20 : 17;
+    const name = wrap(row.name, nameWidth);
+    const detail = row.store ? wrap(row.store, detailWidth) : [];
+    const padding = largeText ? 16 : 17;
     return {
       row,
       name,
       detail,
       height: Math.max(
-        largeText ? 42 : 36,
+        largeText ? 37 : 36,
         padding + name.length * nameLeading + detail.length * detailLeading,
       ),
     };
   });
 }
 
-function paginate(lines: PreparedLine[]): PreparedLine[][] {
+function paginate(lines: PreparedLine[], tableTop = TABLE_TOP): PreparedLine[][] {
   const pages: PreparedLine[][] = [];
   let start = 0;
   while (start < lines.length) {
-    let bottom = TABLE_TOP;
+    let bottom = tableTop;
     let end = start;
     while (end < lines.length && bottom - lines[end].height >= REGULAR_ROW_BOTTOM) {
       bottom -= lines[end].height;
@@ -122,7 +119,7 @@ function paginate(lines: PreparedLine[]): PreparedLine[][] {
     if (end === lines.length && bottom < LAST_ROW_BOTTOM) {
       let lastStart = end;
       let lastHeight = 0;
-      while (lastStart > start && lastHeight + lines[lastStart - 1].height <= TABLE_TOP - LAST_ROW_BOTTOM) {
+      while (lastStart > start && lastHeight + lines[lastStart - 1].height <= tableTop - LAST_ROW_BOTTOM) {
         lastStart--;
         lastHeight += lines[lastStart].height;
       }
@@ -151,22 +148,14 @@ function heading(
   const result = [
     rect(0, 714, PAGE_WIDTH, 128, COLORS.header),
     rect(0, 710, PAGE_WIDTH, 4, COLORS.accent),
-    rect(32, 748, 84, 62, COLORS.white),
+    roundedPdfRect({ x: 32, y: 748, width: 78, height: 58, radius: PDF_LOGO_RADIUS }, COLORS.white),
   ];
   if (logo) {
-    const scale = Math.min(78 / logo.width, 58 / logo.height);
-    const width = Number((logo.width * scale).toFixed(3));
-    const height = Number((logo.height * scale).toFixed(3));
     result.push(
-      'q ' +
-        width +
-        ' 0 0 ' +
-        height +
-        ' ' +
-        (32 + (84 - width) / 2).toFixed(3) +
-        ' ' +
-        (748 + (62 - height) / 2).toFixed(3) +
-        ' cm /Logo Do Q',
+      drawPdfImage('Logo', logo, {
+        area: { x: 34, y: 750, width: 74, height: 54 },
+        clip: { x: 32, y: 748, width: 78, height: 58, radius: PDF_LOGO_RADIUS },
+      }),
     );
   } else {
     result.push(
@@ -189,84 +178,99 @@ function heading(
       .filter(Boolean)
       .join(' · '),
   ].filter(Boolean);
-  contacts.forEach((line, index) =>
-    result.push(
-      label(
-        wrap(line, largeText ? 46 : 52)[0],
-        130,
-        771 - index * (largeText ? 11 : 10),
-        size(7.2),
-        '0.81 0.91 0.85',
-      ),
-    ),
-  );
+  const contactWidth = largeText ? 64 : 75;
+  const contactLeading = largeText ? 8.5 : 8;
+  let contactY = 771;
+  contacts.forEach((contact) => {
+    wrap(contact, contactWidth).forEach((line) => {
+      result.push(label(line, 130, contactY, size(7.2), '0.81 0.91 0.85'));
+      contactY -= contactLeading;
+    });
+  });
   result.push(rect(423, 786, 136, 23, COLORS.mint));
   result.push(label(title, 433, 794, size(title.length > 20 ? 8 : 9), COLORS.ink, true));
   result.push(label(wrap(reference, 24)[0], 423, 765, size(10), COLORS.white, true));
-  result.push(label('DATE : ' + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
-  result.push(label(wrap('STATUT : ' + status, 34)[0], 423, 731, size(7), '0.81 0.91 0.85'));
+  const draft = status.includes('BROUILLON');
+  result.push(label((draft ? 'PRÉPARÉ LE : ' : 'DATE : ') + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
+  wrap(draft ? 'APERÇU · BROUILLON' : 'STATUT : ' + status, largeText ? 23 : 34)
+    .slice(0, 2)
+    .forEach((line, index) => result.push(label(line, 423, 731 - index * 9, size(7), '0.81 0.91 0.85')));
   return result;
 }
 
-function information(document: CommercialDocument, largeText: boolean): string[] {
+function information(
+  document: CommercialDocument,
+  largeText: boolean,
+): { commands: string[]; tableTop: number } {
   const size = (value: number) => readableSize(value, largeText);
   const black = '0 0 0';
-  const result = [rect(36, 604, 523, 86, COLORS.pale), label('CLIENT', 47, 675, size(8), black, true)];
-  result.push(label(wrap(document.customer.name, largeText ? 42 : 64)[0], 47, 657, size(10), black, true));
+  const addressLines = document.customer.address
+    ? wrap('Adresse : ' + document.customer.address, largeText ? 50 : 72)
+    : [];
+  const emailLines = document.customer.email
+    ? wrap('E-mail : ' + document.customer.email, largeText ? 40 : 43)
+    : [];
+  const contactLineCount = Math.max(addressLines.length, emailLines.length);
+  const contactLeading = largeText ? 11 : 10;
+  const shift = Math.max(0, contactLineCount - 2) * contactLeading;
+  const panelBottom = 604 - shift;
+  const tableTop = TABLE_TOP - shift;
+  const tableHeaderBottom = 579 - shift;
+  const taxLineY = 612 - shift;
+  const result = [
+    rect(36, panelBottom, 523, 86 + shift, COLORS.pale),
+    label('CLIENT', 47, 675, size(8), black, true),
+    label(wrap(document.customer.name, largeText ? 42 : 64)[0], 47, 657, size(10), black, true),
+  ];
   if (document.customer.phone)
     result.push(right('Téléphone : ' + document.customer.phone, 547, 657, size(8), black));
 
-  const addressLines = document.customer.address
-    ? wrap('Adresse : ' + document.customer.address, largeText ? 50 : 72).slice(0, 2)
-    : [];
-  const emailLines = document.customer.email
-    ? wrap('E-mail : ' + document.customer.email, largeText ? 40 : 43).slice(0, 2)
-    : [];
-  const contactLineCount = Math.max(addressLines.length, emailLines.length);
   for (let index = 0; index < contactLineCount; index++) {
-    const y = 640 - index * (largeText ? 11 : 10);
+    const y = 640 - index * contactLeading;
     if (addressLines[index]) result.push(label(addressLines[index], 47, y, size(8), black));
     if (emailLines[index]) result.push(right(emailLines[index], 547, y, size(8), black));
   }
   if (document.customer.taxId)
-    result.push(label('NINEA ' + document.customer.taxId, 47, 612, size(8), black));
+    result.push(label('NINEA ' + document.customer.taxId, 47, taxLineY, size(8), black));
   if (document.expiresAt)
     result.push(
       right(
         'Validité : ' + formatPdfDate(document.expiresAt, document.company?.timeZone),
         547,
-        612,
+        taxLineY,
         size(8),
         black,
       ),
     );
-  result.push(rect(36, 579, 523, 26, COLORS.table));
-  result.push(label('DÉSIGNATION', 47, 588, size(7.4), COLORS.white, true));
-  result.push(label('QTÉ', 327, 588, size(7.4), COLORS.white, true));
-  result.push(label('P.U. HT', 388, 588, size(7.4), COLORS.white, true));
-  result.push(label('MONTANT TTC', 474, 588, size(7.4), COLORS.white, true));
-  return result;
+  result.push(rect(36, tableHeaderBottom, 523, 26, COLORS.table));
+  result.push(label('DÉSIGNATION', 47, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(label('QTÉ', 407, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(right('MONTANT TTC', 547, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  return { commands: result, tableTop };
 }
 
-function drawRows(rows: PreparedLine[], largeText: boolean): { commands: string[]; bottom: number } {
+function drawRows(
+  rows: PreparedLine[],
+  largeText: boolean,
+  tableTop = TABLE_TOP,
+): { commands: string[]; bottom: number } {
   const size = (value: number) => readableSize(value, largeText);
   const commands: string[] = [];
-  let top = TABLE_TOP;
+  let top = tableTop;
   rows.forEach((item, index) => {
     const bottom = top - item.height;
     if (index % 2 === 1) commands.push(rect(36, bottom, 523, item.height, COLORS.pale));
     commands.push(rule(36, bottom, 559, COLORS.line));
-    let y = top - (largeText ? 15 : 14);
+    let y = top - (largeText ? 13 : 14);
     item.name.forEach((line) => {
       commands.push(label(line, 47, y, size(8), COLORS.ink, true));
-      y -= largeText ? 10.5 : 9;
+      y -= largeText ? 9 : 9;
     });
     item.detail.forEach((line) => {
       commands.push(label(line, 47, y, size(6.7), COLORS.muted));
       y -= largeText ? 9 : 8;
     });
-    commands.push(label(numberFr(item.row.quantity), 327, top - (largeText ? 20 : 19), size(7.8)));
-    commands.push(right(numberFr(item.row.unitPrice), 460, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(label(numberFr(item.row.quantity), 407, top - (largeText ? 20 : 19), size(7.8)));
     commands.push(
       right(numberFr(item.row.total), 553, top - (largeText ? 20 : 19), size(7.8), COLORS.ink, true),
     );
@@ -286,7 +290,7 @@ function finalSection(
   const size = (value: number) => readableSize(value, largeText);
   const result: string[] = [];
   const totalBottom = Math.min(rowBottom - 94, 345);
-  if (document.totalHt !== undefined)
+  if (document.kind === 'PROFORMA' && document.totalHt !== undefined)
     result.push(
       right(
         'Total HT  ' + numberFr(document.totalHt) + ' FCFA',
@@ -296,15 +300,23 @@ function finalSection(
         COLORS.muted,
       ),
     );
-  if (document.totalTax !== undefined)
+  if (document.kind === 'PROFORMA' && document.totalTax !== undefined)
     result.push(
-      right('Taxes  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, size(8), COLORS.muted),
+      right(
+        'Taxes estimées  ' + numberFr(document.totalTax) + ' FCFA',
+        550,
+        totalBottom + 66,
+        size(8),
+        COLORS.muted,
+      ),
     );
   result.push(rect(36, totalBottom, 523, 52, COLORS.mint));
   result.push(rect(36, totalBottom, 4, 52, COLORS.accent));
   result.push(
     label(
-      'TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA',
+      (document.kind === 'PROFORMA' ? 'TOTAL TTC ESTIMÉ : ' : 'TOTAL TTC : ') +
+        numberFr(document.totalTtc) +
+        ' FCFA',
       49,
       totalBottom + 22,
       size(13),
@@ -312,13 +324,23 @@ function finalSection(
       true,
     ),
   );
+  if (document.kind === 'PROFORMA')
+    result.push(
+      label(
+        'Montants estimatifs à confirmer lors de la validation du devis.',
+        36,
+        totalBottom - 14,
+        size(7.5),
+        COLORS.muted,
+      ),
+    );
   if (company.bankName || company.bankAccount) {
-    result.push(label('RÈGLEMENT', 36, totalBottom - 18, size(7), COLORS.muted, true));
+    result.push(label('RÈGLEMENT', 36, totalBottom - 30, size(7), COLORS.muted, true));
     result.push(
       label(
         wrap([company.bankName, company.bankAccount].filter(Boolean).join(' · '), 105)[0],
         105,
-        totalBottom - 18,
+        totalBottom - 30,
         size(8),
         COLORS.ink,
       ),
@@ -380,15 +402,19 @@ export function renderCommercialPdf(
   signature?: PdfImage,
 ): string {
   const largeText = document.kind === 'PROFORMA';
-  const pages = paginate(prepareLines(document, largeText));
-  const issuedDate = formatPdfDate(document.issuedAt, company.timeZone);
+  const info = information(document, largeText);
+  const pages = paginate(prepareLines(document, largeText), info.tableTop);
+  const issuedDate = formatPdfDate(
+    document.issuedAt ?? (document.status === 'DRAFT' ? new Date() : null),
+    company.timeZone,
+  );
   const contents = pages.map((rows, index) => {
     const last = index === pages.length - 1;
-    const drawn = drawRows(rows, largeText);
+    const drawn = drawRows(rows, largeText, info.tableTop);
     return (
       [
         ...heading(company, title, status, document.number, issuedDate, logo, largeText),
-        ...information(document, largeText),
+        ...info.commands,
         ...drawn.commands,
         ...(last
           ? finalSection(document, company, drawn.bottom, stamp, signature, largeText)

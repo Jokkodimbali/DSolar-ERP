@@ -32,9 +32,7 @@
         <h2>Résultats : {{ submitted() }}</h2>
         <button type="button" class="secondary" (click)="open.set(false)">Fermer</button>
       </div>
-      <app-feedback
-        [message]="busy() ? 'Recherche de « ' + searchingFor() + ' » en cours…' : ''"
-      />
+      <app-feedback [message]="busy() ? 'Recherche de « ' + searchingFor() + ' » en cours…' : ''" />
       @for (group of groups(); track group.label) {
         <section class="search-group">
           <h3>{{ group.label }} · {{ group.total }}</h3>

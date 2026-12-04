@@ -59,6 +59,21 @@ function documentLine(value: Line) {
   };
 }
 
+function scaledDecimal(value: Prisma.Decimal, scale: number): bigint {
+  const [whole = '0', fraction = ''] = value.toString().split('.');
+  return BigInt(whole) * 10n ** BigInt(scale) + BigInt(fraction.padEnd(scale, '0').slice(0, scale));
+}
+
+function roundedRatio(value: bigint, divisor: bigint): bigint {
+  return (value + divisor / 2n) / divisor;
+}
+
+function moneyFromCents(value: bigint): string {
+  const whole = value / 100n;
+  const fraction = String(value % 100n).padStart(2, '0');
+  return whole.toString() + '.' + fraction;
+}
+
 @Injectable()
 export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -127,11 +142,28 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           total: true,
           customer,
           companySettings,
-          lines: { select: line, orderBy: { id: 'asc' } },
+          lines: { select: { ...line, storeId: true }, orderBy: { id: 'asc' } },
         },
       });
       if (!item) return null;
       const company = await this.companyForDocument(tx, item.companySettings, item.status);
+      const storeIds = [...new Set(item.lines.map((row) => row.storeId))];
+      const stores = storeIds.length
+        ? await tx.store.findMany({ where: { id: { in: storeIds } }, select: { id: true, name: true } })
+        : [];
+      const storeNames = new Map(stores.map((store) => [store.id, store.name]));
+      const totals = item.lines.reduce(
+        (sum, row) => {
+          const quantity = scaledDecimal(row.quantity, 3);
+          const unitPrice = scaledDecimal(row.unitPrice, 2);
+          const discount = scaledDecimal(row.discount, 2);
+          const taxRate = scaledDecimal(row.taxRate, 4);
+          const lineHt = roundedRatio(quantity * unitPrice - discount * 1000n, 1000n);
+          const lineTax = roundedRatio(lineHt * taxRate, 1_000_000n);
+          return { ht: sum.ht + lineHt, tax: sum.tax + lineTax };
+        },
+        { ht: 0n, tax: 0n },
+      );
       const status =
         item.status === 'ISSUED' && item.expiresAt && item.expiresAt <= new Date() ? 'EXPIRED' : item.status;
       return {
@@ -143,7 +175,12 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         issuedAt: item.issuedAt,
         expiresAt: item.expiresAt,
         customer: item.customer,
-        lines: item.lines.map(documentLine),
+        lines: item.lines.map((row) => ({
+          ...documentLine(row),
+          store: storeNames.get(row.storeId) ?? row.storeId,
+        })),
+        totalHt: moneyFromCents(totals.ht),
+        totalTax: moneyFromCents(totals.tax),
         totalTtc: item.total.toFixed(2),
       };
     }

@@ -545,13 +545,12 @@
   flex: 0 0 auto;
 }
 
-.products-card .stock-product-icon {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #f0d5de;
-  border-radius: 12px;
-  background: #fff7fa;
-  color: #bd315c;
+.products-card app-product-thumbnail {
+  --product-thumbnail-size: 44px;
+  --product-thumbnail-border: #f0d5de;
+  --product-thumbnail-radius: 12px;
+  --product-thumbnail-background: #fff7fa;
+  --product-thumbnail-color: #bd315c;
 }
 
 .products-card-details {
