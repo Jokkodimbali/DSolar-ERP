@@ -59,6 +59,10 @@ function wrap(value: string, width: number): string[] {
   return lines.length ? lines : [''];
 }
 
+function readableSize(size: number, enabled: boolean): number {
+  return enabled ? Number((size * 1.2).toFixed(1)) : size;
+}
+
 const rect = (x: number, y: number, width: number, height: number, color: string) =>
   'q ' + color + ' rg ' + x + ' ' + y + ' ' + width + ' ' + height + ' re f Q';
 const stroke = (x: number, y: number, width: number, height: number, color: string) =>
@@ -79,15 +83,28 @@ function initials(value: string): string {
   );
 }
 
-function prepareLines(document: CommercialDocument): PreparedLine[] {
+function prepareLines(document: CommercialDocument, largeText: boolean): PreparedLine[] {
+  const nameWidth = largeText ? 45 : 52;
+  const detailWidth = largeText ? 56 : 64;
+  const nameLeading = largeText ? 10.5 : 9;
+  const detailLeading = largeText ? 9 : 8;
   return document.lines.map((row) => {
-    const name = wrap(row.sku + ' · ' + row.name, 52);
+    const name = wrap(row.sku + ' · ' + row.name, nameWidth);
     const tax = row.taxAmount === undefined ? '' : ' · taxe ' + numberFr(row.taxAmount);
     const detail = wrap(
       'Remise HT ' + numberFr(row.discount) + ' · TVA ' + numberFr(row.taxRate) + ' %' + tax,
-      64,
+      detailWidth,
     );
-    return { row, name, detail, height: Math.max(36, 12 + name.length * 9 + detail.length * 8 + 5) };
+    const padding = largeText ? 20 : 17;
+    return {
+      row,
+      name,
+      detail,
+      height: Math.max(
+        largeText ? 42 : 36,
+        padding + name.length * nameLeading + detail.length * detailLeading,
+      ),
+    };
   });
 }
 
@@ -128,7 +145,9 @@ function heading(
   reference: string,
   issuedDate: string,
   logo?: PdfImage,
+  largeText = false,
 ): string[] {
+  const size = (value: number) => readableSize(value, largeText);
   const result = [
     rect(0, 714, PAGE_WIDTH, 128, COLORS.header),
     rect(0, 710, PAGE_WIDTH, 4, COLORS.accent),
@@ -150,11 +169,15 @@ function heading(
         ' cm /Logo Do Q',
     );
   } else {
-    result.push(label(initials(company.tradeName || company.legalName), 66, 774, 14, COLORS.accent, true));
+    result.push(
+      label(initials(company.tradeName || company.legalName), 66, 774, size(14), COLORS.accent, true),
+    );
   }
   const name = company.tradeName || company.legalName || 'Entreprise';
-  const nameLines = wrap(name, 39).slice(0, 2);
-  nameLines.forEach((line, index) => result.push(label(line, 130, 797 - index * 13, 12, COLORS.white, true)));
+  const nameLines = wrap(name, largeText ? 34 : 39).slice(0, 2);
+  nameLines.forEach((line, index) =>
+    result.push(label(line, 130, 797 - index * (largeText ? 14 : 13), size(12), COLORS.white, true)),
+  );
   const contacts = [
     company.tradeName && company.tradeName !== company.legalName ? company.legalName : '',
     company.address,
@@ -167,73 +190,86 @@ function heading(
       .join(' · '),
   ].filter(Boolean);
   contacts.forEach((line, index) =>
-    result.push(label(wrap(line, 52)[0], 130, 771 - index * 10, 7.2, '0.81 0.91 0.85')),
+    result.push(
+      label(
+        wrap(line, largeText ? 46 : 52)[0],
+        130,
+        771 - index * (largeText ? 11 : 10),
+        size(7.2),
+        '0.81 0.91 0.85',
+      ),
+    ),
   );
   result.push(rect(423, 786, 136, 23, COLORS.mint));
-  result.push(label(title, 433, 794, title.length > 20 ? 8 : 9, COLORS.ink, true));
-  result.push(label(wrap(reference, 24)[0], 423, 765, 10, COLORS.white, true));
-  result.push(label('DATE : ' + issuedDate, 423, 747, 7, '0.81 0.91 0.85'));
-  result.push(label(wrap('STATUT : ' + status, 34)[0], 423, 731, 7, '0.81 0.91 0.85'));
+  result.push(label(title, 433, 794, size(title.length > 20 ? 8 : 9), COLORS.ink, true));
+  result.push(label(wrap(reference, 24)[0], 423, 765, size(10), COLORS.white, true));
+  result.push(label('DATE : ' + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
+  result.push(label(wrap('STATUT : ' + status, 34)[0], 423, 731, size(7), '0.81 0.91 0.85'));
   return result;
 }
 
-function information(document: CommercialDocument): string[] {
+function information(document: CommercialDocument, largeText: boolean): string[] {
+  const size = (value: number) => readableSize(value, largeText);
   const black = '0 0 0';
-  const result = [rect(36, 604, 523, 86, COLORS.pale), label('CLIENT', 47, 675, 8, black, true)];
-  result.push(label(wrap(document.customer.name, 64)[0], 47, 657, 10, black, true));
+  const result = [rect(36, 604, 523, 86, COLORS.pale), label('CLIENT', 47, 675, size(8), black, true)];
+  result.push(label(wrap(document.customer.name, largeText ? 42 : 64)[0], 47, 657, size(10), black, true));
   if (document.customer.phone)
-    result.push(right('Téléphone : ' + document.customer.phone, 547, 657, 8, black));
+    result.push(right('Téléphone : ' + document.customer.phone, 547, 657, size(8), black));
 
   const addressLines = document.customer.address
-    ? wrap('Adresse : ' + document.customer.address, 72).slice(0, 2)
+    ? wrap('Adresse : ' + document.customer.address, largeText ? 50 : 72).slice(0, 2)
     : [];
   const emailLines = document.customer.email
-    ? wrap('E-mail : ' + document.customer.email, 43).slice(0, 2)
+    ? wrap('E-mail : ' + document.customer.email, largeText ? 40 : 43).slice(0, 2)
     : [];
   const contactLineCount = Math.max(addressLines.length, emailLines.length);
   for (let index = 0; index < contactLineCount; index++) {
-    const y = 640 - index * 10;
-    if (addressLines[index]) result.push(label(addressLines[index], 47, y, 8, black));
-    if (emailLines[index]) result.push(right(emailLines[index], 547, y, 8, black));
+    const y = 640 - index * (largeText ? 11 : 10);
+    if (addressLines[index]) result.push(label(addressLines[index], 47, y, size(8), black));
+    if (emailLines[index]) result.push(right(emailLines[index], 547, y, size(8), black));
   }
-  if (document.customer.taxId) result.push(label('NINEA ' + document.customer.taxId, 47, 614, 8, black));
+  if (document.customer.taxId)
+    result.push(label('NINEA ' + document.customer.taxId, 47, 612, size(8), black));
   if (document.expiresAt)
     result.push(
       right(
         'Validité : ' + formatPdfDate(document.expiresAt, document.company?.timeZone),
         547,
-        614,
-        8,
+        612,
+        size(8),
         black,
       ),
     );
   result.push(rect(36, 579, 523, 26, COLORS.table));
-  result.push(label('DÉSIGNATION', 47, 588, 7.4, COLORS.white, true));
-  result.push(label('QTÉ', 327, 588, 7.4, COLORS.white, true));
-  result.push(label('P.U. HT', 388, 588, 7.4, COLORS.white, true));
-  result.push(label('MONTANT TTC', 474, 588, 7.4, COLORS.white, true));
+  result.push(label('DÉSIGNATION', 47, 588, size(7.4), COLORS.white, true));
+  result.push(label('QTÉ', 327, 588, size(7.4), COLORS.white, true));
+  result.push(label('P.U. HT', 388, 588, size(7.4), COLORS.white, true));
+  result.push(label('MONTANT TTC', 474, 588, size(7.4), COLORS.white, true));
   return result;
 }
 
-function drawRows(rows: PreparedLine[]): { commands: string[]; bottom: number } {
+function drawRows(rows: PreparedLine[], largeText: boolean): { commands: string[]; bottom: number } {
+  const size = (value: number) => readableSize(value, largeText);
   const commands: string[] = [];
   let top = TABLE_TOP;
   rows.forEach((item, index) => {
     const bottom = top - item.height;
     if (index % 2 === 1) commands.push(rect(36, bottom, 523, item.height, COLORS.pale));
     commands.push(rule(36, bottom, 559, COLORS.line));
-    let y = top - 14;
+    let y = top - (largeText ? 15 : 14);
     item.name.forEach((line) => {
-      commands.push(label(line, 47, y, 8, COLORS.ink, true));
-      y -= 9;
+      commands.push(label(line, 47, y, size(8), COLORS.ink, true));
+      y -= largeText ? 10.5 : 9;
     });
     item.detail.forEach((line) => {
-      commands.push(label(line, 47, y, 6.7, COLORS.muted));
-      y -= 8;
+      commands.push(label(line, 47, y, size(6.7), COLORS.muted));
+      y -= largeText ? 9 : 8;
     });
-    commands.push(label(numberFr(item.row.quantity), 327, top - 19, 7.8));
-    commands.push(right(numberFr(item.row.unitPrice), 460, top - 19, 7.8));
-    commands.push(right(numberFr(item.row.total), 553, top - 19, 7.8, COLORS.ink, true));
+    commands.push(label(numberFr(item.row.quantity), 327, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(right(numberFr(item.row.unitPrice), 460, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(
+      right(numberFr(item.row.total), 553, top - (largeText ? 20 : 19), size(7.8), COLORS.ink, true),
+    );
     top = bottom;
   });
   return { commands, bottom: top };
@@ -245,37 +281,52 @@ function finalSection(
   rowBottom: number,
   stamp?: PdfImage,
   signature?: PdfImage,
+  largeText = false,
 ): string[] {
+  const size = (value: number) => readableSize(value, largeText);
   const result: string[] = [];
   const totalBottom = Math.min(rowBottom - 94, 345);
   if (document.totalHt !== undefined)
     result.push(
-      right('Total HT  ' + numberFr(document.totalHt) + ' FCFA', 550, totalBottom + 81, 8, COLORS.muted),
+      right(
+        'Total HT  ' + numberFr(document.totalHt) + ' FCFA',
+        550,
+        totalBottom + 81,
+        size(8),
+        COLORS.muted,
+      ),
     );
   if (document.totalTax !== undefined)
     result.push(
-      right('Taxes  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, 8, COLORS.muted),
+      right('Taxes  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, size(8), COLORS.muted),
     );
   result.push(rect(36, totalBottom, 523, 52, COLORS.mint));
   result.push(rect(36, totalBottom, 4, 52, COLORS.accent));
   result.push(
-    label('TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA', 49, totalBottom + 22, 13, COLORS.ink, true),
+    label(
+      'TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA',
+      49,
+      totalBottom + 22,
+      size(13),
+      COLORS.ink,
+      true,
+    ),
   );
   if (company.bankName || company.bankAccount) {
-    result.push(label('RÈGLEMENT', 36, totalBottom - 18, 7, COLORS.muted, true));
+    result.push(label('RÈGLEMENT', 36, totalBottom - 18, size(7), COLORS.muted, true));
     result.push(
       label(
         wrap([company.bankName, company.bankAccount].filter(Boolean).join(' · '), 105)[0],
         105,
         totalBottom - 18,
-        8,
+        size(8),
         COLORS.ink,
       ),
     );
   }
   result.push(rect(36, 112, 523, 94, COLORS.pale));
   result.push(stroke(36, 112, 523, 94, COLORS.line));
-  result.push(label("CACHET ET SIGNATURE DE L'ENTREPRISE", 47, 188, 9, COLORS.muted, true));
+  result.push(label("CACHET ET SIGNATURE DE L'ENTREPRISE", 47, 188, size(9), COLORS.muted, true));
   if (stamp) {
     const scale = Math.min(190 / stamp.width, 64 / stamp.height);
     const width = Number((stamp.width * scale).toFixed(3));
@@ -302,13 +353,20 @@ function finalSection(
   return result;
 }
 
-function footer(company: CompanyDocumentIdentity, reference: string, page: number, count: number): string[] {
+function footer(
+  company: CompanyDocumentIdentity,
+  reference: string,
+  page: number,
+  count: number,
+  largeText: boolean,
+): string[] {
+  const size = (value: number) => readableSize(value, largeText);
   const result = [rule(36, 101, 559, COLORS.line)];
   wrap(company.documentFooter, 105)
     .slice(0, 5)
-    .forEach((line, index) => result.push(label(line, 36, 88 - index * 9, 6.8, COLORS.muted)));
-  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 27, 7, COLORS.muted));
-  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 27, 7, COLORS.muted));
+    .forEach((line, index) => result.push(label(line, 36, 88 - index * 9, size(6.8), COLORS.muted)));
+  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 27, size(7), COLORS.muted));
+  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 27, size(7), COLORS.muted));
   return result;
 }
 
@@ -321,29 +379,38 @@ export function renderCommercialPdf(
   stamp?: PdfImage,
   signature?: PdfImage,
 ): string {
-  const pages = paginate(prepareLines(document));
+  const largeText = document.kind === 'PROFORMA';
+  const pages = paginate(prepareLines(document, largeText));
   const issuedDate = formatPdfDate(document.issuedAt, company.timeZone);
   const contents = pages.map((rows, index) => {
     const last = index === pages.length - 1;
-    const drawn = drawRows(rows);
+    const drawn = drawRows(rows, largeText);
     return (
       [
-        ...heading(company, title, status, document.number, issuedDate, logo),
-        ...information(document),
+        ...heading(company, title, status, document.number, issuedDate, logo, largeText),
+        ...information(document, largeText),
         ...drawn.commands,
         ...(last
-          ? finalSection(document, company, drawn.bottom, stamp, signature)
-          : [label('Suite du document à la page suivante', 36, 58, 7.5, COLORS.muted)]),
+          ? finalSection(document, company, drawn.bottom, stamp, signature, largeText)
+          : [
+              label(
+                'Suite du document à la page suivante',
+                36,
+                58,
+                readableSize(7.5, largeText),
+                COLORS.muted,
+              ),
+            ]),
         ...(last
-          ? footer(company, document.number, index + 1, pages.length)
+          ? footer(company, document.number, index + 1, pages.length, largeText)
           : [
               rule(36, 45, 559, COLORS.line),
-              label(company.legalName || company.tradeName, 36, 27, 7, COLORS.muted),
+              label(company.legalName || company.tradeName, 36, 27, readableSize(7, largeText), COLORS.muted),
               right(
                 document.number + ' · Page ' + (index + 1) + ' / ' + pages.length,
                 559,
                 27,
-                7,
+                readableSize(7, largeText),
                 COLORS.muted,
               ),
             ]),

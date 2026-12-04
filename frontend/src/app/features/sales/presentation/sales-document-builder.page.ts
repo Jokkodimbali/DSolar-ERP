@@ -35,6 +35,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 import { CompanySettingsApi } from '../../settings/infrastructure/company-settings.api';
 import {
   customerInput,
+  parseCustomer,
   parsePendingCustomer,
   type Customer,
   type PendingCustomer,
@@ -69,7 +70,7 @@ import {
 import { type OrderDetail, type parseOrderPage } from '../domain/order-view.contract';
 import type { DeliveryProgress } from '../domain/delivery.contract';
 import type { Invoice } from '../domain/invoice.contract';
-import type { Proforma } from '../domain/proforma-view.contract';
+import { parseProforma, type Proforma } from '../domain/proforma-view.contract';
 import type { SalesDocument } from '../domain/sales-document.contract';
 import { DeliveriesApi } from '../infrastructure/deliveries.api';
 import { InvoicesApi } from '../infrastructure/invoices.api';
@@ -77,7 +78,6 @@ import { OrderViewApi } from '../infrastructure/order-view.api';
 import { ProformaApi } from '../infrastructure/proforma.api';
 import { CustomersApi } from '../infrastructure/customers.api';
 import { ProductsApi } from '../../products/infrastructure/products.api';
-import { SalesDocumentButtonComponent } from './sales-document-button.component';
 import { SalesWhatsAppShareButtonComponent } from './sales-whatsapp-share-button.component';
 
 type DocumentKind = SalesDocumentKind;
@@ -151,7 +151,6 @@ function lineForm(line?: Partial<LineDraft>) {
     PaginationComponent,
     NumericInputDirective,
     UiIconComponent,
-    SalesDocumentButtonComponent,
     SalesWhatsAppShareButtonComponent,
   ],
   templateUrl: './sales-document-builder.page.html',
@@ -200,6 +199,7 @@ export class SalesDocumentBuilderPage {
   readonly cataloguePrefillLoading = signal(false);
   readonly prefilledFromCatalogue = signal(false);
   readonly busy = signal(false);
+  readonly previewPdfBusy = signal(false);
   readonly draftStatus = signal('');
   readonly draftRestored = signal(false);
   readonly error = signal('');
@@ -366,6 +366,7 @@ export class SalesDocumentBuilderPage {
         this.error.set('Référence de document invalide.');
       }
     }
+    if (kind === 'proforma' && id && this.edit()?.id === id) this.hydrateCachedProforma(navigationState, id);
     this.destroy.onDestroy(() => {
       Object.values(this.companyAssetObjectUrls).forEach((url) => {
         if (url) URL.revokeObjectURL(url);
@@ -633,6 +634,10 @@ export class SalesDocumentBuilderPage {
   }
 
   private loadReferences(): void {
+    if (this.edit()?.kind === 'proforma') {
+      this.loadEditingDocument();
+      return;
+    }
     if (this.kind() !== 'proforma' && this.edit()?.kind !== 'proforma') {
       if (this.edit()) this.loadEditingDocument();
       return;
@@ -652,7 +657,7 @@ export class SalesDocumentBuilderPage {
     }
     this.referencesLoading.set(true);
     this.proformas
-      .options(null)
+      .options()
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.referencesLoading.set(false)),
@@ -748,59 +753,48 @@ export class SalesDocumentBuilderPage {
     if (!edit) return;
     this.loading.set(true);
     if (edit.kind === 'proforma') {
+      this.loadEditingCatalog();
       this.proformas
         .get(edit.id)
         .pipe(
           switchMap((item) => {
-            if (item.status !== 'DRAFT') throw new Error('Seul un brouillon de devis peut être modifié.');
-            const ids = [...new Set(item.lines.map((line) => line.productId))];
-            return forkJoin({
-              item: of(item),
-              options: this.proformas.options(item),
-              customer: this.customersApi.get(item.customerId),
-              products: forkJoin(ids.map((productId) => this.productsApi.get(productId))),
-            });
+            if (item.status !== 'DRAFT') {
+              this.editingProforma.set(null);
+              throw new Error('Seul un brouillon de devis peut être modifié.');
+            }
+            return this.proformas.editingDocumentOptions(item).pipe(map((options) => ({ item, options })));
           }),
           takeUntilDestroyed(this.destroy),
           finalize(() => this.loading.set(false)),
         )
         .subscribe({
-          next: ({ item, options, customer, products }) => {
-            const selectedProducts = products.map(({ id, name, sku }) => ({ id, name, sku }));
-            this.editingProforma.set(item);
-            this.proformaReference.set(item.number);
-            this.customers.set(options.customers.items);
+          next: ({ item, options }) => {
+            if (this.edit()?.id !== edit.id) return;
+            const selectedProducts = options.selectedProducts.map(({ id, name, sku }) => ({ id, name, sku }));
+            this.commercialProducts.set(
+              options.selectedProducts.filter((product) => product.stocks !== undefined),
+            );
             this.products.set(
               keepSelected(
-                options.products.items,
+                this.products(),
                 selectedProducts,
                 selectedProducts.map((p) => p.id),
               ),
             );
-            this.stores.set(options.stores.filter((store) => store.status === 'ACTIVE'));
-            this.selectedCustomer.set(customer);
-            this.customerMode.set('existing');
-            this.customerQuery.set(customer.name);
-            this.form.controls.customerId.setValue(customer.id);
-            this.form.controls.expiry.setValue(this.toDateTimeLocal(item.expiresAt));
-            this.form.controls.lines.clear();
-            for (const line of item.lines) {
-              this.form.controls.lines.push(
-                lineForm({
-                  productId: line.productId,
-                  storeId: line.storeId,
-                  quantity: line.quantity,
-                  unitPrice: line.unitPrice,
-                  discount: line.discount,
-                  taxRate: line.taxRate,
-                }),
-              );
-            }
-            this.loadCommercialOptions(selectedProducts.map((product) => product.id));
-            this.draft.set(this.formSnapshot());
-            this.step.set(1);
+            if (!this.form.dirty) this.hydrateProforma(item, options.customer);
+            else this.selectedCustomer.set(options.customer);
+            const missingCommercialIds = options.selectedProducts
+              .filter((product) => product.stocks === undefined)
+              .map((product) => product.id);
+            if (missingCommercialIds.length)
+              this.loadCommercialOptions(missingCommercialIds, false, [
+                ...new Set(item.lines.map((line) => line.storeId)),
+              ]);
           },
-          error: (error: unknown) => this.error.set(errorMessage(error)),
+          error: (error: unknown) => {
+            if (!this.editingProforma()) this.error.set(errorMessage(error));
+            else this.error.set('Le devis est affiché. La vérification des dernières données a échoué.');
+          },
         });
       return;
     }
@@ -876,6 +870,107 @@ export class SalesDocumentBuilderPage {
       });
   }
 
+  private hydrateCachedProforma(state: unknown, id: string): void {
+    if (!isRecord(state)) return;
+    try {
+      const item = parseProforma(state['proforma']);
+      if (item.id !== id || item.status !== 'DRAFT') return;
+      let customer: Customer | null = null;
+      if (state['customer']) {
+        try {
+          const candidate = parseCustomer(state['customer']);
+          if (candidate.id === item.customerId) customer = candidate;
+        } catch {
+          // A cached customer is only a display hint; the server refresh remains authoritative.
+        }
+      }
+      const names = isRecord(state['productNames']) ? state['productNames'] : {};
+      const selectedProducts = [...new Set(item.lines.map((line) => line.productId))].map((productId) => {
+        const label = names[productId];
+        if (typeof label !== 'string' || !label.trim())
+          return { id: productId, name: 'Chargement du produit…' };
+        const separator = label.lastIndexOf(' · ');
+        return separator < 0
+          ? { id: productId, name: label }
+          : { id: productId, name: label.slice(0, separator), sku: label.slice(separator + 3) };
+      });
+      this.products.set(
+        keepSelected(
+          this.products(),
+          selectedProducts,
+          selectedProducts.map(({ id }) => id),
+        ),
+      );
+      this.hydrateProforma(item, customer, state['customerName']);
+    } catch {
+      // Direct links and reloads without valid router state use the normal server load.
+    }
+  }
+
+  private hydrateProforma(item: Proforma, customer: Customer | null, customerName?: unknown): void {
+    const fallbackName =
+      (typeof customerName === 'string' && customerName.trim()) || item.customerName || 'Client';
+    const selectedCustomer =
+      customer?.id === item.customerId
+        ? customer
+        : {
+            id: item.customerId,
+            name: fallbackName,
+            taxId: null,
+            phone: null,
+            email: null,
+            address: null,
+            createdAt: item.createdAt,
+          };
+    this.editingProforma.set(item);
+    this.proformaReference.set(item.number);
+    this.selectedCustomer.set(selectedCustomer);
+    this.customerMode.set('existing');
+    this.customerQuery.set(selectedCustomer.name);
+    this.form.controls.customerId.setValue(item.customerId, { emitEvent: false });
+    this.form.controls.expiry.setValue(this.toDateTimeLocal(item.expiresAt), { emitEvent: false });
+    this.form.controls.lines.clear({ emitEvent: false });
+    for (const line of item.lines)
+      this.form.controls.lines.push(
+        lineForm({
+          productId: line.productId,
+          storeId: line.storeId,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          discount: line.discount,
+          taxRate: line.taxRate,
+        }),
+        { emitEvent: false },
+      );
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
+    this.draft.set(this.formSnapshot());
+    this.step.set(1);
+  }
+
+  private loadEditingCatalog(): void {
+    this.referencesLoading.set(true);
+    this.proformas
+      .editingCatalogOptions()
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.referencesLoading.set(false)),
+      )
+      .subscribe({
+        next: ({ products, stores }) => {
+          const selectedIds = this.form.controls.lines
+            .getRawValue()
+            .map((line) => line.productId)
+            .filter(Boolean);
+          const selectedProducts = this.products().filter((product) => selectedIds.includes(product.id));
+          this.productPage.set({ page: products.page, pages: products.pages });
+          this.products.set(keepSelected(products.items, selectedProducts, selectedIds));
+          this.stores.set(stores.filter((store) => store.status === 'ACTIVE'));
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
   private toDateTimeLocal(value: string | null): string {
     if (!value) return '';
     const date = new Date(value);
@@ -884,17 +979,22 @@ export class SalesDocumentBuilderPage {
     return date.toISOString().slice(0, 16);
   }
 
-  private loadCommercialOptions(productIds: string[], reportError = false): void {
+  private loadCommercialOptions(
+    productIds: string[],
+    reportError = false,
+    requestedStoreIds?: string[],
+    forceRefresh = false,
+  ): void {
     const stores = this.stores();
-    if (!productIds.length || !stores.length) {
-      return;
-    }
+    const storeIds = requestedStoreIds?.length
+      ? [...new Set(requestedStoreIds)]
+      : stores.map((store) => store.id);
+    if (!productIds.length || !storeIds.length) return;
     const cachedIds = new Set(this.commercialProducts().map((option) => option.id));
     const pendingIds = [...new Set(productIds)].filter(
-      (id) => id && !cachedIds.has(id) && !this.commercialOptionsInFlight.has(id),
+      (id) => id && (forceRefresh || !cachedIds.has(id)) && !this.commercialOptionsInFlight.has(id),
     );
     if (!pendingIds.length) return;
-    const storeIds = stores.map((store) => store.id);
     for (let start = 0; start < pendingIds.length; start += 100)
       this.requestCommercialOptionBatch(pendingIds.slice(start, start + 100), storeIds, reportError);
   }
@@ -1017,11 +1117,13 @@ export class SalesDocumentBuilderPage {
       );
     };
     const option = this.commercialProducts().find((item) => item.id === productId);
-    if (option) {
+    const refreshStoreCoverage =
+      !!option && !!this.edit() && (option.stocks?.length ?? 0) < this.stores().length;
+    if (option && !refreshStoreCoverage) {
       applyOption(option);
       return;
     }
-    this.loadCommercialOptions([productId], true);
+    this.loadCommercialOptions([productId], true, undefined, refreshStoreCoverage);
     const optionRequest = this.commercialOptionsInFlight.get(productId);
     if (!optionRequest) {
       this.error.set('Les informations commerciales de cet article sont indisponibles.');
@@ -1483,57 +1585,67 @@ export class SalesDocumentBuilderPage {
     return 'Télécharger le bon PDF';
   }
 
-  downloadPreviewPdf(): void {
-    const view = this.documentRef.defaultView;
+  async downloadPreviewPdf(): Promise<void> {
+    if (this.previewPdfBusy()) return;
     const paper = this.documentRef.querySelector<HTMLElement>('.sales-page--builder .document-paper');
-    if (!view || !paper) {
-      this.error.set('La génération du PDF est indisponible dans cet environnement.');
+    if (!paper) {
+      this.error.set('L’aperçu du document est introuvable.');
       return;
     }
-    const printWindow = view.open('', '_blank');
-    if (!printWindow) {
-      this.error.set('Autorisez les fenêtres surgissantes pour créer le PDF de l’aperçu.');
-      return;
+    this.error.set('');
+    this.previewPdfBusy.set(true);
+    try {
+      await this.documentRef.fonts.ready;
+      const images = Array.from(paper.querySelectorAll('img'));
+      await Promise.all(
+        images.map(async (image) => {
+          if (!image.complete) await image.decode();
+          if (!image.naturalWidth) throw new Error('Une image de l’aperçu n’a pas pu être chargée.');
+        }),
+      );
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
+      const canvas = await html2canvas(paper, {
+        backgroundColor: '#ffffff',
+        scale: 3,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+      });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      const imageScale = Math.min(210 / canvas.width, 297 / canvas.height);
+      const imageWidth = canvas.width * imageScale;
+      const imageHeight = canvas.height * imageScale;
+      const left = (210 - imageWidth) / 2;
+      const top = (297 - imageHeight) / 2;
+      pdf.addImage(
+        canvas.toDataURL('image/png'),
+        'PNG',
+        left,
+        top,
+        imageWidth,
+        imageHeight,
+        undefined,
+        'FAST',
+      );
+      const kind = this.created()?.kind ?? this.edit()?.kind ?? this.kind();
+      const prefix = kind === 'invoice' ? 'facture' : kind === 'proforma' ? 'devis' : 'bon-livraison';
+      const reference = this.created()?.number ?? this.previewReference();
+      const filename = `${prefix}-${reference}`
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\p{L}\p{N}-]+/gu, '-')
+        .replace(/^-+|-+$/g, '');
+      pdf.save(`${filename || prefix}.pdf`);
+    } catch {
+      this.error.set(
+        'Impossible de télécharger le PDF fidèle à l’aperçu. Vérifiez le chargement du logo et réessayez.',
+      );
+    } finally {
+      this.previewPdfBusy.set(false);
     }
-
-    const styles = Array.from(
-      this.documentRef.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style'),
-    )
-      .map((style) => style.outerHTML)
-      .join('\n');
-    const title = ('Devis-' + this.previewReference()).replace(/[^\p{L}\p{N}-]+/gu, '-');
-    printWindow.document.open();
-    printWindow.document.write(`<!doctype html>
-      <html lang="fr">
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <base href="${view.location.origin}/">
-          <title>${title}</title>
-          ${styles}
-          <style>
-            @page { size: A4 portrait; margin: 0; }
-            html, body { width: 210mm; height: 297mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-            body { overflow: hidden; }
-            .sales-page--builder { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; }
-            .document-paper { position: static !important; inset: auto !important; display: flex !important; width: 210mm !important; max-width: none !important; height: 297mm !important; min-height: 297mm !important; aspect-ratio: auto !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; break-after: avoid-page !important; }
-            .document-paper, .document-paper * { visibility: visible !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            @media print { html, body { width: 210mm !important; height: 297mm !important; } }
-          </style>
-        </head>
-        <body><main class="sales-page--builder">${paper.outerHTML}</main></body>
-      </html>`);
-    printWindow.addEventListener(
-      'load',
-      () => {
-        printWindow.focus();
-        printWindow.addEventListener('afterprint', () => printWindow.close(), { once: true });
-        printWindow.print();
-      },
-      { once: true },
-    );
-    printWindow.document.close();
-    printWindow.opener = null;
   }
 
   submit(): void {
@@ -1578,8 +1690,7 @@ export class SalesDocumentBuilderPage {
         )
         .subscribe({
           next: (updated) => {
-            this.savedAction.set('updated');
-            this.created.set({ kind: 'proforma', number: updated.number, id: updated.id });
+            void this.router.navigateByUrl('/ventes/proformas/' + encodeURIComponent(updated.id));
           },
           error: (error: unknown) => this.error.set(errorMessage(error)),
         });

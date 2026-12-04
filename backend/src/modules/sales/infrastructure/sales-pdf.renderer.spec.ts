@@ -36,6 +36,16 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain('/Subtype /Image');
     expect(data).toContain('/Logo Do');
   });
+  it('augmente la taille du texte sur toutes les sections du devis proforma', () => {
+    const data = new SalesPdfRenderer()
+      .render({ ...doc, kind: 'PROFORMA', number: 'PF-ABCDE' })
+      .toString('ascii');
+
+    expect(data).toContain('/F3 12 Tf');
+    expect(data).toContain('/F3 9.6 Tf');
+    expect(data).toContain('/F2 8 Tf');
+    expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
+  });
   it('intègre le logo téléversé comme image PDF sans modifier les montants', () => {
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==',

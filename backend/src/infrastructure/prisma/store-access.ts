@@ -1,10 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
-export async function accessibleActiveStoreIds(
-  tx: Prisma.TransactionClient,
-  actorId: string,
-): Promise<string[]> {
+type PrismaReadClient = Prisma.TransactionClient | PrismaClient;
+
+export async function accessibleActiveStoreIds(tx: PrismaReadClient, actorId: string): Promise<string[]> {
   const user = await tx.user.findUnique({
     where: { id: actorId },
     select: {

@@ -46,16 +46,22 @@
         </p>
       </div>
       <div class="document-created-actions">
-        @if (pdfDocument(); as document) {
-        <app-sales-document-button [document]="document" [label]="pdfDownloadLabel()" />
-        } @else {
-        <button class="secondary" type="button" disabled [attr.aria-label]="pdfDownloadLabel()">
-          <app-ui-icon name="download" /> {{ pdfDownloadLabel() }}
+        <button
+          class="secondary document-action-download"
+          type="button"
+          [disabled]="previewPdfBusy()"
+          [attr.aria-label]="pdfDownloadLabel()"
+          (click)="downloadPreviewPdf()"
+        >
+          <app-ui-icon name="download" />
+          {{ previewPdfBusy() ? 'Préparation du PDF…' : pdfDownloadLabel() }}
         </button>
-        } @if (result.kind === 'proforma') { @if (pdfDocument(); as document) {
+        @if (result.kind === 'proforma') { @if (pdfDocument(); as document) {
         <app-sales-whatsapp-share-button
           [document]="document"
           [reference]="result.number"
+          [total]="proformaPreview().total"
+          [companyName]="company().tradeName || company().legalName || 'L’équipe commerciale'"
           [recipientName]="selectedCustomer()?.name || manualCustomerForm.controls.name.value"
           [recipientPhone]="selectedCustomer()?.phone || manualCustomerForm.controls.phone.value || null"
         />
@@ -68,8 +74,9 @@
         </a>
       </div>
     </section>
-    } @else {
-    <div class="document-builder">
+    }
+    <div class="document-builder" [class.document-builder--preview-only]="!!created()">
+      @if (!created()) {
       <section class="panel document-editor" aria-labelledby="document-editor-title">
         <div class="document-step-heading">
           <span class="document-step">01</span>
@@ -120,7 +127,7 @@
         <p class="muted small" role="status">
           {{ draftStatus() || 'Sauvegarde automatique du brouillon dans cet onglet.' }}
         </p>
-        } @if (edit() && (referencesLoading() || loading())) {
+        } @if (edit() && loading() && !editingProforma()) {
         <p role="status">Chargement du brouillon…</p>
         } @else if (edit() && !editingProforma() && !editingInvoice() && !editingDelivery()) {
         <p class="muted">
@@ -137,6 +144,11 @@
         </section>
         } @else {
         <form [formGroup]="form" (ngSubmit)="runPrimaryDocumentAction()" class="document-form">
+          @if (edit() && loading()) {
+          <p class="sales-refresh-status" role="status">
+            Devis affiché · vérification des dernières données…
+          </p>
+          }
           <nav class="proforma-stepper" aria-label="Étapes du devis">
             <button type="button" [class.active]="step() === 1" (click)="backToProducts()">
               <span>01</span>
@@ -570,24 +582,20 @@
           >
             <app-ui-icon name="check" /> {{ primaryDocumentActionLabel() }}
           </button>
-          @if (pdfDocument(); as document) {
-          <app-sales-document-button [document]="document" [label]="pdfDownloadLabel()" />
-          } @else {
           <button
             class="secondary document-action-download"
             type="button"
-            title="Ouvre l’aperçu A4 dans l’impression du navigateur pour l’enregistrer en PDF."
+            [disabled]="previewPdfBusy()"
+            [title]="pdfDownloadLabel()"
             (click)="downloadPreviewPdf()"
           >
-            <app-ui-icon name="download" /> Télécharger l’aperçu PDF
+            <app-ui-icon name="download" />
+            {{ previewPdfBusy() ? 'Préparation du PDF…' : pdfDownloadLabel() }}
           </button>
-          } @if (!pdfDocument()) {
-          <small class="document-action-note"
-            >L’aperçu PDF est disponible sans enregistrer le document.</small
-          >
-          }
+          <small class="document-action-note">Le PDF reprend exactement l’aperçu A4 affiché.</small>
         </div>
       </section>
+      }
 
       <aside class="document-preview-column" aria-label="Aperçu du document au format A4">
         <div class="document-preview-heading">
@@ -805,6 +813,5 @@
         </article>
       </aside>
     </div>
-    }
   </div>
 </div>

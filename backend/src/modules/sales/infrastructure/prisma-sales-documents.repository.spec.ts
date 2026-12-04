@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaSalesDocumentsRepository } from './prisma-sales-documents.repository';
 
@@ -15,7 +14,10 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     creditNote: { findFirst: jest.fn() },
   };
   const transaction = jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx));
-  const repo = new PrismaSalesDocumentsRepository({ $transaction: transaction } as unknown as PrismaService);
+  const repo = new PrismaSalesDocumentsRepository({
+    ...tx,
+    $transaction: transaction,
+  } as unknown as PrismaService);
   beforeEach(() => {
     jest.clearAllMocks();
     tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
@@ -121,9 +123,7 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     expect(where).toMatchObject({ id: 'delivery', orderId: 'order' });
     expect(where.lines).toEqual(where.order.lines);
     expect(where.lines.every.storeId).toEqual({ in: ['store'] });
-    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-    });
+    expect(transaction).not.toHaveBeenCalled();
   });
   it('contraint les paiements du magasinier à tous les magasins actifs autorisés', async () => {
     await repo.find('PAYMENT', 'payment', 'actor', 'order');

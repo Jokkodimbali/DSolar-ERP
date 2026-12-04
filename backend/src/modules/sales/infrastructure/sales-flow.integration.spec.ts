@@ -38,7 +38,9 @@ integration('Parcours commercial réel PostgreSQL', () => {
       await prisma.storeStock.create({
         data: { storeId: store.id, productId: product.id, quantity: '10.000' },
       });
-      const customer = await prisma.customer.create({ data: { name: 'Client CI ' + suffix } });
+      const customer = await prisma.customer.create({
+        data: { name: 'Client CI ' + suffix, phone: '+221771234567' },
+      });
       const proformas = new ProformasService(new PrismaProformasRepository(prisma));
       const orders = new PrismaOrdersRepository(prisma);
       const payments = new PaymentsService(new PrismaPaymentsRepository(prisma));
@@ -176,6 +178,15 @@ integration('Parcours commercial réel PostgreSQL', () => {
         );
       }
       const search = new PrismaCommercialSearchRepository(prisma);
+      const proformaSearch = await search.search('proformas', actor.id, {
+        customerId: customer.id,
+        page: 1,
+        limit: 1,
+      });
+      expect(proformaSearch.items[0]).toMatchObject({
+        customerName: customer.name,
+        customerPhone: customer.phone,
+      });
       for (const kind of ['proformas', 'orders', 'invoices', 'deliveries', 'payments'] as const) {
         const result = await search.search(kind, actor.id, { customerId: customer.id, page: 1, limit: 1 });
         expect(result.items).toHaveLength(1);

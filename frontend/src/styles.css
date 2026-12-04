@@ -1092,8 +1092,7 @@ h2 {
 .workspace-main .page .catalogue-product {
   min-width: 180px;
 }
-.workspace-main .page .invoice-detail .page-heading,
-.workspace-main .page .proforma-detail .page-heading {
+.workspace-main .page .invoice-detail .page-heading {
   align-items: flex-start;
   justify-content: flex-start;
   flex-wrap: wrap;
@@ -1101,16 +1100,13 @@ h2 {
   margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
-.workspace-main .page .invoice-detail .page-heading > div:first-child,
-.workspace-main .page .proforma-detail .page-heading > div:first-child {
+.workspace-main .page .invoice-detail .page-heading > div:first-child {
   flex: 1 1 100%;
 }
-.workspace-main .page .invoice-detail .page-heading h2,
-.workspace-main .page .proforma-detail .page-heading h2 {
+.workspace-main .page .invoice-detail .page-heading h2 {
   margin-bottom: 4px;
 }
-.workspace-main .page .invoice-detail .page-heading .eyebrow,
-.workspace-main .page .proforma-detail .page-heading .eyebrow {
+.workspace-main .page .invoice-detail .page-heading .eyebrow {
   margin: 0 0 7px;
 }
 .workspace-main .page .invoice-detail .metrics,
@@ -2359,6 +2355,13 @@ app-dashboard-page app-page-header .muted {
   grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
   align-items: start;
   gap: 24px;
+}
+.document-builder--preview-only {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.document-builder--preview-only .document-preview-column {
+  position: static;
 }
 .document-editor,
 .document-preview-column {

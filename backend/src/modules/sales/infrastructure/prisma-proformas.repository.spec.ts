@@ -19,6 +19,7 @@ describe('PrismaProformasRepository status transitions', () => {
     auditLog: { create: jest.fn() },
   };
   const prisma = {
+    ...tx,
     $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
   };
   const repository = new PrismaProformasRepository(prisma as unknown as PrismaService);

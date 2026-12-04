@@ -30,7 +30,10 @@ export class PrismaProformasRepository implements ProformasRepository {
     }
   }
 
-  private async accessibleStores(tx: Prisma.TransactionClient, actorId: string): Promise<string[]> {
+  private async accessibleStores(
+    tx: Prisma.TransactionClient | PrismaService,
+    actorId: string,
+  ): Promise<string[]> {
     const admin = await tx.user.findFirst({
       where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
       select: { id: true },
@@ -56,35 +59,25 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
 
   async list(actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const ids = await this.accessibleStores(tx, actorId);
-        if (!ids.length) return [];
-        const rows = await tx.proforma.findMany({
-          where: { lines: { some: {}, every: { storeId: { in: ids } } } },
-          include: { lines: true },
-          orderBy: { createdAt: 'desc' },
-        });
-        const now = new Date();
-        return rows.map((item) => this.effectiveStatus(item, now));
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const ids = await this.accessibleStores(this.prisma, actorId);
+    if (!ids.length) return [];
+    const rows = await this.prisma.proforma.findMany({
+      where: { lines: { some: {}, every: { storeId: { in: ids } } } },
+      include: { lines: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    const now = new Date();
+    return rows.map((item) => this.effectiveStatus(item, now));
   }
 
   async find(id: string, actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const ids = await this.accessibleStores(tx, actorId);
-        if (!ids.length) return null;
-        const item = await tx.proforma.findFirst({
-          where: { id, lines: { some: {}, every: { storeId: { in: ids } } } },
-          include: { lines: true },
-        });
-        return item ? this.effectiveStatus(item, new Date()) : null;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const ids = await this.accessibleStores(this.prisma, actorId);
+    if (!ids.length) return null;
+    const item = await this.prisma.proforma.findFirst({
+      where: { id, lines: { some: {}, every: { storeId: { in: ids } } } },
+      include: { lines: true },
+    });
+    return item ? this.effectiveStatus(item, new Date()) : null;
   }
   async create(input: ProformaInput, actorId: string) {
     const pricing = salesPricing(input.lines);
