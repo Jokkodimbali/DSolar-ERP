@@ -632,11 +632,8 @@
               </div>
               <div class="paper-company-details">
                 @if (company().address) { <span>{{ company().address }}</span> } @if (company().phone ||
-                company().email) {
-                <span
-                  >{{ company().phone }}{{ company().phone && company().email ? ' · ' : '' }}{{
-                  company().email }}</span
-                >
+                company().additionalPhones?.length || company().email) {
+                <span>{{ companyContactLine() }}</span>
                 } @if (company().taxId || company().registrationNumber) {
                 <span
                   >{{ company().taxId ? 'NINEA ' + company().taxId : '' }}{{ company().taxId &&

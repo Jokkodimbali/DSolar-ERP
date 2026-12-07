@@ -183,6 +183,12 @@ export class SalesDocumentBuilderPage {
   readonly commercialProducts = signal<SaleOption[]>([]);
   readonly stores = signal<Store[]>([]);
   readonly company = this.preferences.companyBrand;
+  companyContactLine(): string {
+    const company = this.company();
+    return [company.phone, ...(company.additionalPhones ?? []), company.email]
+      .filter((value) => Boolean(value))
+      .join(' · ');
+  }
   readonly companyLogo = signal('');
   readonly companyStamp = signal('');
   readonly companySignature = signal('');

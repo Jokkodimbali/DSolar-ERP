@@ -6,6 +6,7 @@ import {
   HostListener,
   inject,
   signal,
+  type ElementRef,
   viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -65,7 +66,7 @@ import { ApplicationPreferencesService } from '../features/settings/application/
           <app-ui-icon name="chevron-left" />
         </button>
       </div>
-      <nav class="sidebar-navigation" aria-label="Rubriques de navigation">
+      <nav #sidebarNavigation class="sidebar-navigation" aria-label="Rubriques de navigation">
         <div class="sidebar-group">
           <span class="sidebar-group-title">Espace de travail</span>
           @if (!session.can('sales.read', 'users.manage')) {
@@ -206,6 +207,14 @@ import { ApplicationPreferencesService } from '../features/settings/application/
         </div>
       </div>
     </aside>
+    @if (menuOpen()) {
+      <button
+        type="button"
+        class="navigation-backdrop"
+        aria-label="Fermer le menu de navigation"
+        (click)="dismissNavigation('outside', menuTrigger)"
+      ></button>
+    }
     <div class="workspace-main">
       <header class="topbar">
         <button
@@ -213,9 +222,10 @@ import { ApplicationPreferencesService } from '../features/settings/application/
           #menuTrigger
           data-menu-trigger
           type="button"
-          (click)="menuOpen.set(!menuOpen())"
+          (click)="toggleNavigation(menuTrigger)"
           [attr.aria-expanded]="menuOpen()"
           aria-controls="main-navigation"
+          [attr.aria-label]="menuOpen() ? 'Fermer le menu' : 'Ouvrir le menu'"
         >
           <app-ui-icon name="menu" /><span class="sr-only">Menu</span>
         </button>
@@ -331,6 +341,7 @@ export class Shell {
   readonly menuOpen = signal(false);
   readonly collapsed = signal(false);
   readonly accountOpen = signal(false);
+  private readonly sidebarNavigation = viewChild<ElementRef<HTMLElement>>('sidebarNavigation');
 
   constructor() {
     this.preferences.load();
@@ -352,6 +363,19 @@ export class Shell {
   dismissNavigation(reason: 'outside' | 'escape', trigger: HTMLButtonElement): void {
     this.menuOpen.set(false);
     if (reason === 'escape') trigger.focus();
+  }
+
+  toggleNavigation(trigger: HTMLButtonElement): void {
+    if (this.menuOpen()) {
+      this.menuOpen.set(false);
+      trigger.focus();
+      return;
+    }
+
+    this.menuOpen.set(true);
+    this.document.defaultView?.requestAnimationFrame(() => {
+      this.sidebarNavigation()?.nativeElement.querySelector<HTMLElement>('a')?.focus();
+    });
   }
 
   dismissAccount(reason: 'outside' | 'escape', account: HTMLDetailsElement): void {

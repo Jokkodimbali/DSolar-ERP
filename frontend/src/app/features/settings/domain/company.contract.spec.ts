@@ -24,6 +24,17 @@ describe('Paramètres entreprise', () => {
     expect(() => companyInput({ ...input, website: 'http://example.org' })).toThrow();
   });
 
+  it('conserve les numéros secondaires et rejette les doublons ou formats invalides', () => {
+    expect(
+      companyInput({ ...input, phone: '+221 33 800 00 00', additionalPhones: [' +221 77 000 00 00 '] })
+        .additionalPhones,
+    ).toEqual(['+221 77 000 00 00']);
+    expect(() =>
+      companyInput({ ...input, phone: '+221 33 800 00 00', additionalPhones: ['+221 33 800 00 00'] }),
+    ).toThrow();
+    expect(() => companyInput({ ...input, additionalPhones: ['invalid@phone'] })).toThrow();
+  });
+
   it('vérifie le MIME et la référence du logo', () => {
     const id = 'c31ac59c-8148-4664-8745-496a9618f202';
     const url = '/api/v1/media/images/' + id;

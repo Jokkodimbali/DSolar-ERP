@@ -211,6 +211,29 @@ export class CompanySettingsPage {
     this.draft.update((draft) => ({ ...draft, [key]: value }));
   }
 
+  addAdditionalPhone(): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      additionalPhones: [...(draft.additionalPhones ?? []), ''].slice(0, 5),
+    }));
+  }
+
+  updateAdditionalPhone(index: number, value: string): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      additionalPhones: (draft.additionalPhones ?? []).map((phone, position) =>
+        position === index ? value : phone,
+      ),
+    }));
+  }
+
+  removeAdditionalPhone(index: number): void {
+    this.draft.update((draft) => ({
+      ...draft,
+      additionalPhones: (draft.additionalPhones ?? []).filter((_, position) => position !== index),
+    }));
+  }
+
   thresholdChange(value: number): void {
     this.draft.update((draft) => ({ ...draft, lowStockThreshold: value }));
   }

@@ -1096,6 +1096,11 @@
     width: 100%;
   }
 
+  .workspace-main .page .products-table-scroll.ui-table .products-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
   .products-table thead {
     position: absolute;
     width: 1px;
@@ -1125,9 +1130,15 @@
     grid-template-columns: minmax(72px, 0.42fr) minmax(0, 1fr);
     gap: 8px;
     align-items: center;
+    min-width: 0;
     padding: 7px 0;
     border: 0;
     font-size: 0.76rem;
+  }
+
+  .workspace-main .page .products-table .products-row-actions {
+    flex-wrap: wrap;
+    min-width: 0;
   }
 
   .workspace-main .page .products-table td::before {

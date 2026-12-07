@@ -18,6 +18,7 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
         registrationNumber: true,
         address: true,
         phone: true,
+        additionalPhones: true,
         email: true,
         website: true,
         logoUrl: true,

@@ -18,6 +18,7 @@ export const companyFields = [
 ] as const;
 export type CompanyField = (typeof companyFields)[number]['key'];
 export type CompanyInput = Record<CompanyField, string> & {
+  additionalPhones?: string[];
   logoUrl: string;
   stampUrl: string;
   signatureUrl: string;
@@ -66,6 +67,7 @@ export type CompanyBrand = Pick<
   | 'registrationNumber'
   | 'address'
   | 'phone'
+  | 'additionalPhones'
   | 'email'
   | 'website'
   | 'logoUrl'
@@ -98,6 +100,7 @@ export function blankCompany(): CompanyInput {
     registrationNumber: '',
     address: '',
     phone: '',
+    additionalPhones: [],
     email: '',
     website: '',
     bankName: '',
@@ -121,6 +124,7 @@ export function blankCompanyBrand(): CompanyBrand {
     registrationNumber: '',
     address: '',
     phone: '',
+    additionalPhones: [],
     email: '',
     website: '',
     logoUrl: '',
@@ -142,6 +146,16 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
     result[field.key] = raw.trim();
   }
   if (requireName && !result.legalName) throw new Error('La raison sociale est obligatoire.');
+  const additionalPhones = value['additionalPhones'] ?? [];
+  if (!Array.isArray(additionalPhones) || additionalPhones.length > 5) return invalid();
+  result.additionalPhones = additionalPhones.map((phone: unknown) => {
+    if (typeof phone !== 'string' || !/^[+()\d\s.-]{3,30}$/.test(phone.trim()))
+      throw new Error('Saisissez des numéros de téléphone supplémentaires valides.');
+    return phone.trim();
+  });
+  const phones = [result.phone, ...result.additionalPhones].filter(Boolean);
+  if (new Set(phones).size !== phones.length)
+    throw new Error('Les numéros de téléphone doivent être distincts.');
   if (result.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email))
     throw new Error('L’adresse électronique est invalide.');
   if (result.website) {
@@ -205,6 +219,7 @@ export function parseCompanyBrand(value: unknown): CompanyBrand {
     registrationNumber: input.registrationNumber,
     address: input.address,
     phone: input.phone,
+    additionalPhones: input.additionalPhones,
     email: input.email,
     website: input.website,
     logoUrl: input.logoUrl,

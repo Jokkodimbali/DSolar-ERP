@@ -28,6 +28,7 @@ export class CompanySettingsService {
       legalForm: input.legalForm.trim(),
       address: input.address.trim(),
       phone: input.phone.trim(),
+      additionalPhones: (input.additionalPhones ?? []).map((phone) => phone.trim()).filter(Boolean),
       email: input.email.trim(),
       website: input.website.trim(),
       logoUrl: input.logoUrl.trim(),
@@ -39,6 +40,13 @@ export class CompanySettingsService {
       timeZone: input.timeZone?.trim() || 'Africa/Dakar',
     };
     if (!normalized.legalName) throw new BadRequestException('Raison sociale obligatoire.');
+    if (
+      normalized.additionalPhones.length > 5 ||
+      normalized.additionalPhones.some((phone) => !/^[+()\d\s.-]{3,30}$/.test(phone)) ||
+      new Set([normalized.phone, ...normalized.additionalPhones].filter(Boolean)).size !==
+        [normalized.phone, ...normalized.additionalPhones].filter(Boolean).length
+    )
+      throw new BadRequestException('Saisissez au plus cinq numéros supplémentaires valides et distincts.');
     if (normalized.email && !isEmail(normalized.email))
       throw new BadRequestException('L’adresse électronique de l’entreprise est invalide.');
     try {

@@ -140,6 +140,12 @@
   color: var(--sales-ink);
 }
 
+.sales-page--orders > app-order-deliveries {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
 .sales-page app-page-header .page-heading {
   align-items: center;
   min-width: 0;

@@ -170,7 +170,7 @@ function heading(
   const contacts = [
     company.tradeName && company.tradeName !== company.legalName ? company.legalName : '',
     company.address,
-    [company.phone, company.email].filter(Boolean).join(' · '),
+    [company.phone, ...(company.additionalPhones ?? []), company.email].filter(Boolean).join(' · '),
     [
       company.taxId ? 'NINEA ' + company.taxId : '',
       company.registrationNumber ? 'RCCM ' + company.registrationNumber : '',

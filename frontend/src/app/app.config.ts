@@ -6,13 +6,16 @@ import localeFr from '@angular/common/locales/fr';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/api/auth.interceptor';
 import { routeCacheInvalidationInterceptor } from './core/api/route-cache-invalidation.interceptor';
+import { toastInterceptor } from './core/api/toast.interceptor';
 import { AuthenticatedRouteReuseStrategy } from './core/routing/authenticated-route-reuse.strategy';
 registerLocaleData(localeFr);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes, withComponentInputBinding()),
     { provide: RouteReuseStrategy, useClass: AuthenticatedRouteReuseStrategy },
-    provideHttpClient(withInterceptors([authInterceptor, routeCacheInvalidationInterceptor])),
+    provideHttpClient(
+      withInterceptors([toastInterceptor, authInterceptor, routeCacheInvalidationInterceptor]),
+    ),
     { provide: LOCALE_ID, useValue: 'fr-SN' },
   ],
 };
