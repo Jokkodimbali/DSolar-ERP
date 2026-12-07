@@ -20,7 +20,9 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\"",
     "prisma:validate": "prisma validate",
     "seed:demo": "npm run prisma:generate && node scripts/seed-demo.cjs",
-    "seed:admin": "npm run bootstrap:admin"
+    "seed:admin": "npm run bootstrap:admin",
+    "seed:catalog": "node scripts/seed-dsolar-catalog.cjs",
+    "sync:catalog": "node scripts/sync-dsolar-catalog.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

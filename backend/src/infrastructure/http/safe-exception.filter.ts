@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, HttpException, HttpStatus, Logger } from '@nestjs
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
+import { prismaConnectionErrorCode } from '../prisma/connection-errors';
 
 @Catch()
 export class SafeExceptionFilter extends BaseExceptionFilter {
@@ -65,13 +66,18 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
     const conflict =
       exception instanceof Prisma.PrismaClientKnownRequestError &&
       ['P2002', 'P2003', 'P2034'].includes(exception.code);
-    const status = conflict
-      ? HttpStatus.CONFLICT
-      : exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    const connectionError = prismaConnectionErrorCode(exception);
+    const status = connectionError
+      ? HttpStatus.SERVICE_UNAVAILABLE
+      : conflict
+        ? HttpStatus.CONFLICT
+        : exception instanceof HttpException
+          ? exception.getStatus()
+          : HttpStatus.INTERNAL_SERVER_ERROR;
     if (!conflict) {
-      const code = exception instanceof Prisma.PrismaClientKnownRequestError ? exception.code : undefined;
+      const code =
+        connectionError ??
+        (exception instanceof Prisma.PrismaClientKnownRequestError ? exception.code : undefined);
       const routeDetails: unknown = request.route;
       const routePath =
         routeDetails &&
@@ -97,11 +103,16 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
       this.adapter.httpAdapter.end(response);
       return;
     }
+    if (connectionError) response.setHeader('Retry-After', '10');
     this.adapter.httpAdapter.reply(
       response,
       {
         statusCode: status,
-        message: conflict ? 'Conflit de données ou opération concurrente.' : 'Erreur technique du serveur.',
+        message: connectionError
+          ? 'La base de données est temporairement indisponible. Réessayez dans quelques instants.'
+          : conflict
+            ? 'Conflit de données ou opération concurrente.'
+            : 'Erreur technique du serveur.',
       },
       status,
     );

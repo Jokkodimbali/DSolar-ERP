@@ -193,11 +193,22 @@
                 />
                 }
               </div>
+              <label class="ui-field document-product-search">
+                <span>Rechercher un produit</span>
+                <input
+                  #productSearch
+                  type="search"
+                  placeholder="Nom du produit ou référence"
+                  [value]="productQuery()"
+                  (input)="updateProductQuery(productSearch.value)"
+                  [disabled]="busy() || cataloguePrefillLoading()"
+                />
+              </label>
               @if (referencesLoading()) {
               <p class="document-product-loading" role="status">Chargement du catalogue de produits…</p>
-              } @else if (products().length) {
+              } @if (visibleProducts().length) {
               <div class="document-product-catalog" role="group" aria-label="Catalogue des produits actifs">
-                @for (product of products(); track product.id) {
+                @for (product of visibleProducts(); track product.id) {
                 <button
                   class="document-product-option"
                   [class.selected]="isProductSelected(product.id)"
@@ -219,8 +230,11 @@
                 </button>
                 }
               </div>
-              } @else {
-              <p class="document-product-empty">Aucun produit actif à proposer pour le moment.</p>
+              } @else if (!referencesLoading()) {
+              <p class="document-product-empty">
+                {{ productQuery().trim() ? 'Aucun produit ne correspond à votre recherche.' : 'Aucun produit
+                actif à proposer pour le moment.' }}
+              </p>
               }
             </section>
 

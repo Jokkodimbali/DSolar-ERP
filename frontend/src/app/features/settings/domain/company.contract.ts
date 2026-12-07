@@ -17,6 +17,9 @@ export const companyFields = [
   { key: 'timeZone', label: 'Fuseau horaire IANA', max: 80, group: 'preferences' },
 ] as const;
 export type CompanyField = (typeof companyFields)[number]['key'];
+export const phoneDigits = (phone: string): string => phone.replace(/\D/g, '');
+export const validAdditionalPhone = (phone: string): boolean =>
+  /^[+()\d\s.-]{7,30}$/.test(phone.trim()) && phoneDigits(phone).length >= 7;
 export type CompanyInput = Record<CompanyField, string> & {
   additionalPhones?: string[];
   logoUrl: string;
@@ -149,12 +152,12 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
   const additionalPhones = value['additionalPhones'] ?? [];
   if (!Array.isArray(additionalPhones) || additionalPhones.length > 5) return invalid();
   result.additionalPhones = additionalPhones.map((phone: unknown) => {
-    if (typeof phone !== 'string' || !/^[+()\d\s.-]{3,30}$/.test(phone.trim()))
+    if (typeof phone !== 'string' || !validAdditionalPhone(phone))
       throw new Error('Saisissez des numéros de téléphone supplémentaires valides.');
     return phone.trim();
   });
   const phones = [result.phone, ...result.additionalPhones].filter(Boolean);
-  if (new Set(phones).size !== phones.length)
+  if (new Set(phones.map(phoneDigits)).size !== phones.length)
     throw new Error('Les numéros de téléphone doivent être distincts.');
   if (result.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email))
     throw new Error('L’adresse électronique est invalide.');

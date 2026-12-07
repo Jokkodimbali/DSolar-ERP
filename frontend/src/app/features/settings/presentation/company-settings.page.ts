@@ -18,6 +18,8 @@ import {
   blankCompany,
   companyFields,
   companyInput,
+  phoneDigits,
+  validAdditionalPhone,
   type CompanyField,
   type CompanySettings,
 } from '../domain/company.contract';
@@ -225,6 +227,21 @@ export class CompanySettingsPage {
         position === index ? value : phone,
       ),
     }));
+  }
+
+  additionalPhoneError(index: number): string {
+    const phones = this.draft().additionalPhones ?? [];
+    const phone = phones[index] ?? '';
+    if (!phone.trim()) return 'Saisissez ce numéro ou supprimez cette ligne.';
+    if (!validAdditionalPhone(phone)) return 'Saisissez un numéro valide avec au moins sept chiffres.';
+    const digits = phoneDigits(phone);
+    if (
+      [this.draft().phone, ...phones.filter((_, position) => position !== index)]
+        .filter(Boolean)
+        .some((other) => phoneDigits(other) === digits)
+    )
+      return 'Ce numéro est déjà renseigné.';
+    return '';
   }
 
   removeAdditionalPhone(index: number): void {

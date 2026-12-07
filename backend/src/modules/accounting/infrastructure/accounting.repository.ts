@@ -382,7 +382,7 @@ export class AccountingRepository implements AccountingPort {
       select: { timeZone: true },
     });
     if (period.endsAt >= currentCalendarDate(settings?.timeZone || DEFAULT_TIME_ZONE))
-      throw new ConflictException('La valorisation CMP attend la fin de période.');
+      throw new ConflictException('La valorisation du stock attend la fin de période.');
 
     const otherSources = await tx.$queryRaw<{ count: string }[]>`
       SELECT count(*)::text AS count FROM "LedgerPendingSource"
@@ -397,7 +397,7 @@ export class AccountingRepository implements AccountingPort {
       throw new ConflictException('Les écritures brouillon doivent être traitées avant le stock.');
     if (await tx.ledgerPeriod.count({ where: { endsAt: { lt: period.startsAt }, closedAt: null } }))
       throw new ConflictException(
-        'Les périodes précédentes doivent être traitées avant la valorisation CMP.',
+        'Les périodes précédentes doivent être traitées avant la valorisation du stock.',
       );
 
     const priorDay = calendarDate(new Date(period.startsAt.getTime() - 86400000).toISOString().slice(0, 10));
@@ -416,7 +416,7 @@ export class AccountingRepository implements AccountingPort {
         include: { lines: true },
       });
       if (!previousValuation)
-        throw new ConflictException('La valorisation CMP de la période précédente est absente.');
+        throw new ConflictException('La valorisation du stock de la période précédente est absente.');
       openingBatchId = previousValuation.openingBatchId;
       openingLines = previousValuation.lines.map((line) => ({
         productId: line.productId,
@@ -428,7 +428,7 @@ export class AccountingRepository implements AccountingPort {
         where: { effectiveAt: priorDay },
         include: { lines: true },
       });
-      if (!batch) throw new ConflictException('Importez la valorisation initiale avant le calcul CMP.');
+      if (!batch) throw new ConflictException('Importez la valorisation initiale du stock avant la clôture.');
       openingBatchId = batch.id;
       openingLines = batch.lines.map((line) => ({
         productId: line.productId,
@@ -582,7 +582,7 @@ export class AccountingRepository implements AccountingPort {
         tx.ledgerJournal.findUnique({ where: { code: 'OD' } }),
       ]);
       if (!stockAccount || !variationAccount || !journal)
-        throw new ConflictException('Comptes de valorisation CMP indisponibles.');
+        throw new ConflictException('Comptes de valorisation du stock indisponibles.');
       const amount = adjustment.abs().toFixed(2);
       entry = await this.write(
         tx,
@@ -590,7 +590,7 @@ export class AccountingRepository implements AccountingPort {
           journalId: journal.id,
           periodId,
           date: period.endsAt.toISOString().slice(0, 10),
-          description: `Variation de stock au CMP — ${period.name}`,
+          description: `Variation de stock — ${period.name}`,
           operationKey: randomUUID(),
           lines: adjustment.gt(0)
             ? [
@@ -1171,7 +1171,7 @@ export class AccountingRepository implements AccountingPort {
       if (!statements.complete) throw new ConflictException('Les états financiers sont incomplets.');
       if (statements.coverage.unvaluedStockItems !== '0')
         throw new ConflictException(
-          'Clôture impossible : la valorisation périodique du stock au CMP n’est pas disponible.',
+          'Clôture impossible : la valeur du stock en fin de période n’est pas disponible.',
         );
       if (statements.coverage.cashVarianceSessions !== '0')
         throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');
@@ -1206,7 +1206,7 @@ export class AccountingRepository implements AccountingPort {
         throw new ConflictException('Les périodes précédentes doivent être clôturées avant celle-ci.');
       if (statements.coverage.unvaluedStockItems !== '0')
         throw new ConflictException(
-          'Clôture impossible : la valorisation périodique du stock au CMP n’est pas disponible.',
+          'Clôture impossible : la valeur du stock en fin de période n’est pas disponible.',
         );
       if (statements.coverage.cashVarianceSessions !== '0')
         throw new ConflictException('Clôture impossible : des écarts de caisse restent à traiter.');

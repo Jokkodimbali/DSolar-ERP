@@ -187,8 +187,12 @@
                     autocomplete="tel"
                     maxlength="30"
                     [value]="phone"
+                    [attr.aria-invalid]="additionalPhoneError(index) ? 'true' : null"
                     (input)="updateAdditionalPhone(index, additionalPhone.value)"
                   />
+                  @if (additionalPhoneError(index)) {
+                  <small class="field-error">{{ additionalPhoneError(index) }}</small>
+                  }
                 </label>
                 <button
                   type="button"

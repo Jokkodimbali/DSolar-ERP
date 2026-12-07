@@ -137,7 +137,7 @@
     } @if (data.statements.coverage.unvaluedStockItems !== '0') {
     <span>
       {{ data.statements.coverage.unvaluedStockItems }} élément(s) de stock — mouvements et soldes sans
-      valorisation de clôture au CMP.
+      valorisation à la clôture.
     </span>
     @if (workspace()?.stockOpening?.canImport) {
     <button
@@ -164,12 +164,12 @@
   } @if (stockImportOpen()) { @if (workspace()?.stockOpening; as opening) {
   <app-modal label="Importer la valorisation initiale du stock" (closed)="stockImportOpen.set(false)">
     <section class="accounting-panel finance-panel">
-      <span class="accounting-section-label">BASE DE VALORISATION CMP</span>
+      <span class="accounting-section-label">STOCK INITIAL</span>
       <h2>Importer le stock initial</h2>
       <p>
         Valeurs constatées au {{ opening.effectiveAt | appDate:'dd/MM/yyyy' }}. Chaque ligne suit le format
-        magasin;référence produit;quantité;valeur totale en FCFA. Le CMP est calculé par produit sur
-        l’ensemble des magasins, avec contrôle des quantités pour chaque magasin.
+        magasin;référence produit;quantité;valeur totale en FCFA. Le système calcule ensuite automatiquement
+        la valeur du stock par produit et contrôle les quantités de chaque magasin.
       </p>
       <form
         class="ui-form-grid finance-form"

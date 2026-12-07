@@ -71,7 +71,7 @@ function sourceLabel(value: string | null): string {
     CASH_MOVEMENT: 'Mouvement de caisse',
     CASH_VARIANCE: 'Écart de clôture de caisse',
     CASH_SESSION_OPENING: 'Variation du fond initial de caisse',
-    STOCK_PERIODIC_VALUATION: 'Valorisation périodique du stock au CMP',
+    STOCK_PERIODIC_VALUATION: 'Valorisation du stock en fin de période',
     STOCK_OPENING_VALUATION: 'Import initial du stock',
   };
   return value ? (labels[value] ?? value) : 'Correction / historique';
@@ -221,7 +221,7 @@ export class AccountingExportRenderer {
         ['Pièces métier en attente', data.statements.pendingSources],
         ['Écritures non validées', String(data.statements.unpostedEntries)],
         ['Périodes antérieures ouvertes', String(data.statements.priorOpenPeriods)],
-        ['Éléments de stock sans valorisation CMP', data.statements.coverage.unvaluedStockItems],
+        ['Éléments de stock sans valeur de clôture', data.statements.coverage.unvaluedStockItems],
         ['Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions],
         [
           'Solde non rapproché du compte 471000',
@@ -462,7 +462,7 @@ export class AccountingExportRenderer {
       stringRow('Intégrité', 'Périodes antérieures ouvertes', String(data.statements.priorOpenPeriods)),
       stringRow(
         'Valorisation',
-        'Éléments de stock sans valorisation CMP',
+        'Éléments de stock sans valeur de clôture',
         data.statements.coverage.unvaluedStockItems,
       ),
       stringRow('Trésorerie', 'Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions),
