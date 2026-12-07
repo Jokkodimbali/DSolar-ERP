@@ -696,6 +696,9 @@ app-inventory-page {
   .stock-page {
     gap: 13px;
   }
+  .stock-table-scroll {
+    contain: paint;
+  }
   .stock-page-header {
     display: grid;
     align-items: stretch;

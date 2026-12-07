@@ -8,6 +8,7 @@ export interface CompanySettingsInput {
   legalForm: string;
   address: string;
   phone: string;
+  additionalPhones?: string[];
   email: string;
   website: string;
   logoUrl: string;
@@ -36,6 +37,7 @@ export type CompanyDocumentBrand = Pick<
   | 'registrationNumber'
   | 'address'
   | 'phone'
+  | 'additionalPhones'
   | 'email'
   | 'website'
   | 'logoUrl'

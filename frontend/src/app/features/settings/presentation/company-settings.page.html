@@ -161,7 +161,51 @@
               }
             </div>
 
-            @if (group.id === 'preferences') {
+            @if (group.id === 'contact') {
+            <div class="settings-additional-phones">
+              <div class="settings-additional-phones-heading">
+                <div>
+                  <strong>Autres numéros de téléphone</strong
+                  ><small>Jusqu’à cinq numéros pour joindre l’entreprise.</small>
+                </div>
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="(draft().additionalPhones?.length ?? 0) >= 5"
+                  (click)="addAdditionalPhone()"
+                >
+                  + Ajouter un numéro
+                </button>
+              </div>
+              @for (phone of draft().additionalPhones ?? []; track $index; let index = $index) {
+              <div class="settings-additional-phone-row">
+                <label class="ui-field">
+                  <span>Numéro supplémentaire {{ index + 1 }}</span>
+                  <input
+                    #additionalPhone
+                    type="tel"
+                    autocomplete="tel"
+                    maxlength="30"
+                    [value]="phone"
+                    [attr.aria-invalid]="additionalPhoneError(index) ? 'true' : null"
+                    (input)="updateAdditionalPhone(index, additionalPhone.value)"
+                  />
+                  @if (additionalPhoneError(index)) {
+                  <small class="field-error">{{ additionalPhoneError(index) }}</small>
+                  }
+                </label>
+                <button
+                  type="button"
+                  class="secondary"
+                  [attr.aria-label]="'Supprimer le numéro supplémentaire ' + (index + 1)"
+                  (click)="removeAdditionalPhone(index)"
+                >
+                  Supprimer
+                </button>
+              </div>
+              }
+            </div>
+            } @if (group.id === 'preferences') {
             <div class="settings-preference-stack">
               <label class="settings-toggle">
                 <span>

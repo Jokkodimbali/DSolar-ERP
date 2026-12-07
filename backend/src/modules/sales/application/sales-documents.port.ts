@@ -10,6 +10,7 @@ export interface CompanyDocumentIdentity {
   legalForm: string;
   address: string;
   phone: string;
+  additionalPhones?: string[];
   email: string;
   website: string;
   bankName: string;

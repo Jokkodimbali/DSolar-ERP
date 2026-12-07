@@ -26,3 +26,16 @@ services:
         value: "true"
       - key: ENABLE_SWAGGER
         value: "false"
+  - type: cron
+    name: dsolar-catalog-sync
+    runtime: node
+    rootDir: backend
+    branch: main
+    schedule: "0 4 * * *"
+    buildCommand: npm ci && npm run prisma:generate
+    startCommand: node scripts/sync-dsolar-catalog.cjs
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false

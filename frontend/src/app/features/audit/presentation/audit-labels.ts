@@ -1,4 +1,7 @@
 const actionLabels: Readonly<Record<string, string>> = {
+  CATALOG_PRODUCT_IMPORTED: 'Produit importé depuis le site D-Solar',
+  CATALOG_SYNC_COMPLETED: 'Synchronisation du catalogue terminée',
+  CATALOG_SYNC_FAILED: 'Échec de synchronisation du catalogue',
   CREATE: 'Création',
   CREATED: 'Création',
   UPDATE: 'Modification',
@@ -142,6 +145,7 @@ const actionLabels: Readonly<Record<string, string>> = {
 };
 
 const entityLabels: Readonly<Record<string, string>> = {
+  CATALOG_SYNC: 'Synchronisation du catalogue',
   ACCOUNTING: 'Comptabilité',
   COMPANY_SETTINGS: 'Paramètres de l’entreprise',
   CREDIT_NOTE: 'Avoir',

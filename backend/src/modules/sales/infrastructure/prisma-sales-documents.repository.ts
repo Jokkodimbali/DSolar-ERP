@@ -12,6 +12,7 @@ const companySettingsFields = {
   legalForm: true,
   address: true,
   phone: true,
+  additionalPhones: true,
   email: true,
   website: true,
   bankName: true,

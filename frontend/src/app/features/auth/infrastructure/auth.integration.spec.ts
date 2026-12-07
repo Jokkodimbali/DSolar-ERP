@@ -229,7 +229,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect((await request(path, 'GET', undefined, keeper.jetonAcces)).status, path).toBe(403);
     }
     expect((await request('/settings/company', 'PUT', {}, keeper.jetonAcces)).status).toBe(403);
-    expect((await request('/accounting/rules', 'POST', {}, keeper.jetonAcces)).status).toBe(403);
+    expect((await request('/accounting/workspace', 'GET', undefined, keeper.jetonAcces)).status).toBe(403);
     expect((await request('/suppliers/search')).status).toBe(401);
     const supplierResponse = await request(
       '/suppliers',
@@ -382,7 +382,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       reader.releaseLock();
     }
     const alerts = await request(
-      '/inventory' + path + '/alerts?threshold=5',
+      '/inventory' + path + '/alerts?page=1&limit=5',
       'GET',
       undefined,
       admin.jetonAcces,
@@ -390,7 +390,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
     expect(alerts.status).toBe(200);
     expect(parseAlerts(alerts.data, store.id, store.name).items).toEqual([]);
     expect(
-      (await request('/inventory' + path + '/alerts?threshold=5', 'GET', undefined, keeper.jetonAcces))
+      (await request('/inventory' + path + '/alerts?page=1&limit=5', 'GET', undefined, keeper.jetonAcces))
         .status,
     ).toBe(403);
     const recent = await request('/sales-orders/search?page=1&limit=5', 'GET', undefined, admin.jetonAcces);
@@ -750,7 +750,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         expect.objectContaining({ productId: product.id, quantity: '2.500', type: 'Ajustement' }),
       ]);
       const alertsWithStock = await request(
-        '/inventory' + path + '/alerts?threshold=5',
+        '/inventory' + path + '/alerts?page=1&limit=5',
         'GET',
         undefined,
         token,

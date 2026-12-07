@@ -1193,6 +1193,10 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
 }
 
 @media (max-width: 760px) {
+  .dashboard-primary .ui-table {
+    contain: paint;
+  }
+
   .period-chart-heading {
     flex-direction: column;
   }

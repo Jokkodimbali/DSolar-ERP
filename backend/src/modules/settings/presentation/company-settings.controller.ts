@@ -2,7 +2,7 @@ import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
 import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { AuthenticatedOnly } from '../../identity/presentation/route-policy';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
@@ -22,6 +22,12 @@ class CompanySettingsCompanySettingsDto implements CompanySettingsInput {
   @IsString() @MaxLength(100) @SwaggerField({ type: String, maxLength: 100 }) legalForm!: string;
   @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) address!: string;
   @IsString() @MaxLength(60) @SwaggerField({ type: String, maxLength: 60 }) phone!: string;
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  @SwaggerField({ required: false, type: [String] })
+  additionalPhones?: string[];
   @IsString() @MaxLength(254) @SwaggerField({ type: String, maxLength: 254 }) email!: string;
   @IsString() @MaxLength(300) @SwaggerField({ type: String, maxLength: 300 }) website!: string;
   @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) logoUrl!: string;

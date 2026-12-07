@@ -282,7 +282,7 @@ const sourceLabels: Record<string, string> = {
   CASH_MOVEMENT: 'Mouvement de caisse',
   CASH_VARIANCE: 'Écart de clôture de caisse',
   CASH_SESSION_OPENING: 'Variation du fond initial de caisse',
-  STOCK_PERIODIC_VALUATION: 'Valorisation périodique du stock au CMP',
+  STOCK_PERIODIC_VALUATION: 'Valorisation du stock en fin de période',
 };
 export function sourceLabel(type: string | null): string {
   return type ? (sourceLabels[type] ?? type) : 'Historique / correction';

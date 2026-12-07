@@ -22,6 +22,7 @@ import {
   shareReplay,
   switchMap,
   type Observable,
+  type Subscription,
 } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { isRecord } from '../../../core/api/api-contract';
@@ -180,9 +181,29 @@ export class SalesDocumentBuilderPage {
   readonly customerLoading = signal(false);
   readonly step = signal<1 | 2>(1);
   readonly products = signal<SaleOption[]>([]);
+  readonly productQuery = signal('');
+  private productSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private productSearchSubscription?: Subscription;
+  readonly visibleProducts = computed(() => {
+    const normalize = (value: string) =>
+      value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const query = normalize(this.productQuery().trim());
+    return this.products().filter(
+      (product) => !query || normalize(`${product.name} ${product.sku}`).includes(query),
+    );
+  });
   readonly commercialProducts = signal<SaleOption[]>([]);
   readonly stores = signal<Store[]>([]);
   readonly company = this.preferences.companyBrand;
+  companyContactLine(): string {
+    const company = this.company();
+    return [company.phone, ...(company.additionalPhones ?? []), company.email]
+      .filter((value) => Boolean(value))
+      .join(' · ');
+  }
   readonly companyLogo = signal('');
   readonly companyStamp = signal('');
   readonly companySignature = signal('');
@@ -368,6 +389,8 @@ export class SalesDocumentBuilderPage {
     }
     if (kind === 'proforma' && id && this.edit()?.id === id) this.hydrateCachedProforma(navigationState, id);
     this.destroy.onDestroy(() => {
+      if (this.productSearchTimer) clearTimeout(this.productSearchTimer);
+      this.productSearchSubscription?.unsubscribe();
       Object.values(this.companyAssetObjectUrls).forEach((url) => {
         if (url) URL.revokeObjectURL(url);
       });
@@ -1255,11 +1278,19 @@ export class SalesDocumentBuilderPage {
     this.persistSalesDocumentDraft();
   }
 
+  updateProductQuery(query: string): void {
+    this.productQuery.set(query);
+    if (this.productSearchTimer) clearTimeout(this.productSearchTimer);
+    this.productSearchSubscription?.unsubscribe();
+    this.productSearchTimer = setTimeout(() => this.loadProducts(1), 200);
+  }
+
   loadProducts(page = 1): void {
-    if (this.referencesLoading() || this.cataloguePrefillLoading() || this.busy()) return;
+    if (this.cataloguePrefillLoading() || this.busy()) return;
+    this.productSearchSubscription?.unsubscribe();
     this.referencesLoading.set(true);
-    this.proformas
-      .productOptions(page)
+    this.productSearchSubscription = this.proformas
+      .productOptions(page, this.productQuery().trim())
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.referencesLoading.set(false)),

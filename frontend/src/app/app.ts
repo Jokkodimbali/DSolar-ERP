@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ToastOutletComponent } from './shared/ui/toast-outlet.component';
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ToastOutletComponent],
   template: `
     @if (starting()) {
       <main class="startup" role="status" aria-live="polite">
@@ -12,6 +13,7 @@ import { RouterOutlet } from '@angular/router';
       </main>
     }
     <router-outlet (activate)="onActivate()" />
+    <app-toast-outlet />
   `,
   styles: `
     :host {

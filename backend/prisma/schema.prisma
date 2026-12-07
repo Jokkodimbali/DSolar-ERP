@@ -1085,6 +1085,7 @@ model CompanySettings {
   legalForm String @db.VarChar(100)
   address String @db.VarChar(500)
   phone String @db.VarChar(60)
+  additionalPhones String[] @default([])
   email String @db.VarChar(254)
   website String @db.VarChar(300)
   logoUrl String @db.VarChar(500)

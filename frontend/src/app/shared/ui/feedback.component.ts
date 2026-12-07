@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
+import { ToastService } from './toast.service';
 
 @Component({
   selector: 'app-feedback',
@@ -9,7 +10,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         class="ui-feedback"
         [class.ui-error]="kind() === 'error'"
         [class.ui-success]="kind() === 'success'"
-        [attr.role]="kind() === 'error' ? 'alert' : 'status'"
+        aria-hidden="true"
       >
         {{ message() }}
       </p>
@@ -19,4 +20,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class FeedbackComponent {
   readonly message = input.required<string>();
   readonly kind = input<'error' | 'success' | 'info'>('info');
+  private readonly toasts = inject(ToastService);
+
+  constructor() {
+    effect(() => {
+      const message = this.message();
+      const kind = this.kind();
+      if (message) untracked(() => this.toasts.show(kind, message));
+    });
+  }
 }

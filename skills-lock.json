@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "synthetic-monitoring-checks": {
+      "commit": "8fb72a527961f05e708f53d2a0500709e12d7970",
+      "computedHash": "986d38221102b46cec40667114f7b9f946cd87a26d197ba896c3095974461b54",
+      "skillPath": "skills/grafana-cloud/synthetic-monitoring-checks/SKILL.md",
+      "source": "grafana/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

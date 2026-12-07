@@ -1435,6 +1435,16 @@
   }
   .accounting-page-heading {
     align-items: flex-start;
+    flex-direction: column;
+  }
+  .accounting-header-actions {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .accounting-header-actions button {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .accounting-page-heading p {
     max-width: 48ch;
@@ -1600,16 +1610,8 @@
     max-width: 26ch;
     font-size: 0.74rem;
   }
-  .accounting-page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .accounting-refresh-button {
     align-self: flex-start;
-  }
-  .accounting-header-actions {
-    width: 100%;
-    justify-content: flex-start;
   }
   .accounting-header-actions button {
     min-height: 38px;
@@ -2079,9 +2081,6 @@
   }
   .finance-detail-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .finance-page .accounting-header-actions {
-    width: 100%;
   }
   .finance-page .accounting-header-actions button {
     flex: 1 1 auto;
