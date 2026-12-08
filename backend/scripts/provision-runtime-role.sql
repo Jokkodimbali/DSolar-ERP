@@ -67,6 +67,7 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO %I', table_name, runtime);
   END LOOP;
   EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', runtime);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION public.generate_product_sku() TO %I', runtime);
 
   IF has_parameter_privilege(runtime, 'session_replication_role', 'SET') THEN
     RAISE EXCEPTION 'Runtime login can bypass replication-sensitive triggers';
