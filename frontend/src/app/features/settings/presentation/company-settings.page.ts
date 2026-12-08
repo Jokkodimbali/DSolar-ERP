@@ -255,6 +255,10 @@ export class CompanySettingsPage {
     this.draft.update((draft) => ({ ...draft, lowStockThreshold: value }));
   }
 
+  taxRateChange(value: string): void {
+    this.draft.update((draft) => ({ ...draft, defaultTaxRate: value.replace(',', '.') }));
+  }
+
   notificationsChange(value: boolean): void {
     this.draft.update((draft) => ({ ...draft, notificationsEnabled: value }));
   }

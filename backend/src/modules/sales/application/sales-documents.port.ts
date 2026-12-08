@@ -44,7 +44,6 @@ export interface CommercialDocument extends DocumentBase {
   lines: {
     sku: string;
     name: string;
-    store?: string;
     quantity: string;
     unitPrice: string;
     discount: string;

@@ -9,9 +9,9 @@ export interface ProductRecord {
   brandId: string | null;
   taxRegimeId: string | null;
   isSolarPlant: boolean;
+  stores?: { id: string; name: string }[];
 }
 export interface CreateProduct {
-  sku: string;
   name: string;
   description?: string | null;
   unit?: string;
@@ -20,6 +20,7 @@ export interface CreateProduct {
   taxRegimeId?: string | null;
   isSolarPlant?: boolean;
 }
+export type NewProduct = CreateProduct;
 export interface UpdateProduct {
   name?: string;
   description?: string | null;

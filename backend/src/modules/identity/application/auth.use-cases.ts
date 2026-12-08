@@ -150,6 +150,9 @@ export class AuthUseCases {
       if (input.newPassword !== input.confirmNewPassword) {
         throw new BadRequestException('La confirmation du nouveau mot de passe ne correspond pas.');
       }
+      if (input.newPassword.length < 12) {
+        throw new BadRequestException('Le nouveau mot de passe doit contenir au moins 12 caractères.');
+      }
       if (await this.passwords.verify(user.passwordHash, input.newPassword)) {
         throw new BadRequestException('Le nouveau mot de passe doit être différent de l’ancien.');
       }

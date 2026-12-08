@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaSalesDocumentsRepository } from './prisma-sales-documents.repository';
 
@@ -18,9 +19,19 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
     ...tx,
     $transaction: transaction,
   } as unknown as PrismaService);
+  const line = {
+    storeId: 'store',
+    quantity: new Prisma.Decimal('1.000'),
+    unitPrice: new Prisma.Decimal('100.00'),
+    discount: new Prisma.Decimal('0.00'),
+    taxRate: new Prisma.Decimal('0.0000'),
+    lineTotal: new Prisma.Decimal('100.00'),
+    product: { name: 'Produit', sku: 'SKU-1' },
+  };
   beforeEach(() => {
     jest.clearAllMocks();
     tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [] });
+    tx.store.findMany.mockResolvedValue([{ id: 'store', name: 'Magasin' }]);
     tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store' }]);
     tx.proforma.findFirst.mockResolvedValue(null);
     tx.invoice.findFirst.mockResolvedValue(null);
@@ -80,10 +91,10 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
       status: 'DRAFT',
       issuedAt: null,
       expiresAt: null,
-      total: { toFixed: () => '100.00' },
+      total: new Prisma.Decimal('100.00'),
       customer: { name: 'Client', address: null, taxId: null, phone: null },
       companySettings: null,
-      lines: [],
+      lines: [line],
     });
     tx.companySettings.findFirst.mockResolvedValue(company);
 
@@ -101,10 +112,10 @@ describe('Accès aux justificatifs et livraisons PDF', () => {
       status: 'ISSUED',
       issuedAt: new Date('2025-01-01T00:00:00.000Z'),
       expiresAt: null,
-      total: { toFixed: () => '100.00' },
+      total: new Prisma.Decimal('100.00'),
       customer: { name: 'Client', address: null, taxId: null, phone: null },
       companySettings: null,
-      lines: [],
+      lines: [line],
     });
 
     const result = await repo.find('PROFORMA', 'proforma', 'actor');

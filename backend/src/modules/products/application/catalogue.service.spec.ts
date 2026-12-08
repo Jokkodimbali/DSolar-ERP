@@ -18,7 +18,6 @@ const products = (): jest.Mocked<ProductRepository> => ({
   search: jest.fn(),
   commercialOptions: jest.fn(),
   findById: jest.fn(),
-  findBySku: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   setActive: jest.fn(),

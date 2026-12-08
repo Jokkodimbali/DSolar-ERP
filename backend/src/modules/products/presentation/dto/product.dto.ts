@@ -2,12 +2,13 @@ import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { ApiProperty, ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 export class CreateProductDto {
-  @ApiProperty({ example: 'PAN-550W' })
+  // Compatibilité avec les anciennes versions du frontend : le service ignore toujours ce champ.
+  @ApiPropertyOptional({ deprecated: true })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(80)
-  @SwaggerField({ type: String, maxLength: 80 })
-  sku!: string;
+  sku?: string;
+
   @ApiProperty({ example: 'Panneau solaire 550 W' })
   @IsString()
   @IsNotEmpty()

@@ -6,7 +6,6 @@ import { BootstrapService } from '../modules/identity/application/bootstrap.serv
 const developmentAdmin = {
   email: 'admin@dsolar.sn',
   name: 'Super Administrateur',
-  password: 'Password123!',
 };
 
 function isDevelopmentDatabase(): boolean {
@@ -27,11 +26,9 @@ async function run(): Promise<void> {
   const development = isDevelopmentDatabase();
   const email = development ? developmentAdmin.email : process.env.ADMIN_EMAIL;
   const name = development ? developmentAdmin.name : process.env.ADMIN_NAME;
-  const password = development ? developmentAdmin.password : process.env.ADMIN_PASSWORD;
-  if (!development && password === developmentAdmin.password)
-    throw new Error('Le mot de passe de test est réservé à la branche Neon develop.');
-  if (!email || !name || !password)
-    throw new Error('ADMIN_EMAIL, ADMIN_NAME et ADMIN_PASSWORD sont obligatoires.');
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) throw new Error('ADMIN_PASSWORD est obligatoire pour toute initialisation.');
+  if (!email || !name) throw new Error('ADMIN_EMAIL et ADMIN_NAME sont obligatoires hors développement.');
   const context = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   try {
     const result = await context.get(BootstrapService).initialize(email, name, password);

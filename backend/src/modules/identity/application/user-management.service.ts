@@ -27,6 +27,12 @@ export class UserManagementService {
     return this.users.list();
   }
   async create(command: CreateUserCommand, actorId?: string): Promise<PublicIdentity> {
+    if (
+      typeof command.password !== 'string' ||
+      command.password.length < 12 ||
+      command.password.length > 1024
+    )
+      throw new BadRequestException('Le mot de passe doit contenir entre 12 et 1 024 caractères.');
     const email = command.email.trim().toLowerCase();
     if (await this.users.emailExists(email))
       throw new ConflictException('Cette adresse e-mail est déjà utilisée.');

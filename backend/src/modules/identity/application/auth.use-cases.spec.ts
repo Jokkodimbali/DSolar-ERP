@@ -198,4 +198,30 @@ describe('AuthUseCases', () => {
     expect(passwords.hash).not.toHaveBeenCalled();
     expect(users.updateProfile).not.toHaveBeenCalled();
   });
+
+  it('refuse un nouveau mot de passe trop court même si le cas d’usage est appelé directement', async () => {
+    users.findById.mockResolvedValue({
+      id: 'user-1',
+      email: 'awa@example.sn',
+      fullName: 'Awa Ndiaye',
+      passwordHash: 'old-hash',
+      status: 'ACTIVE',
+      tokenVersion: 0,
+      permissions: [],
+      storeIds: [],
+    });
+    passwords.verify.mockResolvedValue(true);
+
+    await expect(
+      useCases.updateMe('user-1', 'session-1', {
+        email: 'awa@example.sn',
+        fullName: 'Awa Ndiaye',
+        currentPassword: 'old-password',
+        newPassword: 'faible12',
+        confirmNewPassword: 'faible12',
+      }),
+    ).rejects.toThrow('Le nouveau mot de passe doit contenir au moins 12 caractères.');
+    expect(passwords.hash).not.toHaveBeenCalled();
+    expect(users.updateProfile).not.toHaveBeenCalled();
+  });
 });

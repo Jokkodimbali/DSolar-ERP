@@ -207,6 +207,22 @@
             </div>
             } @if (group.id === 'preferences') {
             <div class="settings-preference-stack">
+              <label class="ui-field settings-field settings-threshold-field">
+                <span>Taux de TVA par défaut (%)</span>
+                <input
+                  #taxRate
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.0001"
+                  [value]="draft().defaultTaxRate"
+                  (input)="taxRateChange(taxRate.value)"
+                />
+                <small
+                  >Appliqué aux produits sans régime fiscal propre. Le taux choisi sur un produit reste
+                  prioritaire.</small
+                >
+              </label>
               <label class="settings-toggle">
                 <span>
                   <strong>Notifications de l’application</strong>

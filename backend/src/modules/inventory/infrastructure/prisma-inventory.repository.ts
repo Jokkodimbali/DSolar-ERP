@@ -17,6 +17,39 @@ import {
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
   constructor(private readonly prisma: PrismaService) {}
+  async assignProductsToStore(storeId: string, productIds: string[], actorId: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.authorizeStore(tx, storeId, actorId);
+        const products = await tx.product.findMany({
+          where: { id: { in: productIds }, active: true },
+          select: { id: true },
+        });
+        if (products.length !== productIds.length)
+          throw new NotFoundException('Un ou plusieurs produits sont introuvables ou inactifs.');
+
+        const result = await tx.storeStock.createMany({
+          data: productIds.map((productId) => ({ storeId, productId, updatedAt: new Date() })),
+          skipDuplicates: true,
+        });
+        const alreadyAssignedCount = productIds.length - result.count;
+        if (result.count > 0) {
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              storeId,
+              action: 'STOCK_PRODUCTS_ASSIGNED',
+              entityType: 'StoreStock',
+              entityId: storeId,
+              payload: { productIds, assignedCount: result.count, alreadyAssignedCount },
+            },
+          });
+        }
+        return { storeId, assignedCount: result.count, alreadyAssignedCount };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 10000, timeout: 30000 },
+    );
+  }
   private async authorize(tx: Prisma.TransactionClient, storeId: string, productId: string, actorId: string) {
     const [store, product, user, access] = await Promise.all([
       tx.store.findUnique({ where: { id: storeId }, select: { status: true } }),
@@ -47,7 +80,11 @@ export class PrismaInventoryRepository implements InventoryRepository {
       available: quantity.minus(reserved).toFixed(3),
     };
   }
-  private async authorizeStore(tx: Prisma.TransactionClient, storeId: string, actorId: string) {
+  private async authorizeStore(
+    tx: Prisma.TransactionClient | PrismaService,
+    storeId: string,
+    actorId: string,
+  ) {
     const [store, user, access] = await Promise.all([
       tx.store.findUnique({ where: { id: storeId }, select: { status: true } }),
       tx.user.findUnique({
@@ -233,51 +270,48 @@ export class PrismaInventoryRepository implements InventoryRepository {
   }
   async stockAlerts(storeId: string, actorId: string, threshold: string, query: ListCriteria) {
     const { page, limit, skip } = pageBounds(query);
-    return this.prisma.$transaction(
-      async (tx) => {
-        await this.authorizeStore(tx, storeId, actorId);
-        const eligible = Prisma.sql`
-          FROM "StoreStock" AS stock
-          INNER JOIN "Product" AS product ON product."id" = stock."productId"
-          WHERE stock."storeId" = CAST(${storeId} AS uuid)
-            AND product."active" = TRUE
-            AND stock."quantity" - stock."reserved" <= CAST(${threshold} AS numeric)
-        `;
-        const [summaryRows, rows] = await Promise.all([
-          tx.$queryRaw<Array<{ total: number; criticalCount: number }>>(Prisma.sql`
-            SELECT
-              COUNT(*)::int AS "total",
-              COUNT(*) FILTER (WHERE stock."quantity" - stock."reserved" <= 0)::int AS "criticalCount"
-            ${eligible}
-          `),
-          tx.$queryRaw<Array<Omit<StockAlertItem, 'storeId'> & { available: Prisma.Decimal }>>(Prisma.sql`
-            SELECT
-              stock."productId" AS "productId",
-              product."sku" AS "sku",
-              product."name" AS "name",
-              product."unit" AS "unit",
-              stock."quantity" - stock."reserved" AS "available"
-            ${eligible}
-            ORDER BY product."name" ASC, stock."productId" ASC
-            LIMIT ${limit} OFFSET ${skip}
-          `),
-        ]);
-        const summary = summaryRows[0];
-        if (!summary) throw new Error('Agrégat des alertes de stock indisponible.');
-        const result = pageResult(
-          rows.map((row): StockAlertItem => ({
-            ...row,
-            storeId,
-            available: row.available.toFixed(3),
-          })),
-          summary.total,
-          page,
-          limit,
-        );
-        return { ...result, criticalCount: summary.criticalCount };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    await this.authorizeStore(this.prisma, storeId, actorId);
+    const eligible = Prisma.sql`
+      FROM "StoreStock" AS stock
+      INNER JOIN "Product" AS product ON product."id" = stock."productId"
+      WHERE stock."storeId" = CAST(${storeId} AS uuid)
+        AND product."active" = TRUE
+        AND stock."quantity" - stock."reserved" <= CAST(${threshold} AS numeric)
+    `;
+    const [summaryRows, rows] = await Promise.all([
+      this.prisma.$queryRaw<Array<{ total: number; criticalCount: number }>>(Prisma.sql`
+        SELECT
+          COUNT(*)::int AS "total",
+          COUNT(*) FILTER (WHERE stock."quantity" - stock."reserved" <= 0)::int AS "criticalCount"
+        ${eligible}
+      `),
+      this.prisma.$queryRaw<
+        Array<Omit<StockAlertItem, 'storeId'> & { available: Prisma.Decimal }>
+      >(Prisma.sql`
+        SELECT
+          stock."productId" AS "productId",
+          product."sku" AS "sku",
+          product."name" AS "name",
+          product."unit" AS "unit",
+          stock."quantity" - stock."reserved" AS "available"
+        ${eligible}
+        ORDER BY product."name" ASC, stock."productId" ASC
+        LIMIT ${limit} OFFSET ${skip}
+      `),
+    ]);
+    const summary = summaryRows[0];
+    if (!summary) throw new Error('Agrégat des alertes de stock indisponible.');
+    const result = pageResult(
+      rows.map((row): StockAlertItem => ({
+        ...row,
+        storeId,
+        available: row.available.toFixed(3),
+      })),
+      summary.total,
+      page,
+      limit,
     );
+    return { ...result, criticalCount: summary.criticalCount };
   }
   async getBalance(storeId: string, productId: string, actorId: string): Promise<StockBalance> {
     return this.prisma.$transaction(

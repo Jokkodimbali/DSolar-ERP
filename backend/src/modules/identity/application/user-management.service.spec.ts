@@ -16,6 +16,19 @@ describe('UserManagementService', () => {
   const passwords: jest.Mocked<PasswordService> = { hash: jest.fn(), verify: jest.fn() };
   const service = new UserManagementService(users, passwords);
   beforeEach(() => jest.resetAllMocks());
+  it('refuse un mot de passe de création trop court même si le service est appelé directement', async () => {
+    await expect(
+      service.create({
+        email: 'a@example.com',
+        fullName: 'Test',
+        password: 'faible12',
+        roleCodes: ['MAGASINIER'],
+        storeIds: [],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(users.emailExists).not.toHaveBeenCalled();
+    expect(passwords.hash).not.toHaveBeenCalled();
+  });
   it('refuse une adresse déjà utilisée', async () => {
     users.emailExists.mockResolvedValue(true);
     await expect(

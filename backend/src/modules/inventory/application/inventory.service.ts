@@ -26,6 +26,11 @@ export class InventoryService {
   listStoreStock(storeId: string, actorId: string) {
     return this.repository.listStoreStock(storeId, actorId);
   }
+  assignProductsToStore(storeId: string, productIds: string[], actorId: string) {
+    if (!productIds.length || productIds.length > 100 || new Set(productIds).size !== productIds.length)
+      throw new BadRequestException('Sélectionnez entre 1 et 100 produits différents.');
+    return this.repository.assignProductsToStore(storeId, productIds, actorId);
+  }
   stockSummary(storeId: string, actorId: string) {
     return this.repository.stockSummary(storeId, actorId);
   }

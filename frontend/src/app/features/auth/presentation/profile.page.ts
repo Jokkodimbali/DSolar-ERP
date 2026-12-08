@@ -41,11 +41,11 @@ export class ProfilePage {
     }),
     newPassword: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.minLength(6), Validators.maxLength(1024)],
+      validators: [Validators.minLength(12), Validators.maxLength(1024)],
     }),
     confirmNewPassword: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.minLength(6), Validators.maxLength(1024)],
+      validators: [Validators.minLength(12), Validators.maxLength(1024)],
     }),
   });
 

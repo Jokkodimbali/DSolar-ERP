@@ -19,6 +19,7 @@ const product = {
   categoryId: null,
   brandId: null,
   taxRegimeId: null,
+  stores: [],
 };
 
 describe('Contrats du catalogue', () => {

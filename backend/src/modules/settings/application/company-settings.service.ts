@@ -38,7 +38,12 @@ export class CompanySettingsService {
       bankAccount: input.bankAccount.trim(),
       documentFooter: input.documentFooter.trim(),
       timeZone: input.timeZone?.trim() || 'Africa/Dakar',
+      defaultTaxRate: input.defaultTaxRate.trim().replace(',', '.'),
     };
+    if (!/^(?:100(?:\.0{1,4})?|(?:0|[1-9]\d?)(?:\.\d{1,4})?)$/.test(normalized.defaultTaxRate))
+      throw new BadRequestException(
+        'Le taux de TVA doit être compris entre 0 et 100 %, avec quatre décimales maximum.',
+      );
     if (!normalized.legalName) throw new BadRequestException('Raison sociale obligatoire.');
     const phoneNumbers = [normalized.phone, ...normalized.additionalPhones].filter(Boolean);
     const phoneDigits = phoneNumbers.map((phone) => phone.replace(/\D/g, ''));

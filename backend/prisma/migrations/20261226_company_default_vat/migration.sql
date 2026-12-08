@@ -1,0 +1,2 @@
+ALTER TABLE "CompanySettings"
+ADD COLUMN "defaultTaxRate" DECIMAL(7,4) NOT NULL DEFAULT 18.0000;

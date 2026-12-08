@@ -19,6 +19,7 @@ export interface Product {
   categoryId: string | null;
   brandId: string | null;
   taxRegimeId: string | null;
+  stores: { id: string; name: string }[];
 }
 export interface ProductInput {
   name: string;
@@ -63,6 +64,8 @@ export function parseProduct(value: unknown): Product {
     (value['description'] !== null && typeof value['description'] !== 'string')
   )
     throw new Error('Produit invalide.');
+  const storeRows = value['stores'] === undefined ? [] : value['stores'];
+  if (!Array.isArray(storeRows)) throw new Error('Magasins du produit invalides.');
   return {
     id: storeId(value['id']),
     sku: text(value['sku']),
@@ -74,6 +77,10 @@ export function parseProduct(value: unknown): Product {
     categoryId: nullableId(value['categoryId']),
     brandId: nullableId(value['brandId']),
     taxRegimeId: nullableId(value['taxRegimeId']),
+    stores: storeRows.map((store: unknown) => {
+      if (!isRecord(store)) throw new Error('Magasin du produit invalide.');
+      return { id: storeId(store['id']), name: text(store['name']) };
+    }),
   };
 }
 export function parseProductPage(value: unknown) {

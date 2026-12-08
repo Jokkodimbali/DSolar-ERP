@@ -38,8 +38,8 @@ export class ProductsApi {
     return this.http.get<unknown>(this.path(id)).pipe(map(parseProduct));
   }
 
-  create(sku: string, input: ProductInput) {
-    return this.http.post<unknown>(apiPath('/products'), { ...input, sku }).pipe(map(parseProduct));
+  create(input: ProductInput) {
+    return this.http.post<unknown>(apiPath('/products'), input).pipe(map(parseProduct));
   }
 
   update(id: string, input: ProductInput) {

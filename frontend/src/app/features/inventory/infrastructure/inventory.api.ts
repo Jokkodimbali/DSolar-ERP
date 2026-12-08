@@ -48,4 +48,11 @@ export class InventoryApi {
       .post<unknown>(apiPath('/inventory/adjustments'), input)
       .pipe(map((value) => parseBalance(value, input.storeId, input.productId)));
   }
+
+  assignProducts(storeIdValue: string, productIds: string[]) {
+    return this.http.post<unknown>(
+      apiPath('/inventory/stores/' + storeId(storeIdValue) + '/products/assign'),
+      { productIds },
+    );
+  }
 }

@@ -441,7 +441,7 @@
   align-items: start;
   gap: 18px;
   min-width: 0;
-  padding: clamp(17px, 2vw, 28px);
+  padding: clamp(13px, 1.6vw, 20px);
   border: 0;
   border-radius: 0;
   background: #193b35;
@@ -565,7 +565,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
-  padding: 17px 20px;
+  padding: 12px 20px;
 }
 
 .document-paper .paper-meta-card {
@@ -605,10 +605,19 @@
 .document-paper .paper-table-head,
 .document-paper .paper-table-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 50px minmax(82px, auto);
+  grid-template-columns: minmax(0, 1fr) minmax(30px, 38px) minmax(55px, 70px) minmax(58px, 76px) minmax(
+      68px,
+      84px
+    );
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   min-width: 0;
+}
+
+.document-paper .paper-table-head > span,
+.document-paper .paper-table-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .document-paper .paper-table-head {
@@ -623,8 +632,12 @@
   letter-spacing: 0.04em;
 }
 
+.document-paper .paper-table-head > span:not(:first-child) {
+  text-align: right;
+}
+
 .document-paper .paper-table-row {
-  min-height: 46px;
+  min-height: 40px;
   padding: 8px 10px;
   border: 0;
   border-bottom: 1px solid #e8efe9;
@@ -643,7 +656,8 @@
 }
 
 .document-paper .paper-table-row > span:first-child strong {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
 }
 
 .document-paper .paper-table-row small {
@@ -656,6 +670,31 @@
   color: #214734;
   font-size: 0.69rem;
   text-align: right;
+}
+
+.document-paper .paper-number,
+.document-paper .paper-table-row > strong:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-paper .paper-tax-cell {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-paper .paper-tax-cell strong {
+  color: #243a30;
+  font-size: 0.65rem;
+}
+
+.document-paper .paper-tax-cell small {
+  color: #698073;
+  font-size: 0.56rem;
+  line-height: 1.2;
 }
 
 @container document-paper (max-width: 430px) {

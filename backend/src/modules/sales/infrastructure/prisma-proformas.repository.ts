@@ -30,6 +30,38 @@ export class PrismaProformasRepository implements ProformasRepository {
     }
   }
 
+  private validateTaxRates(
+    lines: { productId: string; taxRate: number }[],
+    products: {
+      id: string;
+      taxRegimeId: string | null;
+      taxRegime: { rate: Prisma.Decimal; validFrom: Date | null; validTo: Date | null } | null;
+    }[],
+    companyDefaultTaxRate: Prisma.Decimal | null,
+  ): void {
+    const byId = new Map(products.map((product) => [product.id, product]));
+    const now = new Date();
+    for (const line of lines) {
+      const product = byId.get(line.productId);
+      const regime = product?.taxRegime;
+      const productRegimeIsValid =
+        regime && (!regime.validFrom || regime.validFrom <= now) && (!regime.validTo || regime.validTo > now);
+      const expectedRate = product?.taxRegimeId
+        ? productRegimeIsValid
+          ? regime.rate
+          : null
+        : companyDefaultTaxRate;
+      if (!expectedRate)
+        throw new ConflictException(
+          'Définissez un taux de TVA dans les paramètres de l’entreprise ou un régime valide sur le produit.',
+        );
+      if (!expectedRate.eq(String(line.taxRate)))
+        throw new ConflictException(
+          'Le taux transmis ne correspond plus au taux fiscal applicable. Rechargez le devis.',
+        );
+    }
+  }
+
   private async accessibleStores(
     tx: Prisma.TransactionClient | PrismaService,
     actorId: string,
@@ -100,10 +132,20 @@ export class PrismaProformasRepository implements ProformasRepository {
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
             where: { id: { in: lines.map((line) => line.productId) }, active: true },
-            select: { id: true, isSolarPlant: true },
+            select: {
+              id: true,
+              isSolarPlant: true,
+              taxRegimeId: true,
+              taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+            },
           });
           if (products.length !== new Set(lines.map((line) => line.productId)).size)
             throw new ConflictException('Produit inexistant ou inactif.');
+          const companySettings = await tx.companySettings.findFirst({
+            orderBy: { revision: 'desc' },
+            select: { defaultTaxRate: true },
+          });
+          this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
           this.validateDiscounts(lines, products);
           const stores = await tx.store.findMany({
             where: { id: { in: lines.map((line) => line.storeId) }, status: 'ACTIVE' },
@@ -229,10 +271,20 @@ export class PrismaProformasRepository implements ProformasRepository {
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
             where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
-            select: { id: true, isSolarPlant: true },
+            select: {
+              id: true,
+              isSolarPlant: true,
+              taxRegimeId: true,
+              taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+            },
           });
           if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
             throw new ConflictException('Produit inexistant ou inactif.');
+          const companySettings = await tx.companySettings.findFirst({
+            orderBy: { revision: 'desc' },
+            select: { defaultTaxRate: true },
+          });
+          this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
           this.validateDiscounts(input.lines, products);
           const stores = await tx.store.findMany({
             where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },

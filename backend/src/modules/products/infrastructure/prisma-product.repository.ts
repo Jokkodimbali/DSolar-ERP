@@ -12,7 +12,7 @@ export class PrismaProductRepository implements ProductRepository {
       orderBy: { name: 'asc' },
     });
   }
-  search(query: ProductSearch) {
+  async search(query: ProductSearch) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
     const search = query.search?.trim();
@@ -31,57 +31,77 @@ export class PrismaProductRepository implements ProductRepository {
           }
         : {}),
     };
-    return this.prisma.$transaction(
-      async (tx) => {
-        const [items, total] = await Promise.all([
-          tx.product.findMany({
-            where,
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
-            skip: (page - 1) * limit,
-            take: limit,
-          }),
-          tx.product.count({ where }),
-        ]);
-        return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const [items, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          stocks: {
+            where: { storeId: { in: query.visibleStoreIds ?? [] } },
+            select: { store: { select: { id: true, name: true } } },
+            orderBy: { store: { name: 'asc' } },
+          },
+        },
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+    return {
+      items: items.map(({ stocks, ...product }) => ({
+        ...product,
+        stores: stocks.map(({ store }) => store),
+      })),
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    };
   }
   async commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]> {
     if (!ids.length) return [];
     const now = new Date();
-    const rows = await this.prisma.product.findMany({
-      where: { id: { in: ids }, active: true },
-      select: {
-        id: true,
-        sku: true,
-        name: true,
-        unit: true,
-        taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
-        prices: {
-          where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
-          orderBy: { validFrom: 'desc' },
-          take: 1,
-          select: { salePrice: true },
+    const [rows, companySettings] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { id: { in: ids }, active: true },
+        select: {
+          id: true,
+          sku: true,
+          name: true,
+          unit: true,
+          taxRegimeId: true,
+          taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+          prices: {
+            where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+            orderBy: { validFrom: 'desc' },
+            take: 1,
+            select: { salePrice: true },
+          },
+          stocks: {
+            where: { storeId: { in: storeIds } },
+            select: { storeId: true, quantity: true, reserved: true, store: { select: { name: true } } },
+          },
         },
-        stocks: {
-          where: { storeId: { in: storeIds } },
-          select: { storeId: true, quantity: true, reserved: true, store: { select: { name: true } } },
-        },
-      },
-    });
+      }),
+      this.prisma.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: { defaultTaxRate: true },
+      }),
+    ]);
     return rows.map((row) => {
-      const taxIsValid =
+      const taxRegimeIsValid =
         row.taxRegime &&
         (!row.taxRegime.validFrom || row.taxRegime.validFrom <= now) &&
         (!row.taxRegime.validTo || row.taxRegime.validTo > now);
+      const taxRate = row.taxRegimeId
+        ? taxRegimeIsValid
+          ? row.taxRegime!.rate.toFixed(4)
+          : null
+        : (companySettings?.defaultTaxRate.toFixed(4) ?? null);
       return {
         id: row.id,
         sku: row.sku,
         name: row.name,
         unit: row.unit,
         salePrice: row.prices[0]?.salePrice.toFixed(2) ?? null,
-        taxRate: taxIsValid ? row.taxRegime!.rate.toFixed(4) : null,
+        taxRate,
         stocks: row.stocks.map((stock) => ({
           storeId: stock.storeId,
           storeName: stock.store.name,
@@ -93,12 +113,19 @@ export class PrismaProductRepository implements ProductRepository {
   findById(id: string) {
     return this.prisma.product.findUnique({ where: { id } });
   }
-  findBySku(sku: string) {
-    return this.prisma.product.findUnique({ where: { sku } });
-  }
   async create(input: CreateProduct) {
     try {
-      return await this.prisma.product.create({ data: input });
+      return await this.prisma.product.create({
+        data: {
+          name: input.name,
+          description: input.description,
+          unit: input.unit,
+          isSolarPlant: input.isSolarPlant,
+          categoryId: input.categoryId ?? undefined,
+          brandId: input.brandId ?? undefined,
+          taxRegimeId: input.taxRegimeId ?? undefined,
+        },
+      });
     } catch (e: unknown) {
       this.mapError(e);
       throw e;

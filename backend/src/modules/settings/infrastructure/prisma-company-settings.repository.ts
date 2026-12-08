@@ -56,7 +56,8 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
     return this.prisma.$transaction(
       async (tx) => {
         await this.authorize(tx, actorId);
-        return tx.companySettings.findFirst({ orderBy: { revision: 'desc' } });
+        const settings = await tx.companySettings.findFirst({ orderBy: { revision: 'desc' } });
+        return settings ? { ...settings, defaultTaxRate: settings.defaultTaxRate.toFixed(4) } : null;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -102,7 +103,7 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
               payload: { revision: created.revision },
             },
           });
-          return created;
+          return { ...created, defaultTaxRate: created.defaultTaxRate.toFixed(4) };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );

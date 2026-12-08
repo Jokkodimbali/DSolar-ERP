@@ -7,6 +7,7 @@ import { InventoryService } from '../application/inventory.service';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
 import { StockSearchDto } from './stock-search.dto';
 import { AdjustStockDto } from './adjust-stock.dto';
+import { AssignProductsDto } from './assign-products.dto';
 
 @ApiTags('Stocks')
 @ApiBearerAuth()
@@ -59,6 +60,16 @@ export class InventoryController {
     @CurrentUserId() actorId: string,
   ) {
     return this.inventory.balance(storeId, productId, actorId);
+  }
+  @Post('stores/:storeId/products/assign')
+  @RequirePermissions('inventory.manage')
+  @SuccessMessage('Produits affectés au magasin.')
+  assignProducts(
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body() dto: AssignProductsDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.inventory.assignProductsToStore(storeId, dto.productIds, actorId);
   }
   @Post('adjustments')
   @RequirePermissions('inventory.manage')

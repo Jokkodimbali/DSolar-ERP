@@ -12,7 +12,14 @@ export function prismaConnectionErrorCode(error: unknown): string | undefined {
 export function runtimeDatabaseUrl(value: string | undefined): string | undefined {
   if (!value) return value;
   const url = new URL(value);
-  if (url.hostname.endsWith('.neon.tech') && !url.searchParams.has('connect_timeout'))
-    url.searchParams.set('connect_timeout', '15');
+  if (url.hostname.endsWith('.neon.tech')) {
+    const defaults: Record<string, string> = {
+      connect_timeout: '15',
+      connection_limit: '8',
+    };
+    for (const [key, setting] of Object.entries(defaults)) {
+      if (!url.searchParams.has(key)) url.searchParams.set(key, setting);
+    }
+  }
   return url.toString();
 }

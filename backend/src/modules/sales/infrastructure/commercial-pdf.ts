@@ -22,13 +22,18 @@ const COLORS = {
 type PreparedLine = {
   row: CommercialDocument['lines'][number];
   name: string[];
-  detail: string[];
   height: number;
 };
 
 export function numberFr(value: string): string {
   const [whole, decimals] = value.split('.');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (decimals === undefined ? '' : ',' + decimals);
+}
+
+function rateFr(value: string): string {
+  const [whole = '0', fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  return trimmed ? whole + ',' + trimmed : whole;
 }
 
 export function formatPdfDate(value: Date | null, timeZone = 'Africa/Dakar'): string {
@@ -74,6 +79,15 @@ const label = (value: string, x: number, y: number, size = 8, color = COLORS.ink
   'q ' + color + ' rg ' + pdfText(value, x, y, size, bold ? 'F3' : 'F2') + ' Q';
 const right = (value: string, edge: number, y: number, size = 8, color = COLORS.ink, bold = false) =>
   label(value, edge - value.length * size * 0.53, y, size, color, bold);
+const rightFit = (
+  value: string,
+  left: number,
+  edge: number,
+  y: number,
+  maxSize = 8,
+  color = COLORS.ink,
+  bold = false,
+) => right(value, edge, y, Math.min(maxSize, (edge - left) / (value.length * 0.53)), color, bold);
 
 function initials(value: string): string {
   return (
@@ -86,21 +100,14 @@ function initials(value: string): string {
 
 function prepareLines(document: CommercialDocument, largeText: boolean): PreparedLine[] {
   const nameWidth = largeText ? 45 : 52;
-  const detailWidth = largeText ? 56 : 64;
   const nameLeading = 9;
-  const detailLeading = 8;
   return document.lines.map((row) => {
     const name = wrap(row.name, nameWidth);
-    const detail = row.store ? wrap(row.store, detailWidth) : [];
     const padding = largeText ? 16 : 17;
     return {
       row,
       name,
-      detail,
-      height: Math.max(
-        largeText ? 37 : 36,
-        padding + name.length * nameLeading + detail.length * detailLeading,
-      ),
+      height: Math.max(largeText ? 37 : 36, padding + name.length * nameLeading),
     };
   });
 }
@@ -244,8 +251,10 @@ function information(
     );
   result.push(rect(36, tableHeaderBottom, 523, 26, COLORS.table));
   result.push(label('DÉSIGNATION', 47, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
-  result.push(label('QTÉ', 407, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
-  result.push(right('MONTANT TTC', 547, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(right('QTÉ', 300, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(right('P.U. HT', 380, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(right('TVA', 468, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
+  result.push(right('PRIX TTC', 550, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
   return { commands: result, tableTop };
 }
 
@@ -266,13 +275,31 @@ function drawRows(
       commands.push(label(line, 47, y, size(8), COLORS.ink, true));
       y -= largeText ? 9 : 9;
     });
-    item.detail.forEach((line) => {
-      commands.push(label(line, 47, y, size(6.7), COLORS.muted));
-      y -= largeText ? 9 : 8;
-    });
-    commands.push(label(numberFr(item.row.quantity), 407, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(rightFit(numberFr(item.row.quantity), 262, 300, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(rightFit(numberFr(item.row.unitPrice), 306, 380, top - (largeText ? 20 : 19), size(7.4)));
     commands.push(
-      right(numberFr(item.row.total), 553, top - (largeText ? 20 : 19), size(7.8), COLORS.ink, true),
+      rightFit(
+        rateFr(item.row.taxRate) + ' %',
+        385,
+        468,
+        top - (largeText ? 16 : 15),
+        size(7),
+        COLORS.ink,
+        true,
+      ),
+    );
+    commands.push(
+      rightFit(
+        item.row.taxAmount ? numberFr(item.row.taxAmount) + ' FCFA' : '—',
+        385,
+        468,
+        top - (largeText ? 27 : 25),
+        size(6.5),
+        COLORS.muted,
+      ),
+    );
+    commands.push(
+      rightFit(numberFr(item.row.total), 473, 550, top - (largeText ? 20 : 19), size(7.2), COLORS.ink, true),
     );
     top = bottom;
   });

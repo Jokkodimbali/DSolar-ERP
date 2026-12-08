@@ -47,7 +47,7 @@ function statements(
       `INSERT INTO "Category" (id,code,name) VALUES (${quote(categoryId)}::uuid,${quote('WEB-' + categoryId.slice(0, 8))},${quote(p.category)}) ON CONFLICT (id) DO NOTHING`,
     );
     sql.push(
-      `INSERT INTO "Product" (id,sku,name,description,unit,active,"updatedAt","isSolarPlant","categoryId") VALUES (${quote(productId)}::uuid,${quote('WEB-' + p.id)},${quote(p.name)},${quote(description)},'PIECE',true,now(),${p.category.toLowerCase() === 'kit'},${quote(categoryId)}::uuid) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO "Product" (id,name,description,unit,active,"updatedAt","isSolarPlant","categoryId") VALUES (${quote(productId)}::uuid,${quote(p.name)},${quote(description)},'PIECE',true,now(),${p.category.toLowerCase() === 'kit'},${quote(categoryId)}::uuid) ON CONFLICT (id) DO NOTHING`,
     );
     sql.push(
       `INSERT INTO "ProductPrice" (id,"productId","salePrice","validFrom") SELECT ${quote(uuid('price:' + p.id))}::uuid,${quote(productId)}::uuid,${quote(p.price)}::numeric,now() WHERE NOT EXISTS (SELECT 1 FROM "ProductPrice" WHERE "productId"=${quote(productId)}::uuid AND "validTo" IS NULL) ON CONFLICT (id) DO NOTHING`,

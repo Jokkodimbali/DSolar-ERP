@@ -22,6 +22,7 @@ export const validAdditionalPhone = (phone: string): boolean =>
   /^[+()\d\s.-]{7,30}$/.test(phone.trim()) && phoneDigits(phone).length >= 7;
 export type CompanyInput = Record<CompanyField, string> & {
   additionalPhones?: string[];
+  defaultTaxRate: string;
   logoUrl: string;
   stampUrl: string;
   signatureUrl: string;
@@ -115,6 +116,7 @@ export function blankCompany(): CompanyInput {
     signatureUrl: '',
     notificationsEnabled: true,
     lowStockThreshold: 5,
+    defaultTaxRate: '18.0000',
   };
 }
 
@@ -190,6 +192,14 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
     return invalid();
   result.lowStockThreshold = threshold;
   result.notificationsEnabled = notifications;
+  const defaultTaxRate = value['defaultTaxRate'] ?? '18.0000';
+  if (
+    typeof defaultTaxRate !== 'string' ||
+    !/^(?:100(?:\.0{1,4})?|(?:0|[1-9]\d?)(?:\.\d{1,4})?)$/.test(defaultTaxRate.replace(',', '.'))
+  )
+    throw new Error('Le taux de TVA doit être compris entre 0 et 100 %, avec quatre décimales maximum.');
+  const [taxWhole = '0', taxFraction = ''] = defaultTaxRate.replace(',', '.').split('.');
+  result.defaultTaxRate = taxWhole + '.' + taxFraction.padEnd(4, '0');
   return result;
 }
 
