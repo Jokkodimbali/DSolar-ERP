@@ -502,7 +502,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const productResponse = await request(
         '/products',
         'POST',
-        { name: 'Panneau proforma CI', sku: 'PV-PROFORMA-CI', isSolarPlant: false },
+        { name: 'Panneau proforma CI', isSolarPlant: false },
         token,
       );
       expect(productResponse.status).toBe(201);
@@ -740,7 +740,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         expect.arrayContaining([expect.objectContaining({ productId: product.id, quantity: '2.500' })]),
       );
       const movementHistory = await request(
-        '/inventory' + path + '/movements/search?search=PV-PROFORMA-CI&page=1&limit=10',
+        '/inventory' +
+          path +
+          '/movements/search?search=' +
+          encodeURIComponent(catalogueProduct.sku) +
+          '&page=1&limit=10',
         'GET',
         undefined,
         token,
@@ -759,7 +763,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(parseAlerts(alertsWithStock.data, store.id, store.name).items).toContainEqual({
         productId: product.id,
         name: product.name,
-        sku: 'PV-PROFORMA-CI',
+        sku: catalogueProduct.sku,
         unit: 'PIECE',
         available: '2.500',
         severity: 'LOW_STOCK',
@@ -774,7 +778,10 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(destinationResponse.status).toBe(201);
       const destination = parseStore(destinationResponse.data);
       const stockPage = await request(
-        '/inventory' + path + '/stock/search?page=1&limit=1&availability=AVAILABLE&search=PV-PROFORMA-CI',
+        '/inventory' +
+          path +
+          '/stock/search?page=1&limit=1&availability=AVAILABLE&search=' +
+          encodeURIComponent(catalogueProduct.sku),
         'GET',
         undefined,
         token,
