@@ -12,9 +12,8 @@ export class BootstrapService {
     fullName: string,
     password: string,
   ): Promise<'created' | 'already_initialized'> {
-    const minimumLength = process.env.NODE_ENV === 'development' ? 8 : 12;
-    if (password.length < minimumLength)
-      throw new Error(`Le mot de passe initial doit comporter au moins ${minimumLength} caractères.`);
+    if (password.length < 16 || password.length > 1024)
+      throw new Error('Le mot de passe initial doit comporter entre 16 et 1 024 caractères.');
     const hash = await this.passwords.hash(password);
     return this.repository.initialize(email.trim().toLowerCase(), fullName.trim(), hash);
   }

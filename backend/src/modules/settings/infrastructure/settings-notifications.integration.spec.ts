@@ -65,6 +65,7 @@ integration('Paramètres et notifications PostgreSQL', () => {
         bankName: '',
         bankAccount: '',
         documentFooter: '',
+        defaultTaxRate: '18.0000',
         notificationsEnabled: true,
         lowStockThreshold: 5,
       };

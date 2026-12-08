@@ -47,7 +47,7 @@ model Store {
 model Product {
   imageAssets ImageAsset[]
   id String @id @default(uuid()) @db.Uuid
-  sku String @unique @db.VarChar(80)
+  sku String @unique @default(dbgenerated()) @db.VarChar(80)
   name String @db.VarChar(200)
   description String?
   unit String @default("PIECE")
@@ -1095,6 +1095,7 @@ model CompanySettings {
   bankAccount String @db.VarChar(180)
   documentFooter String @db.VarChar(500)
   timeZone String @default("Africa/Dakar") @db.VarChar(80)
+  defaultTaxRate Decimal @default(18) @db.Decimal(7,4)
   notificationsEnabled Boolean @default(true)
   lowStockThreshold Int @default(5)
   createdAt DateTime @default(now())

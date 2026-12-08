@@ -18,8 +18,8 @@
     }
   </header>
 
-  <app-feedback [message]="editing() || selected() ? '' : error()" kind="error" />
-  <app-feedback [message]="editing() || selected() ? '' : success()" kind="success" />
+  <app-feedback [message]="editing() || selected() || assignmentOpen() ? '' : error()" kind="error" />
+  <app-feedback [message]="editing() || selected() || assignmentOpen() ? '' : success()" kind="success" />
   <app-feedback [message]="loading() ? 'Chargement du catalogue…' : busy() ? 'Traitement en cours…' : ''" />
 
   <section class="products-catalogue-panel" aria-labelledby="catalogue-title">
@@ -34,6 +34,17 @@
         <span class="products-result-count">
           {{ data.total }} {{ data.total > 1 ? 'résultats' : 'résultat' }}
         </span>
+        } @if (session.can('inventory.manage')) {
+        <button
+          class="products-secondary-action"
+          type="button"
+          [disabled]="busy()"
+          [attr.aria-pressed]="assignmentMode()"
+          (click)="toggleAssignmentMode()"
+        >
+          <app-ui-icon name="store" />
+          {{ assignmentMode() ? 'Annuler la sélection' : 'Affecter au magasin' }}
+        </button>
         }
         <div class="products-view-switch" role="group" aria-label="Mode d’affichage du catalogue">
           <button
@@ -82,6 +93,37 @@
         >
           Vider la sélection
         </button>
+      </div>
+    </div>
+    } @if (session.can('inventory.manage') && assignmentMode()) {
+    <div class="products-store-selection" role="region" aria-label="Affectation des produits">
+      <div class="products-store-selection-copy">
+        <strong
+          >{{ assignmentSelection().length }} produit{{ assignmentSelection().length > 1 ? 's' : '' }}
+          sélectionné{{ assignmentSelection().length > 1 ? 's' : '' }}</strong
+        >
+        <span>Sélectionnez un ou plusieurs produits actifs, puis choisissez leur magasin.</span>
+      </div>
+      <div class="products-sale-selection-actions">
+        <button
+          class="products-primary-action"
+          type="button"
+          [disabled]="!assignmentSelection().length || busy()"
+          (click)="openAssignment()"
+        >
+          <app-ui-icon name="store" />
+          Choisir un magasin
+        </button>
+        @if (assignmentSelection().length) {
+        <button
+          class="products-reset-button"
+          type="button"
+          [disabled]="busy()"
+          (click)="assignmentSelection.set([])"
+        >
+          Effacer la sélection
+        </button>
+        }
       </div>
     </div>
     }
@@ -169,6 +211,7 @@
         <thead>
           <tr>
             <th scope="col">Produit</th>
+            <th scope="col">Magasins affectés</th>
             <th scope="col">Catégorie</th>
             <th scope="col">Marque</th>
             <th scope="col">Unité</th>
@@ -182,7 +225,21 @@
           <tr>
             <td data-label="Produit">
               <div class="products-product-cell">
-                @if (session.can('sales.manage')) {
+                @if (assignmentMode() && session.can('inventory.manage')) {
+                <label class="products-selection-control">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelectedForAssignment(product.id)"
+                    [disabled]="!product.active || busy()"
+                    [attr.aria-label]="
+                      isSelectedForAssignment(product.id)
+                        ? 'Retirer ' + product.name + ' de l’affectation'
+                        : 'Ajouter ' + product.name + ' à l’affectation'
+                    "
+                    (change)="toggleAssignmentSelection(product)"
+                  />
+                </label>
+                } @if (session.can('sales.manage')) {
                 <label class="products-selection-control">
                   <input
                     type="checkbox"
@@ -207,11 +264,22 @@
                 </div>
               </div>
             </td>
+            <td data-label="Magasins affectés">
+              @if (product.stores.length) {
+              <div class="products-store-tags">
+                @for (store of product.stores; track store.id) {
+                <span>{{ store.name }}</span>
+                }
+              </div>
+              } @else {
+              <span class="products-no-store">Non affecté</span>
+              }
+            </td>
             <td data-label="Catégorie">{{ nameOf(categories(), product.categoryId) }}</td>
             <td data-label="Marque">{{ nameOf(brands(), product.brandId) }}</td>
             <td data-label="Unité"><span class="products-unit">{{ product.unit }}</span></td>
             <td data-label="Fiscalité">
-              {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}
+              {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}
             </td>
             <td data-label="Statut"><app-status-badge [active]="product.active" /></td>
             <td data-label="Actions">
@@ -267,6 +335,22 @@
       <article class="products-card" role="listitem">
         <header class="products-card-heading">
           <div class="products-product-cell">
+            @if (assignmentMode() && session.can('inventory.manage')) {
+            <label class="products-selection-control products-selection-control--card">
+              <input
+                type="checkbox"
+                [checked]="isSelectedForAssignment(product.id)"
+                [disabled]="!product.active || busy()"
+                [attr.aria-label]="
+                  isSelectedForAssignment(product.id)
+                    ? 'Retirer ' + product.name + ' de l’affectation'
+                    : 'Ajouter ' + product.name + ' à l’affectation'
+                "
+                (change)="toggleAssignmentSelection(product)"
+              />
+              <span>{{ isSelectedForAssignment(product.id) ? 'Sélectionné' : 'Sélectionner' }}</span>
+            </label>
+            }
             <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
             <div class="products-product-name">
               <strong>{{ product.name }}</strong>
@@ -279,6 +363,18 @@
           <app-status-badge [active]="product.active" />
         </header>
         <dl class="products-card-details">
+          <div>
+            <dt>Magasins affectés</dt>
+            <dd>
+              @if (product.stores.length) {
+              <span class="products-store-tags">
+                @for (store of product.stores; track store.id) {
+                <span>{{ store.name }}</span>
+                }
+              </span>
+              } @else { <span class="products-no-store">Non affecté</span> }
+            </dd>
+          </div>
           <div>
             <dt>Catégorie</dt>
             <dd>{{ nameOf(categories(), product.categoryId) }}</dd>
@@ -293,7 +389,7 @@
           </div>
           <div>
             <dt>Régime fiscal</dt>
-            <dd>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}</dd>
+            <dd>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}</dd>
           </div>
         </dl>
         <footer class="products-card-footer">
@@ -371,7 +467,69 @@
   </section>
 </main>
 
-@if (editing(); as target) {
+@if (assignmentOpen()) {
+<app-modal label="Affecter des produits à un magasin" [compact]="true" (closed)="closeAssignment()">
+  <section class="products-assignment-modal">
+    <header class="products-modal-heading">
+      <span class="products-modal-mark"><app-ui-icon name="store" /></span>
+      <div>
+        <span class="products-section-label">GESTION DES STOCKS</span>
+        <h2>Affecter au magasin</h2>
+        <p>
+          {{ assignmentSelection().length }} produit{{ assignmentSelection().length > 1 ? 's' : '' }}
+          sélectionné{{ assignmentSelection().length > 1 ? 's' : '' }}.
+        </p>
+      </div>
+    </header>
+    <app-feedback [message]="error()" kind="error" />
+    @if (assignmentStoresLoading()) {
+    <app-feedback message="Chargement de vos magasins…" />
+    } @else if (!assignmentStores().length) {
+    <app-empty-state
+      heading="Aucun magasin accessible"
+      description="Affectez d’abord votre compte à un magasin actif."
+    />
+    } @else {
+    <form class="products-assignment-form" [formGroup]="assignmentForm" (ngSubmit)="assignSelectedProducts()">
+      <label class="products-form-field" for="assignment-store">
+        <span>Magasin de destination <span aria-hidden="true">*</span></span>
+        <select id="assignment-store" formControlName="storeId">
+          <option value="">Choisir un magasin</option>
+          @for (store of assignmentStores(); track store.id) {
+          <option [value]="store.id">{{ store.name }} · {{ store.code }}</option>
+          }
+        </select>
+      </label>
+      @if (assignmentForm.controls.storeId.touched && assignmentForm.controls.storeId.invalid) {
+      <span class="products-field-error">Sélectionnez un magasin.</span>
+      }
+      <p class="products-assignment-note">
+        L’affectation crée les fiches de stock avec une quantité initiale de 0. Pour enregistrer une quantité,
+        utilisez une réception ou un ajustement de stock justifié.
+      </p>
+      <footer class="products-form-actions">
+        <button
+          class="products-secondary-action"
+          type="button"
+          [disabled]="busy()"
+          (click)="closeAssignment()"
+        >
+          Annuler
+        </button>
+        <button
+          class="products-primary-action"
+          type="submit"
+          [disabled]="busy() || assignmentStoresLoading() || !assignmentStores().length"
+        >
+          <app-ui-icon name="check" />
+          {{ busy() ? 'Affectation…' : 'Confirmer l’affectation' }}
+        </button>
+      </footer>
+    </form>
+    }
+  </section>
+</app-modal>
+} @if (editing(); as target) {
 <app-modal
   [label]="target === 'new' ? 'Créer une référence produit' : 'Modifier la référence produit'"
   [compact]="true"
@@ -400,30 +558,10 @@
           </div>
         </div>
         <div class="products-form-grid">
-          <div class="products-form-field">
-            <label for="product-sku">Référence SKU <span aria-hidden="true">*</span></label>
-            <input
-              id="product-sku"
-              formControlName="sku"
-              maxlength="80"
-              autocomplete="off"
-              [attr.aria-invalid]="form.controls.sku.touched && form.controls.sku.invalid"
-              [attr.aria-describedby]="
-                form.controls.sku.invalid ? 'product-sku-hint product-sku-error' : 'product-sku-hint'
-              "
-            />
-            <small id="product-sku-hint">Lettres, chiffres, points, tirets et caractères soulignés.</small>
-            @if (form.controls.sku.touched && form.controls.sku.hasError('required')) {
-            <span class="products-field-error" id="product-sku-error">La référence SKU est obligatoire.</span>
-            } @else if (form.controls.sku.touched && form.controls.sku.hasError('pattern')) {
-            <span class="products-field-error" id="product-sku-error"
-              >Saisissez un SKU valide de 2 à 80 caractères.</span
-            >
-            } @else if (form.controls.sku.touched && form.controls.sku.hasError('server')) {
-            <span class="products-field-error" id="product-sku-error"
-              >{{ form.controls.sku.getError('server') }}</span
-            >
-            }
+          <div class="products-form-field products-auto-reference">
+            <span class="products-field-label">Référence produit</span>
+            <span class="products-auto-reference-value">Attribuée automatiquement</span>
+            <small>Une référence unique est créée à l’enregistrement.</small>
           </div>
           <div class="products-form-field">
             <label for="product-name">Nom du produit <span aria-hidden="true">*</span></label>
@@ -546,8 +684,10 @@
               [attr.aria-invalid]="form.controls.taxRegimeId.invalid"
               [attr.aria-describedby]="form.controls.taxRegimeId.invalid ? 'product-tax-error' : null"
             >
-              <option value="">Régime par défaut</option>
-              @for (ref of taxes(); track ref.id) {
+              <option value="">Taux TVA de l’entreprise</option>
+              @if (form.controls.taxRegimeId.value && !hasTaxRegime(form.controls.taxRegimeId.value)) {
+              <option [value]="form.controls.taxRegimeId.value">Régime actuel indisponible</option>
+              } @for (ref of taxes(); track ref.id) {
               <option [value]="ref.id">{{ ref.name }} · {{ ref.rate }} %</option>
               }
             </select>
@@ -623,7 +763,7 @@
       </article>
       <article class="products-detail-card">
         <span class="products-detail-label">Régime fiscal</span>
-        <strong>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Par défaut' }}</strong>
+        <strong>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}</strong>
       </article>
       <article class="products-detail-card">
         <span class="products-detail-label">Type de référence</span>

@@ -24,6 +24,12 @@ describe('Paramètres entreprise', () => {
     expect(() => companyInput({ ...input, website: 'http://example.org' })).toThrow();
   });
 
+  it('valide et normalise le taux de TVA modifiable de l’entreprise', () => {
+    expect(companyInput({ ...input, defaultTaxRate: '15.5' }).defaultTaxRate).toBe('15.5000');
+    expect(() => companyInput({ ...input, defaultTaxRate: '100.01' })).toThrow();
+    expect(blankCompany().defaultTaxRate).toBe('18.0000');
+  });
+
   it('conserve les numéros secondaires et rejette les doublons ou formats invalides', () => {
     expect(
       companyInput({ ...input, phone: '+221 33 800 00 00', additionalPhones: [' +221 77 000 00 00 '] })

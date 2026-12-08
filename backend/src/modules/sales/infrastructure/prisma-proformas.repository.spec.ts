@@ -12,6 +12,7 @@ describe('PrismaProformasRepository status transitions', () => {
     proforma: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
     product: { findMany: jest.fn() },
     customer: { findUnique: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
     store: { findMany: jest.fn() },
     proformaLine: { findMany: jest.fn(), deleteMany: jest.fn() },
     user: { findFirst: jest.fn() },
@@ -43,9 +44,17 @@ describe('PrismaProformasRepository status transitions', () => {
     });
     tx.auditLog.create.mockResolvedValue({});
     tx.customer.findUnique.mockResolvedValue({ id: 'customer' });
+    tx.companySettings.findFirst.mockResolvedValue({ defaultTaxRate: new Prisma.Decimal(18) });
     tx.store.findMany.mockResolvedValue([{ id: storeId }]);
     tx.proformaLine.findMany.mockResolvedValue([{ storeId }]);
-    tx.product.findMany.mockResolvedValue([{ id: 'product', isSolarPlant: false }]);
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product',
+        isSolarPlant: false,
+        taxRegimeId: 'regime',
+        taxRegime: { rate: new Prisma.Decimal(18), validFrom: null, validTo: null },
+      },
+    ]);
     tx.proforma.create.mockResolvedValue({ id });
   });
 
@@ -210,7 +219,14 @@ describe('PrismaProformasRepository status transitions', () => {
   });
 
   it('autorise une remise sur une centrale solaire et conserve la trace du montant', async () => {
-    tx.product.findMany.mockResolvedValue([{ id: 'product', isSolarPlant: true }]);
+    tx.product.findMany.mockResolvedValue([
+      {
+        id: 'product',
+        isSolarPlant: true,
+        taxRegimeId: 'regime',
+        taxRegime: { rate: new Prisma.Decimal(18), validFrom: null, validTo: null },
+      },
+    ]);
     await repository.create(input, actorId);
     expect(tx.proforma.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -236,6 +252,36 @@ describe('PrismaProformasRepository status transitions', () => {
         actorId,
       ),
     ).resolves.toMatchObject({ id });
+  });
+
+  it('applique le taux global modifiable quand le produit ne surcharge pas la TVA', async () => {
+    tx.companySettings.findFirst.mockResolvedValue({ defaultTaxRate: new Prisma.Decimal('15.5') });
+    tx.product.findMany.mockResolvedValue([
+      { id: 'product', isSolarPlant: false, taxRegimeId: null, taxRegime: null },
+    ]);
+    await repository.create(
+      { ...input, lines: [{ ...input.lines[0], discount: 0, taxRate: 15.5 }] },
+      actorId,
+    );
+    expect(tx.proforma.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ total: new Prisma.Decimal('231.00') }) }),
+    );
+  });
+
+  it('refuse un devis quand le produit ne possède aucun régime fiscal', async () => {
+    tx.companySettings.findFirst.mockResolvedValue(null);
+    tx.product.findMany.mockResolvedValue([
+      { id: 'product', isSolarPlant: false, taxRegimeId: null, taxRegime: null },
+    ]);
+    await expect(repository.create(input, actorId)).rejects.toThrow('taux de TVA');
+    expect(tx.proforma.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse un taux de devis différent du régime fiscal du produit', async () => {
+    await expect(
+      repository.create({ ...input, lines: [{ ...input.lines[0], taxRate: 0 }] }, actorId),
+    ).rejects.toThrow('ne correspond plus au taux fiscal applicable');
+    expect(tx.proforma.create).not.toHaveBeenCalled();
   });
 
   it('empêche le contournement par modification du brouillon', async () => {

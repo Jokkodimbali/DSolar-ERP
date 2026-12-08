@@ -68,13 +68,17 @@ export class ProductsController {
   }
   @Get('search')
   @RequirePermissions('products.read')
-  search(@Query() query: ProductsProductSearchDto) {
+  async search(@Query() query: ProductsProductSearchDto, @CurrentUserId() actorId: string) {
     const { active, isSolarPlant, ...filters } = query;
-    return this.products.search({
-      ...filters,
-      active: active === undefined ? undefined : active === 'true',
-      isSolarPlant: isSolarPlant === undefined ? undefined : isSolarPlant === 'true',
-    });
+    const accessibleStores = await this.stores.listVisible(actorId);
+    return this.products.search(
+      {
+        ...filters,
+        active: active === undefined ? undefined : active === 'true',
+        isSolarPlant: isSolarPlant === undefined ? undefined : isSolarPlant === 'true',
+      },
+      accessibleStores.map((store) => store.id),
+    );
   }
   @Post('commercial-options')
   @RequirePermissions('products.read')

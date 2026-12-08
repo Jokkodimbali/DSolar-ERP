@@ -8,6 +8,7 @@ export interface ProductSearch {
   brandId?: string;
   taxRegimeId?: string;
   isSolarPlant?: boolean;
+  visibleStoreIds?: string[];
 }
 export interface CommercialProductOption {
   id: string;
@@ -26,7 +27,6 @@ export interface ProductRepository {
   search(query: ProductSearch): Promise<PageResult<ProductRecord>>;
   commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]>;
   findById(id: string): Promise<ProductRecord | null>;
-  findBySku(sku: string): Promise<ProductRecord | null>;
   create(input: CreateProduct): Promise<ProductRecord>;
   update(id: string, input: UpdateProduct): Promise<ProductRecord>;
   setActive(id: string, active: boolean): Promise<ProductRecord>;

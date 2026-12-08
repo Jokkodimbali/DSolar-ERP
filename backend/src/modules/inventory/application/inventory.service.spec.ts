@@ -4,6 +4,7 @@ import { InventoryRepository } from './inventory.port';
 import { CompanySettingsService } from '../../settings/application/company-settings.service';
 describe('InventoryService', () => {
   const repository: InventoryRepository = {
+    assignProductsToStore: jest.fn(),
     movements: jest.fn(),
     searchStock: jest.fn(),
     listStoreStock: jest.fn(),

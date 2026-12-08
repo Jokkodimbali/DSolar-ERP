@@ -896,8 +896,8 @@
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  margin: 14px 20px 0;
-  padding: 14px 16px;
+  margin: 10px 20px 0;
+  padding: 10px 14px;
   border-left: 4px solid #0d766e;
   border-radius: 8px;
   background: #def2e8;
@@ -949,16 +949,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  margin: auto 20px 0;
-  padding-top: 17px;
+  margin: 8px 20px 0;
+  padding-top: 8px;
 }
 
 .sales-page--builder .document-paper .paper-signature-box {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 132px;
-  padding: 10px 11px;
+  min-height: 96px;
+  padding: 8px 10px;
   border: 1px solid #e4ece6;
   border-radius: 8px;
   background: #f6f9f7;
@@ -977,20 +977,20 @@
   justify-content: space-around;
   gap: 6px;
   min-width: 0;
-  min-height: 82px;
+  min-height: 60px;
   margin: 3px 0;
 }
 
 .sales-page--builder .document-paper .paper-company-stamp {
   width: min(48%, 160px);
-  max-height: 76px;
+  max-height: 58px;
   object-fit: contain;
   mix-blend-mode: multiply;
 }
 
 .sales-page--builder .document-paper .paper-company-signature {
   width: min(48%, 160px);
-  max-height: 82px;
+  max-height: 64px;
   object-fit: contain;
   mix-blend-mode: multiply;
 }
@@ -1006,8 +1006,8 @@
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  margin: 15px 20px 0;
-  padding: 10px 0 14px;
+  margin: 8px 20px 0;
+  padding: 6px 0 8px;
   border-top: 1px solid #e6eee8;
   color: #66786a;
   font-size: 0.58rem;
@@ -1023,8 +1023,8 @@
 }
 
 .sales-page--builder .document-paper .paper-meta-card--client {
-  min-height: 92px;
-  padding: 13px 15px;
+  min-height: 70px;
+  padding: 9px 12px;
   border-left: 4px solid #0d766e;
   background: #f2f7f4;
 }

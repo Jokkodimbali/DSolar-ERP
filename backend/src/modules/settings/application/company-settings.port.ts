@@ -18,6 +18,7 @@ export interface CompanySettingsInput {
   bankAccount: string;
   documentFooter: string;
   timeZone?: string;
+  defaultTaxRate: string;
   notificationsEnabled: boolean;
   lowStockThreshold: number;
 }

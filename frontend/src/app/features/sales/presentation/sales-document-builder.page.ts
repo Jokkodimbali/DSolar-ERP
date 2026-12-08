@@ -98,6 +98,12 @@ function amount(cents: bigint): string {
   return (cents / 100n).toString() + '.' + String(cents % 100n).padStart(2, '0');
 }
 
+function formatTaxRate(value: string): string {
+  const [whole = '0', fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  return trimmed ? `${whole},${trimmed}` : whole;
+}
+
 function cents(value: string): bigint {
   const [whole = '0', fraction = ''] = value.split('.');
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
@@ -314,16 +320,15 @@ export class SalesDocumentBuilderPage {
       totalTtc += htCents + taxCents;
       const product = this.products().find((item) => item.id === line.productId);
       const option = this.commercialProducts().find((item) => item.id === line.productId);
-      const stock = option?.stocks?.find((item) => item.storeId === line.storeId);
-      const store = this.stores().find((item) => item.id === line.storeId);
       return {
         name: product?.name || option?.name || 'Article à sélectionner',
-        store: stock?.storeName || store?.name || 'Magasin à sélectionner',
         quantity: line.quantity,
+        unitPrice: unitPrice !== null ? amount(unitPrice) : null,
+        taxRate: taxRate !== null ? formatTaxRate(line.taxRate) : null,
         ht: amount(htCents),
         tax: amount(taxCents),
         total: amount(htCents + taxCents),
-        priced: unitPrice !== null && taxRate !== null && !!line.storeId,
+        priced: quantity !== null && quantity > 0n && unitPrice !== null && taxRate !== null,
       };
     });
     return {
@@ -748,7 +753,7 @@ export class SalesDocumentBuilderPage {
               quantity: '1',
               unitPrice: option.salePrice ?? '',
               discount: '0',
-              taxRate: option.taxRate ?? '0',
+              taxRate: option.taxRate ?? '',
             });
           });
           this.form.controls.lines.clear({ emitEvent: false });
@@ -761,6 +766,8 @@ export class SalesDocumentBuilderPage {
             warnings.push('Certains produits ne sont plus actifs ou ne sont pas disponibles.');
           if (options.some((option) => !option.salePrice))
             warnings.push('Un prix de vente manque pour certains produits.');
+          if (options.some((option) => option.taxRate === null || option.taxRate === undefined))
+            warnings.push('Définissez un régime fiscal valide sur chaque produit avant de créer le devis.');
           if (options.some((option) => !option.stocks?.length))
             warnings.push('Aucun magasin accessible n’est associé à certains produits.');
           else if (options.some((option) => !option.stocks?.some((stock) => Number(stock.available) > 0)))
@@ -1064,11 +1071,21 @@ export class SalesDocumentBuilderPage {
     for (const line of this.form.controls.lines.controls) {
       const productId = line.controls.productId.value;
       const option = options.find((item) => item.id === productId);
-      if (
-        option &&
-        (!line.controls.storeId.value || !line.controls.unitPrice.value || !line.controls.taxRate.value)
-      )
-        changed = this.applyCommercialOptionToLine(line, option, false) || changed;
+      if (option) {
+        if (
+          !line.controls.storeId.value ||
+          !line.controls.unitPrice.value ||
+          !line.controls.taxRate.value ||
+          option.taxRate === null ||
+          option.taxRate === undefined
+        )
+          changed = this.applyCommercialOptionToLine(line, option, false) || changed;
+        const currentRate = option.taxRate ?? '';
+        if (line.controls.taxRate.value !== currentRate) {
+          line.controls.taxRate.setValue(currentRate, { emitEvent: false });
+          changed = true;
+        }
+      }
     }
     if (changed) this.refreshDraft();
   }
@@ -1096,7 +1113,11 @@ export class SalesDocumentBuilderPage {
         ? (option.salePrice ?? '')
         : line.controls.unitPrice.value;
     const nextTaxRate =
-      replaceValues || !line.controls.taxRate.value ? (option.taxRate ?? '0') : line.controls.taxRate.value;
+      option.taxRate === null || option.taxRate === undefined
+        ? ''
+        : replaceValues || !line.controls.taxRate.value
+          ? option.taxRate
+          : line.controls.taxRate.value;
     const changed =
       nextStoreId !== line.controls.storeId.value ||
       nextUnitPrice !== line.controls.unitPrice.value ||
@@ -1134,9 +1155,11 @@ export class SalesDocumentBuilderPage {
       this.refreshDraft();
       const selectedStore = option.stocks?.find((stock) => stock.storeId === line.controls.storeId.value);
       this.error.set(
-        selectedStore && Number(selectedStore.available) > 0
-          ? ''
-          : 'Ce produit est en rupture dans les magasins accessibles.',
+        !option.taxRate
+          ? `Le régime fiscal de « ${option.name} » n’est pas défini ou n’est plus valide. Configurez-le dans la fiche produit.`
+          : selectedStore && Number(selectedStore.available) > 0
+            ? ''
+            : 'Ce produit est en rupture dans les magasins accessibles.',
       );
     };
     const option = this.commercialProducts().find((item) => item.id === productId);
@@ -1987,6 +2010,11 @@ export class SalesDocumentBuilderPage {
   previewMoney(value: number | string): string {
     return formatMoney(typeof value === 'number' ? value.toFixed(2) : value);
   }
+
+  previewAmount(value: number | string): string {
+    return this.previewMoney(value).replace(/ FCFA$/, '');
+  }
+
   statusLabel(status: string): string {
     return (
       (

@@ -41,17 +41,17 @@ export class UpdateProfileDto {
   @MaxLength(1024)
   currentPassword!: string;
 
-  @ApiProperty({ format: 'password', writeOnly: true, minLength: 6, maxLength: 1024, required: false })
+  @ApiProperty({ format: 'password', writeOnly: true, minLength: 12, maxLength: 1024, required: false })
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(12)
   @MaxLength(1024)
   newPassword?: string;
 
-  @ApiProperty({ format: 'password', writeOnly: true, minLength: 6, maxLength: 1024, required: false })
+  @ApiProperty({ format: 'password', writeOnly: true, minLength: 12, maxLength: 1024, required: false })
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(12)
   @MaxLength(1024)
   confirmNewPassword?: string;
 }

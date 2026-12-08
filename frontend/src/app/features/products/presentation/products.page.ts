@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import type { AbstractControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize, forkJoin, type Observable } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
@@ -30,13 +29,10 @@ import {
 } from '../domain/product.contract';
 import { ProductsApi } from '../infrastructure/products.api';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
+import { StoresApi } from '../../stores/infrastructure/stores.api';
+import { type Store } from '../../stores/domain/store.contract';
+import { InventoryApi } from '../../inventory/infrastructure/inventory.api';
 
-const productSkuPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/;
-const productSkuValidator = (control: AbstractControl) => {
-  const sku = String(control.value ?? '').trim();
-  if (!sku) return { required: true };
-  return productSkuPattern.test(sku) ? null : { pattern: true };
-};
 const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
 
 @Component({
@@ -56,9 +52,12 @@ const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './products.page.html',
+  styleUrl: './products.page.css',
 })
 export class ProductsPage {
   private readonly api = inject(ProductsApi);
+  private readonly inventoryApi = inject(InventoryApi);
+  private readonly storesApi = inject(StoresApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
@@ -69,6 +68,11 @@ export class ProductsPage {
   readonly result = signal<ReturnType<typeof parseProductPage> | null>(null);
   readonly viewMode = signal<'list' | 'cards'>('list');
   readonly saleSelection = signal<Product[]>([]);
+  readonly assignmentMode = signal(false);
+  readonly assignmentSelection = signal<Product[]>([]);
+  readonly assignmentOpen = signal(false);
+  readonly assignmentStores = signal<Store[]>([]);
+  readonly assignmentStoresLoading = signal(false);
   readonly filters = signal<ProductFilters>(emptyFilters);
   readonly categories = signal<Reference[]>([]);
   readonly brands = signal<Reference[]>([]);
@@ -81,10 +85,6 @@ export class ProductsPage {
   readonly photoVersion = signal(0);
   readonly money = formatMoney;
   readonly form = new FormGroup({
-    sku: new FormControl('', {
-      nonNullable: true,
-      validators: [productSkuValidator],
-    }),
     name: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)],
@@ -105,6 +105,9 @@ export class ProductsPage {
       validators: [Validators.required, Validators.pattern(pricePattern)],
     }),
     purchasePrice: new FormControl('', { nonNullable: true, validators: [Validators.pattern(pricePattern)] }),
+  });
+  readonly assignmentForm = new FormGroup({
+    storeId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
 
   constructor() {
@@ -163,6 +166,10 @@ export class ProductsPage {
     return references.find((ref) => ref.id === id)?.name ?? '—';
   }
 
+  hasTaxRegime(id: string): boolean {
+    return this.taxes().some((reference) => reference.id === id);
+  }
+
   isSelectedForSale(productId: string): boolean {
     return this.saleSelection().some((product) => product.id === productId);
   }
@@ -186,6 +193,99 @@ export class ProductsPage {
   clearSaleSelection(): void {
     if (this.busy()) return;
     this.saleSelection.set([]);
+  }
+
+  toggleAssignmentMode(): void {
+    if (!this.session.can('inventory.manage') || this.busy()) return;
+    if (this.assignmentMode() || this.assignmentSelection().length) {
+      this.assignmentMode.set(false);
+      this.assignmentSelection.set([]);
+      return;
+    }
+    this.error.set('');
+    this.assignmentMode.set(true);
+  }
+
+  isSelectedForAssignment(productId: string): boolean {
+    return this.assignmentSelection().some((product) => product.id === productId);
+  }
+
+  toggleAssignmentSelection(product: Product): void {
+    if (!this.assignmentMode() || !product.active || !this.session.can('inventory.manage') || this.busy())
+      return;
+    const current = this.assignmentSelection();
+    if (current.some((item) => item.id === product.id)) {
+      this.assignmentSelection.set(current.filter((item) => item.id !== product.id));
+      return;
+    }
+    if (current.length >= 100) {
+      this.error.set('Vous pouvez affecter jusqu’à 100 produits à la fois.');
+      return;
+    }
+    this.error.set('');
+    this.assignmentSelection.set([...current, product]);
+  }
+
+  openAssignment(): void {
+    if (!this.assignmentSelection().length || !this.session.can('inventory.manage') || this.busy()) return;
+    this.assignmentOpen.set(true);
+    this.assignmentStoresLoading.set(true);
+    this.assignmentForm.reset({ storeId: '' });
+    this.storesApi
+      .list(true)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.assignmentStoresLoading.set(false)),
+      )
+      .subscribe({
+        next: (stores) => {
+          const activeStores = stores.filter((store) => store.status === 'ACTIVE');
+          this.assignmentStores.set(activeStores);
+          if (!activeStores.length) this.error.set('Aucun magasin actif ne vous est accessible.');
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
+  }
+
+  closeAssignment(): void {
+    if (this.busy()) return;
+    this.assignmentOpen.set(false);
+  }
+
+  assignSelectedProducts(): void {
+    const storeIdValue = this.assignmentForm.controls.storeId.value;
+    const products = this.assignmentSelection();
+    if (this.busy() || !this.session.can('inventory.manage') || !products.length) return;
+    this.assignmentForm.markAllAsTouched();
+    if (this.assignmentForm.invalid) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.inventoryApi
+      .assignProducts(
+        storeIdValue,
+        products.map((product) => product.id),
+      )
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        next: (response: unknown) => {
+          const result = isRecord(response) ? response : {};
+          const assigned = typeof result['assignedCount'] === 'number' ? result['assignedCount'] : 0;
+          const alreadyAssigned =
+            typeof result['alreadyAssignedCount'] === 'number' ? result['alreadyAssignedCount'] : 0;
+          this.success.set(
+            assigned
+              ? `${assigned} produit${assigned > 1 ? 's ajoutés' : ' ajouté'} au magasin. ${alreadyAssigned ? `${alreadyAssigned} déjà affecté${alreadyAssigned > 1 ? 's.' : '.'}` : ''}`
+              : 'Tous les produits sélectionnés étaient déjà affectés à ce magasin.',
+          );
+          this.assignmentOpen.set(false);
+          this.assignmentMode.set(false);
+          this.assignmentSelection.set([]);
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
   }
 
   prepareSale(): void {
@@ -212,7 +312,6 @@ export class ProductsPage {
     this.form.reset(
       product === 'new'
         ? {
-            sku: '',
             name: '',
             description: '',
             unit: 'PIECE',
@@ -222,7 +321,6 @@ export class ProductsPage {
             isSolarPlant: false,
           }
         : {
-            sku: product.sku,
             name: product.name,
             description: product.description ?? '',
             unit: product.unit,
@@ -232,8 +330,6 @@ export class ProductsPage {
             isSolarPlant: product.isSolarPlant,
           },
     );
-    if (product === 'new') this.form.controls.sku.enable();
-    else this.form.controls.sku.disable();
   }
 
   save(): void {
@@ -255,7 +351,7 @@ export class ProductsPage {
       isSolarPlant: value.isSolarPlant,
     };
     this.mutate(
-      target === 'new' ? this.api.create(value.sku.trim(), input) : this.api.update(target.id, input),
+      target === 'new' ? this.api.create(input) : this.api.update(target.id, input),
       'Produit enregistré.',
       () => {
         this.close();
@@ -391,7 +487,6 @@ export class ProductsPage {
       const fields =
         scope === 'product'
           ? [
-              { pattern: /sku|référence produit/, control: this.form.controls.sku },
               { pattern: /nom du produit|nom/, control: this.form.controls.name },
               { pattern: /unité/, control: this.form.controls.unit },
               { pattern: /catégorie/, control: this.form.controls.categoryId },

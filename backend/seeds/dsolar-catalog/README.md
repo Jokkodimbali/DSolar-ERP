@@ -9,7 +9,7 @@ npm run seed:catalog -- --check
 CATALOG_DATABASE_URL='<connexion de la branche choisie>' npm run seed:catalog -- --apply
 ```
 
-L'import conserve les noms, descriptions, catégories, prix FCFA et photos. Les identifiants source deviennent les identifiants produits ERP ; la référence technique `WEB-<identifiant source>` est générée car le site ne publie pas de SKU. L'unité ERP est PIECE. Les liens PDF et la puissance publiée sont conservés dans la description et dans le fichier source. Les PDF restent hébergés à leur URL d'origine.
+L'import conserve les noms, descriptions, catégories, prix FCFA et photos. Le site ne publiant pas de SKU, la base attribue une référence séquentielle commune au format `DSA-00000001`. La migration `20261224_automatic_product_sku` applique ce format à tous les produits déjà enregistrés et configure sa génération automatique pour les nouveaux produits manuels et importés. L'unité ERP est PIECE. Les liens PDF et la puissance publiée sont conservés dans la description et dans le fichier source. Les PDF restent hébergés à leur URL d'origine.
 
 Aucun prix d'achat, stock, marque ou régime fiscal n'est inventé. La fiscalité suit donc le comportement par défaut de l'ERP : le catalogue public ne précise pas si ses prix sont HT ou TTC. Les produits de catégorie `kit` sont affichés sur devis par le site ; leur montant numérique publié est conservé et cette présentation est indiquée dans la description.
 

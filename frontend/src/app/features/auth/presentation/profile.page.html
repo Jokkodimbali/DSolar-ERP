@@ -104,13 +104,13 @@
           <input
             formControlName="newPassword"
             type="password"
-            minlength="6"
+            minlength="12"
             maxlength="1024"
             autocomplete="new-password"
             [attr.aria-invalid]="form.controls.newPassword.touched && form.controls.newPassword.invalid"
           />
           @if (form.controls.newPassword.touched && form.controls.newPassword.hasError('minlength')) {
-          <small class="field-error">Le nouveau mot de passe doit contenir au moins 6 caractères.</small>
+          <small class="field-error">Le nouveau mot de passe doit contenir au moins 12 caractères.</small>
           }
         </label>
 
@@ -119,7 +119,7 @@
           <input
             formControlName="confirmNewPassword"
             type="password"
-            minlength="6"
+            minlength="12"
             maxlength="1024"
             autocomplete="new-password"
             [attr.aria-invalid]="
@@ -128,7 +128,7 @@
           />
           @if ( form.controls.confirmNewPassword.touched &&
           form.controls.confirmNewPassword.hasError('minlength') ) {
-          <small class="field-error">Saisissez au moins 6 caractères.</small>
+          <small class="field-error">Saisissez au moins 12 caractères.</small>
           }
         </label>
       </div>

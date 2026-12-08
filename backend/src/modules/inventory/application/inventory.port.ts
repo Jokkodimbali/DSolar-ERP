@@ -55,6 +55,11 @@ export interface StockMovementItem {
 export type StockSearch = ListCriteria & { availability?: 'ALL' | 'AVAILABLE' | 'RESERVED' | 'EMPTY' };
 
 export interface InventoryRepository {
+  assignProductsToStore(
+    storeId: string,
+    productIds: string[],
+    actorId: string,
+  ): Promise<{ storeId: string; assignedCount: number; alreadyAssignedCount: number }>;
   searchStock(storeId: string, actorId: string, query: StockSearch): Promise<Page<StoreStockItem>>;
   movements(storeId: string, actorId: string, query: ListCriteria): Promise<Page<StockMovementItem>>;
   listStoreStock(storeId: string, actorId: string): Promise<StoreStockItem[]>;

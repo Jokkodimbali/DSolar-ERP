@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { ProductRepository } from './product.repository';
 const mock = (): jest.Mocked<ProductRepository> => ({
@@ -6,18 +6,17 @@ const mock = (): jest.Mocked<ProductRepository> => ({
   search: jest.fn(),
   commercialOptions: jest.fn(),
   findById: jest.fn(),
-  findBySku: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   setActive: jest.fn(),
 });
 describe('ProductsService', () => {
-  it('normalise le SKU et le nom', async () => {
+  it('normalise le nom et laisse la référence être générée par la base', async () => {
     const repo = mock();
-    repo.findBySku.mockResolvedValue(null);
     repo.create.mockImplementation(async (x) => ({
       ...x,
       id: 'id',
+      sku: 'DSA-00000001',
       description: null,
       active: true,
       categoryId: null,
@@ -27,28 +26,8 @@ describe('ProductsService', () => {
       unit: x.unit ?? 'PIECE',
     }));
     const svc = new ProductsService(repo);
-    await svc.create({ sku: ' pan-550 ', name: ' Panneau ', unit: 'piece' });
-    expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ sku: 'PAN-550', name: 'Panneau', unit: 'PIECE' }),
-    );
-  });
-  it('refuse un SKU déjà utilisé', async () => {
-    const repo = mock();
-    repo.findBySku.mockResolvedValue({
-      id: 'id',
-      sku: 'PAN-550',
-      name: 'x',
-      description: null,
-      unit: 'PIECE',
-      active: true,
-      categoryId: null,
-      brandId: null,
-      taxRegimeId: null,
-      isSolarPlant: false,
-    });
-    await expect(new ProductsService(repo).create({ sku: 'PAN-550', name: 'Panneau' })).rejects.toThrow(
-      ConflictException,
-    );
+    await svc.create({ name: ' Panneau ', unit: 'piece' });
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Panneau', unit: 'PIECE' }));
   });
   it('refuse un produit inexistant', async () => {
     const repo = mock();

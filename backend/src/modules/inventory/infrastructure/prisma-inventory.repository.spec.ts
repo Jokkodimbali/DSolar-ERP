@@ -23,7 +23,13 @@ describe('Protection des ajustements manuels', () => {
     auditLog: { create: jest.fn() },
   };
   const transaction = jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx));
-  const repository = new PrismaInventoryRepository({ $transaction: transaction } as unknown as PrismaService);
+  const repository = new PrismaInventoryRepository({
+    store: tx.store,
+    user: tx.user,
+    userStoreAccess: tx.userStoreAccess,
+    $queryRaw: tx.$queryRaw,
+    $transaction: transaction,
+  } as unknown as PrismaService);
   const input = {
     storeId: 'store',
     productId: 'product',

@@ -2,7 +2,17 @@ import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
 import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { AuthenticatedOnly } from '../../identity/presentation/route-policy';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
@@ -41,6 +51,10 @@ class CompanySettingsCompanySettingsDto implements CompanySettingsInput {
   @MaxLength(80)
   @SwaggerField({ required: false, type: String, maxLength: 80 })
   timeZone?: string;
+  @IsString()
+  @Matches(/^(?:100(?:\.0{1,4})?|(?:0|[1-9]\d?)(?:\.\d{1,4})?)$/)
+  @SwaggerField({ type: String, pattern: '0 à 100 avec 4 décimales maximum' })
+  defaultTaxRate!: string;
   @IsBoolean() @SwaggerField({ type: Boolean }) notificationsEnabled!: boolean;
   @IsInt()
   @Min(0)

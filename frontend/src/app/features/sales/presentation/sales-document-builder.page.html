@@ -258,9 +258,9 @@
                   <small>Réf. {{ productSku(line.controls.productId.value) }}</small>
                   <span class="document-line-auto-details">
                     @if (line.controls.unitPrice.value) { {{ previewMoney(line.controls.unitPrice.value) }}
-                    FCFA / {{ productUnit(line.controls.productId.value) }} · TVA {{
-                    line.controls.taxRate.value || '0' }} % } @else { Tarif et fiscalité en cours de
-                    vérification… }
+                    FCFA / {{ productUnit(line.controls.productId.value) }} · @if
+                    (line.controls.taxRate.value) { TVA {{ line.controls.taxRate.value }} % } @else { Régime
+                    fiscal à définir } } @else { Tarif et fiscalité en cours de vérification… }
                   </span>
                 </div>
                 <label class="ui-field document-quantity-field">
@@ -709,13 +709,24 @@
           @if (kind() === 'proforma') { @if (proformaPreview().lines.length) {
           <div class="paper-table">
             <div class="paper-table-head">
-              <span>DÉSIGNATION</span><span>QTÉ</span><span>MONTANT TTC</span>
+              <span>DÉSIGNATION</span><span>QTÉ</span><span>P.U. HT</span><span>TVA</span
+              ><span>PRIX TTC</span>
             </div>
             @for (line of proformaPreview().lines; track $index) {
             <div class="paper-table-row">
-              <span><strong>{{ line.name }}</strong><small>{{ line.store }}</small></span>
-              <span>{{ line.quantity || '—' }}</span>
-              <strong>{{ line.priced ? previewMoney(line.total) : '—' }}</strong>
+              <span><strong>{{ line.name }}</strong></span>
+              <span class="paper-number">{{ line.quantity || '—' }}</span>
+              <span class="paper-number"
+                >{{ line.unitPrice !== null ? previewAmount(line.unitPrice) : '—' }}</span
+              >
+              <span class="paper-tax-cell">
+                @if (line.taxRate !== null) { <strong>{{ line.taxRate }} %</strong> }
+                <small>
+                  {{ line.taxRate === null ? 'À définir' : line.priced ? previewAmount(line.tax) : 'Total à
+                  vérifier' }}
+                </small>
+              </span>
+              <strong>{{ line.priced ? previewAmount(line.total) : '—' }}</strong>
             </div>
             }
           </div>
@@ -726,7 +737,7 @@
           </div>
           <div class="paper-total-highlight">
             <span>Total TTC estimé <small>Estimation en FCFA</small></span>
-            <strong>{{ previewMoney(proformaPreview().total) }} FCFA</strong>
+            <strong>{{ previewMoney(proformaPreview().total) }}</strong>
           </div>
           <p class="paper-footnote">Montants estimatifs à confirmer lors de la validation du devis.</p>
           } @else {
@@ -755,7 +766,7 @@
             } } @else if (editingInvoice()) { @for (line of invoicePreview()?.lines ?? []; track $index) {
             <div class="paper-table-row">
               <span><strong>{{ line.name }}</strong><small>Quantité : {{ line.quantity }}</small></span>
-              <span>{{ line.quantity }}</span><strong>{{ previewMoney(line.total) }}</strong>
+              <span>{{ line.quantity }}</span><strong>{{ previewAmount(line.total) }}</strong>
             </div>
             } } @else { @for (line of selected.lines; track line.id) {
             <div class="paper-table-row">
@@ -769,7 +780,7 @@
             <span>Total TTC <small>Facture en FCFA</small></span>
             <strong
               >{{ previewMoney(editingInvoice() ? (invoicePreview()?.total ?? selected.rawTotal) :
-              selected.rawTotal) }} FCFA</strong
+              selected.rawTotal) }}</strong
             >
           </div>
           }

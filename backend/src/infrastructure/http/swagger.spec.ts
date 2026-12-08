@@ -36,7 +36,7 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(234);
+    expect(operations).toHaveLength(235);
     expect(doc.paths['/api/v1/accounting/setup']).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/bank/accounts']).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/bank/statements']).toBeUndefined();
@@ -54,6 +54,7 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
     expect(doc.paths['/api/v1/accounting/stock/opening-valuation']?.post).toBeDefined();
     expect(doc.paths['/api/v1/inventory/counts/{id}/export/pdf']?.get).toBeDefined();
     expect(doc.paths['/api/v1/inventory/counts/{id}/export/xlsx']?.get).toBeDefined();
+    expect(doc.paths['/api/v1/inventory/stores/{storeId}/products/assign']?.post).toBeDefined();
     expect(
       operations
         .filter((row) => row.operation.security?.length === 0)

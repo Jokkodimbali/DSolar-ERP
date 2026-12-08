@@ -32,6 +32,10 @@ describe('Documents PDF commerciaux', () => {
     expect(data.startsWith('%PDF-1.4')).toBe(true);
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('APERÇU · BROUILLON', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('P.U. HT', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('PRIX TTC', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('18 %', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('18,00 FCFA', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('012685254', 'latin1').toString('hex'));
     expect(data).toContain('/Subtype /Image');
     expect(data).toContain('/Logo Do');

@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProduct, UpdateProduct } from '../domain/product';
 import {
   CommercialProductOption,
@@ -18,8 +12,8 @@ export class ProductsService {
   list(active?: boolean) {
     return this.repository.list(active);
   }
-  search(query: ProductSearch) {
-    return this.repository.search(query);
+  search(query: ProductSearch, visibleStoreIds: string[] = []) {
+    return this.repository.search({ ...query, visibleStoreIds });
   }
   commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]> {
     return this.repository.commercialOptions(ids, storeIds);
@@ -30,13 +24,9 @@ export class ProductsService {
     return product;
   }
   async create(input: CreateProduct) {
-    const sku = input.sku.trim().toUpperCase();
     const name = input.name.trim();
-    if (!/^[A-Z0-9][A-Z0-9._-]{1,79}$/.test(sku))
-      throw new BadRequestException('Le SKU doit contenir entre 2 et 80 caractères autorisés.');
     if (!name) throw new BadRequestException('Le nom du produit est obligatoire.');
-    if (await this.repository.findBySku(sku)) throw new ConflictException('Ce SKU existe déjà.');
-    return this.repository.create({ ...input, sku, name, unit: input.unit?.trim().toUpperCase() || 'PIECE' });
+    return this.repository.create({ ...input, name, unit: input.unit?.trim().toUpperCase() || 'PIECE' });
   }
   async update(id: string, input: UpdateProduct) {
     await this.get(id);
