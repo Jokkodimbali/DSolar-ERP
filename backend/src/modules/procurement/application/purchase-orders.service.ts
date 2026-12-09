@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PurchaseOrdersRepository, PurchaseOrderInput } from './purchase-orders.repository';
+import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
 
 @Injectable()
 export class PurchaseOrdersService {
@@ -26,15 +27,14 @@ export class PurchaseOrdersService {
       throw new BadRequestException('La commande doit contenir entre 1 et 100 lignes.');
     const products = new Set<string>();
     for (const line of input.lines) {
+      if (!validWholeQuantityNumber(line.quantity))
+        throw new BadRequestException('La quantité doit être un entier strictement positif.');
       if (
-        !Number.isFinite(line.quantity) ||
-        line.quantity <= 0 ||
         !Number.isFinite(line.unitCost) ||
         line.unitCost < 0 ||
-        !/^\d+(?:\.\d{1,3})?$/.test(String(line.quantity)) ||
         !/^\d+(?:\.\d{1,2})?$/.test(String(line.unitCost))
       )
-        throw new BadRequestException('Quantité ou coût unitaire invalide.');
+        throw new BadRequestException('Coût unitaire invalide.');
       if (products.has(line.productId))
         throw new BadRequestException('Un produit ne peut figurer qu’une fois par commande.');
       products.add(line.productId);

@@ -7,7 +7,7 @@ const number = 'PF-AB123';
 const input = {
   number,
   customerId: id,
-  lines: [{ productId: id, storeId: id, quantity: 2.125, unitPrice: 1000.25, discount: 0, taxRate: 18 }],
+  lines: [{ productId: id, storeId: id, quantity: 2, unitPrice: 1000.25, discount: 0, taxRate: 18 }],
 };
 const row = {
   id,
@@ -17,18 +17,18 @@ const row = {
   createdAt: '2026-11-26T00:00:00Z',
   issuedAt: null,
   expiresAt: null,
-  total: '2508.12',
+  total: '2360.59',
   lines: [
     {
       id,
       proformaId: id,
       productId: id,
       storeId: id,
-      quantity: '2.125',
+      quantity: '2.000',
       unitPrice: '1000.25',
       discount: '0.00',
       taxRate: '18.0000',
-      lineTotal: '2508.12',
+      lineTotal: '2360.59',
     },
   ],
 };
@@ -38,6 +38,7 @@ describe('Reprise sécurisée des devis', () => {
     expect(parsePendingProforma(JSON.parse(JSON.stringify(input)))).toEqual(input);
     expect(() => parsePendingProforma({ ...input, number: 'PF-INVALID' })).toThrow();
     expect(() => parsePendingProforma({ ...input, lines: [{ ...input.lines[0], quantity: '2' }] })).toThrow();
+    expect(() => parsePendingProforma({ ...input, lines: [{ ...input.lines[0], quantity: 2.5 }] })).toThrow();
   });
 
   it('refuse toute divergence du devis retrouvé', () => {

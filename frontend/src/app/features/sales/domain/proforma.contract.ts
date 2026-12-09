@@ -77,6 +77,13 @@ function decimal(value: string, decimals: number, positive = false): number {
   return amount;
 }
 
+function wholeQuantity(value: string): number {
+  const quantity = decimal(value, 3, true);
+  if (!Number.isSafeInteger(quantity))
+    throw new Error('La quantité doit être un nombre entier, sans décimales.');
+  return quantity;
+}
+
 export function proformaInput(customerId: string, lines: readonly LineDraft[]): ProformaInput {
   if (!lines.length || lines.length > 100) throw new Error('Une à cent lignes sont requises.');
   const keys = new Set<string>();
@@ -93,7 +100,7 @@ export function proformaInput(customerId: string, lines: readonly LineDraft[]): 
       return {
         productId,
         storeId: location,
-        quantity: decimal(line.quantity, 3, true),
+        quantity: wholeQuantity(line.quantity),
         unitPrice: decimal(line.unitPrice, 2),
         discount: decimal(line.discount, 2),
         taxRate,

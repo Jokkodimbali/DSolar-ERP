@@ -1,6 +1,7 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID, Matches, ValidateNested } from 'class-validator';
+import { POSITIVE_WHOLE_QUANTITY_PATTERN } from '../../inventory/domain/stock-quantity';
 
 export class DeliveryUpdateLineDto {
   @IsUUID()
@@ -11,8 +12,10 @@ export class DeliveryUpdateLineDto {
   @SwaggerField({ type: String, format: 'uuid' })
   productId!: string;
 
-  @Matches(/^(?!(?:0)(?:\.0{1,3})?$)(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: '^(?!(?:0)(?:\\.0{1,3})?$)(?:0|[1-9]\\d{0,14})(?:\\.\\d{1,3})?$' })
+  @Matches(POSITIVE_WHOLE_QUANTITY_PATTERN, {
+    message: 'La quantité doit être un entier strictement positif.',
+  })
+  @SwaggerField({ type: String, pattern: POSITIVE_WHOLE_QUANTITY_PATTERN.source })
   quantity!: string;
 }
 

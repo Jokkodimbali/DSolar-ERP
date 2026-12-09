@@ -1,5 +1,5 @@
 import { isRecord } from '../../../core/api/api-contract';
-import { quantityInput } from '../../inventory/domain/stock.contract';
+import { quantityInput, wholeQuantityInput } from '../../inventory/domain/stock.contract';
 import { parsePage } from '../../inventory/domain/workflow.contract';
 import { storeId } from '../../stores/domain/store.contract';
 import type { SupplierReturn } from './supplier-return.contract';
@@ -95,7 +95,7 @@ export function parseReturnCreation(value: unknown): ReturnCreation {
     const line = record(raw);
     if (typeof line['quantity'] !== 'string') return invalid();
     const receiptLineId = storeId(line['receiptLineId']);
-    const amount = quantityInput(line['quantity'], true);
+    const amount = wholeQuantityInput(line['quantity'], true);
     if (line['serialIds'] === undefined) return { receiptLineId, quantity: amount };
     if (!Array.isArray(line['serialIds'])) return invalid();
     const serialIds = line['serialIds'].map((id: unknown) => storeId(id));
@@ -135,7 +135,7 @@ export function returnCreation(
     .filter(([, value]) => value.trim())
     .map(([receiptLineId, value]) => {
       const line = options.lines.find((item) => item.receiptLineId === receiptLineId);
-      const amount = quantityInput(value, true);
+      const amount = wholeQuantityInput(value, true);
       if (!line || line.serialized || milli(amount) > milli(line.maximum))
         throw new Error('Quantité non disponible ou produit sérialisé.');
       return { receiptLineId, quantity: amount };

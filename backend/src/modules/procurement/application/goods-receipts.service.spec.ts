@@ -101,10 +101,16 @@ describe('GoodsReceiptsService', () => {
     expect(repository.get).toHaveBeenCalledWith('receipt-id', 'actor');
   });
   // prettier-ignore
-  it('accepte la précision maximale des quantités et des coûts', async () => {
+  it('refuse une quantité décimale', async () => {
+    await expect(
+      service.create({ ...base, lines: [{ ...base.lines[0], quantity: 1.5 }] }, 'actor'),
+    ).rejects.toThrow('La quantité doit être un entier strictement positif.');
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+  it('accepte une quantité entière et la précision maximale des coûts', async () => {
     const input = {
       ...base,
-      lines: [{ ...base.lines[0], quantity: 0.001, unitCost: 0.01 }],
+      lines: [{ ...base.lines[0], quantity: 1, unitCost: 0.01 }],
     };
     await service.create(input, 'actor');
     expect(repository.create).toHaveBeenCalledWith({ ...input, number: 'REC-001' }, 'actor');

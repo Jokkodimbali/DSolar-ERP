@@ -6,7 +6,7 @@ import {
   TRANSFER_REPOSITORY,
   TransferRepository,
 } from './transfers.port';
-const quantityPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/;
+import { validWholeQuantity, WHOLE_QUANTITY_MESSAGE } from '../domain/stock-quantity';
 @Injectable()
 export class TransfersService {
   constructor(@Inject(TRANSFER_REPOSITORY) private readonly repository: TransferRepository) {}
@@ -22,8 +22,8 @@ export class TransfersService {
     for (const line of input.lines) {
       if (ids.has(line.productId)) throw new BadRequestException('Un produit ne peut apparaître deux fois.');
       ids.add(line.productId);
-      if (!quantityPattern.test(line.quantity) || Number(line.quantity) <= 0)
-        throw new BadRequestException('La quantité doit être positive (trois décimales maximum).');
+      if (!validWholeQuantity(line.quantity))
+        throw new BadRequestException('La quantité doit être un entier strictement positif.');
     }
     return this.repository.create({ ...input, number });
   }
@@ -35,7 +35,7 @@ export class TransfersService {
       if (ids.has(line.lineId)) throw new BadRequestException('Ligne de réception en double.');
       ids.add(line.lineId);
       for (const value of [line.received, line.damaged, line.missing])
-        if (!quantityPattern.test(value)) throw new BadRequestException('Quantité invalide.');
+        if (!validWholeQuantity(value, true)) throw new BadRequestException(WHOLE_QUANTITY_MESSAGE);
       if ([line.received, line.damaged, line.missing].every((x) => Number(x) === 0))
         throw new BadRequestException('Une ligne doit déclarer une quantité non nulle.');
     }

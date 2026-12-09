@@ -265,11 +265,9 @@
                 </div>
                 <label class="ui-field document-quantity-field">
                   Quantité
-                  <input formControlName="quantity" inputmode="decimal" [appNumericInput]="3" />
+                  <input formControlName="quantity" inputmode="numeric" [appNumericInput]="0" />
                   @if (line.controls.quantity.touched && line.controls.quantity.invalid) {
-                  <small class="field-error"
-                    >Saisissez une quantité supérieure à zéro, avec 3 décimales maximum.</small
-                  >
+                  <small class="field-error">Saisissez une quantité entière supérieure à zéro.</small>
                   }
                 </label>
                 <button
@@ -456,8 +454,8 @@
               >
               <input
                 type="text"
-                inputmode="decimal"
-                [appNumericInput]="3"
+                inputmode="numeric"
+                [appNumericInput]="0"
                 [value]="deliveryValues()[deliveryKey(line)] || ''"
                 [disabled]="busy()"
                 (input)="setDeliveryQuantity(deliveryKey(line), $any($event.target).value)"
@@ -523,8 +521,8 @@
               >
               <input
                 type="text"
-                inputmode="decimal"
-                [appNumericInput]="3"
+                inputmode="numeric"
+                [appNumericInput]="0"
                 [value]="deliveryValues()[deliveryKey(line)] || ''"
                 [disabled]="line.remaining === '0.000' || pendingDelivery()"
                 (input)="setDeliveryQuantity(deliveryKey(line), $any($event.target).value)"

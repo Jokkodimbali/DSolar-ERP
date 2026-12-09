@@ -119,7 +119,8 @@ export function purchaseOrderInput(number: string, supplier: string, lines: Purc
     const raw = value.trim().replace(',', '.');
     // L'API existante reçoit des nombres JSON ; borner à 12 chiffres entiers
     // pour conserver la précision des quantités et des coûts.
-    if (!new RegExp('^\\d{1,12}(?:\\.\\d{1,' + scale + '})?$').test(raw)) return invalid();
+    const pattern = scale ? '^\\d{1,12}(?:\\.\\d{1,' + scale + '})?$' : '^\\d{1,12}$';
+    if (!new RegExp(pattern).test(raw)) return invalid();
     const result = Number(raw);
     if (!Number.isFinite(result) || (positive && result <= 0)) return invalid();
     return result;
@@ -130,7 +131,7 @@ export function purchaseOrderInput(number: string, supplier: string, lines: Purc
     supplierId: supplierId(supplier),
     lines: lines.map((line) => ({
       productId: supplierId(line.productId),
-      quantity: numeric(line.quantity, 3, true),
+      quantity: numeric(line.quantity, 0, true),
       unitCost: numeric(line.unitCost, 2, false),
     })),
   };

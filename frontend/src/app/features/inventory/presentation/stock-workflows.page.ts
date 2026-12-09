@@ -23,7 +23,13 @@ import {
 } from '../infrastructure/pending-stock-operation';
 import { StockWorkflowsApi } from '../infrastructure/stock-workflows.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
-import { isZero, quantityExceedsAvailable, quantityInput, type StockItem } from '../domain/stock.contract';
+import {
+  isZero,
+  quantityExceedsAvailable,
+  quantityInput,
+  wholeQuantityInput,
+  type StockItem,
+} from '../domain/stock.contract';
 import {
   labels,
   parsePendingReceipt,
@@ -489,7 +495,7 @@ export class StockWorkflowsPage {
         const errors: Record<string, string> = {};
         const lines = this.lines().flatMap((line) => {
           try {
-            const quantity = quantityInput(line.quantity, true);
+            const quantity = wholeQuantityInput(line.quantity, true);
             if (quantityExceedsAvailable(quantity, line.available)) {
               errors[line.productId] =
                 `La quantité dépasse le stock disponible (${line.available} ${line.unit}).`;
@@ -497,7 +503,7 @@ export class StockWorkflowsPage {
             }
             return [{ productId: line.productId, quantity }];
           } catch {
-            errors[line.productId] = 'Saisissez une quantité positive, avec trois décimales maximum.';
+            errors[line.productId] = 'Saisissez une quantité entière supérieure à zéro.';
             return [];
           }
         });
@@ -615,9 +621,9 @@ export class StockWorkflowsPage {
             const field = this.receiptFields()[line.id] ?? { received: '0', damaged: '0', missing: '0' };
             return {
               lineId: line.id,
-              received: quantityInput(field.received || '0'),
-              damaged: quantityInput(field.damaged || '0'),
-              missing: quantityInput(field.missing || '0'),
+              received: wholeQuantityInput(field.received || '0'),
+              damaged: wholeQuantityInput(field.damaged || '0'),
+              missing: wholeQuantityInput(field.missing || '0'),
             };
           })
           .filter((line) => ![line.received, line.damaged, line.missing].every(isZero));
@@ -658,7 +664,7 @@ export class StockWorkflowsPage {
       if (!value) throw new Error('Saisissez la quantité comptée.');
       const line: CountInput = {
         productId: id,
-        counted: quantityInput(value.counted),
+        counted: wholeQuantityInput(value.counted),
         ...(value.reason.trim() ? { reason: value.reason.trim() } : {}),
       };
       this.run(this.api.record(target.id, [line]), 'Comptage enregistré.', () => {

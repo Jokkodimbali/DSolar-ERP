@@ -4,6 +4,7 @@ import {
   GOODS_RECEIPTS_REPOSITORY,
   GoodsReceiptsRepository,
 } from './goods-receipts.port';
+import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
 
 @Injectable()
 export class GoodsReceiptsService {
@@ -22,15 +23,14 @@ export class GoodsReceiptsService {
       throw new BadRequestException('Entre 1 et 100 lignes de réception sont requises.');
     const seen = new Set<string>();
     for (const line of input.lines) {
+      if (!validWholeQuantityNumber(line.quantity))
+        throw new BadRequestException('La quantité doit être un entier strictement positif.');
       if (
-        !Number.isFinite(line.quantity) ||
-        line.quantity <= 0 ||
         !Number.isFinite(line.unitCost) ||
         line.unitCost < 0 ||
-        !/^\d+(?:\.\d{1,3})?$/.test(String(line.quantity)) ||
         !/^\d+(?:\.\d{1,2})?$/.test(String(line.unitCost))
       )
-        throw new BadRequestException('Quantité ou coût unitaire invalide.');
+        throw new BadRequestException('Coût unitaire invalide.');
       if (seen.has(line.productId)) throw new BadRequestException('Produit en double.');
       seen.add(line.productId);
     }

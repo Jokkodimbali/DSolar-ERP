@@ -508,7 +508,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(productResponse.status).toBe(201);
       const catalogueProduct = parseProduct(productResponse.data);
       const purchaseInput = purchaseOrderInput('CF-CONTRAT-CI', supplier.id, [
-        { productId: catalogueProduct.id, quantity: '2.125', unitCost: '1250.25' },
+        { productId: catalogueProduct.id, quantity: '3', unitCost: '1250.25' },
       ]);
       const purchaseResponse = await request('/purchase-orders', 'POST', purchaseInput, token);
       expect(purchaseResponse.status).toBe(201);
@@ -528,7 +528,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       );
       const progress = await request(purchasePath + '/progress', 'GET', undefined, token);
       expect(progress.status).toBe(200);
-      expect(parsePurchaseProgress(progress.data).lines[0]?.remaining).toBe('2.125');
+      expect(parsePurchaseProgress(progress.data).lines[0]?.remaining).toBe('3');
       expect((await request('/purchase-orders', 'POST', purchaseInput, token)).status).toBe(409);
       const confirmed = await request(purchasePath + '/confirm', 'POST', {}, token);
       expect(confirmed.status).toBe(201);
@@ -820,7 +820,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           await request(
             firstCountPath + '/lines',
             'POST',
-            { lines: [{ productId: product.id, counted: '2.500' }] },
+            { lines: [{ productId: product.id, counted: '2' }] },
             token,
           )
         ).status,
@@ -847,7 +847,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           number: 'TR-INTEGRATION-CI',
           originId: store.id,
           destinationId: destination.id,
-          lines: [{ productId: product.id, quantity: '1.000' }],
+          lines: [{ productId: product.id, quantity: '2' }],
         },
         token,
       );
@@ -872,12 +872,12 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const receive = {
         operationKey: crypto.randomUUID(),
         finalize: false,
-        lines: [{ lineId: line.id, received: '0.500', damaged: '0', missing: '0' }],
+        lines: [{ lineId: line.id, received: '1', damaged: '0', missing: '0' }],
       };
       expect((await request(transferPath + '/receive', 'POST', receive, token)).status).toBe(201);
       expect((await request(transferPath + '/receive', 'POST', receive, token)).status).toBe(201);
       const partial = parseTransferDetail((await request(transferPath, 'GET', undefined, token)).data);
-      expect(partial.lines[0]?.received).toBe('0.5');
+      expect(partial.lines[0]?.received).toBe('1');
       expect(
         (
           await request(
@@ -886,7 +886,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
             {
               operationKey: crypto.randomUUID(),
               finalize: true,
-              lines: [{ lineId: line.id, received: '0', damaged: '0.250', missing: '0.250' }],
+              lines: [{ lineId: line.id, received: '0', damaged: '1', missing: '0' }],
             },
             token,
           )
@@ -898,7 +898,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         (await request('/inventory/stores/' + destination.id + '/stock', 'GET', undefined, token)).data,
         destination.id,
       );
-      expect(destinationStock[0]?.quantity).toBe('0.500');
+      expect(destinationStock[0]?.quantity).toBe('1.000');
       const openedCount = await request('/inventory/counts/stores/' + store.id, 'POST', {}, token);
       expect(openedCount.status).toBe(201);
       const countId = parseId(openedCount.data);
@@ -917,7 +917,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           await request(
             countPath + '/lines',
             'POST',
-            { lines: [{ productId: product.id, counted: '2.500', reason: 'Recomptage CI' }] },
+            { lines: [{ productId: product.id, counted: '2', reason: 'Recomptage CI' }] },
             token,
           )
         ).status,
@@ -932,7 +932,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           store.id,
           product.id,
         ).quantity,
-      ).toBe('2.500');
+      ).toBe('2.000');
 
       const keeperAccount = await request(
         '/users',
@@ -1051,11 +1051,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         (await request(purchasePath + '/progress', 'GET', undefined, token)).data,
       );
       expect(partialPurchase.status).toBe('PARTIALLY_DELIVERED');
-      expect(partialPurchase.lines[0]?.remaining).toBe('1.125');
+      expect(partialPurchase.lines[0]?.remaining).toBe('2');
       const excess = await request(
         '/goods-receipts',
         'POST',
-        { ...receiptInput, number: 'BR-EXCES-CI', lines: [{ ...receiptInput.lines[0], quantity: 2 }] },
+        { ...receiptInput, number: 'BR-EXCES-CI', lines: [{ ...receiptInput.lines[0], quantity: 3 }] },
         token,
       );
       expect(excess.status).toBe(201);
@@ -1067,7 +1067,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const lastReceipt = await request(
         '/goods-receipts',
         'POST',
-        { ...receiptInput, number: 'BR-SOLDE-CI', lines: [{ ...receiptInput.lines[0], quantity: 1.125 }] },
+        { ...receiptInput, number: 'BR-SOLDE-CI', lines: [{ ...receiptInput.lines[0], quantity: 2 }] },
         token,
       );
       expect(lastReceipt.status).toBe(201);
@@ -1093,7 +1093,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         token,
       );
       expect(receivedBalance.status).toBe(200);
-      expect(parseBalance(receivedBalance.data, store.id, catalogueProduct.id).quantity).toBe('4.625');
+      expect(parseBalance(receivedBalance.data, store.id, catalogueProduct.id).quantity).toBe('5.000');
       const closedOutstanding = await request(
         '/purchase-orders/search?search=CF-CONTRAT-CI&outstanding=true&page=1&limit=10',
         'GET',
@@ -1115,7 +1115,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         receiptId: receipt.id,
         operationKey: crypto.randomUUID(),
         reason: 'Retour brouillon CI',
-        lines: [{ receiptLineId: receipt.lines[0]?.id, quantity: '0.125' }],
+        lines: [{ receiptLineId: receipt.lines[0]?.id, quantity: '1' }],
       };
       const returnDraft = await request('/supplier-returns', 'POST', returnCommand, token);
       const replayReturn = await request('/supplier-returns', 'POST', returnCommand, token);
@@ -1137,7 +1137,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(parseSupplierReturnPage(returnPage.data).items[0]?.id).toBe(returnId);
       const returnDetail = await request('/supplier-returns/' + returnId, 'GET', undefined, token);
       expect(returnDetail.status).toBe(200);
-      expect(parseSupplierReturn(returnDetail.data).total).toBe('156.28');
+      expect(parseSupplierReturn(returnDetail.data).total).toBe('1250.25');
       expect(
         (
           await request(
@@ -1156,7 +1156,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           receiptId: receipt.id,
           operationKey: crypto.randomUUID(),
           reason: 'Retour confirmé CI',
-          lines: [{ receiptLineId: receipt.lines[0]?.id, quantity: '0.125' }],
+          lines: [{ receiptLineId: receipt.lines[0]?.id, quantity: '1' }],
         },
         token,
       );
@@ -1171,7 +1171,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       }
       const credited = await request(confirmedReturnPath, 'GET', undefined, token);
       expect(credited.status).toBe(200);
-      expect(parseSupplierReturn(credited.data).credit).toEqual({ reference: 'AV-CI', amount: '156.28' });
+      expect(parseSupplierReturn(credited.data).credit).toEqual({ reference: 'AV-CI', amount: '1250.25' });
       const afterReturn = await request(
         '/inventory' + path + '/products/' + catalogueProduct.id,
         'GET',
@@ -1179,7 +1179,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         token,
       );
       expect(afterReturn.status).toBe(200);
-      expect(parseBalance(afterReturn.data, store.id, catalogueProduct.id).quantity).toBe('4.500');
+      expect(parseBalance(afterReturn.data, store.id, catalogueProduct.id).quantity).toBe('4.000');
 
       const second = await request('/proformas', 'POST', input, token);
       expect(second.status).toBe(201);
@@ -1274,7 +1274,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(parseDeliveryProgress(initialProgress.data, deliveryOrderId).lines[0]?.remaining).toBe('2.000');
       const command = {
         operationKey: crypto.randomUUID(),
-        lines: [{ storeId: store.id, productId: product.id, quantity: '0.125' }],
+        lines: [{ storeId: store.id, productId: product.id, quantity: '1' }],
       };
       const firstNote = await request(notesPath, 'POST', command, token);
       expect(firstNote.status).toBe(201);
@@ -1287,7 +1287,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           await request(
             notesPath,
             'POST',
-            { ...command, lines: [{ storeId: store.id, productId: product.id, quantity: '0.126' }] },
+            { ...command, lines: [{ storeId: store.id, productId: product.id, quantity: '3' }] },
             token,
           )
         ).status,
@@ -1306,20 +1306,20 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         deliveryOrderId,
       );
       expect(partialProgress.status).toBe('PARTIALLY_DELIVERED');
-      expect(partialProgress.lines[0]?.remaining).toBe('1.875');
+      expect(partialProgress.lines[0]?.remaining).toBe('1.000');
       const partialStock = parseBalance(
         (await request(stockPath, 'GET', undefined, token)).data,
         store.id,
         product.id,
       );
-      expect(milli(partialStock.quantity)).toBe(milli(beforeDelivery.quantity) - 125n);
-      expect(milli(partialStock.reserved)).toBe(milli(beforeDelivery.reserved) - 125n);
+      expect(milli(partialStock.quantity)).toBe(milli(beforeDelivery.quantity) - 1000n);
+      expect(milli(partialStock.reserved)).toBe(milli(beforeDelivery.reserved) - 1000n);
       expect(
         (
           await request(
             notesPath,
             'POST',
-            { lines: [{ storeId: store.id, productId: product.id, quantity: '1.876' }] },
+            { lines: [{ storeId: store.id, productId: product.id, quantity: '2' }] },
             token,
           )
         ).status,
@@ -1329,7 +1329,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         'POST',
         {
           operationKey: crypto.randomUUID(),
-          lines: [{ storeId: store.id, productId: product.id, quantity: '1.875' }],
+          lines: [{ storeId: store.id, productId: product.id, quantity: '1' }],
         },
         token,
       );

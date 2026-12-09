@@ -42,10 +42,15 @@ describe('StockCountService', () => {
     expect(repository.record).toHaveBeenCalledWith('id', 'actor', lines);
   });
 
-  it('accepte une quantité fractionnaire valide', async () => {
-    const lines = [{ ...line, counted: '12.500' }];
+  it('accepte une quantité entière, zéro compris', async () => {
+    const lines = [{ ...line, counted: '12' }];
     await service.record('id', 'actor', lines);
     expect(repository.record).toHaveBeenCalledWith('id', 'actor', lines);
+    await service.record('id', 'actor', [{ ...line, counted: '0' }]);
+  });
+
+  it.each(['12.5', '12.000', '0.001'])('refuse la quantité décimale %s', (counted) => {
+    expect(() => service.record('id', 'actor', [{ ...line, counted }])).toThrow(BadRequestException);
   });
 
   it('refuse les quantités avec notation scientifique', () => {

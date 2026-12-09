@@ -27,6 +27,7 @@ import { AccessGuard, RequirePermissions } from '../../identity/presentation/acc
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { AccountingService } from '../application/accounting.service';
 import { AccountingExportRenderer } from '../infrastructure/accounting-export.renderer';
+import { WHOLE_QUANTITY_MESSAGE, WHOLE_QUANTITY_PATTERN } from '../../inventory/domain/stock-quantity';
 
 class StockOpeningLineDto {
   @IsString()
@@ -38,7 +39,7 @@ class StockOpeningLineDto {
   productSku!: string;
 
   @IsString()
-  @Matches(/^\d{1,15}(\.\d{1,3})?$/)
+  @Matches(WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
   quantity!: string;
 
   @IsString()

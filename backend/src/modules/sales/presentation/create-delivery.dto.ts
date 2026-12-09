@@ -9,6 +9,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
+import { POSITIVE_WHOLE_QUANTITY_PATTERN } from '../../inventory/domain/stock-quantity';
 
 export class DeliveryLineDto {
   @IsUUID()
@@ -19,12 +20,12 @@ export class DeliveryLineDto {
   @SwaggerField({ type: String, format: 'uuid' })
   productId!: string;
 
-  @Matches(/^(?!(?:0)(?:\.0{1,3})?$)(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/, {
-    message: 'La quantité doit être un nombre positif avec au plus trois décimales.',
+  @Matches(POSITIVE_WHOLE_QUANTITY_PATTERN, {
+    message: 'La quantité doit être un entier strictement positif.',
   })
   @SwaggerField({
     type: String,
-    pattern: /^(?!(?:0)(?:\.0{1,3})?$)(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source,
+    pattern: POSITIVE_WHOLE_QUANTITY_PATTERN.source,
   })
   quantity!: string;
 }

@@ -7,14 +7,14 @@ const input = {
   number: 'BR-CI',
   purchaseOrderId: id,
   storeId: id,
-  lines: [{ productId: id, quantity: 1.125, unitCost: 1000.25 }],
+  lines: [{ productId: id, quantity: 1, unitCost: 1000.25 }],
 };
 const receipt = {
   ...input,
   id,
   status: 'DRAFT' as const,
   receivedAt: null,
-  lines: [{ id, productId: id, quantity: '1.125', unitCost: '1000.25' }],
+  lines: [{ id, productId: id, quantity: '1.000', unitCost: '1000.25' }],
 };
 
 describe('Reprise des bons de réception', () => {
@@ -22,6 +22,9 @@ describe('Reprise des bons de réception', () => {
     expect(parsePendingReceipt(JSON.parse(JSON.stringify(input)))).toEqual(input);
     expect(receiptStorageKey(id)).not.toBe(receiptStorageKey(other));
     expect(() => parsePendingReceipt({ ...input, storeId: 'invalide' })).toThrow();
+    expect(() =>
+      parsePendingReceipt({ ...input, lines: [{ productId: id, quantity: 1.5, unitCost: 1000.25 }] }),
+    ).toThrow();
   });
 
   it('vérifie le magasin, la commande et les quantités avant de reconnaître une réception', () => {

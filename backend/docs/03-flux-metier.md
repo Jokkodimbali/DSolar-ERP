@@ -14,6 +14,8 @@ L'initialisation n'est pas répétable sur une base contenant déjà des utilisa
 
 ## 2. Stocks, magasins et achats
 
+**Quantités entières partout.** Toutes les quantités de l'ERP (devis, commandes, livraisons, factures, achats, réceptions, retours fournisseurs, transferts, inventaires, ajustements, import du stock initial) sont des nombres entiers d'unités, y compris pour les produits vendus au mètre. La règle est vérifiée à l'écran, par l'API ([stock-quantity.ts](../src/modules/inventory/domain/stock-quantity.ts)) et par des contraintes `CHECK` PostgreSQL sur toutes les quantités saisies (migration `20261231_whole_quantities`). Le stock, les mouvements et la valorisation en découlent et restent donc entiers. Si une base contient des quantités décimales héritées, la migration les signale par un avertissement et n'applique la contrainte qu'aux nouvelles écritures ; un stock décimal hérité se corrige par un inventaire physique (le comptage, entier, ramène le stock à une valeur entière).
+
 ```mermaid
 flowchart LR
  A[Fournisseur] --> B[Commande d'achat]
@@ -57,7 +59,7 @@ Ce schéma représente les relations : le code autorise plusieurs étapes après
 
 Une proforma possède des lignes (produit, magasin, quantité, prix unitaire, remise absolue et taux de TVA). Le service vérifie les lignes, le repository le périmètre de magasins et les règles de remise. Seuls les produits marqués `isSolarPlant` sont éligibles à une remise commerciale dans le flux implémenté. Le prix unitaire ne peut jamais être inférieur au prix de vente catalogue en vigueur ([catalogue-price.ts](../src/modules/sales/domain/catalogue-price.ts)) : ce contrôle s'applique à la création, à la modification et à l'émission du devis, et un produit sans prix en vigueur ne peut pas être vendu. Seule la remise sur centrale solaire réduit le montant d'une ligne. Une consultation ne persiste pas l'expiration ; le statut effectif est dérivé à la lecture. L'action d'expiration n'est autorisée qu'après l'échéance et est journalisée. La conversion nécessite une proforma acceptée et valide.
 
-Le calcul commun [sales-pricing.ts](../src/modules/sales/domain/sales-pricing.ts) utilise BigInt et l'arrondi au plus proche, demi-unité vers le haut. Quantités à trois décimales, prix et remises à deux, TVA à quatre décimales (maximum 100 %). De 1 à 100 lignes. Pour une ligne :
+Le calcul commun [sales-pricing.ts](../src/modules/sales/domain/sales-pricing.ts) utilise BigInt et l'arrondi au plus proche, demi-unité vers le haut. Quantités entières, prix et remises à deux décimales, TVA à quatre décimales (maximum 100 %). De 1 à 100 lignes. Pour une ligne :
 
 - Net HT = arrondi à 2 décimales de quantité × prix unitaire − remise.
 - TVA = arrondi à 2 décimales du net HT × taux / 100.

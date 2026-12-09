@@ -7,7 +7,7 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
   const D = (value: string) => new Prisma.Decimal(value);
   const line = {
     id: 'line',
-    quantity: D('0.5'),
+    quantity: D('1'),
     unitCost: D('0.01'),
     total: D('0.01'),
     serials: [],
@@ -15,7 +15,7 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
       id: 'receipt-line',
       receiptId: 'receipt',
       productId: 'product',
-      quantity: D('1'),
+      quantity: D('2'),
       unitCost: D('0.01'),
     },
   };
@@ -49,7 +49,7 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
     tx.supplierReturn.findUnique.mockResolvedValue(item);
     tx.store.findFirst.mockResolvedValue({ id: 'store' });
     tx.supplierReturnLine.aggregate.mockResolvedValue({
-      _sum: { quantity: D('0.5'), total: D('0.01') },
+      _sum: { quantity: D('1'), total: D('0.02') },
     });
   });
 
@@ -98,7 +98,7 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
     expect(tx.supplierReturn.count).toHaveBeenCalledWith({ where });
   });
 
-  it('refuse le cumul des arrondis supérieur à la valeur de réception', async () => {
+  it('refuse un cumul de valorisation supérieur à la valeur de réception', async () => {
     await expect(repository.confirm('return', 'admin')).rejects.toThrow(
       'Valorisation cumulée supérieure à la réception.',
     );

@@ -38,14 +38,15 @@ describe('Contrats des commandes fournisseurs', () => {
     expect(() => parsePurchaseOrder({ ...order, lines: [line, line] })).toThrow();
   });
   it('valide les quantités, coûts et références du formulaire', () => {
-    const draft = { productId: id, quantity: '1,125', unitCost: '500,25' };
+    const draft = { productId: id, quantity: '3', unitCost: '500,25' };
     expect(purchaseOrderInput(' cf-ci ', id, [draft])).toEqual({
       number: 'CF-CI',
       supplierId: id,
-      lines: [{ productId: id, quantity: 1.125, unitCost: 500.25 }],
+      lines: [{ productId: id, quantity: 3, unitCost: 500.25 }],
     });
     expect(() => purchaseOrderInput('CF', id, [draft, draft])).toThrow();
     expect(() => purchaseOrderInput('CF', id, [{ ...draft, quantity: '0' }])).toThrow();
+    expect(() => purchaseOrderInput('CF', id, [{ ...draft, quantity: '1,125' }])).toThrow();
     expect(() => purchaseOrderInput('CF', id, [{ ...draft, unitCost: '0.001' }])).toThrow();
   });
   it('lit la progression réelle sans recalculer le stock', () => {

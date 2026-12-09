@@ -10,11 +10,12 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { POSITIVE_WHOLE_QUANTITY_PATTERN, WHOLE_QUANTITY_MESSAGE } from '../domain/stock-quantity';
 export class TransferLineDto {
   @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
   @IsString()
-  @Matches(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source })
+  @Matches(POSITIVE_WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: POSITIVE_WHOLE_QUANTITY_PATTERN.source })
   quantity!: string;
 }
 export class CreateTransferDto {

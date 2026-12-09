@@ -11,6 +11,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { WHOLE_QUANTITY_MESSAGE, WHOLE_QUANTITY_PATTERN } from '../domain/stock-quantity';
 
 export class CountLineDto {
   @IsUUID()
@@ -18,8 +19,8 @@ export class CountLineDto {
   productId!: string;
 
   @IsString()
-  @Matches(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source })
+  @Matches(WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: WHOLE_QUANTITY_PATTERN.source })
   counted!: string;
 
   @IsOptional()

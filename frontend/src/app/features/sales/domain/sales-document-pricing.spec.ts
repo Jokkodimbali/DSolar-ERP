@@ -30,7 +30,8 @@ describe('Calculs d’aperçu des documents de vente', () => {
 
   it('n’accepte que des quantités strictement positives', () => {
     expect(isPositiveQuantity('1')).toBe(true);
-    expect(isPositiveQuantity('0.001')).toBe(true);
+    expect(isPositiveQuantity('0.001')).toBe(false);
+    expect(isPositiveQuantity('2.5')).toBe(false);
     expect(isPositiveQuantity('0')).toBe(false);
     expect(isPositiveQuantity('')).toBe(false);
     expect(isPositiveQuantity(3)).toBe(false);

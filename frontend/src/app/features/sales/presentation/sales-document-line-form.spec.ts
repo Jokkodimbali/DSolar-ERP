@@ -23,7 +23,8 @@ const option = {
 describe('Ligne de document de vente', () => {
   it('refuse une quantité nulle ou invalide', () => {
     expect(lineForm({ quantity: '0' }).controls.quantity.hasError('positiveQuantity')).toBe(true);
-    expect(lineForm({ quantity: '2.5' }).controls.quantity.valid).toBe(true);
+    expect(lineForm({ quantity: '2.5' }).controls.quantity.hasError('positiveQuantity')).toBe(true);
+    expect(lineForm({ quantity: '2' }).controls.quantity.valid).toBe(true);
   });
 
   it('pré-remplit depuis le catalogue avec le premier magasin approvisionné', () => {

@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { MovementType, Prisma } from '@prisma/client';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { validStockQuantity } from '../domain/stock-quantity';
+import { validWholeQuantity } from '../domain/stock-quantity';
 import { CountLineInput, StockCountRepository } from '../application/stock-count.port';
 import { loadCompanyDocumentBrand } from '../../../shared/company-document-brand';
 
@@ -373,8 +373,8 @@ export class PrismaStockCountRepository implements StockCountRepository {
       const changes = lines.map((line) => {
         const previous = products.get(line.productId);
         if (!previous) throw new NotFoundException('Produit absent de la session d’inventaire.');
-        if (!validStockQuantity(line.counted))
-          throw new ConflictException('Quantité comptée invalide (trois décimales maximum).');
+        if (!validWholeQuantity(line.counted, true))
+          throw new ConflictException('La quantité comptée doit être un nombre entier.');
         if (line.reason !== undefined && (typeof line.reason !== 'string' || line.reason.length > 500))
           throw new ConflictException('Justification invalide.');
         return {
@@ -483,7 +483,7 @@ export class PrismaStockCountRepository implements StockCountRepository {
             );
           }
           const counted = line.counted!;
-          if (!counted.isFinite() || !validStockQuantity(counted.toFixed())) {
+          if (!counted.isFinite() || !validWholeQuantity(counted.toFixed(), true)) {
             throw new ConflictException('Quantité inventoriée invalide.');
           }
           if (counted.lessThan(stock.reserved)) {

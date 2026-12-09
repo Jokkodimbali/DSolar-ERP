@@ -222,7 +222,9 @@ export class PurchaseOrdersPage {
       this.creating.set(false);
       this.submit(input);
     } catch {
-      this.error.set('Vérifiez les quantités, les coûts, le fournisseur et le stockage du navigateur.');
+      this.error.set(
+        'Vérifiez les quantités (nombres entiers), les coûts, le fournisseur et le stockage du navigateur.',
+      );
     }
   }
 

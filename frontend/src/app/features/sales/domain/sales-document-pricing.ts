@@ -31,11 +31,9 @@ export function formatTaxRate(value: string): string {
   return trimmed ? `${whole},${trimmed}` : whole;
 }
 
-/** Une quantité est valide si elle a au plus 3 décimales, 15 chiffres entiers, et est strictement positive. */
+/** Une quantité est valide si c’est un nombre entier strictement positif (15 chiffres au plus). */
 export function isPositiveQuantity(value: unknown): boolean {
-  if (typeof value !== 'string') return false;
-  const quantity = scaled(value, 3, 15);
-  return quantity !== null && quantity > 0n;
+  return typeof value === 'string' && /^[1-9]\d{0,14}$/.test(value.trim());
 }
 
 export interface PricedLineInput {

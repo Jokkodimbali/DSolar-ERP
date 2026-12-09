@@ -32,6 +32,18 @@ export function quantityInput(value: string, positive = false): string {
   return normalized;
 }
 
+/** Saisie utilisateur : toutes les quantités de l’ERP sont des nombres entiers. */
+export function wholeQuantityInput(value: string, positive = false): string {
+  const normalized = value.trim();
+  if (!(positive ? /^[1-9]\d{0,14}$/ : /^(0|[1-9]\d{0,14})$/).test(normalized))
+    throw new Error(
+      positive
+        ? 'La quantité doit être un nombre entier strictement positif, sans décimales.'
+        : 'La quantité doit être un nombre entier, sans décimales.',
+    );
+  return normalized;
+}
+
 export function wholeStockInput(value: string): string {
   const normalized = value.trim();
   if (!/^[1-9]\d{0,14}$/.test(normalized))
@@ -121,9 +133,7 @@ export function adjustmentInput(input: StockAdjustment): StockAdjustment {
   if (reason.length < 5 || reason.length > 500)
     throw new Error('Justification de 5 à 500 caractères obligatoire.');
   if (input.direction !== 'IN' && input.direction !== 'OUT') throw new Error('Sens de mouvement invalide.');
-  const quantity = quantityInput(input.quantity, true);
-  if (!/^[1-9]\d{0,14}$/.test(quantity))
-    throw new Error('La quantité d’ajustement doit être un entier strictement positif.');
+  const quantity = wholeQuantityInput(input.quantity, true);
   return {
     storeId: storeId(input.storeId),
     productId: storeId(input.productId),

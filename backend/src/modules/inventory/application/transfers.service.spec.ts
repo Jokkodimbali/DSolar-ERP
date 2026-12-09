@@ -9,14 +9,14 @@ describe('TransfersService', () => {
     destinationId: 'b',
     actorId: 'u',
     number: 'TR-001',
-    lines: [{ productId: 'p', quantity: '2.500' }],
+    lines: [{ productId: 'p', quantity: '2' }],
   };
   const receipt = {
     id: 't',
     actorId: 'u',
     operationKey: 'key',
     finalize: false,
-    lines: [{ lineId: 'l', received: '1.000', damaged: '0', missing: '0' }],
+    lines: [{ lineId: 'l', received: '1', damaged: '0', missing: '0' }],
   };
   it('refuse une référence de transfert vide', () =>
     expect(() => service.create({ ...valid, number: '   ' })).toThrow(BadRequestException));
@@ -50,11 +50,11 @@ describe('TransfersService', () => {
     expect(() =>
       service.receive({ ...receipt, lines: [{ lineId: 'l', received: '0', damaged: '0', missing: '0' }] }),
     ).toThrow(BadRequestException));
-  it('refuse les décimales excessives', () =>
+  it('refuse les quantités décimales', () =>
     expect(() =>
       service.receive({
         ...receipt,
-        lines: [{ lineId: 'l', received: '1.0001', damaged: '0', missing: '0' }],
+        lines: [{ lineId: 'l', received: '1.5', damaged: '0', missing: '0' }],
       }),
     ).toThrow(BadRequestException));
   it('accepte une réception partielle', async () => {

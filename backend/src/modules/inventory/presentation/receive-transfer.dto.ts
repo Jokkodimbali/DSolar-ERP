@@ -10,19 +10,20 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { WHOLE_QUANTITY_MESSAGE, WHOLE_QUANTITY_PATTERN } from '../domain/stock-quantity';
 export class ReceiveTransferLineDto {
   @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) lineId!: string;
   @IsString()
-  @Matches(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source })
+  @Matches(WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: WHOLE_QUANTITY_PATTERN.source })
   received!: string;
   @IsString()
-  @Matches(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source })
+  @Matches(WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: WHOLE_QUANTITY_PATTERN.source })
   damaged!: string;
   @IsString()
-  @Matches(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/)
-  @SwaggerField({ type: String, pattern: /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.source })
+  @Matches(WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: WHOLE_QUANTITY_PATTERN.source })
   missing!: string;
 }
 export class ReceiveTransferDto {

@@ -128,7 +128,7 @@
                 <input
                   #qty
                   aria-label="Quantité"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [value]="line.quantity"
                   [disabled]="busy()"
                   (input)="changeLine(line.productId, 'quantity', qty.value)"

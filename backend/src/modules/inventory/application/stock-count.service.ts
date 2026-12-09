@@ -1,8 +1,7 @@
 import type { ListCriteria } from '../../../shared/pagination';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { CountLineInput, STOCK_COUNT_REPOSITORY, StockCountRepository } from './stock-count.port';
-
-const quantityPattern = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/;
+import { validWholeQuantity } from '../domain/stock-quantity';
 
 @Injectable()
 export class StockCountService {
@@ -34,8 +33,8 @@ export class StockCountService {
         throw new BadRequestException('Produit présent plusieurs fois dans le comptage.');
       }
       ids.add(line.productId);
-      if (!quantityPattern.test(line.counted)) {
-        throw new BadRequestException('Quantité comptée invalide (trois décimales maximum).');
+      if (!validWholeQuantity(line.counted, true)) {
+        throw new BadRequestException('La quantité comptée doit être un nombre entier.');
       }
       if (line.reason && line.reason.length > 500) {
         throw new BadRequestException('Justification trop longue.');

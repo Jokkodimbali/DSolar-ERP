@@ -8,6 +8,7 @@ import {
   IsArray,
   IsDateString,
   IsNotEmpty,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -20,13 +21,15 @@ import {
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { ProformasService } from '../application/proformas.service';
+import { MAX_WHOLE_QUANTITY, WHOLE_QUANTITY_MESSAGE } from '../../inventory/domain/stock-quantity';
 
 class ProformasProformaLineDto {
   @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
   @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) storeId!: string;
-  @IsNumber({ maxDecimalPlaces: 3 })
-  @Min(0.001)
-  @SwaggerField({ type: Number, minimum: 0.001 })
+  @IsInt({ message: WHOLE_QUANTITY_MESSAGE })
+  @Min(1)
+  @Max(MAX_WHOLE_QUANTITY)
+  @SwaggerField({ type: Number, minimum: 1, maximum: MAX_WHOLE_QUANTITY })
   quantity!: number;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) unitPrice!: number;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) discount!: number;

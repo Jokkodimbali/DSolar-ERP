@@ -18,9 +18,9 @@ const row = {
       productId: id,
       name: 'Panneau',
       sku: 'PV-CI',
-      remaining: '1.125',
-      available: '1',
-      maximum: '1',
+      remaining: '3',
+      available: '2',
+      maximum: '2',
       serialized: false,
     },
   ],
@@ -28,15 +28,16 @@ const row = {
 describe('Création des retours fournisseurs', () => {
   it('normalise les quantités, préserve la clé et refuse tout dépassement', () => {
     const options = parseReturnOptions(row);
-    const input = returnCreation(options, { [id]: '0,125' }, ' Défaut ', id);
+    const input = returnCreation(options, { [id]: '2' }, ' Défaut ', id);
     expect(parseReturnCreation(JSON.parse(JSON.stringify(input)))).toEqual(input);
-    expect(input.lines[0]?.quantity).toBe('0.125');
+    expect(input.lines[0]?.quantity).toBe('2');
     expect(returnCreationStorageKey(id)).toContain(id);
-    expect(() => returnCreation(options, { [id]: '1.001' }, 'Défaut', id)).toThrow();
+    expect(() => returnCreation(options, { [id]: '3' }, 'Défaut', id)).toThrow();
+    expect(() => returnCreation(options, { [id]: '0,5' }, 'Défaut', id)).toThrow('nombre entier');
     expect(() => returnCreation(options, { [id]: '0' }, 'Défaut', id)).toThrow();
   });
   it('refuse une limite incohérente ou un retour sans séries pour un produit sérialisé', () => {
-    expect(() => parseReturnOptions({ ...row, lines: [{ ...row.lines[0], maximum: '2' }] })).toThrow();
+    expect(() => parseReturnOptions({ ...row, lines: [{ ...row.lines[0], maximum: '3' }] })).toThrow();
     const options = parseReturnOptions({ ...row, lines: [{ ...row.lines[0], serialized: true }] });
     expect(() => returnCreation(options, { [id]: '1' }, 'Défaut', id)).toThrow();
   });

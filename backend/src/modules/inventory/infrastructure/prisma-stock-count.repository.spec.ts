@@ -190,7 +190,7 @@ describe('PrismaStockCountRepository', () => {
         {
           productId: 'product-id',
           expectedStockRevision: 0,
-          counted: new Prisma.Decimal('8.500'),
+          counted: new Prisma.Decimal('8'),
           expected: new Prisma.Decimal('5.000'),
           reason: 'Recomptage',
         },
@@ -213,7 +213,7 @@ describe('PrismaStockCountRepository', () => {
           operationKey: 'inventory:session-id:product-id',
           referenceType: 'INVENTORY_SESSION',
           actorId: 'actor-id',
-          quantity: new Prisma.Decimal('3.500'),
+          quantity: new Prisma.Decimal('3'),
         }),
       ],
     });
@@ -516,7 +516,7 @@ describe('PrismaStockCountRepository', () => {
     ]);
     tx.inventorySession.findUniqueOrThrow.mockResolvedValue({ id: 'session-id' });
     await repository.record('session-id', 'actor-id', [
-      { productId: 'a', counted: '3.125', reason: 'Recomptage' },
+      { productId: 'a', counted: '3', reason: 'Recomptage' },
     ]);
     expect(tx.auditLog.create).toHaveBeenCalledWith({
       data: {
@@ -531,7 +531,7 @@ describe('PrismaStockCountRepository', () => {
               productId: 'a',
               previous: '2.000',
               previousReason: 'Ancien motif',
-              counted: '3.125',
+              counted: '3.000',
               reason: 'Recomptage',
             },
           ],

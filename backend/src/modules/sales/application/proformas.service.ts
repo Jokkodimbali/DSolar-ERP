@@ -8,6 +8,7 @@ import {
 import { calculateSalesTotals } from '../domain/sales-pricing';
 import { PROFORMAS_REPOSITORY, ProformaInput, ProformasRepository } from './proformas.port';
 import { isProformaReference, newProformaReference } from '../domain/proforma-reference';
+import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
 
 @Injectable()
 export class ProformasService {
@@ -70,6 +71,8 @@ export class ProformasService {
     for (const line of input.lines) {
       if (![line.quantity, line.unitPrice, line.discount, line.taxRate].every(Number.isFinite))
         throw new BadRequestException('Montants ou taux invalides.');
+      if (!validWholeQuantityNumber(line.quantity))
+        throw new BadRequestException('La quantité doit être un entier strictement positif.');
       const key = line.storeId + ':' + line.productId;
       if (seen.has(key)) throw new BadRequestException('Produit en double dans un magasin.');
       seen.add(key);

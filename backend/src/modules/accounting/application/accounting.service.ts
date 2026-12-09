@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { calendarDate } from '../domain/ledger-policy';
 import { ACCOUNTING, AccountingPort, StockOpeningLineInput } from './accounting.port';
+import { validWholeQuantity } from '../../inventory/domain/stock-quantity';
 
 @Injectable()
 export class AccountingService {
@@ -63,7 +64,8 @@ export class AccountingService {
       for (const line of lines) {
         this.text(line.storeCode, 30);
         this.text(line.productSku, 80);
-        if (!/^\d{1,15}(\.\d{1,3})?$/.test(line.quantity)) throw new Error('Quantité invalide.');
+        if (!validWholeQuantity(line.quantity, true))
+          throw new Error('Quantité invalide : nombre entier attendu.');
         if (!/^\d{1,16}(\.\d{1,2})?$/.test(line.value)) throw new Error('Valeur invalide.');
       }
     });

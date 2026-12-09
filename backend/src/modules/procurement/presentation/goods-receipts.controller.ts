@@ -8,22 +8,26 @@ import {
   ArrayMinSize,
   IsArray,
   IsNotEmpty,
+  IsInt,
   IsNumber,
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { GoodsReceiptsService } from '../application/goods-receipts.service';
+import { MAX_WHOLE_QUANTITY, WHOLE_QUANTITY_MESSAGE } from '../../inventory/domain/stock-quantity';
 
 class GoodsReceiptsReceiptLineDto {
   @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
-  @IsNumber({ maxDecimalPlaces: 3 })
-  @Min(0.001)
-  @SwaggerField({ type: Number, minimum: 0.001 })
+  @IsInt({ message: WHOLE_QUANTITY_MESSAGE })
+  @Min(1)
+  @Max(MAX_WHOLE_QUANTITY)
+  @SwaggerField({ type: Number, minimum: 1, maximum: MAX_WHOLE_QUANTITY })
   quantity!: number;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) unitCost!: number;
 }

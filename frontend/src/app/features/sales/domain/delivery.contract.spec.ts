@@ -20,22 +20,20 @@ const row = {
       store: 'Dakar',
       product: 'Panneau',
       sku: 'PV',
-      quantity: '2.125',
-      delivered: '0.125',
-      remaining: '2.000',
+      quantity: '3',
+      delivered: '1',
+      remaining: '2',
     },
   ],
 };
 describe('Bons de livraison', () => {
   it('vérifie les reliquats exacts et refuse un dépassement', () => {
     const progress = parseDeliveryProgress(row, id);
-    expect(deliveryInput(progress, { [key]: '0,125' }, id).lines[0]?.quantity).toBe('0.125');
-    expect(() => deliveryInput(progress, { [key]: '2.001' }, id)).toThrow();
+    expect(deliveryInput(progress, { [key]: '1' }, id).lines[0]?.quantity).toBe('1');
+    expect(() => deliveryInput(progress, { [key]: '3' }, id)).toThrow();
+    expect(() => deliveryInput(progress, { [key]: '1,5' }, id)).toThrow('nombre entier');
     expect(() =>
-      parseDeliveryProgress(
-        { ...row, lines: row.lines.map((line) => ({ ...line, remaining: '2.001' })) },
-        id,
-      ),
+      parseDeliveryProgress({ ...row, lines: row.lines.map((line) => ({ ...line, remaining: '3' })) }, id),
     ).toThrow();
   });
   it('compare la référence et les lignes du bon récupéré', () => {
@@ -65,11 +63,12 @@ describe('Bons de livraison', () => {
         number: 'BL-TEST',
         status: 'DRAFT',
         deliveredAt: null,
-        lines: [{ id, deliveryId: id, storeId: id, productId: id, quantity: '0.500' }],
+        lines: [{ id, deliveryId: id, storeId: id, productId: id, quantity: '1' }],
       },
       id,
     );
-    expect(deliveryUpdateInput(progress, { [key]: '2.500' }, current).lines[0]?.quantity).toBe('2.500');
-    expect(() => deliveryUpdateInput(progress, { [key]: '2.501' }, current)).toThrow();
+    expect(deliveryUpdateInput(progress, { [key]: '3' }, current).lines[0]?.quantity).toBe('3');
+    expect(() => deliveryUpdateInput(progress, { [key]: '4' }, current)).toThrow();
+    expect(() => deliveryUpdateInput(progress, { [key]: '2.5' }, current)).toThrow('nombre entier');
   });
 });

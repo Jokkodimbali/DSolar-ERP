@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { OrderStatus, Prisma, ReceiptStatus } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CreateReceiptInput, GoodsReceiptsRepository } from '../application/goods-receipts.port';
+import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
 
 @Injectable()
 export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
@@ -94,11 +95,9 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
           if (
             input.lines.some(
               (line) =>
-                !Number.isFinite(line.quantity) ||
-                line.quantity <= 0 ||
+                !validWholeQuantityNumber(line.quantity) ||
                 !Number.isFinite(line.unitCost) ||
                 line.unitCost < 0 ||
-                !/^\d+(?:\.\d{1,3})?$/.test(String(line.quantity)) ||
                 !/^\d+(?:\.\d{1,2})?$/.test(String(line.unitCost)),
             )
           )

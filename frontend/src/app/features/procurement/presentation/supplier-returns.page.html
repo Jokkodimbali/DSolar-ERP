@@ -127,7 +127,7 @@
                 <input
                   #qty
                   [attr.aria-label]="'Quantité à retourner ' + line.sku"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [disabled]="busy() || +line.maximum === 0"
                   [value]="quantities()[line.receiptLineId] || ''"
                   (input)="changeQuantity(line.receiptLineId, qty.value)"

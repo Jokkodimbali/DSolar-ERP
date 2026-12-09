@@ -14,12 +14,17 @@ import {
   IsUUID,
   MaxLength,
   ValidateNested,
+  Matches,
 } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { SupplierReturnsService } from '../application/supplier-returns.service';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
 import type { SupplierReturnCriteria } from '../application/supplier-returns.port';
+import {
+  POSITIVE_WHOLE_QUANTITY_PATTERN,
+  WHOLE_QUANTITY_MESSAGE,
+} from '../../inventory/domain/stock-quantity';
 
 class SupplierReturnQueryDto extends PageQueryDto {
   @IsOptional()
@@ -38,8 +43,8 @@ class SupplierReturnsReturnLineDto {
   @SwaggerField({ type: String, format: 'uuid' })
   receiptLineId!: string;
   @IsString()
-  @MaxLength(19)
-  @SwaggerField({ type: String, maxLength: 19 })
+  @Matches(POSITIVE_WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: POSITIVE_WHOLE_QUANTITY_PATTERN.source })
   quantity!: string;
   @IsOptional()
   @IsArray()

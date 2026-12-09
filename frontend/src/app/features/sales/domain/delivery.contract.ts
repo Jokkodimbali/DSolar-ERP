@@ -1,5 +1,5 @@
 import { isRecord } from '../../../core/api/api-contract';
-import { quantityInput } from '../../inventory/domain/stock.contract';
+import { quantityInput, wholeQuantityInput } from '../../inventory/domain/stock.contract';
 import { parsePage } from '../../inventory/domain/workflow.contract';
 import { storeId } from '../../stores/domain/store.contract';
 import { orderStatusLabels, type OrderStatus } from './order-view.contract';
@@ -120,7 +120,7 @@ export function deliveryInput(
     .filter(([, value]) => value.trim() && milli(quantityInput(value)) > 0n)
     .map(([key, value]) => {
       const line = progress.lines.find((item) => deliveryKey(item) === key);
-      const amount = quantityInput(value, true);
+      const amount = wholeQuantityInput(value, true);
       if (!line || milli(amount) > milli(line.remaining))
         throw new Error('Quantité supérieure au reliquat de commande.');
       return { storeId: line.storeId, productId: line.productId, quantity: amount };
@@ -139,7 +139,7 @@ export function deliveryUpdateInput(
     .filter(([, value]) => value.trim() && milli(quantityInput(value)) > 0n)
     .map(([key, value]) => {
       const line = progress.lines.find((item) => deliveryKey(item) === key);
-      const amount = quantityInput(value, true);
+      const amount = wholeQuantityInput(value, true);
       if (!line || milli(amount) > milli(line.remaining) + (previous.get(key) ?? 0n))
         throw new Error('Quantité supérieure au reliquat de commande.');
       return { storeId: line.storeId, productId: line.productId, quantity: amount };

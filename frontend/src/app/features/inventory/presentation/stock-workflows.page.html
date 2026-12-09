@@ -361,7 +361,7 @@
                   [attr.aria-label]="'Quantité de ' + line.name"
                   required
                   [value]="line.quantity"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [attr.aria-invalid]="lineErrors()[line.productId] ? 'true' : null"
                   [attr.aria-describedby]="lineErrors()[line.productId] ? 'transfer-quantity-error-' + line.productId : null"
                   [disabled]="!!draft() || busy()"
@@ -584,7 +584,7 @@
                   #good
                   class="workflow-input"
                   [attr.aria-label]="'Reçu ' + line.sku"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [value]="receiptFields()[line.id]?.received ?? '0'"
                   [disabled]="!!receipt() || busy()"
                   (input)="updateReceipt(line.id, 'received', good.value)"
@@ -595,7 +595,7 @@
                   #bad
                   class="workflow-input"
                   [attr.aria-label]="'Endommagé ' + line.sku"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [value]="receiptFields()[line.id]?.damaged ?? '0'"
                   [disabled]="!!receipt() || busy()"
                   (input)="updateReceipt(line.id, 'damaged', bad.value)"
@@ -606,7 +606,7 @@
                   #missing
                   class="workflow-input"
                   [attr.aria-label]="'Manquant ' + line.sku"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [value]="receiptFields()[line.id]?.missing ?? '0'"
                   [disabled]="!!receipt() || busy()"
                   (input)="updateReceipt(line.id, 'missing', missing.value)"
@@ -742,7 +742,7 @@
                   class="workflow-input"
                   [attr.aria-label]="'Compté ' + line.sku"
                   [value]="counted()[line.productId]?.counted ?? ''"
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [disabled]="busy() || !manageable() || target.status !== 'DRAFT'"
                   (input)="updateCount(line.productId, 'counted', actual.value)"
                 />
