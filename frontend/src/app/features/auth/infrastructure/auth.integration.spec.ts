@@ -675,7 +675,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           storeId: store.id,
           productId: product.id,
           quantity: '2',
-          unitPrice: '1000',
+          unitPrice: '1100.50',
           discount: '0',
           taxRate: '18',
         },
@@ -690,11 +690,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(result.status).toBe(201);
       const created = parseCreatedProforma(result.data);
       expect((await request('/proformas', 'POST', uniqueInput, token)).status).toBe(409);
-      expect(created.total).toBe('2\u202f360,00 FCFA');
+      expect(created.total).toBe('2\u202f597,18 FCFA');
       const detail = await request('/proformas/' + created.id, 'GET', undefined, token);
       expect(detail.status).toBe(200);
       expect(parseCreatedProforma(detail.data)).toEqual(created);
-      expect(parseProforma(detail.data).total).toBe('2360');
+      expect(parseProforma(detail.data).total).toBe('2597.18');
       const source = sources.find((entry) => entry.label === 'Proformas');
       if (!source) throw new Error('Source proformas manquante.');
       const found = await request(source.path + '?search=PF-CI001&page=1&limit=5', 'GET', undefined, token);
@@ -712,7 +712,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         token,
       );
       expect(changed.status).toBe(200);
-      expect(parseProforma(changed.data).total).toBe('3540');
+      expect(parseProforma(changed.data).total).toBe('3895.77');
       expect((await request('/proformas/' + created.id + '/cancel', 'POST', {}, token)).status).toBe(201);
       expect((await request('/proformas/' + created.id, 'PUT', uniqueInput, token)).status).toBe(409);
 
@@ -720,16 +720,16 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         storeId: store.id,
         productId: product.id,
         direction: 'IN',
-        quantity: '2.500',
+        quantity: '2',
         reason: 'Stock initial de test CI',
         operationKey: crypto.randomUUID(),
       };
       const adjustment = await request('/inventory/adjustments', 'POST', adjustmentInput, token);
       expect(adjustment.status).toBe(201);
-      expect(parseBalance(adjustment.data, store.id, product.id).quantity).toBe('2.500');
+      expect(parseBalance(adjustment.data, store.id, product.id).quantity).toBe('2.000');
       const replay = await request('/inventory/adjustments', 'POST', adjustmentInput, token);
       expect(replay.status).toBe(201);
-      expect(parseBalance(replay.data, store.id, product.id).quantity).toBe('2.500');
+      expect(parseBalance(replay.data, store.id, product.id).quantity).toBe('2.000');
       expect(
         (await request('/inventory/adjustments', 'POST', { ...adjustmentInput, quantity: '3' }, token))
           .status,
@@ -737,7 +737,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const stock = await request('/inventory' + path + '/stock', 'GET', undefined, token);
       expect(stock.status).toBe(200);
       expect(parseStock(stock.data, store.id)).toEqual(
-        expect.arrayContaining([expect.objectContaining({ productId: product.id, quantity: '2.500' })]),
+        expect.arrayContaining([expect.objectContaining({ productId: product.id, quantity: '2.000' })]),
       );
       const movementHistory = await request(
         '/inventory' +
@@ -751,7 +751,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       );
       expect(movementHistory.status).toBe(200);
       expect(parseMovements(movementHistory.data, store.id).items).toEqual([
-        expect.objectContaining({ productId: product.id, quantity: '2.500', type: 'Ajustement' }),
+        expect.objectContaining({ productId: product.id, quantity: '2.000', type: 'Ajustement' }),
       ]);
       const alertsWithStock = await request(
         '/inventory' + path + '/alerts?page=1&limit=5',
@@ -765,7 +765,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         name: product.name,
         sku: catalogueProduct.sku,
         unit: 'PIECE',
-        available: '2.500',
+        available: '2.000',
         severity: 'LOW_STOCK',
       });
 
@@ -787,7 +787,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         token,
       );
       expect(stockPage.status).toBe(200);
-      expect(parseStockPage(stockPage.data, store.id).items[0]?.quantity).toBe('2.500');
+      expect(parseStockPage(stockPage.data, store.id).items[0]?.quantity).toBe('2.000');
       const summary = await request('/inventory' + path + '/summary', 'GET', undefined, token);
       expect(summary.status).toBe(200);
       expect(parseStockSummary(summary.data, store.id)).toEqual({
@@ -831,7 +831,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
             await request(
               '/inventory/adjustments',
               'POST',
-              { ...adjustmentInput, direction, quantity: '0.125', operationKey: crypto.randomUUID() },
+              { ...adjustmentInput, direction, quantity: '1', operationKey: crypto.randomUUID() },
               token,
             )
           ).status,
@@ -1381,7 +1381,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         parseInvoice(invoiceResponse.data),
         parseOrderDetail(orderDetail.data, deliveryOrderId),
       );
-      expect(invoice.totalTtc).toBe('2360');
+      expect(invoice.totalTtc).toBe('2597.18');
       expect((await request('/invoices/from-order/' + deliveryOrderId, 'POST', {}, token)).status).toBe(409);
       const issuedInvoice = await request('/invoices/' + invoice.id + '/issue', 'POST', {}, token);
       expect(issuedInvoice.status).toBe(201);
@@ -1400,7 +1400,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
         deliveryOrderId,
       );
-      expect(initialPaymentSummary.remaining).toBe('2360.00');
+      expect(initialPaymentSummary.remaining).toBe('2597.18');
       const firstPaymentInput = {
         amount: '1000.25',
         method: 'CASH' as const,
@@ -1418,16 +1418,16 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
         deliveryOrderId,
       );
-      expect(partialPaymentSummary.remaining).toBe('1359.75');
+      expect(partialPaymentSummary.remaining).toBe('1596.93');
       expect(partialPaymentSummary.nextPaymentMustSettle).toBe(true);
       const secondPaymentInput = {
-        amount: '1359.75',
+        amount: '1596.93',
         method: 'MOBILE_MONEY' as const,
         idempotencyKey: crypto.randomUUID(),
         externalReference: 'CI-REGLEMENT-2',
       };
       expect(
-        (await request(paymentPath, 'POST', { ...secondPaymentInput, amount: '1359.74' }, token)).status,
+        (await request(paymentPath, 'POST', { ...secondPaymentInput, amount: '1596.92' }, token)).status,
       ).toBe(409);
       const secondPayment = await request(paymentPath, 'POST', secondPaymentInput, token);
       expect(secondPayment.status).toBe(201);
@@ -1452,14 +1452,14 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const allocationPath = paymentPath + '/' + secondPaymentId + '/allocations';
       const beforeAllocation = await request(paymentPath + '/allocations', 'GET', undefined, token);
       expect(beforeAllocation.status).toBe(200);
-      expect(parseAllocations(beforeAllocation.data, deliveryOrderId).invoices[0]?.remaining).toBe('2360.00');
+      expect(parseAllocations(beforeAllocation.data, deliveryOrderId).invoices[0]?.remaining).toBe('2597.18');
       expect(
-        (await request(allocationPath, 'POST', { invoiceId: invoice.id, amount: '1359.76' }, token)).status,
+        (await request(allocationPath, 'POST', { invoiceId: invoice.id, amount: '1596.94' }, token)).status,
       ).toBe(409);
       const allocated = await request(
         allocationPath,
         'POST',
-        { invoiceId: invoice.id, amount: '1359.75' },
+        { invoiceId: invoice.id, amount: '1596.93' },
         token,
       );
       expect(allocated.status).toBe(201);
@@ -1482,7 +1482,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           (await request(paymentPath + '/allocations', 'GET', undefined, token)).data,
           deliveryOrderId,
         ).invoices[0]?.remaining,
-      ).toBe('2360.00');
+      ).toBe('2597.18');
       expect(
         (await request(paymentPath + '/' + firstPaymentId + '/reverse', 'POST', reason, token)).status,
       ).toBe(409);
@@ -1496,7 +1496,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
         deliveryOrderId,
       );
-      expect(reversed.remaining).toBe('1359.75');
+      expect(reversed.remaining).toBe('1596.93');
       expect(reversed.activeInstallments).toBe(1);
       expect(reversed.payments.find((item) => item.id === secondPaymentId)?.status).toBe('REVERSED');
       expect(
@@ -1507,7 +1507,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
           deliveryOrderId,
         ).remaining,
-      ).toBe('2360.00');
+      ).toBe('2597.18');
       const creditLine = invoice.lines[0];
       if (!creditLine) throw new Error('Ligne de facture absente.');
       const creditLines = [{ invoiceLineId: creditLine.id, netAmount: '50.00' }];
@@ -1537,7 +1537,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           (await request(paymentPath + '/summary', 'GET', undefined, token)).data,
           deliveryOrderId,
         ).remaining,
-      ).toBe('2301.00');
+      ).toBe('2538.18');
       expect(
         (await request('/customers/search?proformaId=' + draft.id, 'GET', undefined, token)).status,
       ).toBe(400);
@@ -1746,7 +1746,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       expect(orders.status).toBe(200);
       expect(parseRecentOrders(orders.data)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ total: '2\u202f360,00 FCFA', paymentStatus: 'Impayée' }),
+          expect.objectContaining({ total: '2\u202f597,18 FCFA', paymentStatus: 'Impayée' }),
         ]),
       );
       const transferPaymentInput = {
