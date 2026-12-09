@@ -57,9 +57,7 @@ export class InventoryService {
   }
   adjust(input: StockAdjustment) {
     if (!/^[1-9]\d{0,14}$/.test(input.quantity)) {
-      throw new BadRequestException(
-        'La quantité doit être un entier strictement positif.',
-      );
+      throw new BadRequestException('La quantité doit être un entier strictement positif.');
     }
     if (!input.reason.trim() || input.reason.trim().length < 5) {
       throw new BadRequestException('Une justification de cinq caractères minimum est obligatoire.');

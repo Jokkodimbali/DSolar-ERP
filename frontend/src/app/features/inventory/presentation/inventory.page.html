@@ -187,10 +187,12 @@
               </div>
             </td>
             <td data-label="Physique">
-              <span class="stock-quantity">{{ formatStockQuantity(row.quantity) }}</span><small>{{ row.unit }}</small>
+              <span class="stock-quantity">{{ formatStockQuantity(row.quantity) }}</span
+              ><small>{{ row.unit }}</small>
             </td>
             <td data-label="Réservé">
-              <span class="stock-quantity stock-quantity--reserved">{{ formatStockQuantity(row.reserved) }}</span
+              <span class="stock-quantity stock-quantity--reserved"
+                >{{ formatStockQuantity(row.reserved) }}</span
               ><small>{{ row.unit }}</small>
             </td>
             <td data-label="Disponible">

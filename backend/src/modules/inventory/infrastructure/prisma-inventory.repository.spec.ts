@@ -49,7 +49,7 @@ describe('Protection des ajustements manuels', () => {
     tx.stockMovement.findUnique.mockResolvedValue(null);
   });
 
-  it.each(['-1', '0', '0.0001', 'NaN', '1e3', '1000000000000000'])(
+  it.each(['-1', '0', '0.0001', '1.5', 'NaN', '1e3', '1000000000000000'])(
     'refuse une quantité invalide avant transaction : %s',
     async (quantity) => {
       await expect(repository.adjust({ ...input, quantity })).rejects.toThrow(ConflictException);
@@ -84,7 +84,7 @@ describe('Protection des ajustements manuels', () => {
     ).resolves.toEqual({
       storeId: input.storeId,
       productId: input.productId,
-      quantity: '1',
+      quantity: '1.000',
       reserved: '0.000',
       available: '1.000',
     });
@@ -132,7 +132,7 @@ describe('Protection des ajustements manuels', () => {
       reserved: new Prisma.Decimal('5'),
     });
 
-    await expect(repository.adjust({ ...input, direction: 'OUT', quantity: '15.001' })).rejects.toThrow(
+    await expect(repository.adjust({ ...input, direction: 'OUT', quantity: '16' })).rejects.toThrow(
       'Stock disponible insuffisant : 15.000 disponible(s).',
     );
 

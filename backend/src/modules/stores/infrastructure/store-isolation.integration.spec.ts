@@ -67,11 +67,11 @@ integration('Isolation des magasins PostgreSQL', () => {
         actorId: user.id,
         operationKey: randomUUID(),
         direction: 'IN' as const,
-        quantity: '2.125',
+        quantity: '2',
         reason: 'Ajustement CI',
       };
-      expect((await inventory.adjust(command)).quantity).toBe('2.125');
-      expect((await inventory.adjust(command)).quantity).toBe('2.125');
+      expect((await inventory.adjust(command)).quantity).toBe('2.000');
+      expect((await inventory.adjust(command)).quantity).toBe('2.000');
       const movement = await prisma.stockMovement.findUniqueOrThrow({
         where: { operationKey: command.operationKey },
       });

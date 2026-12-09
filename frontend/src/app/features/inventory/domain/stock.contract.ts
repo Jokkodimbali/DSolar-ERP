@@ -121,11 +121,14 @@ export function adjustmentInput(input: StockAdjustment): StockAdjustment {
   if (reason.length < 5 || reason.length > 500)
     throw new Error('Justification de 5 à 500 caractères obligatoire.');
   if (input.direction !== 'IN' && input.direction !== 'OUT') throw new Error('Sens de mouvement invalide.');
+  const quantity = quantityInput(input.quantity, true);
+  if (!/^[1-9]\d{0,14}$/.test(quantity))
+    throw new Error('La quantité d’ajustement doit être un entier strictement positif.');
   return {
     storeId: storeId(input.storeId),
     productId: storeId(input.productId),
     direction: input.direction,
-    quantity: quantityInput(input.quantity, true),
+    quantity,
     reason,
     operationKey: storeId(input.operationKey),
   };

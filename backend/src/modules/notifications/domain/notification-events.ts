@@ -40,8 +40,10 @@ export function notificationTitle(action: string, payload?: unknown): string {
       (typeof data['threshold'] === 'number' || typeof data['threshold'] === 'string')
     ) {
       const availability = `${data['available']} ${data['unit']} disponible(s) à ${data['storeName']}`;
-      if (action === 'STOCK_REPLENISHED') return `Stock réapprovisionné — ${data['productName']} : ${availability}.`;
-      if (action === 'OUT_OF_STOCK') return `Rupture de stock — ${data['productName']} à ${data['storeName']}.`;
+      if (action === 'STOCK_REPLENISHED')
+        return `Stock réapprovisionné — ${data['productName']} : ${availability}.`;
+      if (action === 'OUT_OF_STOCK')
+        return `Rupture de stock — ${data['productName']} à ${data['storeName']}.`;
       return `Stock faible — ${data['productName']} : ${availability} (seuil ${data['threshold']}).`;
     }
   }

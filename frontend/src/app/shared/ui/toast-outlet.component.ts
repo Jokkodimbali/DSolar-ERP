@@ -20,7 +20,9 @@ import { ToastService } from './toast.service';
           <p>{{ toast.message }}</p>
           <button
             type="button"
-            [attr.aria-label]="(toast.persistent ? 'Fermer l’alerte : ' : 'Fermer la notification : ') + toast.message"
+            [attr.aria-label]="
+              (toast.persistent ? 'Fermer l’alerte : ' : 'Fermer la notification : ') + toast.message
+            "
             (click)="toasts.dismiss(toast.id)"
           >
             ×

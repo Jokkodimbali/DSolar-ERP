@@ -138,8 +138,7 @@
               >
                 <app-ui-icon name="box" /> Produits et stock
               </button>
-              }
-              @if (session.can('stores.manage')) {
+              } @if (session.can('stores.manage')) {
               <button
                 type="button"
                 class="secondary table-action table-action--edit table-action--icon"
