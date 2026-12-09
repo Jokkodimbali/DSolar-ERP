@@ -3,6 +3,7 @@ import { isRecord } from '../../../core/api/api-contract';
 export interface NotificationItem {
   readonly id: string;
   readonly title: string;
+  readonly action: string;
   readonly createdAt: string;
   readonly read: boolean;
 }
@@ -38,6 +39,8 @@ export function parseFeed(value: unknown): NotificationFeed {
       !isRecord(item) ||
       typeof item['title'] !== 'string' ||
       !item['title'].trim() ||
+      typeof item['action'] !== 'string' ||
+      !item['action'].trim() ||
       typeof item['createdAt'] !== 'string' ||
       !Number.isFinite(Date.parse(item['createdAt'])) ||
       typeof item['read'] !== 'boolean'
@@ -46,6 +49,7 @@ export function parseFeed(value: unknown): NotificationFeed {
     return {
       id: notificationId(item['id']),
       title: item['title'],
+      action: item['action'],
       createdAt: item['createdAt'],
       read: item['read'],
     };

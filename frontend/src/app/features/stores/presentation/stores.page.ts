@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize, type Observable } from 'rxjs';
@@ -34,6 +35,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 })
 export class StoresPage {
   private readonly api = inject(StoresApi);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
   readonly stores = signal<Store[]>([]);
@@ -128,6 +130,11 @@ export class StoresPage {
         next: (value) => this.detail.set(value),
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+
+  manageStock(store: Store): void {
+    if (!this.session.can('inventory.read') || store.status !== 'ACTIVE' || this.busy()) return;
+    void this.router.navigate(['/stocks'], { queryParams: { storeId: store.id } });
   }
 
   edit(store: Store | 'new'): void {

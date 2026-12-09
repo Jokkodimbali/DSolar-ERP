@@ -103,15 +103,15 @@
       <dl class="stock-detail-metrics">
         <div>
           <dt>Stock physique</dt>
-          <dd>{{ data.balance.quantity }} <small>{{ data.item.unit }}</small></dd>
+          <dd>{{ formatStockQuantity(data.balance.quantity) }} <small>{{ data.item.unit }}</small></dd>
         </div>
         <div>
           <dt>Stock réservé</dt>
-          <dd>{{ data.balance.reserved }} <small>{{ data.item.unit }}</small></dd>
+          <dd>{{ formatStockQuantity(data.balance.reserved) }} <small>{{ data.item.unit }}</small></dd>
         </div>
         <div>
           <dt>Stock disponible</dt>
-          <dd>{{ data.balance.available }} <small>{{ data.item.unit }}</small></dd>
+          <dd>{{ formatStockQuantity(data.balance.available) }} <small>{{ data.item.unit }}</small></dd>
         </div>
       </dl>
     </section>
@@ -187,15 +187,15 @@
               </div>
             </td>
             <td data-label="Physique">
-              <span class="stock-quantity">{{ row.quantity }}</span><small>{{ row.unit }}</small>
+              <span class="stock-quantity">{{ formatStockQuantity(row.quantity) }}</span><small>{{ row.unit }}</small>
             </td>
             <td data-label="Réservé">
-              <span class="stock-quantity stock-quantity--reserved">{{ row.reserved }}</span
+              <span class="stock-quantity stock-quantity--reserved">{{ formatStockQuantity(row.reserved) }}</span
               ><small>{{ row.unit }}</small>
             </td>
             <td data-label="Disponible">
               <span class="stock-quantity" [class.stock-quantity--zero]="unavailable(row.available)"
-                >{{ row.available }}</span
+                >{{ formatStockQuantity(row.available) }}</span
               ><small>{{ row.unit }}</small>
             </td>
             <td data-label="État">
@@ -425,8 +425,8 @@
           ><span>Quantité <span aria-hidden="true">*</span></span
           ><input
             formControlName="quantity"
-            inputmode="decimal"
-            placeholder="0,000"
+            inputmode="numeric"
+            placeholder="1"
             required
             [attr.aria-invalid]="formErrors().quantity ? 'true' : null"
             [attr.aria-describedby]="formErrors().quantity ? 'stock-quantity-error' : null"

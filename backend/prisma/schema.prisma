@@ -31,6 +31,7 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   stocks StoreStock[]
+  stockAlertStates StockAlertState[]
   userAccess UserStoreAccess[]
   stocksOut StockMovement[]
   transfersOut StockTransfer[] @relation("TransferOrigin")
@@ -55,6 +56,7 @@ model Product {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   stocks StoreStock[]
+  stockAlertStates StockAlertState[]
   categoryId String? @db.Uuid
   brandId String? @db.Uuid
   taxRegimeId String? @db.Uuid
@@ -88,6 +90,20 @@ model StoreStock {
   updatedAt DateTime @updatedAt
   @@unique([storeId,productId])
   @@index([productId])
+}
+
+model StockAlertState {
+  storeId String @db.Uuid
+  productId String @db.Uuid
+  active Boolean @default(false)
+  severity String? @db.VarChar(20)
+  available Decimal @default(0) @db.Decimal(18,3)
+  threshold Int @default(5)
+  updatedAt DateTime @updatedAt
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@id([storeId,productId])
+  @@index([active, updatedAt])
 }
 
 model User {

@@ -52,7 +52,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
     if (!user.roleCodes.includes('MAGASINIER')) throw new ForbiddenException('Rôle interne requis.');
     const permissions = new Set(user.permissions);
     const actions = Object.keys(STORE_EVENTS).filter((action) =>
-      ['GOODS_RECEIPT_CONFIRMED', 'LOW_STOCK'].includes(action)
+      ['GOODS_RECEIPT_CONFIRMED', 'LOW_STOCK', 'OUT_OF_STOCK', 'STOCK_REPLENISHED'].includes(action)
         ? permissions.has('inventory.read')
         : permissions.has('sales.read'),
     );
@@ -81,7 +81,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
       this.scope(this.prisma, actorId),
       this.prisma.companySettings.findFirst({
         orderBy: { revision: 'desc' },
-        select: { notificationsEnabled: true },
+        select: { notificationsEnabled: true, lowStockThreshold: true },
       }),
     ]);
     const page = query?.page ?? 1;
@@ -151,6 +151,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
           entityId: true,
           storeId: true,
           createdAt: true,
+          payload: true,
           notificationReads: { where: { userId: actorId }, select: { auditId: true } },
         },
       }),
@@ -159,6 +160,37 @@ export class PrismaNotificationsRepository implements NotificationsPort {
       }),
       this.prisma.auditLog.count({ where: filtered }),
     ]);
+    const stockActions = new Set(['LOW_STOCK', 'OUT_OF_STOCK', 'STOCK_REPLENISHED']);
+    const stockIdsNeedingContext = rows
+      .filter((row) => {
+        if (row.entityType !== 'StoreStock' || !stockActions.has(row.action)) return false;
+        const payload = row.payload;
+        return (
+          !payload ||
+          typeof payload !== 'object' ||
+          Array.isArray(payload) ||
+          typeof payload['productName'] !== 'string' ||
+          typeof payload['storeName'] !== 'string' ||
+          typeof payload['available'] !== 'string' ||
+          typeof payload['unit'] !== 'string' ||
+          (typeof payload['threshold'] !== 'number' && typeof payload['threshold'] !== 'string')
+        );
+      })
+      .map((row) => row.entityId)
+      .filter((id) => /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id));
+    const stockContext = stockIdsNeedingContext.length
+      ? await this.prisma.storeStock.findMany({
+          where: { id: { in: stockIdsNeedingContext } },
+          select: {
+            id: true,
+            quantity: true,
+            reserved: true,
+            store: { select: { name: true } },
+            product: { select: { name: true, unit: true } },
+          },
+        })
+      : [];
+    const stockById = new Map(stockContext.map((stock) => [stock.id, stock]));
     return {
       enabled: true,
       unread,
@@ -166,7 +198,25 @@ export class PrismaNotificationsRepository implements NotificationsPort {
       items: rows.map((row) => ({
         id: row.id,
         action: row.action,
-        title: notificationTitle(row.action),
+        title: notificationTitle(
+          row.action,
+          (() => {
+            const stock = stockById.get(row.entityId);
+            if (!stock || !stockActions.has(row.action)) return row.payload;
+            const payload =
+              row.payload && typeof row.payload === 'object' && !Array.isArray(row.payload)
+                ? row.payload
+                : {};
+            return {
+              ...payload,
+              productName: payload['productName'] ?? stock.product.name,
+              storeName: payload['storeName'] ?? stock.store.name,
+              available: payload['available'] ?? stock.quantity.sub(stock.reserved).toString(),
+              unit: payload['unit'] ?? stock.product.unit,
+              threshold: payload['threshold'] ?? settings?.lowStockThreshold ?? 5,
+            };
+          })(),
+        ),
         entityType: row.entityType,
         entityId: row.entityId,
         storeId: row.storeId,

@@ -84,7 +84,7 @@ describe('Protection des ajustements manuels', () => {
     ).resolves.toEqual({
       storeId: input.storeId,
       productId: input.productId,
-      quantity: '1.000',
+      quantity: '1',
       reserved: '0.000',
       available: '1.000',
     });

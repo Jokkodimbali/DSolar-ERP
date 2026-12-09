@@ -127,6 +127,18 @@
               >
                 <app-ui-icon name="eye" /> Détails
               </button>
+              @if (session.can('inventory.read') && store.status === 'ACTIVE') {
+              <button
+                type="button"
+                class="secondary table-action table-action--view table-action--icon"
+                title="Voir les produits et gérer le stock de ce magasin"
+                [attr.aria-label]="'Voir les produits et gérer le stock de ' + store.name"
+                [disabled]="busy()"
+                (click)="manageStock(store)"
+              >
+                <app-ui-icon name="box" /> Produits et stock
+              </button>
+              }
               @if (session.can('stores.manage')) {
               <button
                 type="button"

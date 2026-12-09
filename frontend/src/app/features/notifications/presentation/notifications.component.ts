@@ -11,6 +11,7 @@ import { SessionService } from '../../auth/application/session.service';
 import type { NotificationFeed } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { ToastService } from '../../../shared/ui/toast.service';
 
 @Component({
   selector: 'app-notifications',
@@ -24,6 +25,9 @@ export class NotificationsComponent {
   private readonly preferences = inject(ApplicationPreferencesService);
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
+  private readonly toasts = inject(ToastService);
+  private readonly seenNotificationIds = new Set<string>();
+  private seenSessionEpoch = -1;
   readonly feed = signal<NotificationFeed | null>(null);
   readonly open = signal(false);
   readonly busy = signal(false);
@@ -42,6 +46,8 @@ export class NotificationsComponent {
       if (!authenticated) {
         this.feed.set(null);
         this.open.set(false);
+        this.seenNotificationIds.clear();
+        this.seenSessionEpoch = epoch;
         return;
       }
       if (!preferencesReady) return;
@@ -53,6 +59,25 @@ export class NotificationsComponent {
       }
       const accept = (feed: NotificationFeed): void => {
         if (this.session.sessionVersion() !== epoch || !this.session.authenticated()) return;
+        if (this.seenSessionEpoch !== epoch) {
+          this.seenSessionEpoch = epoch;
+          this.seenNotificationIds.clear();
+        }
+        const newStockAlerts = feed.items.filter(
+          (item) =>
+            !item.read &&
+            !this.seenNotificationIds.has(item.id) &&
+            ['LOW_STOCK', 'OUT_OF_STOCK'].includes(item.action),
+        );
+        for (const item of feed.items) this.seenNotificationIds.add(item.id);
+        if (feed.enabled) {
+          for (const item of newStockAlerts) {
+            this.toasts.show('info', item.title, 'feedback', {
+              persistent: true,
+              dedupeKey: `stock-alert:${item.id}`,
+            });
+          }
+        }
         this.feed.set(feed);
         this.connectionError.set('');
       };

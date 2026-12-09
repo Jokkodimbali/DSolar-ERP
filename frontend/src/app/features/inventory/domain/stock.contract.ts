@@ -32,6 +32,13 @@ export function quantityInput(value: string, positive = false): string {
   return normalized;
 }
 
+export function wholeStockInput(value: string): string {
+  const normalized = value.trim();
+  if (!/^[1-9]\d{0,14}$/.test(normalized))
+    throw new Error('La quantité de stock doit être un entier strictement positif.');
+  return normalized;
+}
+
 export function quantityMilliunits(value: string, allowNegative = false): bigint {
   const negative = allowNegative && value.startsWith('-');
   const normalized = quantityInput(negative ? value.slice(1) : value);
