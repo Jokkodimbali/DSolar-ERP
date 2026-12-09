@@ -129,7 +129,7 @@
         </p>
         } @if (edit() && loading() && !editingProforma()) {
         <p role="status">Chargement du brouillon…</p>
-        } @else if (edit() && !editingProforma() && !editingInvoice() && !editingDelivery()) {
+        } @else if (edit() && !editingProforma() && !editingDelivery()) {
         <p class="muted">
           Ce document n’est pas disponible pour modification. Consultez son statut et ses actions dans la
           liste.
@@ -438,57 +438,7 @@
           </section>
           }
         </form>
-        } } @else if (edit()?.kind === 'invoice' && editingInvoice(); as invoice) {
-        <section class="document-form-section">
-          <div class="document-section-heading">
-            <span>1</span>
-            <h3>Modifier la facture {{ invoice.number }}</h3>
-          </div>
-          <p class="muted small">
-            Les produits et quantités restent liés à la commande. Vous pouvez ajuster les prix, remises et
-            taxes tant que la facture est en brouillon.
-          </p>
-          @for (line of invoice.lines; track line.id) {
-          <fieldset class="document-line invoice-edit-line">
-            <legend>{{ invoiceProductName(line.productId) }}</legend>
-            <strong>{{ invoiceProductName(line.productId) }}</strong>
-            <span class="muted small">{{ line.quantity }} unité(s)</span>
-            <div class="invoice-edit-fields">
-              <label class="ui-field"
-                >Prix unitaire HT
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  [appNumericInput]="2"
-                  [value]="invoiceLineValue(line, 'unitPrice')"
-                  (input)="setInvoiceLine(line.id, 'unitPrice', $any($event.target).value)"
-                />
-              </label>
-              <label class="ui-field"
-                >Remise
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  [appNumericInput]="2"
-                  [value]="invoiceLineValue(line, 'discount')"
-                  (input)="setInvoiceLine(line.id, 'discount', $any($event.target).value)"
-                />
-              </label>
-              <label class="ui-field"
-                >TVA (%)
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  [appNumericInput]="4"
-                  [value]="invoiceLineValue(line, 'taxRate')"
-                  (input)="setInvoiceLine(line.id, 'taxRate', $any($event.target).value)"
-                />
-              </label>
-            </div>
-          </fieldset>
-          }
-        </section>
-        } @else if (edit()?.kind === 'delivery' && editingDelivery(); as note) {
+        } } @else if (edit()?.kind === 'delivery' && editingDelivery(); as note) {
         <section class="document-form-section">
           <div class="document-section-heading">
             <span>1</span>
@@ -763,11 +713,6 @@
               <span>{{ deliveryValues()[deliveryKey(line)] || '0' }} / {{ line.remaining }}</span>
               <strong>{{ line.store }}</strong>
             </div>
-            } } @else if (editingInvoice()) { @for (line of invoicePreview()?.lines ?? []; track $index) {
-            <div class="paper-table-row">
-              <span><strong>{{ line.name }}</strong><small>Quantité : {{ line.quantity }}</small></span>
-              <span>{{ line.quantity }}</span><strong>{{ previewAmount(line.total) }}</strong>
-            </div>
             } } @else { @for (line of selected.lines; track line.id) {
             <div class="paper-table-row">
               <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span>
@@ -778,10 +723,7 @@
           @if (kind() === 'invoice') {
           <div class="paper-total-highlight">
             <span>Total TTC <small>Facture en FCFA</small></span>
-            <strong
-              >{{ previewMoney(editingInvoice() ? (invoicePreview()?.total ?? selected.rawTotal) :
-              selected.rawTotal) }}</strong
-            >
+            <strong>{{ previewMoney(selected.rawTotal) }}</strong>
           </div>
           }
           <p class="paper-footnote">

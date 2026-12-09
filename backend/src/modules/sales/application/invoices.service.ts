@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { INVOICES_REPOSITORY, InvoicesRepository, InvoiceUpdateInput } from './invoices.port';
+import { INVOICES_REPOSITORY, InvoicesRepository } from './invoices.port';
 
 @Injectable()
 export class InvoicesService {
@@ -17,10 +17,6 @@ export class InvoicesService {
 
   createFromOrder(orderId: string, actorId: string) {
     return this.invoices.createFromOrder(orderId, actorId);
-  }
-
-  update(id: string, input: InvoiceUpdateInput, actorId: string) {
-    return this.invoices.update(id, input, actorId);
   }
 
   issue(id: string, actorId: string) {

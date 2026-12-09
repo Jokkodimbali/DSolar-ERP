@@ -15,7 +15,7 @@ DECLARE
   ];
   append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset'];
   update_tables text[] := ARRAY['LedgerAccount','LedgerJournal','LedgerPeriod','LedgerEntry','LedgerPostingRule',
-    'LedgerAccountClassification','LedgerAutomation'];
+    'LedgerAccountClassification','LedgerAutomation','StockAlertState'];
   business_tables text[] := ARRAY[
     'Store','Product','StoreStock','User','UserRole','UserStoreAccess','RefreshSession',
     'Category','Brand','TaxRegime','ProductPrice','SerialNumber','StockTransfer','StockTransferLine',

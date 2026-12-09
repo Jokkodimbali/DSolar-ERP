@@ -56,9 +56,9 @@ export class InventoryService {
     return this.repository.getBalance(storeId, productId, actorId);
   }
   adjust(input: StockAdjustment) {
-    if (!/^(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?$/.test(input.quantity) || Number(input.quantity) <= 0) {
+    if (!/^[1-9]\d{0,14}$/.test(input.quantity)) {
       throw new BadRequestException(
-        'La quantité doit être strictement positive avec trois décimales maximum.',
+        'La quantité doit être un entier strictement positif.',
       );
     }
     if (!input.reason.trim() || input.reason.trim().length < 5) {

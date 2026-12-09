@@ -31,7 +31,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.DRAFT,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     tx.proforma.update.mockResolvedValue({ id, status: DocumentStatus.ISSUED });
     tx.user.findFirst.mockResolvedValue(null);
@@ -40,7 +47,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.DRAFT,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     tx.auditLog.create.mockResolvedValue({});
     tx.customer.findUnique.mockResolvedValue({ id: 'customer' });
@@ -50,6 +64,8 @@ describe('PrismaProformasRepository status transitions', () => {
     tx.product.findMany.mockResolvedValue([
       {
         id: 'product',
+        name: 'Onduleur',
+        prices: [{ salePrice: new Prisma.Decimal(100) }],
         isSolarPlant: false,
         taxRegimeId: 'regime',
         taxRegime: { rate: new Prisma.Decimal(18), validFrom: null, validTo: null },
@@ -106,7 +122,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.ISSUED,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     await expect(repository.issue(id, actorId)).rejects.toThrow(ConflictException);
     expect(tx.auditLog.create).not.toHaveBeenCalled();
@@ -117,7 +140,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.ISSUED,
       expiresAt: new Date('2020-01-01'),
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     await expect(repository.transition(id, DocumentStatus.ISSUED, 'ACCEPTED', actorId)).rejects.toThrow(
       ConflictException,
@@ -156,7 +186,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.ISSUED,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     await repository.transition(id, DocumentStatus.ISSUED, 'ACCEPTED', actorId);
     expect(tx.auditLog.create).toHaveBeenCalledWith({
@@ -185,7 +222,14 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.CANCELLED,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(0) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(0),
+        },
+      ],
     });
     await expect(repository.transition(id, DocumentStatus.CANCELLED, 'ACCEPTED', actorId)).rejects.toThrow(
       ConflictException,
@@ -222,6 +266,8 @@ describe('PrismaProformasRepository status transitions', () => {
     tx.product.findMany.mockResolvedValue([
       {
         id: 'product',
+        name: 'Onduleur',
+        prices: [{ salePrice: new Prisma.Decimal(100) }],
         isSolarPlant: true,
         taxRegimeId: 'regime',
         taxRegime: { rate: new Prisma.Decimal(18), validFrom: null, validTo: null },
@@ -257,7 +303,14 @@ describe('PrismaProformasRepository status transitions', () => {
   it('applique le taux global modifiable quand le produit ne surcharge pas la TVA', async () => {
     tx.companySettings.findFirst.mockResolvedValue({ defaultTaxRate: new Prisma.Decimal('15.5') });
     tx.product.findMany.mockResolvedValue([
-      { id: 'product', isSolarPlant: false, taxRegimeId: null, taxRegime: null },
+      {
+        id: 'product',
+        name: 'Onduleur',
+        prices: [{ salePrice: new Prisma.Decimal(100) }],
+        isSolarPlant: false,
+        taxRegimeId: null,
+        taxRegime: null,
+      },
     ]);
     await repository.create(
       { ...input, lines: [{ ...input.lines[0], discount: 0, taxRate: 15.5 }] },
@@ -271,7 +324,14 @@ describe('PrismaProformasRepository status transitions', () => {
   it('refuse un devis quand le produit ne possède aucun régime fiscal', async () => {
     tx.companySettings.findFirst.mockResolvedValue(null);
     tx.product.findMany.mockResolvedValue([
-      { id: 'product', isSolarPlant: false, taxRegimeId: null, taxRegime: null },
+      {
+        id: 'product',
+        name: 'Onduleur',
+        prices: [{ salePrice: new Prisma.Decimal(100) }],
+        isSolarPlant: false,
+        taxRegimeId: null,
+        taxRegime: null,
+      },
     ]);
     await expect(repository.create(input, actorId)).rejects.toThrow('taux de TVA');
     expect(tx.proforma.create).not.toHaveBeenCalled();
@@ -295,9 +355,59 @@ describe('PrismaProformasRepository status transitions', () => {
       id,
       status: DocumentStatus.DRAFT,
       expiresAt: null,
-      lines: [{ storeId, productId: 'product', discount: new Prisma.Decimal(10) }],
+      lines: [
+        {
+          storeId,
+          productId: 'product',
+          unitPrice: new Prisma.Decimal(100),
+          discount: new Prisma.Decimal(10),
+        },
+      ],
     });
     await expect(repository.issue(id, actorId)).rejects.toThrow(ConflictException);
     expect(tx.proforma.update).not.toHaveBeenCalled();
+  });
+
+  describe('prix catalogue', () => {
+    const input = {
+      customerId: 'customer',
+      lines: [{ productId: 'product', storeId, quantity: 1, unitPrice: 99.99, discount: 0, taxRate: 18 }],
+    };
+
+    it('refuse de créer un devis sous le prix catalogue', async () => {
+      await expect(repository.create(input, actorId)).rejects.toThrow(
+        'ne peut pas être inférieur au prix catalogue (100.00 F CFA HT)',
+      );
+      expect(tx.proforma.create).not.toHaveBeenCalled();
+    });
+
+    it('refuse de modifier un devis sous le prix catalogue', async () => {
+      await expect(repository.update(id, input, actorId)).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.proforma.update).not.toHaveBeenCalled();
+    });
+
+    it('refuse d’émettre un brouillon devenu inférieur au prix catalogue', async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: 'product', name: 'Onduleur', prices: [{ salePrice: new Prisma.Decimal(120) }] },
+      ]);
+      await expect(repository.issue(id, actorId)).rejects.toThrow('prix catalogue (120.00 F CFA HT)');
+      expect(tx.proforma.update).not.toHaveBeenCalled();
+    });
+
+    it('refuse un produit sans prix de vente en vigueur', async () => {
+      tx.product.findMany.mockResolvedValue([
+        {
+          id: 'product',
+          name: 'Onduleur',
+          prices: [],
+          isSolarPlant: false,
+          taxRegimeId: null,
+          taxRegime: null,
+        },
+      ]);
+      await expect(
+        repository.create({ ...input, lines: [{ ...input.lines[0], unitPrice: 100 }] }, actorId),
+      ).rejects.toThrow('Aucun prix de vente');
+    });
   });
 });

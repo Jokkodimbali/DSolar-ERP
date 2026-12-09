@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, of, switchMap, throwError } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import { apiPath } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
 import {
@@ -10,7 +10,6 @@ import {
   verifyInvoiceAssociation,
   type InvoiceStatus,
   type InvoiceAction,
-  type InvoiceUpdateInput,
 } from '../domain/invoice.contract';
 import type { OrderDetail } from '../domain/order-view.contract';
 
@@ -40,26 +39,19 @@ export class InvoicesApi {
       }),
     );
   }
+  /** Facture active (brouillon ou émise) de la commande ; une facture annulée n'empêche pas de refacturer. */
   linked(order: OrderDetail) {
-    return this.search(1, '', '', order.id).pipe(
-      map((page) => {
-        if (page.total > 1 || page.items.length !== page.total)
-          throw new Error('Plusieurs factures associées à la commande.');
-        const invoice = page.items[0];
+    return forkJoin([this.search(1, '', 'DRAFT', order.id), this.search(1, '', 'ISSUED', order.id)]).pipe(
+      map((pages) => {
+        const items = pages.flatMap((page) => page.items);
+        if (pages.some((page) => page.items.length !== page.total) || items.length > 1)
+          throw new Error('Plusieurs factures actives associées à la commande.');
+        const invoice = items[0];
         return invoice ? verifyInvoiceAssociation(invoice, order) : null;
       }),
     );
   }
-  update(id: string, input: InvoiceUpdateInput) {
-    return this.http.put<unknown>(apiPath('/invoices/' + storeId(id)), input).pipe(
-      map(parseInvoice),
-      map((invoice) => {
-        if (invoice.id !== id || invoice.status !== 'DRAFT')
-          throw new Error('Modification de la facture non vérifiée.');
-        return invoice;
-      }),
-    );
-  }
+
   create(order: OrderDetail) {
     return this.linked(order).pipe(
       switchMap((existing) => {

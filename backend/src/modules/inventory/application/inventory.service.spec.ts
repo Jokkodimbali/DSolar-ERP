@@ -22,7 +22,7 @@ describe('InventoryService', () => {
     storeId: 's',
     productId: 'p',
     actorId: 'u',
-    quantity: '2.500',
+    quantity: '2',
     direction: 'IN' as const,
     reason: 'Correction inventaire',
     operationKey: 'k',
@@ -50,8 +50,8 @@ describe('InventoryService', () => {
   it('refuse les quantités négatives', async () => {
     expect(() => service.adjust({ ...valid, quantity: '-1' })).toThrow(BadRequestException);
   });
-  it('refuse plus de trois décimales', async () => {
-    expect(() => service.adjust({ ...valid, quantity: '1.0001' })).toThrow(BadRequestException);
+  it('refuse les quantités fractionnaires', async () => {
+    expect(() => service.adjust({ ...valid, quantity: '1.5' })).toThrow(BadRequestException);
   });
   it('refuse une justification trop courte', async () => {
     expect(() => service.adjust({ ...valid, reason: 'abc' })).toThrow(BadRequestException);

@@ -83,12 +83,13 @@ describe('Contrats de stock', () => {
       storeId: id,
       productId: id,
       direction: 'IN' as const,
-      quantity: '1,250',
+      quantity: '1',
       reason: ' Stock initial ',
       operationKey: id,
     };
-    expect(parsePendingAdjustment(input)).toEqual({ ...input, quantity: '1.250', reason: 'Stock initial' });
-    expect(adjustmentInput(input)).toEqual({ ...input, quantity: '1.250', reason: 'Stock initial' });
+    expect(parsePendingAdjustment(input)).toEqual({ ...input, quantity: '1', reason: 'Stock initial' });
+    expect(adjustmentInput(input)).toEqual({ ...input, quantity: '1', reason: 'Stock initial' });
+    expect(() => adjustmentInput({ ...input, quantity: '1.5' })).toThrow();
     expect(() => adjustmentInput({ ...input, reason: 'abc' })).toThrow();
   });
 });

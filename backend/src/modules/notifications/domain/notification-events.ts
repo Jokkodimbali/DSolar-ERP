@@ -1,5 +1,7 @@
 export const STORE_EVENTS = {
   LOW_STOCK: 'Stock disponible sous le seuil d’alerte',
+  OUT_OF_STOCK: 'Produit en rupture de stock',
+  STOCK_REPLENISHED: 'Stock réapprovisionné',
   GOODS_RECEIPT_CONFIRMED: 'Réception de marchandises confirmée',
   PAYMENT_RECEIVED: 'Règlement client enregistré',
   DELIVERY_CONFIRMED: 'Livraison confirmée',
@@ -21,6 +23,27 @@ export const ADMIN_EVENTS = {
   LEDGER_ENTRY_REVERSED: 'Écriture comptable contrepassée',
 } as const;
 
-export function notificationTitle(action: string): string {
-  return Object.entries(ADMIN_EVENTS).find(([key]) => key === action)?.[1] ?? 'Opération interne';
+export function notificationTitle(action: string, payload?: unknown): string {
+  const title = Object.entries(ADMIN_EVENTS).find(([key]) => key === action)?.[1] ?? 'Opération interne';
+  if (
+    (action === 'LOW_STOCK' || action === 'OUT_OF_STOCK' || action === 'STOCK_REPLENISHED') &&
+    payload !== null &&
+    typeof payload === 'object' &&
+    !Array.isArray(payload)
+  ) {
+    const data = payload as Record<string, unknown>;
+    if (
+      typeof data['productName'] === 'string' &&
+      typeof data['storeName'] === 'string' &&
+      typeof data['available'] === 'string' &&
+      typeof data['unit'] === 'string' &&
+      (typeof data['threshold'] === 'number' || typeof data['threshold'] === 'string')
+    ) {
+      const availability = `${data['available']} ${data['unit']} disponible(s) à ${data['storeName']}`;
+      if (action === 'STOCK_REPLENISHED') return `Stock réapprovisionné — ${data['productName']} : ${availability}.`;
+      if (action === 'OUT_OF_STOCK') return `Rupture de stock — ${data['productName']} à ${data['storeName']}.`;
+      return `Stock faible — ${data['productName']} : ${availability} (seuil ${data['threshold']}).`;
+    }
+  }
+  return title;
 }

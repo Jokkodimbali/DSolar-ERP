@@ -9,6 +9,7 @@ describe('Historique des notifications', () => {
       {
         id: 'c31ac59c-8148-4664-8745-496a9618f202',
         title: 'Stock faible',
+        action: 'LOW_STOCK',
         createdAt: '2026-11-26T10:00:00.000Z',
         read: false,
       },

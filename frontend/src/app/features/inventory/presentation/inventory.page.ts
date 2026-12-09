@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ import { emptyFilters, type Product } from '../../products/domain/product.contra
 import {
   adjustmentInput,
   parsePendingAdjustment,
-  quantityInput,
+  wholeStockInput,
   unavailable,
   type parseMovements,
   type StockAdjustment,
@@ -57,6 +58,8 @@ export class InventoryPage {
   private readonly storesApi = inject(StoresApi);
   private readonly productsApi = inject(ProductsApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly session = inject(SessionService);
   readonly stores = signal<Store[]>([]);
   readonly selectedStore = signal('');
@@ -71,6 +74,8 @@ export class InventoryPage {
   readonly filter = signal('ALL');
   readonly page = signal(1);
   readonly unavailable = unavailable;
+  readonly formatStockQuantity = (value: string): string =>
+    value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
   readonly history = signal<ReturnType<typeof parseMovements> | null>(null);
   readonly historyOpen = signal(false);
   readonly historyLoading = signal(false);
@@ -141,7 +146,13 @@ export class InventoryPage {
         next: (stores) => {
           this.stores.set(stores.filter((store) => store.status === 'ACTIVE'));
           this.restoreAdjustment();
-          if (!this.editing()) this.selectStore(this.stores()[0]?.id ?? '');
+          if (!this.editing()) {
+            const requestedStore = this.route.snapshot.queryParamMap.get('storeId') ?? '';
+            const selected = this.stores().some((store) => store.id === requestedStore)
+              ? requestedStore
+              : (this.stores()[0]?.id ?? '');
+            this.selectStore(selected);
+          }
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -193,6 +204,12 @@ export class InventoryPage {
     if (this.loading() || this.busy() || this.editing() || this.historyLoading()) return;
     if (id && !this.stores().some((store) => store.id === id)) return;
     this.selectedStore.set(id);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { storeId: id || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     this.items.set(null);
     this.counters.set(null);
     this.total.set(0);
@@ -345,9 +362,9 @@ export class InventoryPage {
     if (values.direction !== 'IN' && values.direction !== 'OUT')
       errors.direction = 'Choisissez une entrée ou une sortie de stock.';
     try {
-      quantityInput(values.quantity, true);
+      wholeStockInput(values.quantity);
     } catch {
-      errors.quantity = 'Saisissez une quantité strictement positive avec trois décimales maximum.';
+      errors.quantity = 'Saisissez une quantité entière strictement positive.';
     }
     const reason = values.reason.trim();
     if (reason.length < 5 || reason.length > 500)

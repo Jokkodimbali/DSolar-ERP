@@ -11,6 +11,7 @@ import { ToastService } from './toast.service';
           class="app-toast"
           [class.app-toast--error]="toast.kind === 'error'"
           [class.app-toast--success]="toast.kind === 'success'"
+          [class.app-toast--persistent]="toast.persistent"
           [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
         >
           <span class="app-toast__mark" aria-hidden="true">{{
@@ -19,7 +20,7 @@ import { ToastService } from './toast.service';
           <p>{{ toast.message }}</p>
           <button
             type="button"
-            [attr.aria-label]="'Fermer la notification : ' + toast.message"
+            [attr.aria-label]="(toast.persistent ? 'Fermer l’alerte : ' : 'Fermer la notification : ') + toast.message"
             (click)="toasts.dismiss(toast.id)"
           >
             ×
@@ -34,6 +35,8 @@ import { ToastService } from './toast.service';
       z-index: 2500;
       top: calc(12px + env(safe-area-inset-top));
       right: 16px;
+      max-height: calc(100vh - 24px - env(safe-area-inset-top));
+      overflow-y: auto;
       display: grid;
       gap: 10px;
       width: min(420px, calc(100vw - 32px));
@@ -54,6 +57,10 @@ import { ToastService } from './toast.service';
     }
     .app-toast--error {
       border-left-color: #c53142;
+    }
+    .app-toast--persistent {
+      border-left-width: 6px;
+      box-shadow: 0 14px 40px #102c2740;
     }
     .app-toast__mark {
       display: grid;

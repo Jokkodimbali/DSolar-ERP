@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { Prisma, MovementType } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
-import { validStockQuantity } from '../domain/stock-quantity';
+import { validWholeStockQuantity } from '../domain/stock-quantity';
 import {
   InventoryRepository,
   StockAdjustment,
@@ -332,8 +332,8 @@ export class PrismaInventoryRepository implements InventoryRepository {
   }
   async adjust(command: StockAdjustment): Promise<StockBalance> {
     const { storeId, productId, actorId, operationKey } = command;
-    if (!validStockQuantity(command.quantity) || !['IN', 'OUT'].includes(command.direction))
-      throw new ConflictException('Quantité ou direction d’ajustement invalide.');
+    if (!validWholeStockQuantity(command.quantity) || !['IN', 'OUT'].includes(command.direction))
+      throw new ConflictException('La quantité doit être un entier positif et la direction valide.');
     const amount = new Prisma.Decimal(command.quantity);
     if (amount.lte(0)) throw new ConflictException('Quantité d’ajustement strictement positive requise.');
     if (typeof command.reason !== 'string' || command.reason.trim().length < 5 || command.reason.length > 500)
