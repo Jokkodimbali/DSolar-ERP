@@ -4,6 +4,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { ProformaInput, ProformasRepository } from '../application/proformas.port';
 import { salesPricing } from './sales-pricing';
 import { assertSolarDiscounts, discountedProductIds } from '../domain/solar-discounts';
+import { assertCataloguePrices } from '../domain/catalogue-price';
 import { newProformaReference } from '../domain/proforma-reference';
 
 @Injectable()
@@ -27,6 +28,42 @@ export class PrismaProformasRepository implements ProformasRepository {
       );
     } catch (error) {
       throw new ConflictException(error instanceof Error ? error.message : 'Remise commerciale invalide.');
+    }
+  }
+
+  /** Refuse tout prix unitaire inférieur au prix de vente catalogue en vigueur. */
+  private async validateCataloguePrices(
+    tx: Prisma.TransactionClient,
+    lines: { productId: string; unitPrice: number | Prisma.Decimal }[],
+  ): Promise<void> {
+    const now = new Date();
+    const products = await tx.product.findMany({
+      where: { id: { in: [...new Set(lines.map((line) => line.productId))] } },
+      select: {
+        id: true,
+        name: true,
+        prices: {
+          where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+          orderBy: { validFrom: 'desc' },
+          take: 1,
+          select: { salePrice: true },
+        },
+      },
+    });
+    try {
+      assertCataloguePrices(
+        lines.map((line) => ({
+          productId: line.productId,
+          unitPrice: new Prisma.Decimal(line.unitPrice).toFixed(),
+        })),
+        products.map((product) => ({
+          id: product.id,
+          name: product.name,
+          salePrice: product.prices[0]?.salePrice.toFixed(2) ?? null,
+        })),
+      );
+    } catch (error) {
+      throw new ConflictException(error instanceof Error ? error.message : 'Prix unitaire invalide.');
     }
   }
 
@@ -147,6 +184,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           });
           this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
           this.validateDiscounts(lines, products);
+          await this.validateCataloguePrices(tx, lines);
           const stores = await tx.store.findMany({
             where: { id: { in: lines.map((line) => line.storeId) }, status: 'ACTIVE' },
             select: { id: true },
@@ -221,6 +259,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           });
           this.validateDiscounts(proforma.lines, products);
         }
+        await this.validateCataloguePrices(tx, proforma.lines);
         const updated = await tx.proforma.update({
           where: { id },
           data: { status: DocumentStatus.ISSUED, issuedAt: new Date() },
@@ -286,6 +325,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           });
           this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
           this.validateDiscounts(input.lines, products);
+          await this.validateCataloguePrices(tx, input.lines);
           const stores = await tx.store.findMany({
             where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
             select: { id: true },

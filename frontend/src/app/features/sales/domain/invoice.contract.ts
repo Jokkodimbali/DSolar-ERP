@@ -80,34 +80,6 @@ export function parseInvoice(value: unknown) {
 }
 export type Invoice = ReturnType<typeof parseInvoice>;
 
-export interface InvoiceUpdateInput {
-  lines: { id: string; unitPrice: string; discount: string; taxRate: string }[];
-}
-
-export function invoiceUpdateInput(
-  invoice: Invoice,
-  edits: Record<string, { unitPrice: string; discount: string; taxRate: string }>,
-): InvoiceUpdateInput {
-  if (invoice.status !== 'DRAFT') throw new Error('Seul un brouillon de facture peut être modifié.');
-  return {
-    lines: invoice.lines.map((line) => {
-      const edit = edits[line.id];
-      if (!edit) throw new Error('Une ligne de facture est incomplète.');
-      const unitPrice = edit.unitPrice.trim().replace(',', '.');
-      const discount = edit.discount.trim().replace(',', '.');
-      const taxRate = edit.taxRate.trim().replace(',', '.');
-      if (
-        !/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(unitPrice) ||
-        !/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(discount) ||
-        !/^(?:0|[1-9]\d{0,2})(?:\.\d{1,4})?$/.test(taxRate) ||
-        Number(taxRate) > 100
-      )
-        throw new Error('Vérifiez le prix, la remise et le taux de taxe de chaque ligne.');
-      return { id: line.id, unitPrice, discount, taxRate };
-    }),
-  };
-}
-
 export function verifyInvoiceAssociation(invoice: Invoice, order: OrderDetail): Invoice {
   if (
     invoice.orderId !== order.id ||

@@ -1,10 +1,9 @@
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { InvoicesService } from '../application/invoices.service';
-import { UpdateInvoiceDto } from './update-invoice.dto';
 
 @ApiTags('Factures')
 @ApiBearerAuth()
@@ -30,17 +29,6 @@ export class InvoicesController {
   @SuccessMessage('Facture créée à partir de la commande.')
   createFromOrder(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string) {
     return this.invoices.createFromOrder(orderId, actorId);
-  }
-
-  @Put(':id')
-  @RequirePermissions('sales.manage')
-  @SuccessMessage('Brouillon de facture mis à jour.')
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() input: UpdateInvoiceDto,
-    @CurrentUserId() actorId: string,
-  ) {
-    return this.invoices.update(id, input, actorId);
   }
 
   @Post(':id/issue')

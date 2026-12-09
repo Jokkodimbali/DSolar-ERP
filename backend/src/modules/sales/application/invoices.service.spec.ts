@@ -7,7 +7,6 @@ describe('InvoicesService', () => {
     list: jest.fn(),
     find: jest.fn(),
     createFromOrder: jest.fn(),
-    update: jest.fn(),
     issue: jest.fn(),
     cancel: jest.fn(),
   };

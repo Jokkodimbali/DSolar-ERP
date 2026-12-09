@@ -35,7 +35,6 @@ describe('PrismaInvoicesRepository', () => {
     salesOrder: { findUnique: jest.fn() },
     userStoreAccess: { findMany: jest.fn() },
     invoice: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
-    invoiceLine: { update: jest.fn() },
     auditLog: { create: jest.fn() },
   };
   const prisma = {
@@ -50,7 +49,6 @@ describe('PrismaInvoicesRepository', () => {
     tx.salesOrder.findUnique.mockResolvedValue(order);
     tx.invoice.create.mockResolvedValue({ id: invoiceId });
     tx.invoice.update.mockResolvedValue({ id: invoiceId });
-    tx.invoiceLine.update.mockResolvedValue({});
     tx.auditLog.create.mockResolvedValue({});
   });
 
@@ -80,58 +78,69 @@ describe('PrismaInvoicesRepository', () => {
     expect(call.data.lines.create[0].taxAmount.equals(decimal('18'))).toBe(true);
   });
 
-  it('modifie les montants d’une facture brouillon et recalcule ses totaux', async () => {
-    tx.invoice.findUnique.mockResolvedValue({
-      id: invoiceId,
-      orderId,
-      status: 'DRAFT',
-      allocations: [],
-      creditNotes: [],
-      lines: [{ id: 'invoice-line', productId, quantity: decimal('2') }],
-      order: { lines: order.lines },
-    });
-    await repository.update(
-      invoiceId,
-      { lines: [{ id: 'invoice-line', unitPrice: '60', discount: '0', taxRate: '18' }] },
-      actorId,
-    );
-    expect(tx.invoiceLine.update).toHaveBeenCalledWith({
-      where: { id: 'invoice-line' },
-      data: expect.objectContaining({
-        unitPrice: decimal('60'),
+  const draftInvoice = (overrides: Record<string, unknown> = {}) => ({
+    id: invoiceId,
+    orderId,
+    status: 'DRAFT',
+    totalHt: decimal('100'),
+    totalTax: decimal('18'),
+    totalTtc: decimal('118'),
+    lines: [
+      {
+        productId,
+        quantity: decimal('2'),
+        unitPrice: decimal('50'),
         discount: decimal('0'),
         taxRate: decimal('18'),
-        taxAmount: decimal('21.6'),
-        lineTotal: decimal('141.6'),
-      }),
-    });
-    expect(tx.invoice.update).toHaveBeenCalledWith({
-      where: { id: invoiceId },
-      data: { totalHt: decimal('120'), totalTax: decimal('21.6'), totalTtc: decimal('141.6') },
-      include: { lines: true },
-    });
-    expect(tx.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ action: 'INVOICE_UPDATED', entityId: invoiceId }),
-    });
+        lineTotal: decimal('118'),
+      },
+    ],
+    order: { ...order, status: 'CONFIRMED' },
+    ...overrides,
   });
 
-  it('refuse de modifier une facture déjà émise', async () => {
+  it('émet une facture identique à sa commande', async () => {
+    tx.invoice.findUnique.mockResolvedValue(draftInvoice());
+    await repository.issue(invoiceId, actorId);
+    expect(tx.invoice.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: invoiceId },
+        data: expect.objectContaining({ status: 'ISSUED' }),
+      }),
+    );
+  });
+
+  it('refuse d’émettre une facture dont les prix diffèrent de la commande', async () => {
+    const invoice = draftInvoice();
     tx.invoice.findUnique.mockResolvedValue({
-      id: invoiceId,
-      status: 'ISSUED',
-      allocations: [],
-      creditNotes: [],
-      lines: [],
-      order: { lines: order.lines },
+      ...invoice,
+      totalHt: decimal('120'),
+      totalTax: decimal('21.6'),
+      totalTtc: decimal('141.6'),
+      lines: [{ ...invoice.lines[0], unitPrice: decimal('60'), lineTotal: decimal('141.6') }],
     });
-    await expect(
-      repository.update(
-        invoiceId,
-        { lines: [{ id: 'line', unitPrice: '1', discount: '0', taxRate: '0' }] },
-        actorId,
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(tx.invoiceLine.update).not.toHaveBeenCalled();
+    await expect(repository.issue(invoiceId, actorId)).rejects.toThrow(
+      'Cette facture ne correspond plus à sa commande',
+    );
+    expect(tx.invoice.update).not.toHaveBeenCalled();
+  });
+
+  it('refuse d’émettre une facture dont seule la TVA diffère de la commande', async () => {
+    const invoice = draftInvoice();
+    tx.invoice.findUnique.mockResolvedValue({
+      ...invoice,
+      lines: [{ ...invoice.lines[0], taxRate: decimal('0') }],
+    });
+    await expect(repository.issue(invoiceId, actorId)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('ignore les factures annulées pour permettre une nouvelle facturation', async () => {
+    await repository.createFromOrder(orderId, actorId);
+    expect(tx.salesOrder.findUnique).toHaveBeenCalledWith({
+      where: { id: orderId },
+      include: { lines: true, invoices: { where: { status: { not: 'CANCELLED' } } } },
+    });
+    expect(tx.invoice.create).toHaveBeenCalled();
   });
 
   it('associe le magasin au journal de création de facture', async () => {

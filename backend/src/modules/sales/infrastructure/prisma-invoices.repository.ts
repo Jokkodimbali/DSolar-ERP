@@ -6,8 +6,56 @@ import {
   accessibleActiveStoreIds,
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
-import { InvoiceUpdateInput, InvoicesRepository } from '../application/invoices.port';
-import { assertStoredSalesPricing, salesPricing } from './sales-pricing';
+import { InvoicesRepository } from '../application/invoices.port';
+import { assertStoredSalesPricing } from './sales-pricing';
+
+type PricedLine = {
+  productId: string;
+  quantity: Prisma.Decimal;
+  unitPrice: Prisma.Decimal;
+  discount: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+  lineTotal: Prisma.Decimal;
+};
+
+function lineSignature(line: PricedLine): string {
+  return [
+    line.productId,
+    line.quantity.toFixed(3),
+    line.unitPrice.toFixed(2),
+    line.discount.toFixed(2),
+    line.taxRate.toFixed(4),
+    line.lineTotal.toFixed(2),
+  ].join(':');
+}
+
+/**
+ * Une facture reprend exactement les lignes et les montants de sa commande : c'est la commande
+ * qui fixe ce que le client doit, et les paiements sont suivis sur la commande.
+ */
+export function assertInvoiceMatchesOrder(
+  invoice: {
+    totalHt: Prisma.Decimal;
+    totalTax: Prisma.Decimal;
+    totalTtc: Prisma.Decimal;
+    lines: PricedLine[];
+  },
+  order: { total: Prisma.Decimal; lines: PricedLine[] },
+): void {
+  const pricing = assertStoredSalesPricing(order.lines, order.total);
+  const orderLines = order.lines.map(lineSignature).sort();
+  const invoiceLines = invoice.lines.map(lineSignature).sort();
+  if (
+    !invoice.totalHt.eq(pricing.totalHt) ||
+    !invoice.totalTax.eq(pricing.totalTax) ||
+    !invoice.totalTtc.eq(order.total) ||
+    orderLines.length !== invoiceLines.length ||
+    orderLines.some((line, index) => line !== invoiceLines[index])
+  )
+    throw new ConflictException(
+      'Cette facture ne correspond plus à sa commande. Annulez ce brouillon puis créez une nouvelle facture.',
+    );
+}
 
 @Injectable()
 export class PrismaInvoicesRepository implements InvoicesRepository {
@@ -55,7 +103,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true, invoices: true },
+          include: { lines: true, invoices: { where: { status: { not: 'CANCELLED' } } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -107,123 +155,20 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
     );
   }
 
-  async update(id: string, input: InvoiceUpdateInput, actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
-        const invoice = await tx.invoice.findUnique({
-          where: { id },
-          include: {
-            lines: true,
-            allocations: true,
-            creditNotes: true,
-            order: { include: { lines: true } },
-          },
-        });
-        if (!invoice) throw new NotFoundException('Facture introuvable.');
-        if (!invoice.order) throw new ConflictException('Commande associée introuvable.');
-        const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
-        await assertActiveStoreAccess(tx, actorId, stores, 'Accès insuffisant aux magasins.');
-        if (invoice.status !== 'DRAFT')
-          throw new ConflictException('Seul un brouillon de facture peut être modifié.');
-        if (invoice.allocations.length || invoice.creditNotes.length)
-          throw new ConflictException(
-            'Une facture liée à un règlement ou un avoir ne peut pas être modifiée.',
-          );
-        if (
-          !input.lines.length ||
-          input.lines.length !== invoice.lines.length ||
-          new Set(input.lines.map((line) => line.id)).size !== input.lines.length ||
-          input.lines.some((line) => !invoice.lines.some((saved) => saved.id === line.id))
-        )
-          throw new ConflictException('Les lignes de la facture ne correspondent pas au brouillon.');
-
-        const orderKeys = invoice.order.lines
-          .map((line) => `${line.productId}:${line.quantity.toFixed(3)}`)
-          .sort();
-        const invoiceKeys = invoice.lines
-          .map((line) => `${line.productId}:${line.quantity.toFixed(3)}`)
-          .sort();
-        if (
-          orderKeys.length !== invoiceKeys.length ||
-          orderKeys.some((key, index) => key !== invoiceKeys[index])
-        )
-          throw new ConflictException('Les lignes du brouillon ne correspondent plus à la commande.');
-
-        const edits = new Map(input.lines.map((line) => [line.id, line]));
-        const drafts = invoice.lines.map((line) => {
-          const edit = edits.get(line.id)!;
-          const unitPrice = new Prisma.Decimal(edit.unitPrice);
-          const discount = new Prisma.Decimal(edit.discount);
-          const taxRate = new Prisma.Decimal(edit.taxRate);
-          if (
-            !unitPrice.isFinite() ||
-            unitPrice.isNegative() ||
-            unitPrice.decimalPlaces() > 2 ||
-            !discount.isFinite() ||
-            discount.isNegative() ||
-            discount.decimalPlaces() > 2 ||
-            !taxRate.isFinite() ||
-            taxRate.isNegative() ||
-            taxRate.greaterThan(100) ||
-            taxRate.decimalPlaces() > 4
-          )
-            throw new ConflictException('Prix, remise ou taux de taxe invalide.');
-          return { ...line, unitPrice, discount, taxRate };
-        });
-        const totals = salesPricing(drafts);
-        for (let index = 0; index < drafts.length; index += 1) {
-          const line = drafts[index];
-          const calculated = totals.lines[index];
-          await tx.invoiceLine.update({
-            where: { id: line.id },
-            data: {
-              unitPrice: line.unitPrice,
-              discount: line.discount,
-              taxRate: line.taxRate,
-              taxAmount: new Prisma.Decimal(calculated.tax),
-              lineTotal: new Prisma.Decimal(calculated.total),
-            },
-          });
-        }
-        const updated = await tx.invoice.update({
-          where: { id },
-          data: {
-            totalHt: new Prisma.Decimal(totals.totalHt),
-            totalTax: new Prisma.Decimal(totals.totalTax),
-            totalTtc: new Prisma.Decimal(totals.totalTtc),
-          },
-          include: { lines: true },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'INVOICE_UPDATED',
-            entityType: 'Invoice',
-            entityId: id,
-            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-            payload: { orderId: invoice.orderId, storeIds: stores, editedLines: drafts.length },
-          },
-        });
-        return updated;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-  }
-
   async issue(id: string, actorId: string) {
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
         const invoice = await tx.invoice.findUnique({
           where: { id },
-          include: { order: { include: { lines: true } } },
+          include: { lines: true, order: { include: { lines: true } } },
         });
         if (!invoice) throw new NotFoundException('Facture introuvable.');
         if (!invoice.order) throw new ForbiddenException('Accès insuffisant aux magasins.');
         const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès insuffisant aux magasins.');
         if (invoice.status !== 'DRAFT') throw new ConflictException('Facture déjà traitée.');
+        assertInvoiceMatchesOrder(invoice, invoice.order);
         if (!['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(invoice.order.status))
           throw new ConflictException(
             'La commande doit être confirmée et non annulée pour émettre la facture.',

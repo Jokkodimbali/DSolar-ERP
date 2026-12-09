@@ -33,7 +33,12 @@ integration('Parcours commercial réel PostgreSQL', () => {
       const store = await prisma.store.create({ data: { code: 'SALE-' + suffix, name: 'Magasin CI' } });
       await prisma.userStoreAccess.create({ data: { userId: actor.id, storeId: store.id } });
       const product = await prisma.product.create({
-        data: { sku: 'SALE-' + suffix, name: 'Centrale CI', isSolarPlant: true },
+        data: {
+          sku: 'SALE-' + suffix,
+          name: 'Centrale CI',
+          isSolarPlant: true,
+          prices: { create: { salePrice: '100.00' } },
+        },
       });
       await prisma.storeStock.create({
         data: { storeId: store.id, productId: product.id, quantity: '10.000' },
@@ -67,6 +72,25 @@ integration('Parcours commercial réel PostgreSQL', () => {
         },
         actor.id,
       );
+      // Le vendeur ne peut pas vendre sous le prix catalogue.
+      await expect(
+        proformas.create(
+          {
+            customerId: customer.id,
+            lines: [
+              {
+                productId: product.id,
+                storeId: store.id,
+                quantity: 1,
+                unitPrice: 99.99,
+                discount: 0,
+                taxRate: 18,
+              },
+            ],
+          },
+          actor.id,
+        ),
+      ).rejects.toThrow('prix catalogue');
       const proforma = await prisma.proforma.findUniqueOrThrow({
         where: { number: 'PF-' + suffix.toUpperCase() },
       });

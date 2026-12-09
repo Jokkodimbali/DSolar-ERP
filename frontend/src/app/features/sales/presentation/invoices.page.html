@@ -209,13 +209,6 @@
               </button>
               @if (invoice.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
               'stores.read')) {
-              <a
-                class="secondary table-action table-action--edit table-action--icon"
-                title="Modifier la facture"
-                aria-label="Modifier la facture"
-                [routerLink]="['/ventes/nouvelle', 'invoice', invoice.id]"
-                ><app-ui-icon name="edit" /> Modifier</a
-              >
               <button
                 class="secondary table-action table-action--danger table-action--icon"
                 type="button"

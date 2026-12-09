@@ -55,7 +55,7 @@ Ce schéma représente les relations : le code autorise plusieurs étapes après
 
 ### Proforma et prix
 
-Une proforma possède des lignes (produit, magasin, quantité, prix unitaire, remise absolue et taux de TVA). Le service vérifie les lignes, le repository le périmètre de magasins et les règles de remise. Seuls les produits marqués `isSolarPlant` sont éligibles à une remise commerciale dans le flux implémenté. Une consultation ne persiste pas l'expiration ; le statut effectif est dérivé à la lecture. L'action d'expiration n'est autorisée qu'après l'échéance et est journalisée. La conversion nécessite une proforma acceptée et valide.
+Une proforma possède des lignes (produit, magasin, quantité, prix unitaire, remise absolue et taux de TVA). Le service vérifie les lignes, le repository le périmètre de magasins et les règles de remise. Seuls les produits marqués `isSolarPlant` sont éligibles à une remise commerciale dans le flux implémenté. Le prix unitaire ne peut jamais être inférieur au prix de vente catalogue en vigueur ([catalogue-price.ts](../src/modules/sales/domain/catalogue-price.ts)) : ce contrôle s'applique à la création, à la modification et à l'émission du devis, et un produit sans prix en vigueur ne peut pas être vendu. Seule la remise sur centrale solaire réduit le montant d'une ligne. Une consultation ne persiste pas l'expiration ; le statut effectif est dérivé à la lecture. L'action d'expiration n'est autorisée qu'après l'échéance et est journalisée. La conversion nécessite une proforma acceptée et valide.
 
 Le calcul commun [sales-pricing.ts](../src/modules/sales/domain/sales-pricing.ts) utilise BigInt et l'arrondi au plus proche, demi-unité vers le haut. Quantités à trois décimales, prix et remises à deux, TVA à quatre décimales (maximum 100 %). De 1 à 100 lignes. Pour une ligne :
 
@@ -67,7 +67,7 @@ Exemple : quantité 2, prix unitaire 100 FCFA, remise 10 FCFA, TVA 18 % → HT 1
 
 ### Commande, facture et livraison
 
-La confirmation de commande réserve le stock. La facture est dérivée de la commande et contrôlée sur ses totaux. Une facture active interdit l'annulation de la commande ; une facture émise ne se modifie pas comme un brouillon. La livraison doit respecter les quantités commandées, les livraisons déjà effectuées et les réservations. La confirmation consomme le stock dans une transaction.
+La confirmation de commande réserve le stock. La facture est dérivée de la commande et contrôlée sur ses totaux. Une facture active interdit l'annulation de la commande. Une facture reprend exactement les lignes, prix, remises, taux de TVA et totaux de sa commande et ne se modifie jamais : son émission est refusée si elle ne correspond plus à la commande. Les paiements étant suivis sur la commande, cette égalité garantit que le compte client 411 est soldé quand la commande est payée. Une commande a au plus une facture non annulée ; annuler un brouillon permet de la refacturer. La livraison doit respecter les quantités commandées, les livraisons déjà effectuées et les réservations. La confirmation consomme le stock dans une transaction.
 
 Les documents PDF (proforma, facture, bon de livraison et reçu de paiement) sont générés à partir des données persistées, avec contrôle de droits. La version des paramètres de société est capturée pour préserver l'identité du document émis. Les anciennes données antérieures à cette fonctionnalité peuvent ne pas disposer d'un instantané. Les coordonnées client et libellés produit ne sont pas tous historisés.
 
