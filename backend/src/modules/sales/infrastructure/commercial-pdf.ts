@@ -5,8 +5,10 @@ import { pdfText, renderPdfPages } from './text-pdf';
 
 const PAGE_WIDTH = 595;
 const TABLE_TOP = 574;
+// Keep totals and payment details clear of the signature block on the final page.
 const LAST_ROW_BOTTOM = 314;
 const REGULAR_ROW_BOTTOM = 70;
+const SIGNATURE_ZONE = { x: 36, y: 90, width: 523, height: 80 };
 const COLORS = {
   header: '0.10 0.23 0.21',
   table: '0.12 0.30 0.25',
@@ -176,6 +178,7 @@ function heading(
   );
   const contacts = [
     company.tradeName && company.tradeName !== company.legalName ? company.legalName : '',
+    company.shareCapital ? 'Capital social : ' + numberFr(company.shareCapital) + ' FCFA' : '',
     company.address,
     [company.phone, ...(company.additionalPhones ?? []), company.email].filter(Boolean).join(' · '),
     [
@@ -198,7 +201,7 @@ function heading(
   result.push(label(title, 433, 794, size(title.length > 20 ? 8 : 9), COLORS.ink, true));
   result.push(label(wrap(reference, 24)[0], 423, 765, size(10), COLORS.white, true));
   const draft = status.includes('BROUILLON');
-  result.push(label((draft ? 'PRÉPARÉ LE : ' : 'DATE : ') + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
+  result.push(label('DATE : ' + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
   wrap(draft ? 'APERÇU · BROUILLON' : 'STATUT : ' + status, largeText ? 23 : 34)
     .slice(0, 2)
     .forEach((line, index) => result.push(label(line, 423, 731 - index * 9, size(7), '0.81 0.91 0.85')));
@@ -248,6 +251,10 @@ function information(
         size(8),
         black,
       ),
+    );
+  if (document.createdBy)
+    result.push(
+      right('Facture créée par : ' + wrap(document.createdBy, 40)[0], 547, taxLineY, size(8), black),
     );
   result.push(rect(36, tableHeaderBottom, 523, 26, COLORS.table));
   result.push(label('DÉSIGNATION', 47, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
@@ -329,21 +336,13 @@ function finalSection(
     );
   if (document.kind === 'PROFORMA' && document.totalTax !== undefined)
     result.push(
-      right(
-        'Taxes estimées  ' + numberFr(document.totalTax) + ' FCFA',
-        550,
-        totalBottom + 66,
-        size(8),
-        COLORS.muted,
-      ),
+      right('TVA  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, size(8), COLORS.muted),
     );
   result.push(rect(36, totalBottom, 523, 52, COLORS.mint));
   result.push(rect(36, totalBottom, 4, 52, COLORS.accent));
   result.push(
     label(
-      (document.kind === 'PROFORMA' ? 'TOTAL TTC ESTIMÉ : ' : 'TOTAL TTC : ') +
-        numberFr(document.totalTtc) +
-        ' FCFA',
+      'TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA',
       49,
       totalBottom + 22,
       size(13),
@@ -354,7 +353,7 @@ function finalSection(
   if (document.kind === 'PROFORMA')
     result.push(
       label(
-        'Montants estimatifs à confirmer lors de la validation du devis.',
+        'Montants à confirmer lors de la validation du devis.',
         36,
         totalBottom - 14,
         size(7.5),
@@ -373,19 +372,38 @@ function finalSection(
       ),
     );
   }
-  result.push(rect(36, 112, 523, 94, COLORS.pale));
-  result.push(stroke(36, 112, 523, 94, COLORS.line));
-  result.push(label("CACHET ET SIGNATURE DE L'ENTREPRISE", 47, 188, size(9), COLORS.muted, true));
+  result.push(
+    rect(SIGNATURE_ZONE.x, SIGNATURE_ZONE.y, SIGNATURE_ZONE.width, SIGNATURE_ZONE.height, COLORS.pale),
+  );
+  result.push(
+    stroke(SIGNATURE_ZONE.x, SIGNATURE_ZONE.y, SIGNATURE_ZONE.width, SIGNATURE_ZONE.height, COLORS.line),
+  );
+  result.push(
+    label(
+      "CACHET ET SIGNATURE DE L'ENTREPRISE",
+      SIGNATURE_ZONE.x + 11,
+      SIGNATURE_ZONE.y + SIGNATURE_ZONE.height - 12,
+      size(9),
+      COLORS.muted,
+      true,
+    ),
+  );
   if (stamp) {
-    const scale = Math.min(190 / stamp.width, 64 / stamp.height);
+    const scale = Math.min(190 / stamp.width, 50 / stamp.height);
     const width = Number((stamp.width * scale).toFixed(3));
     const height = Number((stamp.height * scale).toFixed(3));
     result.push(
-      'q ' + width + ' 0 0 ' + height + ' 52 ' + (120 + (64 - height) / 2).toFixed(3) + ' cm /Stamp Do Q',
+      'q ' +
+        width +
+        ' 0 0 ' +
+        height +
+        ' 52 ' +
+        (SIGNATURE_ZONE.y + 5 + (50 - height) / 2).toFixed(3) +
+        ' cm /Stamp Do Q',
     );
   }
   if (signature) {
-    const scale = Math.min(190 / signature.width, 70 / signature.height);
+    const scale = Math.min(190 / signature.width, 50 / signature.height);
     const width = Number((signature.width * scale).toFixed(3));
     const height = Number((signature.height * scale).toFixed(3));
     result.push(
@@ -394,7 +412,7 @@ function finalSection(
         ' 0 0 ' +
         height +
         ' 330 ' +
-        (118 + (70 - height) / 2).toFixed(3) +
+        (SIGNATURE_ZONE.y + 5 + (50 - height) / 2).toFixed(3) +
         ' cm /Signature Do Q',
     );
   }
@@ -410,12 +428,12 @@ function footer(
   largeText: boolean,
 ): string[] {
   const size = (value: number) => readableSize(value, largeText);
-  const result = [rule(36, 101, 559, COLORS.line)];
+  const result = [rule(36, 80, 559, COLORS.line)];
   wrap(company.documentFooter, 105)
     .slice(0, 5)
-    .forEach((line, index) => result.push(label(line, 36, 88 - index * 9, size(6.8), COLORS.muted)));
-  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 27, size(7), COLORS.muted));
-  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 27, size(7), COLORS.muted));
+    .forEach((line, index) => result.push(label(line, 36, 67 - index * 9, size(6.8), COLORS.muted)));
+  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 15, size(7), COLORS.muted));
+  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 15, size(7), COLORS.muted));
   return result;
 }
 

@@ -175,10 +175,21 @@
                 {{ actionLabel(item.action) }}
               </span>
             </div>
-            <p class="audit-event-description">{{ actionDescription(item.action, item.entityType) }}</p>
+            <p class="audit-event-description">{{ actionDescription(item.action) }}</p>
             <div class="audit-event-context">
               <span>{{ entityLabel(item.entityType) }}</span>
               <span>{{ storeName(item.storeId) }}</span>
+              @if (item.position; as position) {
+              <a
+                [href]="positionUrl(position)"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Voir sur la carte"
+                >Position : {{ positionLabel(position) }}</a
+              >
+              } @else if (item.actorId) {
+              <span>Position non transmise</span>
+              }
               <code>{{ item.entityId }}</code>
             </div>
           </div>

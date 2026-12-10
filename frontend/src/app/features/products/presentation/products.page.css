@@ -789,8 +789,7 @@
   font-size: 0.8rem;
 }
 
-.products-editor-form,
-.products-form-section {
+.products-editor-form {
   display: grid;
   gap: 10px;
 }
@@ -800,39 +799,6 @@
   gap: 13px;
 }
 
-.products-form-section {
-  padding: 12px;
-  border: 1px solid #e3ece9;
-  border-radius: 13px;
-  background: #fff;
-}
-
-.products-form-section-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.products-form-section-heading > span {
-  display: grid;
-  flex: 0 0 27px;
-  width: 27px;
-  height: 27px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--p-rose-soft);
-  color: #a51c47;
-  font-size: 0.67rem;
-  font-weight: 820;
-}
-
-.products-form-section-heading h3 {
-  margin: 0;
-  color: var(--p-ink);
-  font-size: 0.93rem;
-}
-
-.products-form-section-heading p,
 .products-photo-panel p,
 .products-price-note {
   margin: 4px 0 0;
@@ -1350,5 +1316,52 @@
 
   .products-card-details {
     gap: 10px;
+  }
+}
+
+.products-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px 12px;
+}
+
+.products-compact-grid .products-span-2,
+.products-compact-grid .products-form-note {
+  grid-column: span 2;
+}
+
+.products-compact-grid .products-solar-option {
+  grid-column: auto;
+  min-height: 0;
+  padding: 8px 10px;
+}
+
+.products-compact-grid .products-upload-action {
+  min-width: 0;
+  min-height: 40px;
+}
+
+.products-upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.products-form-note {
+  align-self: center;
+  margin: 0;
+  color: var(--p-muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 720px) {
+  .products-compact-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .products-compact-grid .products-span-2,
+  .products-compact-grid .products-form-note {
+    grid-column: auto;
   }
 }

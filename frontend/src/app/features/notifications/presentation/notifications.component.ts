@@ -8,7 +8,11 @@ import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
-import type { NotificationFeed } from '../domain/notification.contract';
+import {
+  notificationLink,
+  type NotificationFeed,
+  type NotificationItem,
+} from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 import { ToastService } from '../../../shared/ui/toast.service';
@@ -100,6 +104,15 @@ export class NotificationsComponent {
         .subscribe();
       cleanup(() => connection.unsubscribe());
     });
+  }
+
+  link(item: NotificationItem) {
+    return notificationLink(item, (...permissions) => this.session.can(...permissions));
+  }
+
+  opened(item: NotificationItem): void {
+    this.open.set(false);
+    if (!item.read) this.mark(item.id);
   }
 
   dismiss(reason: 'outside' | 'escape', trigger: HTMLButtonElement): void {

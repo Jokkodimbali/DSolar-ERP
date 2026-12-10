@@ -115,6 +115,8 @@ export class CashRegisterSettingsComponent {
       )
       .subscribe({
         next: () => {
+          // close() et load() sont ignorés tant que l’écran est occupé.
+          this.busy.set(false);
           this.editing.set(null);
           this.success.set(message);
           this.load();

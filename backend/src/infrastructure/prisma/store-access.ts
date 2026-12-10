@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
+import { ALL_STORE_ROLES } from '../../modules/identity/domain/internal-permissions';
 
 type PrismaReadClient = Prisma.TransactionClient | PrismaClient;
 
@@ -8,7 +9,7 @@ export async function accessibleActiveStoreIds(tx: PrismaReadClient, actorId: st
     where: { id: actorId },
     select: {
       status: true,
-      roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } },
+      roles: { where: { role: { code: { in: [...ALL_STORE_ROLES] } } }, select: { roleId: true } },
     },
   });
   if (!user || user.status !== 'ACTIVE') return [];

@@ -15,6 +15,9 @@ const invoiceMetadata = {
   reference: true,
   issuedAt: true,
   amount: true,
+  amountHt: true,
+  taxAmount: true,
+  taxDeductible: true,
   currency: true,
   fileName: true,
   mimeType: true,
@@ -58,8 +61,13 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
   ): Promise<SupplierInvoiceMetadata> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const supplier = await tx.supplier.findUnique({ where: { id: supplierId }, select: { id: true } });
+        const supplier = await tx.supplier.findUnique({
+          where: { id: supplierId },
+          select: { id: true, taxId: true },
+        });
         if (!supplier) throw new NotFoundException('Fournisseur introuvable.');
+        if (!supplier.taxId?.trim())
+          throw new ConflictException('Renseignez le NINEA du fournisseur avant de déposer une facture.');
         const uploader = await tx.user.findUnique({ where: { id: actorId }, select: { fullName: true } });
         if (!uploader) throw new ForbiddenException('Session utilisateur invalide.');
 
@@ -71,6 +79,9 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
             referenceKey: input.referenceKey,
             issuedAt: input.issuedAt,
             amount: input.amount,
+            amountHt: input.amountHt,
+            taxAmount: input.taxAmount,
+            taxDeductible: input.taxDeductible,
             currency: 'XOF',
             fileName: input.fileName,
             mimeType: 'application/pdf',
@@ -92,6 +103,9 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
               reference: row.reference,
               issuedAt: row.issuedAt.toISOString(),
               amount: row.amount?.toFixed(2) ?? null,
+              amountHt: row.amountHt?.toFixed(2) ?? null,
+              taxAmount: row.taxAmount?.toFixed(2) ?? null,
+              taxDeductible: row.taxDeductible,
               currency: row.currency,
               sizeBytes: row.sizeBytes,
               sha256: row.sha256,
@@ -131,20 +145,23 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
     invoice: SupplierInvoiceMetadata,
     action: 'SUPPLIER_INVOICE_DOWNLOADED' | 'SUPPLIER_INVOICE_PREVIEWED',
   ): Promise<void> {
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action,
-        entityType: 'SupplierInvoice',
-        entityId: invoice.id,
-        payload: {
-          supplierId: invoice.supplierId,
-          reference: invoice.reference,
-          sha256: invoice.sha256,
-          sizeBytes: invoice.sizeBytes,
+    // En transaction pour que la position de l’utilisateur soit enregistrée avec l’accès.
+    await this.prisma.$transaction((tx) =>
+      tx.auditLog.create({
+        data: {
+          actorId,
+          action,
+          entityType: 'SupplierInvoice',
+          entityId: invoice.id,
+          payload: {
+            supplierId: invoice.supplierId,
+            reference: invoice.reference,
+            sha256: invoice.sha256,
+            sizeBytes: invoice.sizeBytes,
+          },
         },
-      },
-    });
+      }),
+    );
   }
 
   private metadata(row: SupplierInvoiceRow): SupplierInvoiceMetadata {
@@ -154,6 +171,9 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
       reference: row.reference,
       issuedAt: row.issuedAt,
       amount: row.amount?.toFixed(2) ?? null,
+      amountHt: row.amountHt?.toFixed(2) ?? null,
+      taxAmount: row.taxAmount?.toFixed(2) ?? null,
+      taxDeductible: row.taxDeductible,
       currency: 'XOF',
       fileName: row.fileName,
       mimeType: 'application/pdf',

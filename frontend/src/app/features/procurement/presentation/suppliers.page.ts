@@ -70,7 +70,10 @@ export class SuppliersPage {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(180)],
     }),
-    taxId: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
+    taxId: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)],
+    }),
     phone: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
     email: new FormControl('', {
       nonNullable: true,

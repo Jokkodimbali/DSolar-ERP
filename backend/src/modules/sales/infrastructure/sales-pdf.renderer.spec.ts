@@ -76,7 +76,7 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain('/F3 12 Tf');
     expect(data).toContain('/F3 9.6 Tf');
     expect(data).toContain('/F2 9.4 Tf');
-    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 118,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
   });
   it('garde sur une page un devis de six lignes avec son total et sa zone de signature', () => {
     const products = [
@@ -114,8 +114,39 @@ describe('Documents PDF commerciaux', () => {
     for (const name of products) expect(data).toContain(Buffer.from(name, 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('Cité Arafat, Villa 24', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('Région de Fatick, Sénégal', 'latin1').toString('hex'));
-    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 1 888 000,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('TOTAL TTC : 1 888 000,00 FCFA', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from("CACHET ET SIGNATURE DE L'ENTREPRISE", 'latin1').toString('hex'));
+  });
+  const hex = (value: string) => Buffer.from(value, 'latin1').toString('hex');
+  const company = {
+    legalName: 'D-Solar and Agri',
+    tradeName: 'D-Solar and Agri',
+    taxId: '',
+    registrationNumber: '',
+    legalForm: '',
+    shareCapital: '10000000',
+    address: '',
+    phone: '',
+    email: '',
+    website: '',
+    bankName: '',
+    bankAccount: '',
+    documentFooter: '',
+  };
+  it('affiche le capital social en entête du devis, sans les mots préparé, estimé ni taxe', () => {
+    const data = new SalesPdfRenderer().render({ ...doc, kind: 'PROFORMA', company }).toString('ascii');
+    expect(data).toContain(hex('Capital social : 10 000 000 FCFA'));
+    expect(data).toContain(hex('TVA'));
+    expect(data).not.toContain(hex('PRÉPARÉ'));
+    expect(data).not.toContain(hex('estimé'));
+    expect(data).not.toContain(hex('Taxes'));
+  });
+  it('affiche le compte qui a créé la facture', () => {
+    const data = new SalesPdfRenderer()
+      .render({ ...doc, company, createdBy: 'Awa Commerciale' })
+      .toString('ascii');
+    expect(data).toContain(hex('Facture créée par : Awa Commerciale'));
+    expect(data).toContain(hex('Capital social : 10 000 000 FCFA'));
   });
   it('intègre le logo téléversé comme image PDF sans modifier les montants', () => {
     const png = Buffer.from(
@@ -130,6 +161,10 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
   });
   it('pagine une longue facture A4 et réserve le cachet et la signature de l’entreprise sur la dernière page', () => {
+    const stampImage = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==',
+      'base64',
+    );
     const lines = Array.from({ length: 50 }, (_, index) => ({
       ...doc.lines[0],
       sku: 'SOL-' + (index + 1),
@@ -140,17 +175,38 @@ describe('Documents PDF commerciaux', () => {
         ...doc,
         number: 'FAC-50',
         lines,
+        stamp: { mimeType: 'image/png', data: stampImage },
+        signature: { mimeType: 'image/png', data: stampImage },
         totalHt: '5000.00',
         totalTax: '900.00',
         totalTtc: '5900.00',
       })
       .toString('ascii');
-    expect(Number(data.match(/\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
+    const pageCount = Number(data.match(/\/Count (\d+)/)?.[1]);
+    expect(pageCount).toBeGreaterThan(1);
     expect(data).toContain('/MediaBox [0 0 595 842]');
     for (const value of ['TOTAL TTC : 5 900,00 FCFA', "CACHET ET SIGNATURE DE L'ENTREPRISE"]) {
       expect(data.split(Buffer.from(value, 'latin1').toString('hex'))).toHaveLength(2);
     }
     expect(data.split(Buffer.from('SIGNATURE DU CLIENT', 'latin1').toString('hex'))).toHaveLength(1);
+
+    const pageStreams = Array.from(data.matchAll(/\/Type \/Page\b[\s\S]*?\/Contents (\d+) 0 R/g), (match) => {
+      const contentId = match[1];
+      return (
+        data.match(
+          new RegExp(contentId + ' 0 obj\\n<< \/Length \\d+ >>\\nstream\\n([\\s\\S]*?)endstream'),
+        )?.[1] ?? ''
+      );
+    });
+    expect(pageStreams).toHaveLength(pageCount);
+    const signatureHeading = Buffer.from("CACHET ET SIGNATURE DE L'ENTREPRISE", 'latin1').toString('hex');
+    expect(pageStreams.slice(0, -1).join('\n')).not.toContain(signatureHeading);
+    expect(pageStreams.at(-1)).toContain(signatureHeading);
+    expect(pageStreams.at(-1)).toContain('36 90 523 80 re f');
+    for (const imageCommand of ['/Stamp Do', '/Signature Do']) {
+      expect(pageStreams.slice(0, -1).join('\n')).not.toContain(imageCommand);
+      expect(pageStreams.at(-1)).toContain(imageCommand);
+    }
   });
   it('génère un avoir avec la référence de facture et les montants fiscaux enregistrés', () => {
     const data = new SalesPdfRenderer()

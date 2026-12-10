@@ -1,7 +1,14 @@
 import { isRecord } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
 
-export type UserRole = 'ADMIN' | 'MAGASINIER';
+const ROLES = ['ADMIN', 'MAGASINIER', 'COMMERCIAL'] as const;
+export type UserRole = (typeof ROLES)[number];
+export const ROLE_LABELS: Readonly<Record<UserRole, string>> = {
+  ADMIN: 'Super administrateur',
+  MAGASINIER: 'Magasinier',
+  COMMERCIAL: 'Commercial',
+};
+const isRole = (value: unknown): value is UserRole => (ROLES as readonly unknown[]).includes(value);
 export interface ManagedUser {
   readonly id: string;
   readonly email: string;
@@ -31,7 +38,7 @@ export function parseUsers(value: unknown): ManagedUser[] {
     )
       throw new Error('Statut ou rôle utilisateur invalide.');
     const role: unknown = raw['roleCodes'][0];
-    if (role !== 'ADMIN' && role !== 'MAGASINIER') throw new Error('Rôle utilisateur invalide.');
+    if (!isRole(role)) throw new Error('Rôle utilisateur invalide.');
     return {
       id: storeId(raw['id']),
       email: raw['email'],
@@ -44,6 +51,6 @@ export function parseUsers(value: unknown): ManagedUser[] {
 }
 
 export function accessInput(role: UserRole, stores: readonly string[]): UserAccess {
-  if (role !== 'ADMIN' && role !== 'MAGASINIER') throw new Error('Rôle invalide.');
+  if (!isRole(role)) throw new Error('Rôle invalide.');
   return { roleCodes: [role], storeIds: [...new Set(stores.map(storeId))] };
 }

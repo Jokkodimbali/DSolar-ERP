@@ -6,6 +6,7 @@ export interface CompanySettingsInput {
   taxId: string;
   registrationNumber: string;
   legalForm: string;
+  shareCapital?: string;
   address: string;
   phone: string;
   additionalPhones?: string[];
@@ -34,6 +35,7 @@ export type CompanyDocumentBrand = Pick<
   | 'legalName'
   | 'tradeName'
   | 'legalForm'
+  | 'shareCapital'
   | 'taxId'
   | 'registrationNumber'
   | 'address'

@@ -93,8 +93,17 @@ export class SupplierInvoicesComponent implements OnInit {
     issuedAt: new FormControl(localDate(), { nonNullable: true, validators: [Validators.required] }),
     amount: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.pattern(/^(?=.*[1-9])\d{1,16}(?:[.,]\d{1,2})?$/)],
+      validators: [Validators.required, Validators.pattern(/^(?=.*[1-9])\d{1,16}(?:[.,]\d{1,2})?$/)],
     }),
+    amountHt: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^(?=.*[1-9])\d{1,16}(?:[.,]\d{1,2})?$/)],
+    }),
+    taxAmount: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^\d{1,16}(?:[.,]\d{1,2})?$/)],
+    }),
+    taxDeductible: new FormControl(false, { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -183,7 +192,15 @@ export class SupplierInvoicesComponent implements OnInit {
       else this.error.set('Complétez les champs obligatoires avant d’enregistrer la facture.');
       return;
     }
-    const { reference, issuedAt, amount } = this.form.getRawValue();
+    const { reference, issuedAt, amount, amountHt, taxAmount, taxDeductible } = this.form.getRawValue();
+    const cents = (value: string) => {
+      const [whole = '0', fraction = ''] = value.replace(',', '.').split('.');
+      return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+    };
+    if (cents(amount) !== cents(amountHt) + cents(taxAmount)) {
+      this.error.set('Le montant TTC doit être égal au montant HT plus la TVA.');
+      return;
+    }
     this.error.set('');
     this.success.set('');
     this.busy.set(true);
@@ -192,13 +209,23 @@ export class SupplierInvoicesComponent implements OnInit {
         reference: reference.trim(),
         issuedAt,
         amount: amount.trim().replace(',', '.'),
+        amountHt: amountHt.trim().replace(',', '.'),
+        taxAmount: taxAmount.trim().replace(',', '.'),
+        taxDeductible,
         file,
       })
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.form.reset({ reference: '', issuedAt: localDate(), amount: '' });
+          this.form.reset({
+            reference: '',
+            issuedAt: localDate(),
+            amount: '',
+            amountHt: '',
+            taxAmount: '',
+            taxDeductible: false,
+          });
           this.selectedFile.set(null);
           this.checkingFile.set(false);
           const input = this.fileInput();

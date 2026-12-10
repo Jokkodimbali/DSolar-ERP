@@ -1,4 +1,5 @@
 import { isRecord } from '../../../core/api/api-contract';
+import type { Permission } from '../../auth/domain/auth.contract';
 
 export interface NotificationItem {
   readonly id: string;
@@ -6,6 +7,12 @@ export interface NotificationItem {
   readonly action: string;
   readonly createdAt: string;
   readonly read: boolean;
+  readonly storeId: string | null;
+  readonly orderId: string | null;
+}
+export interface PageLink {
+  readonly path: readonly string[];
+  readonly query?: Record<string, string>;
 }
 export interface NotificationFeed {
   readonly enabled: boolean;
@@ -52,6 +59,8 @@ export function parseFeed(value: unknown): NotificationFeed {
       action: item['action'],
       createdAt: item['createdAt'],
       read: item['read'],
+      storeId: typeof item['storeId'] === 'string' ? item['storeId'] : null,
+      orderId: typeof item['orderId'] === 'string' ? item['orderId'] : null,
     };
   });
   if (
@@ -111,4 +120,22 @@ export function parseNotificationPage(
   )
     return invalid();
   return { ...feed, total, pages: Math.ceil(total / limit), page };
+}
+
+/** Écran à ouvrir depuis une notification ; `null` si le compte n’y a pas accès. */
+export function notificationLink(
+  item: Pick<NotificationItem, 'action' | 'storeId' | 'orderId'>,
+  can: (...permissions: Permission[]) => boolean,
+): PageLink | null {
+  const { action, storeId, orderId } = item;
+  const stock = can('inventory.read') && storeId ? { path: ['/stocks'], query: { storeId } } : null;
+  if (['LOW_STOCK', 'OUT_OF_STOCK', 'STOCK_REPLENISHED'].includes(action)) return stock;
+  if (action === 'GOODS_RECEIPT_CONFIRMED')
+    return can('inventory.manage') ? { path: ['/approvisionnements/receptions'] } : stock;
+  if (action.startsWith('TRANSFER_')) return can('inventory.read') ? { path: ['/stocks/transferts'] } : null;
+  if (action === 'EXPENSE_CREATED') return can('users.manage') ? { path: ['/comptabilite/depenses'] } : null;
+  if (action === 'LEDGER_ENTRY_REVERSED') return can('users.manage') ? { path: ['/comptabilite'] } : null;
+  if (!orderId || !can('sales.read')) return null;
+  if (action.startsWith('PAYMENT_')) return { path: ['/ventes/reglements/commande', orderId] };
+  return { path: ['/ventes/commandes', orderId] };
 }

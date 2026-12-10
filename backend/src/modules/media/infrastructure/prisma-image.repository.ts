@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { ImageInput, ImageRepository } from '../application/image.port';
+import { INTERNAL_ROLES } from '../../identity/domain/internal-permissions';
 
 const metadata = { id: true, mimeType: true, createdAt: true } as const;
 
@@ -21,7 +22,7 @@ export class PrismaImageRepository implements ImageRepository {
         roles: {
           some: {
             role: {
-              code: { in: ['ADMIN', 'MAGASINIER'] },
+              code: { in: [...INTERNAL_ROLES] },
               ...(permission ? { permissions: { some: { permission: { code: permission } } } } : {}),
             },
           },
@@ -45,7 +46,7 @@ export class PrismaImageRepository implements ImageRepository {
           some: {
             role: {
               OR: [
-                { code: { in: ['ADMIN', 'MAGASINIER'] } },
+                { code: { in: [...INTERNAL_ROLES] } },
                 {
                   permissions: {
                     some: {
@@ -97,7 +98,7 @@ export class PrismaImageRepository implements ImageRepository {
         await tx.auditLog.create({
           data: {
             actorId,
-            action: 'IMAGE_UPLOADED',
+            action: `${input.kind}_UPLOADED`,
             entityType: 'ImageAsset',
             entityId: image.id,
             payload: { kind: input.kind, productId: input.productId ?? null },

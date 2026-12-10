@@ -8,6 +8,7 @@ export interface CompanyDocumentIdentity {
   taxId: string;
   registrationNumber: string;
   legalForm: string;
+  shareCapital?: string;
   address: string;
   phone: string;
   additionalPhones?: string[];
@@ -41,6 +42,8 @@ interface DocumentBase {
 export interface CommercialDocument extends DocumentBase {
   kind: 'PROFORMA' | 'INVOICE';
   expiresAt?: Date | null;
+  /** Facture uniquement : nom du compte qui l’a créée. */
+  createdBy?: string;
   lines: {
     sku: string;
     name: string;

@@ -26,7 +26,7 @@ import {
   ApiProperty as SwaggerField,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsDateString, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { MAX_SUPPLIER_INVOICE_BYTES, UploadedSupplierInvoice } from '../domain/supplier-invoice-validation';
@@ -48,10 +48,14 @@ export class SupplierInvoiceUploadDto {
   @Matches(/^\d{1,16}(?:\.\d{1,2})?$/)
   @SwaggerField({ required: false, type: String, pattern: '^\\d{1,16}(?:\\.\\d{1,2})?$' })
   amount?: string;
+
+  @IsString() @Matches(/^\d{1,16}(?:\.\d{1,2})?$/) amountHt!: string;
+  @IsString() @Matches(/^\d{1,16}(?:\.\d{1,2})?$/) taxAmount!: string;
+  @IsString() @IsIn(['true', 'false']) taxDeductible!: string;
 }
 
 const pdfUploadLimits = {
-  limits: { fileSize: MAX_SUPPLIER_INVOICE_BYTES, files: 1, fields: 3, parts: 4 },
+  limits: { fileSize: MAX_SUPPLIER_INVOICE_BYTES, files: 1, fields: 6, parts: 7 },
 };
 
 @ApiTags('Factures fournisseurs')
@@ -79,11 +83,14 @@ export class SupplierInvoicesController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['reference', 'issuedAt', 'file'],
+      required: ['reference', 'issuedAt', 'amount', 'amountHt', 'taxAmount', 'taxDeductible', 'file'],
       properties: {
         reference: { type: 'string', maxLength: 100 },
         issuedAt: { type: 'string', format: 'date' },
         amount: { type: 'string', pattern: '^\\d{1,16}(?:\\.\\d{1,2})?$' },
+        amountHt: { type: 'string' },
+        taxAmount: { type: 'string' },
+        taxDeductible: { type: 'string', enum: ['true', 'false'] },
         file: { type: 'string', format: 'binary' },
       },
     },

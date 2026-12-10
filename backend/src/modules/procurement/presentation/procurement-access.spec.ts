@@ -37,7 +37,9 @@ describe('Procurement endpoint authorization', () => {
       expect(Reflect.getMetadata(GUARDS_METADATA, controller)).toContain(AccessGuard);
     });
     for (const [methods, permission] of [
-      [read, 'inventory.read'],
+      // Les achats montrent les prix d’achat : leur consultation exige aussi inventory.manage,
+      // que le commercial (inventory.read) n’a pas.
+      [read, 'inventory.manage'],
       [manage, 'inventory.manage'],
     ] as const) {
       for (const method of methods) {

@@ -7,6 +7,8 @@ import {
   CommercialKind,
   CommercialSearchPort,
 } from '../application/commercial-search.port';
+import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
+import { invoiceCreatorNames } from './invoice-creators';
 
 @Injectable()
 export class PrismaCommercialSearchRepository implements CommercialSearchPort {
@@ -27,13 +29,17 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       ]);
       return pageResult(items, total, page, limit);
     }
-    const admin = await db.user.findFirst({
-      where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+    const seesAllStores = await db.user.findFirst({
+      where: {
+        id: actorId,
+        status: 'ACTIVE',
+        roles: { some: { role: { code: { in: [...ALL_STORE_ROLES] } } } },
+      },
       select: { id: true },
     });
     const visibleStore: Prisma.StoreWhereInput = {
       status: 'ACTIVE',
-      ...(admin ? {} : { userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } } }),
+      ...(seesAllStores ? {} : { userAccess: { some: { userId: actorId, user: { status: 'ACTIVE' } } } }),
     };
     const visible = {
       lines: {
@@ -46,7 +52,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       ...(contains ? { OR: [{ number: contains }, { customer: { name: contains } }] } : {}),
     };
     if (kind === 'proformas') {
-      const visibleStoreIds = admin
+      const visibleStoreIds = seesAllStores
         ? (await db.store.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })).map(
             (store) => store.id,
           )
@@ -146,7 +152,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       return pageResult(items, total, page, limit);
     }
     if (kind === 'payments') {
-      const orderScope = admin
+      const orderScope = seesAllStores
         ? {
             lines: {
               some: query.storeId ? { storeId: query.storeId } : {},
@@ -229,6 +235,11 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       }),
       db.invoice.count({ where }),
     ]);
-    return pageResult(items, total, page, limit);
+    const creators = await invoiceCreatorNames(
+      db,
+      items.map((item) => item.id),
+    );
+    const named = items.map((item) => ({ ...item, createdByName: creators.get(item.id) ?? null }));
+    return pageResult(named, total, page, limit);
   }
 }

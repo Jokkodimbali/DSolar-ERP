@@ -22,7 +22,7 @@ interface ProcurementDestination {
 export class ProcurementSection {
   private readonly session = inject(SessionService);
   readonly destinations = computed<ProcurementDestination[]>(() => [
-    ...(this.session.can('inventory.read')
+    ...(this.session.can('inventory.manage')
       ? [
           {
             label: 'Fournisseurs',
@@ -48,7 +48,7 @@ export class ProcurementSection {
           },
         ]
       : []),
-    ...(this.session.can('users.manage', 'inventory.read')
+    ...(this.session.can('users.manage', 'inventory.manage')
       ? [
           {
             label: 'Retours',

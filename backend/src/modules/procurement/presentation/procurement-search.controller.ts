@@ -43,17 +43,17 @@ function criteria(query: ProcurementSearchProcurementQueryDto) {
 export class ProcurementSearchController {
   constructor(private readonly service: ProcurementSearchService) {}
   @Get('suppliers/search')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   suppliers(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto) {
     return this.service.search('suppliers', actor, criteria(query));
   }
   @Get('purchase-orders/search')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   orders(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto) {
     return this.service.search('purchase-orders', actor, criteria(query));
   }
   @Get('goods-receipts/search')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   receipts(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto) {
     return this.service.search('receipts', actor, criteria(query));
   }

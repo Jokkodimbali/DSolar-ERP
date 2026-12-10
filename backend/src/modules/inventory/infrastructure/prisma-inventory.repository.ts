@@ -13,6 +13,7 @@ import {
   StockSummary,
   StockAlertItem,
 } from '../application/inventory.port';
+import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
@@ -91,7 +92,7 @@ export class PrismaInventoryRepository implements InventoryRepository {
         where: { id: actorId },
         select: {
           status: true,
-          roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } },
+          roles: { where: { role: { code: { in: [...ALL_STORE_ROLES] } } }, select: { roleId: true } },
         },
       }),
       tx.userStoreAccess.findFirst({ where: { storeId, userId: actorId } }),

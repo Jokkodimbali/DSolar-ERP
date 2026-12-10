@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { configuredOrigins, securityHeaders, trustedProxyHops } from './infrastructure/http/http-security';
 import { frenchValidationErrors } from './infrastructure/http/french-validation';
 import { SuccessMessageInterceptor } from './infrastructure/http/success-message.interceptor';
+import { clientPositionMiddleware } from './infrastructure/http/client-position';
 import { SafeExceptionFilter } from './infrastructure/http/safe-exception.filter';
 import { validatedJwtSecrets } from './modules/identity/infrastructure/jwt-configuration';
 
@@ -16,6 +17,7 @@ async function bootstrap(): Promise<void> {
   app.disable('x-powered-by');
   app.set('trust proxy', trustedProxyHops(process.env.TRUST_PROXY_HOPS));
   app.use(securityHeaders);
+  app.use(clientPositionMiddleware);
   app.useGlobalFilters(new SafeExceptionFilter(app.get(HttpAdapterHost)));
   app.useGlobalInterceptors(new SuccessMessageInterceptor(app.get(Reflector)));
   app.enableShutdownHooks();

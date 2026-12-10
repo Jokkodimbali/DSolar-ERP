@@ -7,6 +7,7 @@ export interface NotificationItem {
   entityType: string;
   entityId: string;
   storeId: string | null;
+  orderId: string | null;
   createdAt: Date;
   read: boolean;
 }

@@ -156,14 +156,17 @@
           }
         </label>
         <label class="ui-field"
-          >Identifiant fiscal (NINEA)
+          >Identifiant fiscal (NINEA) *
           <input
             formControlName="taxId"
             [readonly]="target === 'new' && !!pendingCreation()"
             maxlength="100"
+            required
             [attr.aria-invalid]="form.controls.taxId.touched && form.controls.taxId.invalid"
           />
-          @if (form.controls.taxId.touched && form.controls.taxId.hasError('maxlength')) {
+          @if (form.controls.taxId.touched && form.controls.taxId.hasError('required')) {
+          <small class="supplier-field-error">Le NINEA du fournisseur est obligatoire.</small>
+          } @else if (form.controls.taxId.touched && form.controls.taxId.hasError('maxlength')) {
           <small class="supplier-field-error"
             >L’identifiant fiscal ne doit pas dépasser 100 caractères.</small
           >

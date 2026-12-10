@@ -98,9 +98,10 @@ export class ProductReferenceSettingsComponent {
     if (
       this.referenceForm.invalid ||
       !value.name.trim() ||
+      (kind === 'tax-regimes' && !['0', '18'].includes(value.rate)) ||
       (kind !== 'brands' && !/^[A-Za-z0-9][A-Za-z0-9_-]{1,59}$/.test(value.code.trim()))
     ) {
-      this.error.set('Renseignez un nom et, si nécessaire, un code valide.');
+      this.error.set('Renseignez un nom, un code valide et, pour la TVA, le taux 0 % ou 18 %.');
       return;
     }
     try {
@@ -167,6 +168,8 @@ export class ProductReferenceSettingsComponent {
       )
       .subscribe({
         next: () => {
+          // close() et load() sont ignorés tant que l’écran est occupé.
+          this.busy.set(false);
           this.close();
           this.success.set(message);
           this.load();

@@ -860,6 +860,22 @@
   font-size: 1rem;
 }
 
+.sales-page--builder .document-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.sales-page--builder .document-paper .paper-validation {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.sales-page--builder .document-paper .paper-footer {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+
 .sales-page--builder .preview-live {
   padding: 6px 9px;
   border: 1px solid #dbe9de;

@@ -50,12 +50,12 @@ class GoodsReceiptsCreateGoodsReceiptDto {
 export class GoodsReceiptsController {
   constructor(private readonly receipts: GoodsReceiptsService) {}
   @Get()
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   list(@CurrentUserId() actorId: string) {
     return this.receipts.list(actorId);
   }
   @Get(':id')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.receipts.get(id, actorId);
   }

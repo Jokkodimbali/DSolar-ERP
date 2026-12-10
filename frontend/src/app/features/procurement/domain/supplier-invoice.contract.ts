@@ -7,6 +7,9 @@ export interface SupplierInvoice {
   readonly reference: string;
   readonly issuedAt: string;
   readonly amount: string | null;
+  readonly amountHt: string | null;
+  readonly taxAmount: string | null;
+  readonly taxDeductible: boolean;
   readonly currency: 'XOF';
   readonly fileName: string;
   readonly mimeType: 'application/pdf';
@@ -57,6 +60,11 @@ export function parseSupplierInvoice(value: unknown, expectedSupplierId: string)
     !/^[a-f0-9]{64}$/.test(value['sha256']) ||
     (value['amount'] !== null &&
       (typeof value['amount'] !== 'string' || !/^\d{1,16}\.\d{2}$/.test(value['amount']))) ||
+    (value['amountHt'] !== null &&
+      (typeof value['amountHt'] !== 'string' || !/^\d{1,16}\.\d{2}$/.test(value['amountHt']))) ||
+    (value['taxAmount'] !== null &&
+      (typeof value['taxAmount'] !== 'string' || !/^\d{1,16}\.\d{2}$/.test(value['taxAmount']))) ||
+    typeof value['taxDeductible'] !== 'boolean' ||
     (value['uploadedByName'] !== null && typeof value['uploadedByName'] !== 'string')
   )
     return invalid();
@@ -67,6 +75,9 @@ export function parseSupplierInvoice(value: unknown, expectedSupplierId: string)
     reference: value['reference'],
     issuedAt: documentDate(value['issuedAt']),
     amount: value['amount'],
+    amountHt: value['amountHt'],
+    taxAmount: value['taxAmount'],
+    taxDeductible: value['taxDeductible'],
     currency: 'XOF',
     fileName: value['fileName'],
     mimeType: 'application/pdf',

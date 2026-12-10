@@ -130,6 +130,11 @@ export class InventoryPage {
 
   constructor() {
     this.loadStores();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      const requested = params.get('storeId');
+      if (requested && requested !== this.selectedStore() && this.stores().length)
+        this.selectStore(requested);
+    });
   }
 
   loadStores(): void {

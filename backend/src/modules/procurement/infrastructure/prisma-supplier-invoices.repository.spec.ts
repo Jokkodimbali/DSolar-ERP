@@ -15,6 +15,9 @@ function row() {
     reference: 'FAC-2026-04',
     issuedAt: new Date('2026-04-21T00:00:00.000Z'),
     amount: null,
+    amountHt: null,
+    taxAmount: null,
+    taxDeductible: false,
     currency: 'XOF',
     fileName: 'facture.pdf',
     mimeType: 'application/pdf',
@@ -29,7 +32,7 @@ describe('PrismaSupplierInvoicesRepository', () => {
   it('stores the original PDF and its audit event in one transaction', async () => {
     const stored = row();
     const tx = {
-      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId }) },
+      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId, taxId: 'NINEA-001' }) },
       user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Administrateur' }) },
       supplierInvoice: { create: jest.fn().mockResolvedValue(stored) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
@@ -41,6 +44,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
       referenceKey: 'FAC-2026-04',
       issuedAt: stored.issuedAt,
       amount: null,
+      amountHt: null,
+      taxAmount: null,
+      taxDeductible: false,
       fileName: 'facture.pdf',
       sizeBytes: 32,
       sha256: 'a'.repeat(64),
@@ -75,7 +81,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
 
   it('audits downloads with the supplier, reference and checksum', async () => {
     const auditLog = { create: jest.fn().mockResolvedValue({}) };
-    const repository = new PrismaSupplierInvoicesRepository({ auditLog } as unknown as PrismaService);
+    const repository = new PrismaSupplierInvoicesRepository({
+      $transaction: (work: (tx: unknown) => unknown) => work({ auditLog }),
+    } as unknown as PrismaService);
     const invoice = {
       id: invoiceId,
       supplierId,
@@ -99,7 +107,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
 
   it('audits invoice consultations with the supplier, reference and checksum', async () => {
     const auditLog = { create: jest.fn().mockResolvedValue({}) };
-    const repository = new PrismaSupplierInvoicesRepository({ auditLog } as unknown as PrismaService);
+    const repository = new PrismaSupplierInvoicesRepository({
+      $transaction: (work: (tx: unknown) => unknown) => work({ auditLog }),
+    } as unknown as PrismaService);
     const invoice = {
       id: invoiceId,
       supplierId,
@@ -127,7 +137,7 @@ describe('PrismaSupplierInvoicesRepository', () => {
       clientVersion: '6.19.3',
     });
     const tx = {
-      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId }) },
+      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId, taxId: 'NINEA-001' }) },
       user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Administrateur' }) },
       supplierInvoice: { create: jest.fn().mockRejectedValue(duplicate) },
       auditLog: { create: jest.fn() },
@@ -142,6 +152,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
         referenceKey: 'FAC-2026-04',
         issuedAt: new Date('2026-04-21T00:00:00.000Z'),
         amount: null,
+        amountHt: null,
+        taxAmount: null,
+        taxDeductible: false,
         fileName: 'facture.pdf',
         sizeBytes: 32,
         sha256: 'a'.repeat(64),

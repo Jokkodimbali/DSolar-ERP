@@ -6,7 +6,7 @@ import { SuppliersService } from './suppliers.service';
 describe('SuppliersService', () => {
   let repository: jest.Mocked<SuppliersRepository>;
   let service: SuppliersService;
-  const supplier = { id: 'supplier-id', name: 'Fournisseur A', active: true };
+  const supplier = { id: 'supplier-id', name: 'Fournisseur A', taxId: 'NINEA-001', active: true };
   beforeEach(() => {
     repository = {
       list: jest.fn(),
@@ -20,10 +20,11 @@ describe('SuppliersService', () => {
   });
   it('normalise les coordonnées à la création', async () => {
     repository.create.mockResolvedValue(supplier);
-    await service.create({ name: ' Fournisseur A ', email: ' TEST@EXAMPLE.COM ' }, 'actor');
+    await service.create({ name: ' Fournisseur A ', taxId: ' NINEA-001 ', email: ' TEST@EXAMPLE.COM ' }, 'actor');
     expect(repository.create).toHaveBeenCalledWith(
       {
         name: 'Fournisseur A',
+        taxId: 'NINEA-001',
         email: 'test@example.com',
       },
       'actor',

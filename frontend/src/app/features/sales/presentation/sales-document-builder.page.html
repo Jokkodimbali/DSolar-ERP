@@ -246,7 +246,7 @@
               <div class="document-selected-products-heading">
                 <div>
                   <h4 id="selected-products-title">Articles du devis</h4>
-                  <p>Les tarifs, taxes et magasins sont repris automatiquement.</p>
+                  <p>Les tarifs, la TVA et les magasins sont repris automatiquement.</p>
                 </div>
                 <span>{{ form.controls.lines.length }} / 100</span>
               </div>
@@ -593,7 +593,9 @@
                 </span>
               </div>
               <div class="paper-company-details">
-                @if (company().address) { <span>{{ company().address }}</span> } @if (company().phone ||
+                @if (company().shareCapital) {
+                <span>Capital social : {{ previewMoney(company().shareCapital) }}</span>
+                } @if (company().address) { <span>{{ company().address }}</span> } @if (company().phone ||
                 company().additionalPhones?.length || company().email) {
                 <span>{{ companyContactLine() }}</span>
                 } @if (company().taxId || company().registrationNumber) {
@@ -616,7 +618,7 @@
                 LIVRAISON' }}</span
               >
               <strong>{{ previewReference() }}</strong>
-              <small>PRÉPARÉ LE {{ today | appDate:'dd/MM/yyyy' }}</small>
+              <small>DATE : {{ today | appDate:'dd/MM/yyyy' }}</small>
               <small>APERÇU · BROUILLON</small>
             </div>
           </header>
@@ -647,7 +649,12 @@
               </div>
               @if (selectedCustomer()?.taxId) { <span>NINEA {{ selectedCustomer()?.taxId }}</span> }
               <span>Commande {{ selected.number }}</span>
-              } @else {
+              @if (kind() === 'invoice') {
+              <span
+                >Facture créée par : {{ existingInvoice()?.createdByName || session.user()?.nomComplet
+                }}</span
+              >
+              } } @else {
               <strong>Client à sélectionner</strong>
               <span>Choisissez une commande pour compléter le document.</span>
               }
@@ -681,13 +688,13 @@
           @if (proformaPreview().pricingReady) {
           <div class="paper-tax-summary">
             <span>Total HT <strong>{{ previewMoney(proformaPreview().ht) }}</strong></span>
-            <span>Taxes estimées <strong>{{ previewMoney(proformaPreview().tax) }}</strong></span>
+            <span>TVA <strong>{{ previewMoney(proformaPreview().tax) }}</strong></span>
           </div>
           <div class="paper-total-highlight">
-            <span>Total TTC estimé <small>Estimation en FCFA</small></span>
+            <span>Total TTC <small>En FCFA</small></span>
             <strong>{{ previewMoney(proformaPreview().total) }}</strong>
           </div>
-          <p class="paper-footnote">Montants estimatifs à confirmer lors de la validation du devis.</p>
+          <p class="paper-footnote">Montants à confirmer lors de la validation du devis.</p>
           } @else {
           <p class="paper-footnote" role="status">
             Les tarifs et le total se calculent automatiquement dès que les prix sont chargés.

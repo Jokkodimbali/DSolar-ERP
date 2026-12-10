@@ -18,6 +18,9 @@ export interface SupplierInvoiceUpload {
   reference: string;
   issuedAt: string;
   amount?: string;
+  amountHt?: string;
+  taxAmount?: string;
+  taxDeductible?: string;
 }
 
 @Injectable()
@@ -52,6 +55,16 @@ export class SupplierInvoicesService {
 
     const issuedAt = this.parseIssuedAt(input.issuedAt);
     const amount = this.parseAmount(input.amount);
+    const amountHt = this.parseAmount(input.amountHt);
+    const taxAmount = this.parseAmount(input.taxAmount, true);
+    const taxDeductible = input.taxDeductible === 'true';
+    if (!amount || !amountHt || !taxAmount)
+      throw new BadRequestException('Renseignez les montants HT, TVA et TTC de la facture fournisseur.');
+    const cents = (value: string) => BigInt(value.replace('.', ''));
+    if (cents(amount) !== cents(amountHt) + cents(taxAmount))
+      throw new BadRequestException('Le montant TTC doit être égal au montant HT plus la TVA.');
+    if (taxDeductible && Number(taxAmount) <= 0)
+      throw new BadRequestException('Une TVA nulle ne peut pas être déclarée comme déductible.');
     const validatedFile = validateSupplierInvoiceFile(file);
     const sha256 = createHash('sha256').update(validatedFile.data).digest('hex');
     const createInput: SupplierInvoiceCreateInput = {
@@ -59,6 +72,9 @@ export class SupplierInvoicesService {
       referenceKey: reference.normalize('NFKC').toUpperCase(),
       issuedAt,
       amount,
+      amountHt,
+      taxAmount,
+      taxDeductible,
       fileName: validatedFile.fileName,
       sizeBytes: validatedFile.sizeBytes,
       sha256,
@@ -104,11 +120,11 @@ export class SupplierInvoicesService {
     return date;
   }
 
-  private parseAmount(value?: string): string | null {
+  private parseAmount(value?: string, allowZero = false): string | null {
     if (value === undefined || value.trim() === '') return null;
     const normalized = value.trim().replace(',', '.');
     const match = /^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(normalized);
-    if (!match || !/[1-9]/.test(normalized))
+    if (!match || (!allowZero && !/[1-9]/.test(normalized)))
       throw new BadRequestException('Le montant doit être positif et comporter au plus deux décimales.');
     return `${match[1]}.${(match[2] ?? '').padEnd(2, '0')}`;
   }

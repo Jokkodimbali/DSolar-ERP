@@ -71,6 +71,12 @@ export class ToastService {
     this.remove(id);
   }
 
+  dismissStockAlerts(): void {
+    for (const item of this.items()) {
+      if (item.persistent && item.dedupeKey?.startsWith('stock-alert:')) this.remove(item.id);
+    }
+  }
+
   private remove(id: number): void {
     const timer = this.timers.get(id);
     if (timer) clearTimeout(timer);

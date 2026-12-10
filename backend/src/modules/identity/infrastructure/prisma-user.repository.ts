@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { IdentityUser } from '../domain/identity.types';
-import { INTERNAL_PERMISSIONS } from '../domain/internal-permissions';
+import { ALL_STORE_ROLES, INTERNAL_PERMISSIONS, INTERNAL_ROLES } from '../domain/internal-permissions';
 import { AccessUser, UserRepository } from '../application/ports';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class PrismaUserRepository implements UserRepository {
              ) AS permissions
       FROM "User" AS u
       LEFT JOIN "UserRole" AS ur ON ur."userId" = u.id
-      LEFT JOIN "Role" AS r ON r.id = ur."roleId" AND r.code IN ('ADMIN', 'MAGASINIER')
+      LEFT JOIN "Role" AS r ON r.id = ur."roleId" AND r.code IN (${Prisma.join([...INTERNAL_ROLES])})
       LEFT JOIN "RolePermission" AS rp ON rp."roleId" = r.id
       LEFT JOIN "Permission" AS p ON p.id = rp."permissionId"
       WHERE u.id = ${id}::uuid
@@ -88,7 +88,8 @@ export class PrismaUserRepository implements UserRepository {
     });
     if (!u) return null;
     const isAdmin = u.roles.some((x) => x.role.code === 'ADMIN');
-    const storeIds = isAdmin
+    const seesAllStores = u.roles.some((x) => (ALL_STORE_ROLES as readonly string[]).includes(x.role.code));
+    const storeIds = seesAllStores
       ? (await this.prisma.store.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })).map(
           (store) => store.id,
         )
@@ -103,7 +104,7 @@ export class PrismaUserRepository implements UserRepository {
       permissions: [
         ...new Set([
           ...u.roles
-            .filter((x) => ['ADMIN', 'MAGASINIER'].includes(x.role.code))
+            .filter((x) => (INTERNAL_ROLES as readonly string[]).includes(x.role.code))
             .flatMap((x) => x.role.permissions.map((y) => y.permission.code)),
           ...(isAdmin ? INTERNAL_PERMISSIONS : []),
         ]),

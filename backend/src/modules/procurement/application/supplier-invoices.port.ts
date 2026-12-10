@@ -6,6 +6,9 @@ export interface SupplierInvoiceMetadata {
   reference: string;
   issuedAt: Date;
   amount: string | null;
+  amountHt: string | null;
+  taxAmount: string | null;
+  taxDeductible: boolean;
   currency: 'XOF';
   fileName: string;
   mimeType: 'application/pdf';
@@ -24,6 +27,9 @@ export interface SupplierInvoiceCreateInput {
   referenceKey: string;
   issuedAt: Date;
   amount: string | null;
+  amountHt: string | null;
+  taxAmount: string | null;
+  taxDeductible: boolean;
   fileName: string;
   sizeBytes: number;
   sha256: string;

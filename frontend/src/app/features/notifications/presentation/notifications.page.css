@@ -662,3 +662,11 @@
     padding: 12px 14px;
   }
 }
+
+.notification-record h3 a {
+  color: inherit;
+}
+
+.notification-record h3 a:hover {
+  color: var(--brand-teal, #0d766e);
+}

@@ -234,7 +234,12 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
     const supplierResponse = await request(
       '/suppliers',
       'POST',
-      { name: 'Fournisseur contrat CI', email: 'supplier@example.test', address: 'Dakar CI' },
+      {
+        name: 'Fournisseur contrat CI',
+        taxId: 'NINEA-CI-001',
+        email: 'supplier@example.test',
+        address: 'Dakar CI',
+      },
       keeper.jetonAcces,
     );
     expect(supplierResponse.status).toBe(201);
@@ -247,7 +252,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       (await request(supplierPath + '/purchases-summary', 'GET', undefined, keeper.jetonAcces)).status,
     ).toBe(403);
     expect((await request(supplierPath + '/purchases-summary')).status).toBe(401);
-    const command = { name: 'Fournisseur idempotent CI', operationKey: crypto.randomUUID() };
+    const command = {
+      name: 'Fournisseur idempotent CI',
+      taxId: 'NINEA-CI-002',
+      operationKey: crypto.randomUUID(),
+    };
     const duplicates = await Promise.all([
       request('/suppliers', 'POST', command, keeper.jetonAcces),
       request('/suppliers', 'POST', command, keeper.jetonAcces),
@@ -502,7 +511,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
       const productResponse = await request(
         '/products',
         'POST',
-        { name: 'Panneau proforma CI', isSolarPlant: false },
+        { name: 'Onduleur proforma CI', isSolarPlant: false },
         token,
       );
       expect(productResponse.status).toBe(201);

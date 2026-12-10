@@ -59,6 +59,10 @@
       <dd>{{ labels[invoice.status] }}</dd>
     </div>
     <div>
+      <dt>Créée par</dt>
+      <dd>{{ invoice.createdByName || '—' }}</dd>
+    </div>
+    <div>
       <dt>Émission</dt>
       <dd>{{ (invoice.issuedAt | appDate: 'dd/MM/yyyy HH:mm') || '—' }}</dd>
     </div>
@@ -67,7 +71,7 @@
       <dd>{{ money(invoice.totalHt) }}</dd>
     </div>
     <div>
-      <dt>Total taxes</dt>
+      <dt>Total TVA</dt>
       <dd>{{ money(invoice.totalTax) }}</dd>
     </div>
     <div>
@@ -83,8 +87,8 @@
           <th scope="col">Quantité</th>
           <th scope="col">Prix HT</th>
           <th scope="col">Remise</th>
-          <th scope="col">Taxe</th>
-          <th scope="col">Montant taxe</th>
+          <th scope="col">Taux TVA</th>
+          <th scope="col">Montant TVA</th>
           <th scope="col">Total TTC</th>
         </tr>
       </thead>
@@ -179,6 +183,7 @@
           <th scope="col">Référence</th>
           <th scope="col">Client</th>
           <th scope="col">Statut</th>
+          <th scope="col">Créée par</th>
           <th scope="col">Total TTC</th>
           <th scope="col">Actions</th>
         </tr>
@@ -189,6 +194,7 @@
           <td>{{ invoice.number }}</td>
           <td>{{ names()[invoice.customerId] || invoice.customerId }}</td>
           <td><app-status-badge [status]="invoice.status" [label]="labels[invoice.status]" /></td>
+          <td>{{ invoice.createdByName || '—' }}</td>
           <td>{{ money(invoice.totalTtc) }}</td>
           <td>
             <div class="ui-actions">
@@ -225,7 +231,7 @@
         </tr>
         } @empty {
         <tr>
-          <td colspan="5">Aucune facture correspondante.</td>
+          <td colspan="6">Aucune facture correspondante.</td>
         </tr>
         }
       </tbody>

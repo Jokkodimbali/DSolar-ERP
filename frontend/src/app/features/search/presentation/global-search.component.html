@@ -64,12 +64,19 @@
               <app-feedback [message]="group.error" kind="error" />
             } @else {
               @for (item of group.items; track item.id) {
-                <article class="search-result">
-                  <strong>{{ item.title }}</strong>
-                  @if (item.subtitle) {
-                    <span>{{ item.subtitle }}</span>
-                  }
-                </article>
+                @if (link(group.label, item.id); as target) {
+                  <a
+                    class="search-result"
+                    [routerLink]="target.path"
+                    [queryParams]="target.query"
+                    (click)="open.set(false)"
+                  >
+                    <strong>{{ item.title }}</strong>
+                    @if (item.subtitle) {
+                      <span>{{ item.subtitle }}</span>
+                    }
+                  </a>
+                }
               } @empty {
                 <p class="search-empty">Aucun résultat dans cette rubrique.</p>
               }

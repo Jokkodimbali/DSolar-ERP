@@ -17,8 +17,12 @@ describe('Contrat utilisateur', () => {
     expect(parseUsers([{ ...user, status: 'DISABLED' }])[0]?.status).toBe('DISABLED');
   });
 
+  it('accepte le rôle commercial', () => {
+    expect(parseUsers([{ ...user, roleCodes: ['COMMERCIAL'] }])[0]!.role).toBe('COMMERCIAL');
+  });
+
   it('rejette les anciens rôles, statuts et identifiants invalides', () => {
-    expect(() => parseUsers([{ ...user, roleCodes: ['COMMERCIAL'] }])).toThrow();
+    expect(() => parseUsers([{ ...user, roleCodes: ['CAISSIER'] }])).toThrow();
     expect(() => parseUsers([{ ...user, roleCodes: ['ADMIN', 'MAGASINIER'] }])).toThrow();
     expect(() => parseUsers([{ ...user, status: 'UNKNOWN' }])).toThrow();
     expect(() => parseUsers([{ ...user, id: 'incorrect' }])).toThrow();

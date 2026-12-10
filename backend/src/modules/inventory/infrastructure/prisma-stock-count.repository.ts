@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { validWholeQuantity } from '../domain/stock-quantity';
 import { CountLineInput, StockCountRepository } from '../application/stock-count.port';
 import { loadCompanyDocumentBrand } from '../../../shared/company-document-brand';
+import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
 export class PrismaStockCountRepository implements StockCountRepository {
@@ -17,7 +18,7 @@ export class PrismaStockCountRepository implements StockCountRepository {
         where: { id: actorId },
         select: {
           status: true,
-          roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } },
+          roles: { where: { role: { code: { in: [...ALL_STORE_ROLES] } } }, select: { roleId: true } },
         },
       }),
       tx.userStoreAccess.findFirst({ where: { storeId, userId: actorId } }),

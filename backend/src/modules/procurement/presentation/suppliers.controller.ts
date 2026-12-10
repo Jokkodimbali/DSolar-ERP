@@ -13,11 +13,11 @@ export class SupplierDto {
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   operationKey?: string;
   @IsString() @IsNotEmpty() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) name!: string;
-  @IsOptional()
   @IsString()
+  @IsNotEmpty()
   @MaxLength(100)
-  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 100 })
-  taxId?: string | null;
+  @SwaggerField({ type: String, maxLength: 100 })
+  taxId!: string;
   @IsOptional()
   @IsString()
   @MaxLength(50)
@@ -68,10 +68,10 @@ export class UpdateSupplierDto {
 @Controller('suppliers')
 export class SuppliersController {
   constructor(private readonly suppliers: SuppliersService) {}
-  @Get() @RequirePermissions('inventory.read') list() {
+  @Get() @RequirePermissions('inventory.manage') list() {
     return this.suppliers.list();
   }
-  @Get(':id') @RequirePermissions('inventory.read') get(@Param('id', ParseUUIDPipe) id: string) {
+  @Get(':id') @RequirePermissions('inventory.manage') get(@Param('id', ParseUUIDPipe) id: string) {
     return this.suppliers.get(id);
   }
   @Post() @RequirePermissions('inventory.manage') @SuccessMessage('Fournisseur créé.') create(
