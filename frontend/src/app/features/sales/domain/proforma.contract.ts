@@ -96,7 +96,8 @@ export function proformaInput(customerId: string, lines: readonly LineDraft[]): 
       if (keys.has(key)) throw new Error('Un produit est présent deux fois dans le même magasin.');
       keys.add(key);
       const taxRate = decimal(line.taxRate, 4);
-      if (taxRate > 100) throw new Error('Le taux de taxe ne peut pas dépasser 100 %.');
+      if (taxRate !== 0 && taxRate !== 18)
+        throw new Error('Seuls les taux de TVA 0 % et 18 % sont autorisés.');
       return {
         productId,
         storeId: location,

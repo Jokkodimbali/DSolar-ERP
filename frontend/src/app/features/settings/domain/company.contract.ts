@@ -193,11 +193,8 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
   result.lowStockThreshold = threshold;
   result.notificationsEnabled = notifications;
   const defaultTaxRate = value['defaultTaxRate'] ?? '18.0000';
-  if (
-    typeof defaultTaxRate !== 'string' ||
-    !/^(?:100(?:\.0{1,4})?|(?:0|[1-9]\d?)(?:\.\d{1,4})?)$/.test(defaultTaxRate.replace(',', '.'))
-  )
-    throw new Error('Le taux de TVA doit être compris entre 0 et 100 %, avec quatre décimales maximum.');
+  if (typeof defaultTaxRate !== 'string' || ![0, 18].includes(Number(defaultTaxRate.replace(',', '.'))))
+    throw new Error('Le taux de TVA doit être de 0 % ou 18 %.');
   const [taxWhole = '0', taxFraction = ''] = defaultTaxRate.replace(',', '.').split('.');
   result.defaultTaxRate = taxWhole + '.' + taxFraction.padEnd(4, '0');
   return result;

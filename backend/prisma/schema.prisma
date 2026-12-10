@@ -431,6 +431,9 @@ model SupplierInvoice {
   referenceKey String @db.VarChar(300)
   issuedAt DateTime
   amount Decimal? @db.Decimal(18,2)
+  amountHt Decimal? @db.Decimal(18,2)
+  taxAmount Decimal? @db.Decimal(18,2)
+  taxDeductible Boolean @default(false)
   currency String @default("XOF") @db.VarChar(3)
   fileName String @db.VarChar(255)
   mimeType String @default("application/pdf") @db.VarChar(50)
@@ -444,6 +447,7 @@ model SupplierInvoice {
   @@unique([supplierId, sha256])
   @@index([supplierId, referenceKey, issuedAt])
   @@index([supplierId, issuedAt, uploadedAt])
+  @@index([issuedAt, taxDeductible])
 }
 model PurchaseOrder {
   id String @id @default(uuid()) @db.Uuid

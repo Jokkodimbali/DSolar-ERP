@@ -15,6 +15,9 @@ export interface SupplierInvoiceUpload {
   reference: string;
   issuedAt: string;
   amount: string;
+  amountHt: string;
+  taxAmount: string;
+  taxDeductible: boolean;
   file: File;
 }
 
@@ -35,6 +38,9 @@ export class SupplierInvoicesApi {
     form.append('reference', input.reference);
     form.append('issuedAt', input.issuedAt);
     if (input.amount) form.append('amount', input.amount);
+    form.append('amountHt', input.amountHt);
+    form.append('taxAmount', input.taxAmount);
+    form.append('taxDeductible', String(input.taxDeductible));
     form.append('file', input.file, input.file.name);
     return this.http.post<unknown>(this.path(id), form).pipe(map((value) => parseSupplierInvoice(value, id)));
   }

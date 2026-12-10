@@ -96,7 +96,6 @@ export class ProductsPage {
     }),
     categoryId: new FormControl('', { nonNullable: true }),
     brandId: new FormControl('', { nonNullable: true }),
-    taxRegimeId: new FormControl('', { nonNullable: true }),
     isSolarPlant: new FormControl(false, { nonNullable: true }),
   });
   readonly priceForm = new FormGroup({
@@ -164,10 +163,6 @@ export class ProductsPage {
 
   nameOf(references: readonly Reference[], id: string | null): string {
     return references.find((ref) => ref.id === id)?.name ?? '—';
-  }
-
-  hasTaxRegime(id: string): boolean {
-    return this.taxes().some((reference) => reference.id === id);
   }
 
   isSelectedForSale(productId: string): boolean {
@@ -317,7 +312,6 @@ export class ProductsPage {
             unit: 'PIECE',
             categoryId: '',
             brandId: '',
-            taxRegimeId: '',
             isSolarPlant: false,
           }
         : {
@@ -326,7 +320,6 @@ export class ProductsPage {
             unit: product.unit,
             categoryId: product.categoryId ?? '',
             brandId: product.brandId ?? '',
-            taxRegimeId: product.taxRegimeId ?? '',
             isSolarPlant: product.isSolarPlant,
           },
     );
@@ -347,7 +340,7 @@ export class ProductsPage {
       unit: value.unit.trim(),
       categoryId: value.categoryId || null,
       brandId: value.brandId || null,
-      taxRegimeId: value.taxRegimeId || null,
+      taxRegimeId: null,
       isSolarPlant: value.isSolarPlant,
     };
     this.mutate(
@@ -472,11 +465,9 @@ export class ProductsPage {
     for (const message of messages) {
       const normalized = message.toLocaleLowerCase('fr');
       if (scope === 'product' && /catégorie, marque ou régime fiscal invalide/.test(normalized)) {
-        const references = [
-          this.form.controls.categoryId,
-          this.form.controls.brandId,
-          this.form.controls.taxRegimeId,
-        ].filter((control) => control.value.trim());
+        const references = [this.form.controls.categoryId, this.form.controls.brandId].filter((control) =>
+          control.value.trim(),
+        );
         references.forEach((control) => this.setFieldError(control, message));
         if (references.length) {
           assigned = true;
@@ -491,7 +482,6 @@ export class ProductsPage {
               { pattern: /unité/, control: this.form.controls.unit },
               { pattern: /catégorie/, control: this.form.controls.categoryId },
               { pattern: /marque/, control: this.form.controls.brandId },
-              { pattern: /régime fiscal|fiscal/, control: this.form.controls.taxRegimeId },
             ]
           : [
               { pattern: /prix de vente|saleprice/, control: this.priceForm.controls.salePrice },

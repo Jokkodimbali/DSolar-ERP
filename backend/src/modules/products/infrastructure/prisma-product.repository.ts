@@ -115,6 +115,7 @@ export class PrismaProductRepository implements ProductRepository {
   }
   async create(input: CreateProduct) {
     try {
+      const taxRegimeId = await this.taxRegimeFor(input.name, input.categoryId ?? null);
       return await this.prisma.product.create({
         data: {
           name: input.name,
@@ -123,7 +124,7 @@ export class PrismaProductRepository implements ProductRepository {
           isSolarPlant: input.isSolarPlant,
           categoryId: input.categoryId ?? undefined,
           brandId: input.brandId ?? undefined,
-          taxRegimeId: input.taxRegimeId ?? undefined,
+          taxRegimeId,
         },
       });
     } catch (e: unknown) {
@@ -133,7 +134,22 @@ export class PrismaProductRepository implements ProductRepository {
   }
   async update(id: string, input: UpdateProduct) {
     try {
-      return await this.prisma.product.update({ where: { id }, data: input });
+      let taxRegimeId: string | undefined;
+      if (input.name !== undefined || input.categoryId !== undefined || input.taxRegimeId !== undefined) {
+        const current = await this.prisma.product.findUnique({
+          where: { id },
+          select: { name: true, categoryId: true },
+        });
+        if (!current) throw new NotFoundException('Produit introuvable.');
+        taxRegimeId = await this.taxRegimeFor(
+          input.name ?? current.name,
+          input.categoryId === undefined ? current.categoryId : input.categoryId,
+        );
+      }
+      return await this.prisma.product.update({
+        where: { id },
+        data: { ...input, ...(taxRegimeId ? { taxRegimeId } : {}) },
+      });
     } catch (e: unknown) {
       this.mapError(e);
       throw e;
@@ -146,6 +162,19 @@ export class PrismaProductRepository implements ProductRepository {
       this.mapError(e);
       throw e;
     }
+  }
+  private async taxRegimeFor(name: string, categoryId: string | null): Promise<string> {
+    const category = categoryId
+      ? await this.prisma.category.findUnique({ where: { id: categoryId }, select: { name: true } })
+      : null;
+    const label = `${name} ${category?.name ?? ''}`
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    const code = !label.includes('control box') && /(batter|panneau|regulateur|support)/.test(label) ? 'TVA-0' : 'TVA-18';
+    const regime = await this.prisma.taxRegime.findUnique({ where: { code }, select: { id: true } });
+    if (!regime) throw new ConflictException('Le régime fiscal automatique est absent de la base.');
+    return regime.id;
   }
   private mapError(e: unknown) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

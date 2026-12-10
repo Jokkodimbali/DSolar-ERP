@@ -34,6 +34,9 @@ import { SessionService } from '../../../auth/application/session.service';
             >
               <app-ui-icon name="dashboard" /> Vue d’ensemble
             </a>
+            <a routerLink="/comptabilite/tva" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+              <app-ui-icon name="calendar" /> TVA mensuelle
+            </a>
           }
           <a
             routerLink="/comptabilite/tresorerie"

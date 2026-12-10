@@ -43,7 +43,7 @@
     </label>
 
     <label class="ui-field">
-      Montant indiqué (FCFA), facultatif
+      Montant TTC (FCFA)
       <input
         type="text"
         inputmode="decimal"
@@ -57,6 +57,40 @@
         >
       }
     </label>
+
+    <label class="ui-field"
+      >Montant HT (FCFA)
+      <input
+        type="text"
+        inputmode="decimal"
+        formControlName="amountHt"
+        placeholder="Ex. 100000,00"
+        required
+      />
+      @if (form.controls.amountHt.touched && form.controls.amountHt.invalid) {
+        <small class="supplier-invoice-field-error">Indiquez le montant HT de la facture.</small>
+      }
+    </label>
+
+    <label class="ui-field"
+      >TVA facturée (FCFA)
+      <input
+        type="text"
+        inputmode="decimal"
+        formControlName="taxAmount"
+        placeholder="Ex. 18000,00"
+        required
+      />
+      @if (form.controls.taxAmount.touched && form.controls.taxAmount.invalid) {
+        <small class="supplier-invoice-field-error"
+          >Indiquez la TVA facturée, ou 0 si elle est exonérée.</small
+        >
+      }
+    </label>
+
+    <label class="ui-field"
+      ><input type="checkbox" formControlName="taxDeductible" /> TVA déductible sur cette facture</label
+    >
 
     <label class="ui-field supplier-invoice-file-field">
       Fichier PDF original
@@ -130,6 +164,12 @@
                     <span>{{ invoice.issuedAt | appDate: 'dd/MM/yyyy' }}</span>
                     @if (invoice.amount) {
                       <strong>{{ money(invoice.amount) }}</strong>
+                      @if (invoice.taxAmount) {
+                        <span
+                          >TVA {{ money(invoice.taxAmount) }} ·
+                          {{ invoice.taxDeductible ? 'déductible' : 'non déductible' }}</span
+                        >
+                      }
                     } @else {
                       <span class="supplier-invoice-unspecified">Montant non renseigné</span>
                     }

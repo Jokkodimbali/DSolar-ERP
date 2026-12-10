@@ -71,6 +71,8 @@ export class ProformasService {
     for (const line of input.lines) {
       if (![line.quantity, line.unitPrice, line.discount, line.taxRate].every(Number.isFinite))
         throw new BadRequestException('Montants ou taux invalides.');
+      if (line.taxRate !== 0 && line.taxRate !== 18)
+        throw new BadRequestException('Seuls les taux de TVA 0 % et 18 % sont autorisés.');
       if (!validWholeQuantityNumber(line.quantity))
         throw new BadRequestException('La quantité doit être un entier strictement positif.');
       const key = line.storeId + ':' + line.productId;

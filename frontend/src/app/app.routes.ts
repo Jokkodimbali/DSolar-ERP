@@ -61,6 +61,14 @@ export const routes: Routes = [
           ),
         children: [
           {
+            path: 'tva',
+            canActivate: [usersGuard],
+            loadComponent: () =>
+              import('./features/accounting/ledger/presentation/monthly-vat.page').then(
+                (m) => m.MonthlyVatPage,
+              ),
+          },
+          {
             path: '',
             pathMatch: 'full',
             canActivate: [usersGuard],

@@ -34,6 +34,9 @@ function statements(
       throw new Error('Produit invalide : ' + p.id);
     const categoryId = uuid('category:' + p.category),
       productId = p.id;
+    const taxCode = !/control box/i.test(p.name) && /(batter|panneau|régulateur|regulateur|support)/i.test(`${p.name} ${p.category}`)
+      ? 'TVA-0'
+      : 'TVA-18';
     const description = [
       p.description,
       p.specs?.length ? 'Spécifications :\n' + JSON.stringify(p.specs, null, 2) : '',
@@ -47,7 +50,7 @@ function statements(
       `INSERT INTO "Category" (id,code,name) VALUES (${quote(categoryId)}::uuid,${quote('WEB-' + categoryId.slice(0, 8))},${quote(p.category)}) ON CONFLICT (id) DO NOTHING`,
     );
     sql.push(
-      `INSERT INTO "Product" (id,name,description,unit,active,"updatedAt","isSolarPlant","categoryId") VALUES (${quote(productId)}::uuid,${quote(p.name)},${quote(description)},'PIECE',true,now(),${p.category.toLowerCase() === 'kit'},${quote(categoryId)}::uuid) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO "Product" (id,name,description,unit,active,"updatedAt","isSolarPlant","categoryId","taxRegimeId") VALUES (${quote(productId)}::uuid,${quote(p.name)},${quote(description)},'PIECE',true,now(),${p.category.toLowerCase() === 'kit'},${quote(categoryId)}::uuid,(SELECT id FROM "TaxRegime" WHERE code=${quote(taxCode)})) ON CONFLICT (id) DO NOTHING`,
     );
     sql.push(
       `INSERT INTO "ProductPrice" (id,"productId","salePrice","validFrom") SELECT ${quote(uuid('price:' + p.id))}::uuid,${quote(productId)}::uuid,${quote(p.price)}::numeric,now() WHERE NOT EXISTS (SELECT 1 FROM "ProductPrice" WHERE "productId"=${quote(productId)}::uuid AND "validTo" IS NULL) ON CONFLICT (id) DO NOTHING`,

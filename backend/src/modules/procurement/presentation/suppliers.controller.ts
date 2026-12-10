@@ -13,11 +13,11 @@ export class SupplierDto {
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   operationKey?: string;
   @IsString() @IsNotEmpty() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) name!: string;
-  @IsOptional()
   @IsString()
+  @IsNotEmpty()
   @MaxLength(100)
-  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 100 })
-  taxId?: string | null;
+  @SwaggerField({ type: String, maxLength: 100 })
+  taxId!: string;
   @IsOptional()
   @IsString()
   @MaxLength(50)

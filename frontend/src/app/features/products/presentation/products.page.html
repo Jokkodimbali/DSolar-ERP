@@ -188,7 +188,7 @@
         </select>
       </label>
       <label class="products-filter-field">
-        <span>Centre solaire</span>
+        <span>Centrale solaire</span>
         <select #solar>
           <option value="">Tous</option>
           <option value="true">Oui</option>
@@ -259,7 +259,7 @@
                   <strong>{{ product.name }}</strong>
                   <span class="products-product-sku">{{ product.sku }}</span>
                   @if (product.isSolarPlant) {
-                  <span class="products-product-tag">Centre solaire</span>
+                  <span class="products-product-tag">Centrale solaire</span>
                   }
                 </div>
               </div>
@@ -279,7 +279,7 @@
             <td data-label="Marque">{{ nameOf(brands(), product.brandId) }}</td>
             <td data-label="Unité"><span class="products-unit">{{ product.unit }}</span></td>
             <td data-label="Fiscalité">
-              {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}
+              {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Régime à attribuer' }}
             </td>
             <td data-label="Statut"><app-status-badge [active]="product.active" /></td>
             <td data-label="Actions">
@@ -356,7 +356,7 @@
               <strong>{{ product.name }}</strong>
               <span class="products-product-sku">{{ product.sku }}</span>
               @if (product.isSolarPlant) {
-              <span class="products-product-tag">Centre solaire</span>
+              <span class="products-product-tag">Centrale solaire</span>
               }
             </div>
           </div>
@@ -389,7 +389,7 @@
           </div>
           <div>
             <dt>Régime fiscal</dt>
-            <dd>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}</dd>
+            <dd>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Régime à attribuer' }}</dd>
           </div>
         </dl>
         <footer class="products-card-footer">
@@ -677,32 +677,18 @@
             }
           </div>
           <div class="products-form-field">
-            <label for="product-tax">Régime fiscal</label>
-            <select
-              id="product-tax"
-              formControlName="taxRegimeId"
-              [attr.aria-invalid]="form.controls.taxRegimeId.invalid"
-              [attr.aria-describedby]="form.controls.taxRegimeId.invalid ? 'product-tax-error' : null"
+            <span>Régime fiscal automatique</span>
+            <small
+              >Batteries, panneaux, régulateurs et supports : TVA à 0 % selon le classement défini. Autres
+              produits : TVA à 18 %.</small
             >
-              <option value="">Taux TVA de l’entreprise</option>
-              @if (form.controls.taxRegimeId.value && !hasTaxRegime(form.controls.taxRegimeId.value)) {
-              <option [value]="form.controls.taxRegimeId.value">Régime actuel indisponible</option>
-              } @for (ref of taxes(); track ref.id) {
-              <option [value]="ref.id">{{ ref.name }} · {{ ref.rate }} %</option>
-              }
-            </select>
-            @if (form.controls.taxRegimeId.hasError('server')) {
-            <span class="products-field-error" id="product-tax-error"
-              >{{ form.controls.taxRegimeId.getError('server') }}</span
-            >
-            }
           </div>
           <label class="products-solar-option">
             <input type="checkbox" formControlName="isSolarPlant" />
             <span class="products-solar-check"><app-ui-icon name="check" /></span>
             <span>
-              <strong>Centre solaire</strong>
-              <small>Identifier cette référence comme un centre solaire.</small>
+              <strong>Centrale solaire</strong>
+              <small>Identifier cette référence comme une centrale solaire.</small>
             </span>
           </label>
         </div>
@@ -763,11 +749,13 @@
       </article>
       <article class="products-detail-card">
         <span class="products-detail-label">Régime fiscal</span>
-        <strong>{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Taux entreprise' }}</strong>
+        <strong
+          >{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Régime à attribuer' }}</strong
+        >
       </article>
       <article class="products-detail-card">
         <span class="products-detail-label">Type de référence</span>
-        <strong>{{ product.isSolarPlant ? 'Centre solaire' : 'Produit standard' }}</strong>
+        <strong>{{ product.isSolarPlant ? 'Centrale solaire' : 'Produit standard' }}</strong>
       </article>
     </div>
 

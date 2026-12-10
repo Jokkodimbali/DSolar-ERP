@@ -5,8 +5,10 @@ import { pdfText, renderPdfPages } from './text-pdf';
 
 const PAGE_WIDTH = 595;
 const TABLE_TOP = 574;
+// Keep totals and payment details clear of the signature block on the final page.
 const LAST_ROW_BOTTOM = 314;
 const REGULAR_ROW_BOTTOM = 70;
+const SIGNATURE_ZONE = { x: 36, y: 90, width: 523, height: 80 };
 const COLORS = {
   header: '0.10 0.23 0.21',
   table: '0.12 0.30 0.25',
@@ -373,19 +375,38 @@ function finalSection(
       ),
     );
   }
-  result.push(rect(36, 112, 523, 94, COLORS.pale));
-  result.push(stroke(36, 112, 523, 94, COLORS.line));
-  result.push(label("CACHET ET SIGNATURE DE L'ENTREPRISE", 47, 188, size(9), COLORS.muted, true));
+  result.push(
+    rect(SIGNATURE_ZONE.x, SIGNATURE_ZONE.y, SIGNATURE_ZONE.width, SIGNATURE_ZONE.height, COLORS.pale),
+  );
+  result.push(
+    stroke(SIGNATURE_ZONE.x, SIGNATURE_ZONE.y, SIGNATURE_ZONE.width, SIGNATURE_ZONE.height, COLORS.line),
+  );
+  result.push(
+    label(
+      "CACHET ET SIGNATURE DE L'ENTREPRISE",
+      SIGNATURE_ZONE.x + 11,
+      SIGNATURE_ZONE.y + SIGNATURE_ZONE.height - 12,
+      size(9),
+      COLORS.muted,
+      true,
+    ),
+  );
   if (stamp) {
-    const scale = Math.min(190 / stamp.width, 64 / stamp.height);
+    const scale = Math.min(190 / stamp.width, 50 / stamp.height);
     const width = Number((stamp.width * scale).toFixed(3));
     const height = Number((stamp.height * scale).toFixed(3));
     result.push(
-      'q ' + width + ' 0 0 ' + height + ' 52 ' + (120 + (64 - height) / 2).toFixed(3) + ' cm /Stamp Do Q',
+      'q ' +
+        width +
+        ' 0 0 ' +
+        height +
+        ' 52 ' +
+        (SIGNATURE_ZONE.y + 5 + (50 - height) / 2).toFixed(3) +
+        ' cm /Stamp Do Q',
     );
   }
   if (signature) {
-    const scale = Math.min(190 / signature.width, 70 / signature.height);
+    const scale = Math.min(190 / signature.width, 50 / signature.height);
     const width = Number((signature.width * scale).toFixed(3));
     const height = Number((signature.height * scale).toFixed(3));
     result.push(
@@ -394,7 +415,7 @@ function finalSection(
         ' 0 0 ' +
         height +
         ' 330 ' +
-        (118 + (70 - height) / 2).toFixed(3) +
+        (SIGNATURE_ZONE.y + 5 + (50 - height) / 2).toFixed(3) +
         ' cm /Signature Do Q',
     );
   }
@@ -410,12 +431,12 @@ function footer(
   largeText: boolean,
 ): string[] {
   const size = (value: number) => readableSize(value, largeText);
-  const result = [rule(36, 101, 559, COLORS.line)];
+  const result = [rule(36, 80, 559, COLORS.line)];
   wrap(company.documentFooter, 105)
     .slice(0, 5)
-    .forEach((line, index) => result.push(label(line, 36, 88 - index * 9, size(6.8), COLORS.muted)));
-  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 27, size(7), COLORS.muted));
-  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 27, size(7), COLORS.muted));
+    .forEach((line, index) => result.push(label(line, 36, 67 - index * 9, size(6.8), COLORS.muted)));
+  result.push(label(wrap(company.legalName || company.tradeName, 70)[0], 36, 15, size(7), COLORS.muted));
+  result.push(right(reference + ' · Page ' + page + ' / ' + count, 559, 15, size(7), COLORS.muted));
   return result;
 }
 

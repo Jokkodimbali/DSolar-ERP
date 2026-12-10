@@ -15,6 +15,9 @@ function metadata(overrides: Record<string, unknown> = {}) {
     reference: 'FAC-2026-04',
     issuedAt: new Date('2026-04-21T00:00:00.000Z'),
     amount: '125000.00',
+    amountHt: '100000.00',
+    taxAmount: '25000.00',
+    taxDeductible: true,
     currency: 'XOF' as const,
     fileName: 'facture.pdf',
     mimeType: 'application/pdf' as const,
@@ -33,7 +36,14 @@ describe('SupplierInvoicesService', () => {
     await service.upload(
       supplierId,
       actorId,
-      { reference: ' FAC-2026-04 ', issuedAt: '2026-04-21', amount: '125000,0' },
+      {
+        reference: ' FAC-2026-04 ',
+        issuedAt: '2026-04-21',
+        amount: '125000,0',
+        amountHt: '100000',
+        taxAmount: '25000',
+        taxDeductible: 'true',
+      },
       { originalname: 'facture.pdf', buffer: pdf },
     );
 
@@ -45,6 +55,9 @@ describe('SupplierInvoicesService', () => {
         referenceKey: 'FAC-2026-04',
         issuedAt: new Date('2026-04-21T00:00:00.000Z'),
         amount: '125000.00',
+        amountHt: '100000.00',
+        taxAmount: '25000.00',
+        taxDeductible: true,
         sizeBytes: pdf.length,
         sha256: createHash('sha256').update(pdf).digest('hex'),
         data: pdf,

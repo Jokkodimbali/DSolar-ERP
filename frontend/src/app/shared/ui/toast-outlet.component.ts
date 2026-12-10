@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ToastService } from './toast.service';
 
 @Component({
@@ -6,7 +6,43 @@ import { ToastService } from './toast.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="toast-outlet" aria-label="Notifications de l’application">
-      @for (toast of toasts.items(); track toast.id) {
+      @if (stockAlerts().length) {
+        <section class="stock-toast-stack" aria-label="Alertes de stock">
+          <div class="stock-toast-stack__heading">
+            <span class="stock-toast-stack__count" aria-hidden="true">{{ stockAlerts().length }}</span>
+            <strong
+              >{{ stockAlerts().length }} alerte{{ stockAlerts().length > 1 ? 's' : '' }} de stock</strong
+            >
+            <button
+              type="button"
+              class="stock-toast-stack__toggle"
+              [attr.aria-expanded]="stockAlertsExpanded()"
+              aria-controls="stock-toast-list"
+              (click)="stockAlertsExpanded.set(!stockAlertsExpanded())"
+            >
+              {{ stockAlertsExpanded() ? 'Réduire' : 'Voir' }}
+            </button>
+            <button type="button" class="stock-toast-stack__clear" (click)="closeAllStockAlerts()">
+              Tout fermer
+            </button>
+          </div>
+          <div id="stock-toast-list" class="stock-toast-stack__list" [hidden]="!stockAlertsExpanded()">
+            @for (toast of stockAlerts(); track toast.id) {
+              <div class="stock-toast-stack__item">
+                <p>{{ toast.message }}</p>
+                <button
+                  type="button"
+                  [attr.aria-label]="'Fermer l’alerte : ' + toast.message"
+                    (click)="closeStockAlert(toast.id)"
+                >
+                  ×
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+      }
+      @for (toast of otherToasts(); track toast.id) {
         <div
           class="app-toast"
           [class.app-toast--error]="toast.kind === 'error'"
@@ -43,6 +79,90 @@ import { ToastService } from './toast.service';
       gap: 10px;
       width: min(420px, calc(100vw - 32px));
       pointer-events: none;
+    }
+    .stock-toast-stack {
+      position: relative;
+      min-width: 0;
+      border: 1px solid #c9ded4;
+      border-left: 4px solid #ba7e29;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 10px 26px #102c2726;
+      pointer-events: auto;
+    }
+    .stock-toast-stack__heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 54px;
+      padding: 9px 10px;
+    }
+    .stock-toast-stack__heading strong {
+      flex: 1;
+      min-width: 100px;
+      font-size: 0.9rem;
+    }
+    .stock-toast-stack__count {
+      display: grid;
+      flex: 0 0 28px;
+      height: 28px;
+      place-items: center;
+      border-radius: 50%;
+      background: #fff3da;
+      color: #76501c;
+      font-weight: 800;
+    }
+    .stock-toast-stack__heading button,
+    .stock-toast-stack__item button {
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #24534b;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px;
+    }
+    .stock-toast-stack__heading button:hover,
+    .stock-toast-stack__heading button:focus-visible,
+    .stock-toast-stack__item button:hover,
+    .stock-toast-stack__item button:focus-visible {
+      background: #edf4f0;
+    }
+    .stock-toast-stack__heading .stock-toast-stack__clear {
+      color: #9d3440;
+    }
+    .stock-toast-stack__list {
+      display: grid;
+      max-height: min(45vh, 340px);
+      overflow-y: auto;
+      border-top: 1px solid #e5ece8;
+    }
+    .stock-toast-stack__list[hidden] {
+      display: none;
+    }
+    .stock-toast-stack__item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 12px;
+      border-bottom: 1px solid #edf1ee;
+    }
+    .stock-toast-stack__item:last-child {
+      border-bottom: 0;
+    }
+    .stock-toast-stack__item p {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 0.86rem;
+    }
+    .stock-toast-stack__item button {
+      font-size: 1.2rem;
+      line-height: 1;
     }
     .app-toast {
       display: flex;
@@ -114,4 +234,21 @@ import { ToastService } from './toast.service';
 })
 export class ToastOutletComponent {
   readonly toasts = inject(ToastService);
+  readonly stockAlertsExpanded = signal(false);
+  readonly stockAlerts = computed(() =>
+    this.toasts.items().filter((item) => item.persistent && item.dedupeKey?.startsWith('stock-alert:')),
+  );
+  readonly otherToasts = computed(() =>
+    this.toasts.items().filter((item) => !item.persistent || !item.dedupeKey?.startsWith('stock-alert:')),
+  );
+
+  closeAllStockAlerts(): void {
+    this.toasts.dismissStockAlerts();
+    this.stockAlertsExpanded.set(false);
+  }
+
+  closeStockAlert(id: number): void {
+    this.toasts.dismiss(id);
+    if (!this.stockAlerts().length) this.stockAlertsExpanded.set(false);
+  }
 }

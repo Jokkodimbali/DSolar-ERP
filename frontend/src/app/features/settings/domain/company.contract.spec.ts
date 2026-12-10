@@ -25,7 +25,8 @@ describe('Paramètres entreprise', () => {
   });
 
   it('valide et normalise le taux de TVA modifiable de l’entreprise', () => {
-    expect(companyInput({ ...input, defaultTaxRate: '15.5' }).defaultTaxRate).toBe('15.5000');
+    expect(companyInput({ ...input, defaultTaxRate: '0' }).defaultTaxRate).toBe('0.0000');
+    expect(() => companyInput({ ...input, defaultTaxRate: '15.5' })).toThrow();
     expect(() => companyInput({ ...input, defaultTaxRate: '100.01' })).toThrow();
     expect(blankCompany().defaultTaxRate).toBe('18.0000');
   });

@@ -12,7 +12,10 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
       case 'brand':
         return this.prisma.brand.findMany({ orderBy: { name: 'asc' } });
       case 'taxRegime':
-        return this.prisma.taxRegime.findMany({ orderBy: { name: 'asc' } });
+        return this.prisma.taxRegime.findMany({
+          where: { rate: { in: [new Prisma.Decimal(0), new Prisma.Decimal(18)] } },
+          orderBy: { name: 'asc' },
+        });
     }
   }
   findReference(kind: ReferenceKind, id: string) {

@@ -17,6 +17,7 @@ export class SuppliersService {
     const cleaned = this.normalize(input);
     this.validate(cleaned);
     if (!cleaned.name) throw new BadRequestException('Le nom du fournisseur est obligatoire.');
+    if (!cleaned.taxId) throw new BadRequestException('Le NINEA du fournisseur est obligatoire.');
     if (!operationKey) return this.suppliers.create(cleaned as SupplierInput, actorId);
     const fingerprint = createHash('sha256')
       .update(
@@ -35,9 +36,11 @@ export class SuppliersService {
     });
   }
   async update(id: string, input: Partial<SupplierInput>, actorId: string) {
-    await this.get(id);
+    const supplier = await this.get(id);
     const cleaned = this.normalize(input);
     this.validate(cleaned);
+    if (!(cleaned.taxId ?? supplier.taxId))
+      throw new BadRequestException('Le NINEA du fournisseur est obligatoire.');
     if (input.name !== undefined && !cleaned.name)
       throw new BadRequestException('Le nom du fournisseur est obligatoire.');
     return this.suppliers.update(id, cleaned, actorId);

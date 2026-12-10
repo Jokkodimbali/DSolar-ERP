@@ -130,6 +130,10 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
   });
   it('pagine une longue facture A4 et réserve le cachet et la signature de l’entreprise sur la dernière page', () => {
+    const stampImage = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==',
+      'base64',
+    );
     const lines = Array.from({ length: 50 }, (_, index) => ({
       ...doc.lines[0],
       sku: 'SOL-' + (index + 1),
@@ -140,17 +144,38 @@ describe('Documents PDF commerciaux', () => {
         ...doc,
         number: 'FAC-50',
         lines,
+        stamp: { mimeType: 'image/png', data: stampImage },
+        signature: { mimeType: 'image/png', data: stampImage },
         totalHt: '5000.00',
         totalTax: '900.00',
         totalTtc: '5900.00',
       })
       .toString('ascii');
-    expect(Number(data.match(/\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
+    const pageCount = Number(data.match(/\/Count (\d+)/)?.[1]);
+    expect(pageCount).toBeGreaterThan(1);
     expect(data).toContain('/MediaBox [0 0 595 842]');
     for (const value of ['TOTAL TTC : 5 900,00 FCFA', "CACHET ET SIGNATURE DE L'ENTREPRISE"]) {
       expect(data.split(Buffer.from(value, 'latin1').toString('hex'))).toHaveLength(2);
     }
     expect(data.split(Buffer.from('SIGNATURE DU CLIENT', 'latin1').toString('hex'))).toHaveLength(1);
+
+    const pageStreams = Array.from(data.matchAll(/\/Type \/Page\b[\s\S]*?\/Contents (\d+) 0 R/g), (match) => {
+      const contentId = match[1];
+      return (
+        data.match(
+          new RegExp(contentId + ' 0 obj\\n<< \/Length \\d+ >>\\nstream\\n([\\s\\S]*?)endstream'),
+        )?.[1] ?? ''
+      );
+    });
+    expect(pageStreams).toHaveLength(pageCount);
+    const signatureHeading = Buffer.from("CACHET ET SIGNATURE DE L'ENTREPRISE", 'latin1').toString('hex');
+    expect(pageStreams.slice(0, -1).join('\n')).not.toContain(signatureHeading);
+    expect(pageStreams.at(-1)).toContain(signatureHeading);
+    expect(pageStreams.at(-1)).toContain('36 90 523 80 re f');
+    for (const imageCommand of ['/Stamp Do', '/Signature Do']) {
+      expect(pageStreams.slice(0, -1).join('\n')).not.toContain(imageCommand);
+      expect(pageStreams.at(-1)).toContain(imageCommand);
+    }
   });
   it('génère un avoir avec la référence de facture et les montants fiscaux enregistrés', () => {
     const data = new SalesPdfRenderer()

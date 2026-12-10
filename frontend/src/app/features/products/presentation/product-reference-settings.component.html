@@ -28,7 +28,8 @@
         </header>
         @if (group.kind === 'tax-regimes') {
           <p class="muted small">
-            Les taux restent historisés ; ajoutez un régime pour appliquer un nouveau taux.
+            Deux taux sont disponibles : 0 % pour les produits exonérés et 18 % pour les autres produits. Les
+            factures déjà émises conservent leur taux historique.
           </p>
         }
         <div class="ui-table" role="region" [attr.aria-label]="'Liste : ' + group.label" tabindex="0">
@@ -129,9 +130,16 @@
           </label>
         }
         @if (kind === 'tax-regimes') {
-          <label class="ui-field">Taux (%) <input formControlName="rate" inputmode="decimal" /></label>
+          <label class="ui-field"
+            >Taux de TVA
+            <select formControlName="rate">
+              <option value="">Choisir un taux</option>
+              <option value="0">0 % — exonéré</option>
+              <option value="18">18 % — standard</option>
+            </select>
+          </label>
           <label class="ui-field">Base légale <input formControlName="legalBasis" /></label>
-          <p class="muted small ui-form-span">Le taux doit être validé selon le régime fiscal applicable.</p>
+          <p class="muted small ui-form-span">Seuls les taux de 0 % et 18 % sont autorisés.</p>
         }
         <div class="ui-actions ui-form-span">
           <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button>

@@ -26,6 +26,8 @@ export class CatalogueService {
   }
   createTaxRegime(input: { code: string; name: string; rate: string; legalBasis?: string }) {
     const rate = this.amount(input.rate, 'taux', 100);
+    if (Number(rate) !== 0 && Number(rate) !== 18)
+      throw new BadRequestException('Seuls les taux de TVA 0 % et 18 % sont autorisés.');
     return this.catalogue.createTaxRegime({
       code: this.code(input.code),
       name: this.name(input.name),

@@ -25,4 +25,15 @@ describe('Notifications toast', () => {
     if (id) toasts.dismiss(id);
     expect(toasts.items()).toHaveLength(3);
   });
+
+  it('ferme toutes les alertes de stock sans retirer les autres notifications', () => {
+    vi.useFakeTimers();
+    const toasts = new ToastService();
+    toasts.show('info', 'Stock faible A', 'feedback', { persistent: true, dedupeKey: 'stock-alert:a' });
+    toasts.show('info', 'Stock faible B', 'feedback', { persistent: true, dedupeKey: 'stock-alert:b' });
+    toasts.show('success', 'Enregistré');
+    expect(toasts.items()).toHaveLength(3);
+    toasts.dismissStockAlerts();
+    expect(toasts.items().map((item) => item.message)).toEqual(['Enregistré']);
+  });
 });

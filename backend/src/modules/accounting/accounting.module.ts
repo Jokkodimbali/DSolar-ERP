@@ -8,12 +8,15 @@ import { AccountingController } from './presentation/accounting.controller';
 import { AccountingExportRenderer } from './infrastructure/accounting-export.renderer';
 
 import { LedgerAutomationWorker } from './infrastructure/ledger-automation.worker';
+import { MonthlyVatService } from './application/monthly-vat.service';
+import { MonthlyVatController } from './presentation/monthly-vat.controller';
 
 @Module({
   imports: [PrismaModule, IdentityModule],
-  controllers: [AccountingController],
+  controllers: [AccountingController, MonthlyVatController],
   providers: [
     AccountingService,
+    MonthlyVatService,
     AccountingExportRenderer,
     LedgerAutomationWorker,
     { provide: ACCOUNTING, useClass: AccountingRepository },

@@ -1,0 +1,161 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.monthly-vat-page {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px;
+  border-color: #d6e6da;
+  background: #fff;
+}
+
+.monthly-vat-page header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e1eae3;
+}
+
+.monthly-vat-page h2,
+.monthly-vat-page h3 {
+  margin: 0 0 6px;
+  color: #193b35;
+}
+
+.monthly-vat-page header p:last-child {
+  margin: 0;
+  color: #5c7066;
+}
+
+.monthly-vat-period {
+  max-width: 260px;
+}
+
+.monthly-vat-warning {
+  padding: 14px;
+  border: 1px solid #d8a78e;
+  border-radius: 10px;
+  background: #fff9f5;
+  color: #75432b;
+}
+
+.monthly-vat-warning p:last-child {
+  margin-bottom: 0;
+}
+
+.monthly-vat-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.monthly-vat-metrics > div {
+  padding: 14px;
+  border: 1px solid #d9e8dd;
+  border-radius: 12px;
+  background: #f5faf6;
+}
+
+.monthly-vat-metrics dt {
+  color: #4a6654;
+  font-size: 0.8rem;
+}
+
+.monthly-vat-metrics dd {
+  margin: 6px 0 0;
+  color: #193b35;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.monthly-vat-calculation {
+  padding: 20px;
+  border: 1px solid #bdd9c7;
+  border-radius: 16px;
+  background: #f8fbf8;
+}
+
+.monthly-vat-rates,
+.monthly-vat-equation {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.monthly-vat-rates p,
+.monthly-vat-equation p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #e1eae3;
+}
+
+.monthly-vat-rates strong,
+.monthly-vat-equation strong {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.monthly-vat-result,
+.monthly-vat-outcome {
+  color: #164d39;
+  font-size: 1.1rem;
+  font-weight: 750;
+}
+
+.monthly-vat-outcome {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #e5f3e8;
+}
+
+.monthly-vat-outcome span {
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.monthly-vat-page .ui-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.monthly-vat-page td,
+.monthly-vat-page th {
+  overflow-wrap: anywhere;
+}
+
+.monthly-vat-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f6eae5;
+  color: #8b4a35;
+  font-weight: 700;
+}
+
+.monthly-vat-eligible {
+  background: #e8f5eb;
+  color: #287245;
+}
+
+@media (max-width: 600px) {
+  .monthly-vat-page {
+    padding: 16px;
+  }
+
+  .monthly-vat-period {
+    max-width: none;
+  }
+
+  .monthly-vat-outcome {
+    flex-direction: column;
+  }
+}
