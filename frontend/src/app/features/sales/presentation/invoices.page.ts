@@ -1,7 +1,7 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
@@ -54,6 +54,7 @@ export class InvoicesPage {
   private readonly products = inject(ProductsApi);
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
+  private readonly router = inject(Router);
   readonly session = inject(SessionService);
   readonly order = signal<OrderDetail | null>(null);
   readonly linked = signal<Invoice | null>(null);
@@ -80,6 +81,17 @@ export class InvoicesPage {
       const id = this.route.snapshot.paramMap.get('id');
       this.orderId = id ? storeId(id) : undefined;
       this.load(1);
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+        const id = params.get('facture');
+        if (!id) return;
+        this.open(id);
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { facture: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     } catch {
       this.error.set('Référence de commande invalide.');
     }
@@ -141,7 +153,7 @@ export class InvoicesPage {
   }
 
   open(id: string): void {
-    if (this.loading() || this.busy() || this.pending()) return;
+    if (this.busy() || this.pending()) return;
     this.error.set('');
     this.busy.set(true);
     this.api
@@ -153,6 +165,13 @@ export class InvoicesPage {
       .subscribe({
         next: (invoice) => {
           this.detail.set(invoice);
+          this.customers
+            .get(invoice.customerId)
+            .pipe(takeUntilDestroyed(this.destroy))
+            .subscribe({
+              next: (customer) => this.names.update((names) => ({ ...names, [customer.id]: customer.name })),
+              error: () => undefined,
+            });
           if (!this.session.can('products.read')) return;
           const ids = [...new Set(invoice.lines.map((line) => line.productId))];
           forkJoin(ids.map((productId) => this.products.get(productId).pipe(catchError(() => of(null)))))

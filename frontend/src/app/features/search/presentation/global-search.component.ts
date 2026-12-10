@@ -10,12 +10,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { DismissOutsideDirective } from '../../../shared/ui/dismiss-outside.directive';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
-import type { SearchGroup } from '../domain/search.contract';
+import { searchLink, type SearchGroup } from '../domain/search.contract';
 import { SearchApi } from '../infrastructure/search.api';
 
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
@@ -28,6 +29,7 @@ import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit
     FeedbackComponent,
     EmptyStateComponent,
     UiIconComponent,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './global-search.component.html',
@@ -52,6 +54,10 @@ export class GlobalSearchComponent {
       event.preventDefault();
       this.searchField()?.nativeElement.focus();
     }
+  }
+
+  link(label: string, id: string) {
+    return searchLink(label, id, (...permissions) => this.session.can(...permissions));
   }
 
   dismiss(reason: 'outside' | 'escape'): void {

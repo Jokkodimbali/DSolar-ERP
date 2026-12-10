@@ -46,8 +46,8 @@
   top: calc(100% + 11px);
   right: 0;
   z-index: 60;
-  display: grid;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
   width: min(440px, calc(100vw - 24px));
   max-height: min(640px, calc(100dvh - 100px));
   overflow: hidden;
@@ -135,6 +135,8 @@
 }
 
 .notification-popover-list {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -178,6 +180,15 @@
   display: grid;
   gap: 4px;
   min-width: 0;
+}
+
+a.notification-popover-copy {
+  text-decoration: none;
+}
+
+a.notification-popover-copy:hover strong {
+  color: var(--brand-teal, #0d766e);
+  text-decoration: underline;
 }
 
 .notification-popover-copy strong {

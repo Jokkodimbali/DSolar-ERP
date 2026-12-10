@@ -10,6 +10,14 @@ import {
 } from '../domain/notification-events';
 import { INTERNAL_ROLES } from '../../identity/domain/internal-permissions';
 
+/** Commande à ouvrir depuis la notification, quand l’événement en concerne une. */
+function orderIdOf(row: { entityType: string; entityId: string; payload: unknown }): string | null {
+  if (row.entityType === 'SalesOrder') return row.entityId;
+  const payload = row.payload;
+  if (!payload || typeof payload !== 'object' || !('orderId' in payload)) return null;
+  return typeof payload.orderId === 'string' ? payload.orderId : null;
+}
+
 @Injectable()
 export class PrismaNotificationsRepository implements NotificationsPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -230,6 +238,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
         entityType: row.entityType,
         entityId: row.entityId,
         storeId: row.storeId,
+        orderId: orderIdOf(row),
         createdAt: row.createdAt,
         read: row.notificationReads.length > 0,
       })),

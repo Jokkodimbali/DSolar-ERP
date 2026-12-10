@@ -62,10 +62,22 @@
                   <span class="notification-popover-icon" [class.is-read]="item.read" aria-hidden="true">
                     <app-ui-icon [name]="item.read ? 'check' : 'bell'" />
                   </span>
-                  <div class="notification-popover-copy">
-                    <strong>{{ item.title }}</strong>
-                    <small>{{ date(item.createdAt) }} · {{ item.read ? 'Lue' : 'À lire' }}</small>
-                  </div>
+                  @if (link(item); as target) {
+                    <a
+                      class="notification-popover-copy"
+                      [routerLink]="target.path"
+                      [queryParams]="target.query"
+                      (click)="opened(item)"
+                    >
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ date(item.createdAt) }} · {{ item.read ? 'Lue' : 'À lire' }}</small>
+                    </a>
+                  } @else {
+                    <div class="notification-popover-copy">
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ date(item.createdAt) }} · {{ item.read ? 'Lue' : 'À lire' }}</small>
+                    </div>
+                  }
                   @if (!item.read) {
                     <button
                       type="button"

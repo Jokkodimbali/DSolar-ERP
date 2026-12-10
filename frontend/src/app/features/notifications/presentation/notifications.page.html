@@ -130,7 +130,13 @@
         </span>
         <div class="notification-record-content">
           <div class="notification-record-title-row">
-            <h3>{{ item.title }}</h3>
+            <h3>
+              @if (link(item); as target) {
+              <a [routerLink]="target.path" [queryParams]="target.query" (click)="opened(item)"
+                >{{ item.title }}</a
+              >
+              } @else { {{ item.title }} }
+            </h3>
             <app-status-badge
               [status]="item.read ? 'READ' : 'UNREAD'"
               [label]="item.read ? 'Lue' : 'À lire'"

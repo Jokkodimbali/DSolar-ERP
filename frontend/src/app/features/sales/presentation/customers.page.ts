@@ -1,3 +1,4 @@
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
@@ -44,6 +45,8 @@ import { CustomersApi } from '../infrastructure/customers.api';
 export class CustomersPage {
   private readonly api = inject(CustomersApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   readonly session = inject(SessionService);
   readonly result = signal<ReturnType<typeof parseCustomerPage> | null>(null);
   readonly loading = signal(false);
@@ -72,6 +75,17 @@ export class CustomersPage {
 
   constructor() {
     this.load(1);
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      const id = params.get('client');
+      if (!id) return;
+      this.view(id);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { client: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
     const actor = this.session.user()?.id;
     if (!actor || !this.session.can('sales.manage')) return;
     this.storageKey = customerStorageKey(actor);
@@ -114,8 +128,7 @@ export class CustomersPage {
   }
 
   view(id: string, edit = false): void {
-    if (this.busy() || this.loading() || this.editing() || (edit && !this.session.can('sales.manage')))
-      return;
+    if (this.busy() || this.editing() || (edit && !this.session.can('sales.manage'))) return;
     this.error.set('');
     this.detail.set(null);
     this.busy.set(true);

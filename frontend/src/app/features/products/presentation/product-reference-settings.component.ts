@@ -168,6 +168,8 @@ export class ProductReferenceSettingsComponent {
       )
       .subscribe({
         next: () => {
+          // close() et load() sont ignorés tant que l’écran est occupé.
+          this.busy.set(false);
           this.close();
           this.success.set(message);
           this.load();

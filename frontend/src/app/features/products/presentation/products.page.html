@@ -532,7 +532,7 @@
 } @if (editing(); as target) {
 <app-modal
   [label]="target === 'new' ? 'Créer une référence produit' : 'Modifier la référence produit'"
-  [compact]="true"
+  [wide]="true"
   (closed)="close()"
 >
   <section class="products-editor-modal">
@@ -543,156 +543,165 @@
           >{{ target === 'new' ? 'NOUVELLE RÉFÉRENCE' : 'MISE À JOUR DU CATALOGUE' }}</span
         >
         <h2>{{ target === 'new' ? 'Créer un produit' : 'Modifier ' + target.name }}</h2>
-        <p>Les informations enregistrées seront utilisées dans les ventes et les approvisionnements.</p>
       </div>
     </header>
     <app-feedback [message]="error()" kind="error" />
 
     <form class="products-editor-form" [formGroup]="form" (ngSubmit)="save()">
-      <section class="products-form-section" aria-labelledby="product-identity-heading">
-        <div class="products-form-section-heading">
-          <span>01</span>
-          <div>
-            <h3 id="product-identity-heading">Identification</h3>
-            <p>Les éléments utilisés pour retrouver cette référence dans l’application.</p>
-          </div>
+      <div class="products-compact-grid">
+        <div class="products-form-field products-span-2">
+          <label for="product-name">Nom du produit <span aria-hidden="true">*</span></label>
+          <input
+            id="product-name"
+            formControlName="name"
+            maxlength="200"
+            autocomplete="off"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            [attr.aria-describedby]="form.controls.name.invalid ? 'product-name-error' : null"
+          />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+          <span class="products-field-error" id="product-name-error">Le nom du produit est obligatoire.</span>
+          } @else if (form.controls.name.touched && form.controls.name.hasError('pattern')) {
+          <span class="products-field-error" id="product-name-error"
+            >Le nom ne peut pas être composé uniquement d’espaces.</span
+          >
+          } @else if (form.controls.name.touched && form.controls.name.hasError('maxlength')) {
+          <span class="products-field-error" id="product-name-error"
+            >Le nom ne peut pas dépasser 200 caractères.</span
+          >
+          } @else if (form.controls.name.touched && form.controls.name.hasError('server')) {
+          <span class="products-field-error" id="product-name-error"
+            >{{ form.controls.name.getError('server') }}</span
+          >
+          }
         </div>
-        <div class="products-form-grid">
-          <div class="products-form-field products-auto-reference">
-            <span class="products-field-label">Référence produit</span>
-            <span class="products-auto-reference-value">Attribuée automatiquement</span>
-            <small>Une référence unique est créée à l’enregistrement.</small>
-          </div>
-          <div class="products-form-field">
-            <label for="product-name">Nom du produit <span aria-hidden="true">*</span></label>
+        <div class="products-form-field products-auto-reference">
+          <span class="products-field-label">SKU (référence produit)</span>
+          <span class="products-auto-reference-value"
+            >{{ target === 'new' ? 'Attribué automatiquement' : target.sku }}</span
+          >
+        </div>
+        <div class="products-form-field">
+          <label for="product-unit">Unité de vente <span aria-hidden="true">*</span></label>
+          <select
+            id="product-unit"
+            formControlName="unit"
+            [attr.aria-invalid]="form.controls.unit.touched && form.controls.unit.invalid"
+            [attr.aria-describedby]="form.controls.unit.invalid ? 'product-unit-error' : null"
+          >
+            @for (unit of unitOptions(); track unit.value) {
+            <option [value]="unit.value">{{ unit.label }}</option>
+            }
+          </select>
+          @if (form.controls.unit.touched && form.controls.unit.hasError('server')) {
+          <span class="products-field-error" id="product-unit-error"
+            >{{ form.controls.unit.getError('server') }}</span
+          >
+          }
+        </div>
+        <div class="products-form-field">
+          <label for="product-category">Catégorie</label>
+          <select
+            id="product-category"
+            formControlName="categoryId"
+            [attr.aria-invalid]="form.controls.categoryId.invalid"
+            [attr.aria-describedby]="form.controls.categoryId.invalid ? 'product-category-error' : null"
+          >
+            <option value="">Sans catégorie</option>
+            @for (ref of categories(); track ref.id) {
+            <option [value]="ref.id">{{ ref.name }}</option>
+            }
+          </select>
+          @if (form.controls.categoryId.hasError('server')) {
+          <span class="products-field-error" id="product-category-error"
+            >{{ form.controls.categoryId.getError('server') }}</span
+          >
+          }
+        </div>
+        <div class="products-form-field">
+          <label for="product-brand">Marque</label>
+          <select
+            id="product-brand"
+            formControlName="brandId"
+            [attr.aria-invalid]="form.controls.brandId.invalid"
+            [attr.aria-describedby]="form.controls.brandId.invalid ? 'product-brand-error' : null"
+          >
+            <option value="">Sans marque</option>
+            @for (ref of brands(); track ref.id) {
+            <option [value]="ref.id">{{ ref.name }}</option>
+            }
+          </select>
+          @if (form.controls.brandId.hasError('server')) {
+          <span class="products-field-error" id="product-brand-error"
+            >{{ form.controls.brandId.getError('server') }}</span
+          >
+          }
+        </div>
+        @if (target === 'new' && session.can('inventory.manage')) {
+        <div class="products-form-field">
+          <label for="product-store">Magasin</label>
+          <select id="product-store" formControlName="storeId">
+            <option value="">{{ stockStoresLoading() ? 'Chargement…' : 'Aucun stock initial' }}</option>
+            @for (store of stockStores(); track store.id) {
+            <option [value]="store.id">{{ store.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="products-form-field">
+          <label for="product-stock">Quantité en stock</label>
+          <input
+            id="product-stock"
+            formControlName="stockQuantity"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Ex. 10"
+            [attr.aria-invalid]="form.controls.stockQuantity.invalid"
+            [attr.aria-describedby]="form.controls.stockQuantity.invalid ? 'product-stock-error' : null"
+          />
+          @if (form.controls.stockQuantity.invalid) {
+          <span class="products-field-error" id="product-stock-error"
+            >Saisissez un nombre entier supérieur à zéro.</span
+          >
+          }
+        </div>
+        }
+        <div class="products-form-field">
+          <span>Image du produit</span>
+          <label class="products-upload-action" [class.is-disabled]="busy()">
+            <app-ui-icon name="plus" />
+            <span class="products-upload-name">{{ newPhoto()?.name ?? 'Ajouter (JPEG/PNG, 2 Mo)' }}</span>
             <input
-              id="product-name"
-              formControlName="name"
-              maxlength="200"
-              autocomplete="off"
-              [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
-              [attr.aria-describedby]="form.controls.name.invalid ? 'product-name-error' : null"
+              #newImage
+              type="file"
+              accept="image/png,image/jpeg"
+              [disabled]="busy()"
+              (change)="selectPhoto(newImage.files?.[0]); newImage.value = ''"
             />
-            @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-            <span class="products-field-error" id="product-name-error"
-              >Le nom du produit est obligatoire.</span
-            >
-            } @else if (form.controls.name.touched && form.controls.name.hasError('pattern')) {
-            <span class="products-field-error" id="product-name-error"
-              >Le nom ne peut pas être composé uniquement d’espaces.</span
-            >
-            } @else if (form.controls.name.touched && form.controls.name.hasError('maxlength')) {
-            <span class="products-field-error" id="product-name-error"
-              >Le nom ne peut pas dépasser 200 caractères.</span
-            >
-            } @else if (form.controls.name.touched && form.controls.name.hasError('server')) {
-            <span class="products-field-error" id="product-name-error"
-              >{{ form.controls.name.getError('server') }}</span
-            >
-            }
-          </div>
-          <div class="products-form-field">
-            <label for="product-unit">Unité de vente <span aria-hidden="true">*</span></label>
-            <input
-              id="product-unit"
-              formControlName="unit"
-              maxlength="40"
-              placeholder="Ex. pièce, panneau, kit"
-              [attr.aria-invalid]="form.controls.unit.touched && form.controls.unit.invalid"
-              [attr.aria-describedby]="form.controls.unit.invalid ? 'product-unit-error' : null"
-            />
-            @if (form.controls.unit.touched && form.controls.unit.hasError('required')) {
-            <span class="products-field-error" id="product-unit-error">L’unité est obligatoire.</span>
-            } @else if (form.controls.unit.touched && form.controls.unit.hasError('pattern')) {
-            <span class="products-field-error" id="product-unit-error"
-              >L’unité ne peut pas être composée uniquement d’espaces.</span
-            >
-            } @else if (form.controls.unit.touched && form.controls.unit.hasError('maxlength')) {
-            <span class="products-field-error" id="product-unit-error"
-              >L’unité ne peut pas dépasser 40 caractères.</span
-            >
-            } @else if (form.controls.unit.touched && form.controls.unit.hasError('server')) {
-            <span class="products-field-error" id="product-unit-error"
-              >{{ form.controls.unit.getError('server') }}</span
-            >
-            }
-          </div>
-          <div class="products-form-field products-form-field--wide">
-            <label for="product-description">Description</label>
-            <textarea
-              id="product-description"
-              formControlName="description"
-              rows="3"
-              placeholder="Caractéristiques ou précisions utiles à l’équipe…"
-            ></textarea>
-          </div>
-        </div>
-      </section>
-
-      <section class="products-form-section" aria-labelledby="product-classification-heading">
-        <div class="products-form-section-heading">
-          <span>02</span>
-          <div>
-            <h3 id="product-classification-heading">Classement et fiscalité</h3>
-            <p>Ces informations facilitent le suivi du catalogue et le calcul des ventes.</p>
-          </div>
-        </div>
-        <div class="products-form-grid">
-          <div class="products-form-field">
-            <label for="product-category">Catégorie</label>
-            <select
-              id="product-category"
-              formControlName="categoryId"
-              [attr.aria-invalid]="form.controls.categoryId.invalid"
-              [attr.aria-describedby]="form.controls.categoryId.invalid ? 'product-category-error' : null"
-            >
-              <option value="">Sans catégorie</option>
-              @for (ref of categories(); track ref.id) {
-              <option [value]="ref.id">{{ ref.name }}</option>
-              }
-            </select>
-            @if (form.controls.categoryId.hasError('server')) {
-            <span class="products-field-error" id="product-category-error"
-              >{{ form.controls.categoryId.getError('server') }}</span
-            >
-            }
-          </div>
-          <div class="products-form-field">
-            <label for="product-brand">Marque</label>
-            <select
-              id="product-brand"
-              formControlName="brandId"
-              [attr.aria-invalid]="form.controls.brandId.invalid"
-              [attr.aria-describedby]="form.controls.brandId.invalid ? 'product-brand-error' : null"
-            >
-              <option value="">Sans marque</option>
-              @for (ref of brands(); track ref.id) {
-              <option [value]="ref.id">{{ ref.name }}</option>
-              }
-            </select>
-            @if (form.controls.brandId.hasError('server')) {
-            <span class="products-field-error" id="product-brand-error"
-              >{{ form.controls.brandId.getError('server') }}</span
-            >
-            }
-          </div>
-          <div class="products-form-field">
-            <span>Régime fiscal automatique</span>
-            <small
-              >Batteries, panneaux, régulateurs et supports : TVA à 0 % selon le classement défini. Autres
-              produits : TVA à 18 %.</small
-            >
-          </div>
-          <label class="products-solar-option">
-            <input type="checkbox" formControlName="isSolarPlant" />
-            <span class="products-solar-check"><app-ui-icon name="check" /></span>
-            <span>
-              <strong>Centrale solaire</strong>
-              <small>Identifier cette référence comme une centrale solaire.</small>
-            </span>
           </label>
         </div>
-      </section>
+        <div class="products-form-field products-form-field--wide">
+          <label for="product-description">Description</label>
+          <textarea
+            id="product-description"
+            formControlName="description"
+            rows="2"
+            placeholder="Caractéristiques ou précisions utiles à l’équipe…"
+          ></textarea>
+        </div>
+        <label class="products-solar-option">
+          <input type="checkbox" formControlName="isSolarPlant" />
+          <span class="products-solar-check"><app-ui-icon name="check" /></span>
+          <span>
+            <strong>Centrale solaire</strong>
+            <small>Identifier cette référence comme une centrale solaire.</small>
+          </span>
+        </label>
+        <p class="products-form-note">
+          TVA automatique : 0 % pour batteries, panneaux, régulateurs et supports, 18 % pour le reste. @if
+          (target === 'new' && session.can('inventory.manage')) { Stock facultatif : pour un achat
+          fournisseur, utilisez la réception. }
+        </p>
+      </div>
 
       <footer class="products-form-footer">
         <span>Les champs marqués d’un astérisque sont obligatoires.</span>

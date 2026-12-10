@@ -66,3 +66,27 @@ export function parseSearch(value: unknown, source: SearchSource): SearchGroup {
   });
   return { label: source.label, items, total, error: '' };
 }
+
+/** Écran qui présente un résultat de la rubrique donnée. */
+export function searchLink(
+  label: string,
+  id: string,
+  can: (...permissions: Permission[]) => boolean,
+): { path: string[]; query?: Record<string, string> } | null {
+  switch (label) {
+    case 'Produits':
+      return { path: ['/produits'], query: { produit: id } };
+    case 'Magasins':
+      return can('inventory.read') ? { path: ['/stocks'], query: { storeId: id } } : { path: ['/magasins'] };
+    case 'Clients':
+      return { path: ['/ventes/clients'], query: { client: id } };
+    case 'Proformas':
+      return { path: ['/ventes/proformas', id] };
+    case 'Commandes':
+      return { path: ['/ventes/commandes', id] };
+    case 'Factures':
+      return { path: ['/ventes/factures'], query: { facture: id } };
+    default:
+      return null;
+  }
+}

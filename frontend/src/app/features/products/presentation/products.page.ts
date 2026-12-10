@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { finalize, forkJoin, type Observable } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, finalize, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { isRecord, isStringArray } from '../../../core/api/api-contract';
@@ -34,6 +34,20 @@ import { type Store } from '../../stores/domain/store.contract';
 import { InventoryApi } from '../../inventory/infrastructure/inventory.api';
 
 const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
+const stockPattern = /^[1-9]\d{0,14}$/;
+const initialStockReason = 'Stock initial à la création du produit';
+const productUnits = [
+  { value: 'PIECE', label: 'Pièce' },
+  { value: 'PANNEAU', label: 'Panneau' },
+  { value: 'KIT', label: 'Kit' },
+  { value: 'LOT', label: 'Lot' },
+  { value: 'PAIRE', label: 'Paire' },
+  { value: 'CARTON', label: 'Carton' },
+  { value: 'METRE', label: 'Mètre' },
+  { value: 'ROULEAU', label: 'Rouleau' },
+];
+const isPhoto = (file: File) =>
+  ['image/jpeg', 'image/png'].includes(file.type) && file.size > 0 && file.size <= 2 * 1024 * 1024;
 
 @Component({
   selector: 'app-products-page',
@@ -59,6 +73,7 @@ export class ProductsPage {
   private readonly inventoryApi = inject(InventoryApi);
   private readonly storesApi = inject(StoresApi);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
   readonly loading = signal(false);
@@ -83,6 +98,9 @@ export class ProductsPage {
   readonly priceEditing = signal(false);
   readonly prices = signal<ProductPrice[]>([]);
   readonly photoVersion = signal(0);
+  readonly newPhoto = signal<File | null>(null);
+  readonly stockStores = signal<Store[]>([]);
+  readonly stockStoresLoading = signal(false);
   readonly money = formatMoney;
   readonly form = new FormGroup({
     name: new FormControl('', {
@@ -97,6 +115,11 @@ export class ProductsPage {
     categoryId: new FormControl('', { nonNullable: true }),
     brandId: new FormControl('', { nonNullable: true }),
     isSolarPlant: new FormControl(false, { nonNullable: true }),
+    storeId: new FormControl('', { nonNullable: true }),
+    stockQuantity: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(stockPattern)],
+    }),
   });
   readonly priceForm = new FormGroup({
     salePrice: new FormControl('', {
@@ -112,6 +135,17 @@ export class ProductsPage {
   constructor() {
     this.loadReferences();
     this.load(1);
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      const id = params.get('produit');
+      if (!id) return;
+      this.detail({ id });
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { produit: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   }
 
   loadReferences(): void {
@@ -296,6 +330,7 @@ export class ProductsPage {
     this.editing.set(null);
     this.pending.set(null);
     this.selected.set(null);
+    this.newPhoto.set(null);
     this.priceEditing.set(false);
     this.prices.set([]);
   }
@@ -313,6 +348,8 @@ export class ProductsPage {
             categoryId: '',
             brandId: '',
             isSolarPlant: false,
+            storeId: '',
+            stockQuantity: '',
           }
         : {
             name: product.name,
@@ -321,8 +358,43 @@ export class ProductsPage {
             categoryId: product.categoryId ?? '',
             brandId: product.brandId ?? '',
             isSolarPlant: product.isSolarPlant,
+            storeId: '',
+            stockQuantity: '',
           },
     );
+    if (product === 'new' && this.session.can('inventory.manage')) this.loadStockStores();
+  }
+
+  unitOptions(): { value: string; label: string }[] {
+    const target = this.editing();
+    const current = target && target !== 'new' ? target.unit : '';
+    return !current || productUnits.some((unit) => unit.value === current)
+      ? productUnits
+      : [...productUnits, { value: current, label: current }];
+  }
+
+  selectPhoto(file: File | undefined): void {
+    this.error.set('');
+    if (file && !isPhoto(file)) {
+      this.newPhoto.set(null);
+      this.error.set('Sélectionnez une image JPEG ou PNG de 2 Mo maximum.');
+      return;
+    }
+    this.newPhoto.set(file ?? null);
+  }
+
+  private loadStockStores(): void {
+    this.stockStoresLoading.set(true);
+    this.storesApi
+      .list(true)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.stockStoresLoading.set(false)),
+      )
+      .subscribe({
+        next: (stores) => this.stockStores.set(stores),
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
   }
 
   save(): void {
@@ -343,15 +415,64 @@ export class ProductsPage {
       taxRegimeId: null,
       isSolarPlant: value.isSolarPlant,
     };
+    const stock =
+      target === 'new' && this.session.can('inventory.manage')
+        ? { storeId: value.storeId, quantity: value.stockQuantity.trim() }
+        : { storeId: '', quantity: '' };
+    if (!stock.storeId !== !stock.quantity) {
+      this.error.set('Pour le stock initial, choisissez un magasin et saisissez une quantité.');
+      return;
+    }
+    const photo = this.newPhoto();
+    const saved = target === 'new' ? this.api.create(input) : this.api.update(target.id, input);
     this.mutate(
-      target === 'new' ? this.api.create(input) : this.api.update(target.id, input),
+      saved.pipe(switchMap((product) => this.completeProduct(product, photo, stock))),
       'Produit enregistré.',
-      () => {
+      (failures) => {
         this.close();
+        if (photo) this.photoVersion.update((version) => version + 1);
         this.load(1);
+        this.error.set(failures.filter(Boolean).join(' '));
       },
       'product',
     );
+  }
+
+  // Le produit existe déjà à ce stade : un échec de photo ou de stock est signalé
+  // sans rouvrir le formulaire, pour ne pas créer le produit une seconde fois.
+  private completeProduct(
+    product: Product,
+    photo: File | null,
+    stock: { storeId: string; quantity: string },
+  ): Observable<string[]> {
+    const step = (request: Observable<unknown>, failure: string) =>
+      request.pipe(
+        map(() => ''),
+        catchError((error: unknown) => of(`${failure} ${errorMessage(error)}`)),
+      );
+    const steps: Observable<string>[] = [];
+    if (photo)
+      steps.push(
+        step(
+          this.api.upload(product.id, photo),
+          'Produit enregistré, mais la photo n’a pas été envoyée : ouvrez la fiche pour l’ajouter.',
+        ),
+      );
+    if (stock.storeId && stock.quantity)
+      steps.push(
+        step(
+          this.inventoryApi.adjust({
+            storeId: stock.storeId,
+            productId: product.id,
+            direction: 'IN',
+            quantity: stock.quantity,
+            reason: initialStockReason,
+            operationKey: crypto.randomUUID(),
+          }),
+          'Produit enregistré, mais le stock initial n’est pas confirmé : vérifiez-le dans la page Stocks.',
+        ),
+      );
+    return steps.length ? forkJoin(steps) : of([]);
   }
 
   askStatus(product: Product): void {
@@ -369,7 +490,7 @@ export class ProductsPage {
     });
   }
 
-  detail(product: Product, message = ''): void {
+  detail(product: Pick<Product, 'id'>, message = ''): void {
     if (this.busy()) return;
     this.close();
     this.priceForm.reset();
@@ -418,7 +539,7 @@ export class ProductsPage {
   upload(file: File | undefined): void {
     const product = this.selected();
     if (!product || !file || this.busy() || !this.session.can('products.manage')) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024 || file.size === 0) {
+    if (!isPhoto(file)) {
       this.error.set('Sélectionnez une image JPEG ou PNG de 2 Mo maximum.');
       return;
     }

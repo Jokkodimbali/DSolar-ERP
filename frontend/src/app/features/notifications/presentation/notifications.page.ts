@@ -1,3 +1,6 @@
+import { RouterLink } from '@angular/router';
+import { SessionService } from '../../auth/application/session.service';
+import { notificationLink, type NotificationItem } from '../domain/notification.contract';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,6 +16,7 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
 @Component({
   selector: 'app-notifications-page',
   imports: [
+    RouterLink,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     FeedbackComponent,
@@ -25,6 +29,7 @@ import { NotificationsApi } from '../infrastructure/notifications.api';
 })
 export class NotificationsPage {
   private readonly api = inject(NotificationsApi);
+  private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   readonly data = signal<ReturnType<typeof parseNotificationPage> | null>(null);
   readonly busy = signal(false);
@@ -49,6 +54,14 @@ export class NotificationsPage {
     if (!changed && this.data()?.page === 1) return;
     this.success.set('');
     this.load(1);
+  }
+
+  link(item: NotificationItem) {
+    return notificationLink(item, (...permissions) => this.session.can(...permissions));
+  }
+
+  opened(item: NotificationItem): void {
+    if (!item.read) this.mark(item.id);
   }
 
   resetFilters(): void {
