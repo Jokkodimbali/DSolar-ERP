@@ -68,10 +68,10 @@ export class UpdateSupplierDto {
 @Controller('suppliers')
 export class SuppliersController {
   constructor(private readonly suppliers: SuppliersService) {}
-  @Get() @RequirePermissions('inventory.read') list() {
+  @Get() @RequirePermissions('inventory.manage') list() {
     return this.suppliers.list();
   }
-  @Get(':id') @RequirePermissions('inventory.read') get(@Param('id', ParseUUIDPipe) id: string) {
+  @Get(':id') @RequirePermissions('inventory.manage') get(@Param('id', ParseUUIDPipe) id: string) {
     return this.suppliers.get(id);
   }
   @Post() @RequirePermissions('inventory.manage') @SuccessMessage('Fournisseur créé.') create(

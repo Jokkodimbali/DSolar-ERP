@@ -10,11 +10,12 @@ import {
   blankFilters,
   normalizeFilters,
   type AuditFilters,
+  type AuditPosition,
   type parseAuditPage,
   type parseAuditSummary,
 } from '../domain/audit.contract';
 import { AuditApi } from '../infrastructure/audit.api';
-import { auditActionLabel, auditEntityLabel } from './audit-labels';
+import { auditActionLabel, auditActionSentence, auditEntityLabel } from './audit-labels';
 import { UsersApi } from '../../users/infrastructure/users.api';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
@@ -84,46 +85,17 @@ export class AuditPage {
     return auditEntityLabel(value);
   }
 
-  actionDescription(action: string, entityType: string): string {
-    const operation = action.toUpperCase();
-    const entity = this.entityLabel(entityType).toLocaleLowerCase('fr');
-    if (operation === 'PAYMENT_RECEIVED') return 'a reçu un paiement';
-    if (operation === 'CASH_PAYMENT_REVERSED' || operation === 'CASH_MOVEMENT_REVERSED')
-      return 'a annulé un mouvement de caisse';
-    if (operation === 'CASH_TRANSFER_CREDIT') return 'a crédité un transfert de caisse';
-    if (operation === 'CASH_TRANSFER_DEBIT') return 'a débité un transfert de caisse';
-    if (operation === 'SUPPLIER_RETURN_CREDIT_RECORDED') return 'a enregistré un avoir fournisseur';
-    if (operation.includes('GRANTED')) return `a accordé : ${entity}`;
-    if (operation.includes('REVOK')) return `a retiré : ${entity}`;
-    if (operation.includes('APPROVE')) return `a approuvé : ${entity}`;
-    if (operation.includes('ACCEPT')) return `a accepté : ${entity}`;
-    if (operation.includes('VALIDAT')) return `a validé : ${entity}`;
-    if (operation.includes('POSTED')) return `a comptabilisé : ${entity}`;
-    if (operation.includes('DELETE')) return `a supprimé : ${entity}`;
-    if (operation.includes('CANCEL')) return `a annulé : ${entity}`;
-    if (operation.includes('CREATE') || operation.includes('REGISTER')) return `a créé : ${entity}`;
-    if (operation.includes('CONFIRM')) return `a confirmé : ${entity}`;
-    if (operation.includes('REVERSE')) return `a contrepassé : ${entity}`;
-    if (operation.includes('REFUND')) return `a remboursé : ${entity}`;
-    if (operation.includes('ALLOCAT')) return `a affecté : ${entity}`;
-    if (operation.includes('RECEIV')) return `a réceptionné : ${entity}`;
-    if (operation.includes('RETURN')) return `a enregistré un retour : ${entity}`;
-    if (operation.includes('DEACTIVAT')) return `a désactivé : ${entity}`;
-    if (operation.includes('DISABL')) return `a désactivé : ${entity}`;
-    if (operation.includes('ENABL')) return `a réactivé : ${entity}`;
-    if (operation.includes('ACTIVAT')) return `a activé : ${entity}`;
-    if (operation.includes('LOW_STOCK')) return 'a reçu une alerte de stock bas';
-    if (operation.includes('ISSUED')) return `a émis : ${entity}`;
-    if (operation.includes('CLOSED')) return `a clôturé : ${entity}`;
-    if (operation.includes('OPENED')) return `a ouvert : ${entity}`;
-    if (operation.includes('RECONCIL')) return `a rapproché : ${entity}`;
-    if (operation.includes('PAID')) return `a réglé : ${entity}`;
-    if (operation.includes('REPAIRED')) return `a corrigé : ${entity}`;
-    if (operation.includes('UPDATE') || operation.includes('ADJUST')) return `a modifié : ${entity}`;
-    if (operation.includes('LOGIN')) return 's’est connecté';
-    if (operation.includes('LOGOUT')) return 's’est déconnecté';
-    if (operation.includes('PAYMENT') || operation.includes('PAID')) return `a enregistré : ${entity}`;
-    return `a effectué l’action « ${this.actionLabel(action)} » sur : ${entity}`;
+  actionDescription(action: string): string {
+    return auditActionSentence(action);
+  }
+
+  positionLabel(position: AuditPosition): string {
+    const metres = Math.round(position.accuracy);
+    return `${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)} (± ${metres} m)`;
+  }
+
+  positionUrl({ latitude, longitude }: AuditPosition): string {
+    return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
   }
 
   update(key: keyof AuditFilters, value: string): void {

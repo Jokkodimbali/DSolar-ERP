@@ -7,6 +7,7 @@ import {
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
 import { InvoicesRepository } from '../application/invoices.port';
+import { invoiceCreatorNames } from './invoice-creators';
 import { assertStoredSalesPricing } from './sales-pricing';
 
 type PricedLine = {
@@ -88,10 +89,13 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
         if (!storeIds.length) return null;
-        return tx.invoice.findFirst({
+        const invoice = await tx.invoice.findFirst({
           where: { id, order: this.visibleOrder(storeIds) },
           include: { lines: true },
         });
+        if (!invoice) return null;
+        const createdByName = (await invoiceCreatorNames(tx, [id])).get(id) ?? null;
+        return { ...invoice, createdByName };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

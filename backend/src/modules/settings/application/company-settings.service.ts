@@ -26,6 +26,7 @@ export class CompanySettingsService {
       taxId: input.taxId.trim(),
       registrationNumber: input.registrationNumber.trim(),
       legalForm: input.legalForm.trim(),
+      shareCapital: (input.shareCapital ?? '').replace(/\s/g, ''),
       address: input.address.trim(),
       phone: input.phone.trim(),
       additionalPhones: (input.additionalPhones ?? []).map((phone) => phone.trim()),
@@ -42,6 +43,8 @@ export class CompanySettingsService {
     };
     if (![0, 18].includes(Number(normalized.defaultTaxRate)))
       throw new BadRequestException('Le taux de TVA par défaut doit être de 0 % ou 18 %.');
+    if (!/^\d{0,15}$/.test(normalized.shareCapital))
+      throw new BadRequestException('Le capital social doit être un nombre entier en FCFA.');
     if (!normalized.legalName) throw new BadRequestException('Raison sociale obligatoire.');
     const phoneNumbers = [normalized.phone, ...normalized.additionalPhones].filter(Boolean);
     const phoneDigits = phoneNumbers.map((phone) => phone.replace(/\D/g, ''));

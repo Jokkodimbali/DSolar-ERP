@@ -63,12 +63,7 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
           ><span class="shortcut-arrow">→</span>
         </a>
       }
-      @if (
-        session.can('users.manage') ||
-        session.can('products.manage') ||
-        session.can('stores.manage') ||
-        session.can('sales.manage')
-      ) {
+      @if (session.can('users.manage') || session.can('products.manage') || session.can('stores.manage')) {
         <a class="panel ui-shortcut" routerLink="/comptabilite">
           <span class="ui-kpi-icon"><app-ui-icon name="layers" /></span>
           <span><strong>Comptabilité</strong><small>Écritures et états automatiques</small></span

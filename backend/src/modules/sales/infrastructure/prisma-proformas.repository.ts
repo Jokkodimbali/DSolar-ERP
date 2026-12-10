@@ -6,6 +6,7 @@ import { salesPricing } from './sales-pricing';
 import { assertSolarDiscounts, discountedProductIds } from '../domain/solar-discounts';
 import { assertCataloguePrices } from '../domain/catalogue-price';
 import { newProformaReference } from '../domain/proforma-reference';
+import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
 export class PrismaProformasRepository implements ProformasRepository {
@@ -103,11 +104,15 @@ export class PrismaProformasRepository implements ProformasRepository {
     tx: Prisma.TransactionClient | PrismaService,
     actorId: string,
   ): Promise<string[]> {
-    const admin = await tx.user.findFirst({
-      where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+    const seesAllStores = await tx.user.findFirst({
+      where: {
+        id: actorId,
+        status: 'ACTIVE',
+        roles: { some: { role: { code: { in: [...ALL_STORE_ROLES] } } } },
+      },
       select: { id: true },
     });
-    if (admin) {
+    if (seesAllStores) {
       const stores = await tx.store.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
       return stores.map((store) => store.id);
     }

@@ -5,6 +5,7 @@ export const companyFields = [
   { key: 'legalName', label: 'Raison sociale', max: 180, group: 'identity' },
   { key: 'tradeName', label: 'Nom commercial', max: 180, group: 'identity' },
   { key: 'legalForm', label: 'Forme juridique', max: 100, group: 'identity' },
+  { key: 'shareCapital', label: 'Capital social (FCFA)', max: 20, group: 'identity' },
   { key: 'taxId', label: 'NINEA / identifiant fiscal', max: 80, group: 'identity' },
   { key: 'registrationNumber', label: 'Registre du commerce', max: 100, group: 'identity' },
   { key: 'address', label: 'Adresse', max: 500, group: 'contact' },
@@ -67,6 +68,7 @@ export type CompanyBrand = Pick<
   | 'legalName'
   | 'tradeName'
   | 'legalForm'
+  | 'shareCapital'
   | 'taxId'
   | 'registrationNumber'
   | 'address'
@@ -100,6 +102,7 @@ export function blankCompany(): CompanyInput {
     legalName: '',
     tradeName: '',
     legalForm: '',
+    shareCapital: '',
     taxId: '',
     registrationNumber: '',
     address: '',
@@ -125,6 +128,7 @@ export function blankCompanyBrand(): CompanyBrand {
     legalName: '',
     tradeName: '',
     legalForm: '',
+    shareCapital: '',
     taxId: '',
     registrationNumber: '',
     address: '',
@@ -146,10 +150,13 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
   if (!isRecord(value)) return invalid();
   const result = blankCompany();
   for (const field of companyFields) {
-    const raw = value[field.key];
+    const raw = field.key === 'shareCapital' ? (value[field.key] ?? '') : value[field.key];
     if (typeof raw !== 'string' || raw.length > field.max) return invalid();
     result[field.key] = raw.trim();
   }
+  result.shareCapital = result.shareCapital.replace(/\s/g, '');
+  if (!/^\d{0,15}$/.test(result.shareCapital))
+    throw new Error('Le capital social doit être un nombre entier en FCFA.');
   if (requireName && !result.legalName) throw new Error('La raison sociale est obligatoire.');
   const additionalPhones = value['additionalPhones'] ?? [];
   if (!Array.isArray(additionalPhones) || additionalPhones.length > 5) return invalid();
@@ -225,6 +232,7 @@ export function parseCompanyBrand(value: unknown): CompanyBrand {
     legalName: input.legalName,
     tradeName: input.tradeName,
     legalForm: input.legalForm,
+    shareCapital: input.shareCapital,
     taxId: input.taxId,
     registrationNumber: input.registrationNumber,
     address: input.address,

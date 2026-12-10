@@ -43,3 +43,31 @@ describe('Journal d’audit', () => {
     expect(() => parseAuditSummary({ ...report, total: 2 })).toThrow();
   });
 });
+
+describe('Position dans le journal', () => {
+  const row = {
+    id: '00000000-0000-4000-8000-000000000001',
+    actorId: null,
+    storeId: null,
+    action: 'STORE_CREATED',
+    entityType: 'Store',
+    entityId: 'x',
+    createdAt: '2026-12-10T10:00:00.000Z',
+  };
+  const read = (extra: object) =>
+    parseAuditPage({ items: [{ ...row, ...extra }], nextCursor: null }, blankFilters(), 20).items[0]!
+      .position;
+
+  it('reprend la position transmise, ou rien', () => {
+    expect(read({ latitude: 14.69, longitude: -17.44, positionAccuracy: 12 })).toEqual({
+      latitude: 14.69,
+      longitude: -17.44,
+      accuracy: 12,
+    });
+    expect(read({ latitude: null, longitude: null, positionAccuracy: null })).toBeNull();
+  });
+
+  it('refuse une position incomplète', () => {
+    expect(() => read({ latitude: 14.69 })).toThrow();
+  });
+});

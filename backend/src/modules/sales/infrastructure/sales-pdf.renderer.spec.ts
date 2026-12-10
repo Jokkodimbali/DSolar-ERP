@@ -76,7 +76,7 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain('/F3 12 Tf');
     expect(data).toContain('/F3 9.6 Tf');
     expect(data).toContain('/F2 9.4 Tf');
-    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 118,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('TOTAL TTC : 118,00 FCFA', 'latin1').toString('hex'));
   });
   it('garde sur une page un devis de six lignes avec son total et sa zone de signature', () => {
     const products = [
@@ -114,8 +114,39 @@ describe('Documents PDF commerciaux', () => {
     for (const name of products) expect(data).toContain(Buffer.from(name, 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('Cité Arafat, Villa 24', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('Région de Fatick, Sénégal', 'latin1').toString('hex'));
-    expect(data).toContain(Buffer.from('TOTAL TTC ESTIMÉ : 1 888 000,00 FCFA', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('TOTAL TTC : 1 888 000,00 FCFA', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from("CACHET ET SIGNATURE DE L'ENTREPRISE", 'latin1').toString('hex'));
+  });
+  const hex = (value: string) => Buffer.from(value, 'latin1').toString('hex');
+  const company = {
+    legalName: 'D-Solar and Agri',
+    tradeName: 'D-Solar and Agri',
+    taxId: '',
+    registrationNumber: '',
+    legalForm: '',
+    shareCapital: '10000000',
+    address: '',
+    phone: '',
+    email: '',
+    website: '',
+    bankName: '',
+    bankAccount: '',
+    documentFooter: '',
+  };
+  it('affiche le capital social en entête du devis, sans les mots préparé, estimé ni taxe', () => {
+    const data = new SalesPdfRenderer().render({ ...doc, kind: 'PROFORMA', company }).toString('ascii');
+    expect(data).toContain(hex('Capital social : 10 000 000 FCFA'));
+    expect(data).toContain(hex('TVA'));
+    expect(data).not.toContain(hex('PRÉPARÉ'));
+    expect(data).not.toContain(hex('estimé'));
+    expect(data).not.toContain(hex('Taxes'));
+  });
+  it('affiche le compte qui a créé la facture', () => {
+    const data = new SalesPdfRenderer()
+      .render({ ...doc, company, createdBy: 'Awa Commerciale' })
+      .toString('ascii');
+    expect(data).toContain(hex('Facture créée par : Awa Commerciale'));
+    expect(data).toContain(hex('Capital social : 10 000 000 FCFA'));
   });
   it('intègre le logo téléversé comme image PDF sans modifier les montants', () => {
     const png = Buffer.from(

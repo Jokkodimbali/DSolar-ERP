@@ -8,6 +8,7 @@ import {
   TRANSFER_EVENTS,
   notificationTitle,
 } from '../domain/notification-events';
+import { INTERNAL_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
 export class PrismaNotificationsRepository implements NotificationsPort {
@@ -31,7 +32,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
           ARRAY(
             SELECT DISTINCT p.code
             FROM "UserRole" AS ur
-            INNER JOIN "Role" AS r ON r.id = ur."roleId" AND r.code = 'MAGASINIER'
+            INNER JOIN "Role" AS r ON r.id = ur."roleId" AND r.code IN ('MAGASINIER', 'COMMERCIAL')
             INNER JOIN "RolePermission" AS rp ON rp."roleId" = r.id
             INNER JOIN "Permission" AS p ON p.id = rp."permissionId"
             WHERE ur."userId" = u.id
@@ -41,6 +42,14 @@ export class PrismaNotificationsRepository implements NotificationsPort {
             FROM "UserStoreAccess" AS usa
             INNER JOIN "Store" AS s ON s.id = usa."storeId" AND s.status = 'ACTIVE'
             WHERE usa."userId" = u.id
+            UNION
+            SELECT s.id::text
+            FROM "Store" AS s
+            WHERE s.status = 'ACTIVE' AND EXISTS (
+              SELECT 1 FROM "UserRole" AS ur
+              INNER JOIN "Role" AS r ON r.id = ur."roleId" AND r.code = 'COMMERCIAL'
+              WHERE ur."userId" = u.id
+            )
           ) AS stores
         FROM "User" AS u
         WHERE u.id = ${actorId}::uuid AND u.status = 'ACTIVE'
@@ -49,7 +58,8 @@ export class PrismaNotificationsRepository implements NotificationsPort {
     const user = users[0];
     if (!user) throw new ForbiddenException('Compte inactif.');
     if (user.roleCodes.includes('ADMIN')) return { action: { in: Object.keys(ADMIN_EVENTS) } };
-    if (!user.roleCodes.includes('MAGASINIER')) throw new ForbiddenException('Rôle interne requis.');
+    if (!user.roleCodes.some((code) => (INTERNAL_ROLES as readonly string[]).includes(code)))
+      throw new ForbiddenException('Rôle interne requis.');
     const permissions = new Set(user.permissions);
     const actions = Object.keys(STORE_EVENTS).filter((action) =>
       ['GOODS_RECEIPT_CONFIRMED', 'LOW_STOCK', 'OUT_OF_STOCK', 'STOCK_REPLENISHED'].includes(action)

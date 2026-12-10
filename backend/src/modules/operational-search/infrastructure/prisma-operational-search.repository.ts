@@ -15,6 +15,7 @@ import {
   OperationalKind,
   OperationalSearchPort,
 } from '../application/operational-search.port';
+import { ALL_STORE_ROLES, INTERNAL_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
 export class PrismaOperationalSearchRepository implements OperationalSearchPort {
@@ -36,7 +37,8 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
         });
         if (!actor) throw new ForbiddenException('Utilisateur inactif.');
         const admin = actor.roles.some((row) => row.role.code === 'ADMIN');
-        if (!admin && !actor.roles.some((row) => row.role.code === 'MAGASINIER'))
+        const codes = actor.roles.map((row) => row.role.code);
+        if (!codes.some((code) => (INTERNAL_ROLES as readonly string[]).includes(code)))
           throw new ForbiddenException('Rôle interne requis.');
         if (
           [
@@ -56,7 +58,9 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
           throw new ForbiddenException('Cette liste est réservée au super administrateur.');
         const activeStore: Prisma.StoreWhereInput = {
           status: 'ACTIVE',
-          ...(admin ? {} : { id: { in: actor.stores.map((row) => row.storeId) } }),
+          ...(codes.some((code) => (ALL_STORE_ROLES as readonly string[]).includes(code))
+            ? {}
+            : { id: { in: actor.stores.map((row) => row.storeId) } }),
         };
         if (kind === 'stores') {
           const where: Prisma.StoreWhereInput = {

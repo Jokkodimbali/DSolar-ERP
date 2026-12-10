@@ -145,20 +145,23 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
     invoice: SupplierInvoiceMetadata,
     action: 'SUPPLIER_INVOICE_DOWNLOADED' | 'SUPPLIER_INVOICE_PREVIEWED',
   ): Promise<void> {
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action,
-        entityType: 'SupplierInvoice',
-        entityId: invoice.id,
-        payload: {
-          supplierId: invoice.supplierId,
-          reference: invoice.reference,
-          sha256: invoice.sha256,
-          sizeBytes: invoice.sizeBytes,
+    // En transaction pour que la position de l’utilisateur soit enregistrée avec l’accès.
+    await this.prisma.$transaction((tx) =>
+      tx.auditLog.create({
+        data: {
+          actorId,
+          action,
+          entityType: 'SupplierInvoice',
+          entityId: invoice.id,
+          payload: {
+            supplierId: invoice.supplierId,
+            reference: invoice.reference,
+            sha256: invoice.sha256,
+            sizeBytes: invoice.sizeBytes,
+          },
         },
-      },
-    });
+      }),
+    );
   }
 
   private metadata(row: SupplierInvoiceRow): SupplierInvoiceMetadata {

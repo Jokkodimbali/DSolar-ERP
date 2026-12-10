@@ -108,7 +108,7 @@ export class SupplierReturnsController {
   constructor(private readonly service: SupplierReturnsService) {}
 
   @Get()
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   list(
     @CurrentUserId() actor: string,
     @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string,
@@ -117,7 +117,7 @@ export class SupplierReturnsController {
   }
 
   @Get('search')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   search(@CurrentUserId() actor: string, @Query() query: SupplierReturnQueryDto) {
     return this.service.search(actor, query);
   }
@@ -129,7 +129,7 @@ export class SupplierReturnsController {
   }
 
   @Get(':id')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string) {
     return this.service.get(id, actor);
   }

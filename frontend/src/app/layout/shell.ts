@@ -128,7 +128,7 @@ import { ApplicationPreferencesService } from '../features/settings/application/
                 ><app-ui-icon name="box" /><span class="nav-text">Stocks</span></a
               >
             }
-            @if (session.can('inventory.read')) {
+            @if (session.can('inventory.manage')) {
               <a
                 routerLink="/approvisionnements"
                 routerLinkActive="active"
@@ -162,12 +162,7 @@ import { ApplicationPreferencesService } from '../features/settings/application/
             >
           </div>
         }
-        @if (
-          session.can('users.manage') ||
-          session.can('products.manage') ||
-          session.can('stores.manage') ||
-          session.can('sales.manage')
-        ) {
+        @if (session.can('users.manage') || session.can('products.manage') || session.can('stores.manage')) {
           <div class="sidebar-group">
             <span class="sidebar-group-title">Administration</span>
             <a
@@ -257,7 +252,7 @@ import { ApplicationPreferencesService } from '../features/settings/application/
               <span class="account-avatar"><app-ui-icon name="user" /></span>
               <span class="account-label">
                 <strong>{{ session.user()?.nomComplet }}</strong>
-                <small>{{ session.can('users.manage') ? 'Administrateur' : 'Magasinier' }}</small>
+                <small>{{ roleLabel() }}</small>
               </span>
               <span class="account-chevron" aria-hidden="true">⌄</span>
             </summary>
@@ -334,6 +329,10 @@ import { ApplicationPreferencesService } from '../features/settings/application/
   </div>`,
 })
 export class Shell {
+  roleLabel(): string {
+    if (this.session.can('users.manage')) return 'Administrateur';
+    return this.session.can('sales.manage') ? 'Commercial' : 'Magasinier';
+  }
   readonly session = inject(SessionService);
   private readonly preferences = inject(ApplicationPreferencesService);
   private readonly document = inject(DOCUMENT);

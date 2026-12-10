@@ -14,7 +14,7 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
-import { accessInput, type ManagedUser, type UserRole } from '../domain/users.contract';
+import { accessInput, type ManagedUser, type UserRole, ROLE_LABELS } from '../domain/users.contract';
 import { UsersApi } from '../infrastructure/users.api';
 
 @Component({
@@ -35,6 +35,7 @@ import { UsersApi } from '../infrastructure/users.api';
   styleUrl: './users.page.css',
 })
 export class UsersPage {
+  readonly roleLabels = ROLE_LABELS;
   private readonly api = inject(UsersApi);
   private readonly storesApi = inject(StoresApi);
   private readonly destroy = inject(DestroyRef);
@@ -162,7 +163,7 @@ export class UsersPage {
     }
     const self = target !== 'new' && target.id === this.session.user()?.id;
     if (self && !window.confirm('Modifier vos accès peut révoquer votre session. Continuer ?')) return;
-    const access = accessInput(value.role, value.stores);
+    const access = accessInput(value.role, value.role === 'COMMERCIAL' ? [] : value.stores);
     const request =
       target === 'new'
         ? this.api.create({

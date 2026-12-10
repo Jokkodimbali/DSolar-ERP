@@ -30,6 +30,11 @@ class CompanySettingsCompanySettingsDto implements CompanySettingsInput {
   @IsString() @MaxLength(80) @SwaggerField({ type: String, maxLength: 80 }) taxId!: string;
   @IsString() @MaxLength(100) @SwaggerField({ type: String, maxLength: 100 }) registrationNumber!: string;
   @IsString() @MaxLength(100) @SwaggerField({ type: String, maxLength: 100 }) legalForm!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @SwaggerField({ required: false, type: String, maxLength: 20 })
+  shareCapital?: string;
   @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) address!: string;
   @IsString() @MaxLength(60) @SwaggerField({ type: String, maxLength: 60 }) phone!: string;
   @IsOptional()

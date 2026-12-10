@@ -9,6 +9,7 @@ import {
 import { PASSWORD_SERVICE, PasswordService } from './ports';
 import { USER_MANAGEMENT_REPOSITORY, UserManagementRepository, ManagedUser } from './user-management.port';
 import { PublicIdentity } from '../domain/identity.types';
+import { INTERNAL_ROLES } from '../domain/internal-permissions';
 
 export interface CreateUserCommand {
   email: string;
@@ -78,9 +79,11 @@ export class UserManagementService {
     return result;
   }
   private async validateAccess(roles: string[], stores: string[]): Promise<void> {
-    const permittedRoles = new Set(['ADMIN', 'MAGASINIER']);
+    const permittedRoles = new Set<string>(INTERNAL_ROLES);
     if (roles.some((role) => !permittedRoles.has(role)) || new Set(roles).size !== 1) {
-      throw new BadRequestException('Seuls les rôles super administrateur et magasinier sont autorisés.');
+      throw new BadRequestException(
+        'Choisissez un seul rôle : super administrateur, magasinier ou commercial.',
+      );
     }
     if (roles.length === 0 || !(await this.users.rolesExist([...new Set(roles)])))
       throw new BadRequestException('Un ou plusieurs rôles sont invalides.');

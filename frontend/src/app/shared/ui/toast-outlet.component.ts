@@ -33,7 +33,7 @@ import { ToastService } from './toast.service';
                 <button
                   type="button"
                   [attr.aria-label]="'Fermer l’alerte : ' + toast.message"
-                    (click)="closeStockAlert(toast.id)"
+                  (click)="closeStockAlert(toast.id)"
                 >
                   ×
                 </button>

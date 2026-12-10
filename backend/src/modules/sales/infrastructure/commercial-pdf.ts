@@ -178,6 +178,7 @@ function heading(
   );
   const contacts = [
     company.tradeName && company.tradeName !== company.legalName ? company.legalName : '',
+    company.shareCapital ? 'Capital social : ' + numberFr(company.shareCapital) + ' FCFA' : '',
     company.address,
     [company.phone, ...(company.additionalPhones ?? []), company.email].filter(Boolean).join(' · '),
     [
@@ -200,7 +201,7 @@ function heading(
   result.push(label(title, 433, 794, size(title.length > 20 ? 8 : 9), COLORS.ink, true));
   result.push(label(wrap(reference, 24)[0], 423, 765, size(10), COLORS.white, true));
   const draft = status.includes('BROUILLON');
-  result.push(label((draft ? 'PRÉPARÉ LE : ' : 'DATE : ') + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
+  result.push(label('DATE : ' + issuedDate, 423, 747, size(7), '0.81 0.91 0.85'));
   wrap(draft ? 'APERÇU · BROUILLON' : 'STATUT : ' + status, largeText ? 23 : 34)
     .slice(0, 2)
     .forEach((line, index) => result.push(label(line, 423, 731 - index * 9, size(7), '0.81 0.91 0.85')));
@@ -250,6 +251,10 @@ function information(
         size(8),
         black,
       ),
+    );
+  if (document.createdBy)
+    result.push(
+      right('Facture créée par : ' + wrap(document.createdBy, 40)[0], 547, taxLineY, size(8), black),
     );
   result.push(rect(36, tableHeaderBottom, 523, 26, COLORS.table));
   result.push(label('DÉSIGNATION', 47, tableHeaderBottom + 9, size(7.4), COLORS.white, true));
@@ -331,21 +336,13 @@ function finalSection(
     );
   if (document.kind === 'PROFORMA' && document.totalTax !== undefined)
     result.push(
-      right(
-        'Taxes estimées  ' + numberFr(document.totalTax) + ' FCFA',
-        550,
-        totalBottom + 66,
-        size(8),
-        COLORS.muted,
-      ),
+      right('TVA  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, size(8), COLORS.muted),
     );
   result.push(rect(36, totalBottom, 523, 52, COLORS.mint));
   result.push(rect(36, totalBottom, 4, 52, COLORS.accent));
   result.push(
     label(
-      (document.kind === 'PROFORMA' ? 'TOTAL TTC ESTIMÉ : ' : 'TOTAL TTC : ') +
-        numberFr(document.totalTtc) +
-        ' FCFA',
+      'TOTAL TTC : ' + numberFr(document.totalTtc) + ' FCFA',
       49,
       totalBottom + 22,
       size(13),
@@ -356,7 +353,7 @@ function finalSection(
   if (document.kind === 'PROFORMA')
     result.push(
       label(
-        'Montants estimatifs à confirmer lors de la validation du devis.',
+        'Montants à confirmer lors de la validation du devis.',
         36,
         totalBottom - 14,
         size(7.5),

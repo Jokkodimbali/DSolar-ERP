@@ -48,16 +48,16 @@ class PurchaseOrdersCreatePurchaseOrderDto {
 @Controller('purchase-orders')
 export class PurchaseOrdersController {
   constructor(private readonly orders: PurchaseOrdersService) {}
-  @Get() @RequirePermissions('inventory.read') list() {
+  @Get() @RequirePermissions('inventory.manage') list() {
     return this.orders.list();
   }
-  @Get('outstanding') @RequirePermissions('inventory.read') outstanding() {
+  @Get('outstanding') @RequirePermissions('inventory.manage') outstanding() {
     return this.orders.outstanding();
   }
-  @Get(':id') @RequirePermissions('inventory.read') get(@Param('id', ParseUUIDPipe) id: string) {
+  @Get(':id') @RequirePermissions('inventory.manage') get(@Param('id', ParseUUIDPipe) id: string) {
     return this.orders.get(id);
   }
-  @Get(':id/progress') @RequirePermissions('inventory.read') progress(
+  @Get(':id/progress') @RequirePermissions('inventory.manage') progress(
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.orders.progress(id);

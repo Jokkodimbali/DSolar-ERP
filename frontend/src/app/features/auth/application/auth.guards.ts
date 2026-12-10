@@ -35,7 +35,7 @@ export const usersGuard: CanActivateFn = () =>
 export const settingsGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   const router = inject(Router);
-  const settingsPermissions = ['users.manage', 'products.manage', 'stores.manage', 'sales.manage'] as const;
+  const settingsPermissions = ['users.manage', 'products.manage', 'stores.manage'] as const;
   return (
     settingsPermissions.some((permission) => session.can(permission)) ||
     router.createUrlTree(['/acces-refuse'])
@@ -56,8 +56,8 @@ export const productsGuard: CanActivateFn = () =>
   inject(SessionService).can('products.read') || inject(Router).createUrlTree(['/acces-refuse']);
 
 export const suppliersGuard: CanActivateFn = () =>
-  inject(SessionService).can('inventory.read') || inject(Router).createUrlTree(['/acces-refuse']);
+  inject(SessionService).can('inventory.manage') || inject(Router).createUrlTree(['/acces-refuse']);
 
 export const supplierReturnsGuard: CanActivateFn = () =>
-  inject(SessionService).can('users.manage', 'inventory.read') ||
+  inject(SessionService).can('users.manage', 'inventory.manage') ||
   inject(Router).createUrlTree(['/acces-refuse']);

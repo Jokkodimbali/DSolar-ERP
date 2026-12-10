@@ -4,6 +4,7 @@ import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagin
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { assertAnyActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
 import { CreateTransferInput, ReceiveTransferInput, TransferRepository } from '../application/transfers.port';
+import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 
 const canonicalJson = (value: unknown): string => {
   if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
@@ -29,7 +30,10 @@ export class PrismaTransfersRepository implements TransferRepository {
     const [user, store, access] = await Promise.all([
       tx.user.findUnique({
         where: { id: userId },
-        select: { status: true, roles: { where: { role: { code: 'ADMIN' } }, select: { roleId: true } } },
+        select: {
+          status: true,
+          roles: { where: { role: { code: { in: [...ALL_STORE_ROLES] } } }, select: { roleId: true } },
+        },
       }),
       tx.store.findUnique({ where: { id: storeId }, select: { status: true } }),
       tx.userStoreAccess.findUnique({ where: { userId_storeId: { userId, storeId } } }),

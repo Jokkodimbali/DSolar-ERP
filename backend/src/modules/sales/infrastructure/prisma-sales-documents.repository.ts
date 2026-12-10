@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-access';
 import { SalesDocument, SalesDocumentKind, SalesDocumentsPort } from '../application/sales-documents.port';
+import { invoiceCreatorNames } from './invoice-creators';
 import { assertStoredSalesPricing } from './sales-pricing';
 
 const companySettingsFields = {
@@ -11,6 +12,7 @@ const companySettingsFields = {
   taxId: true,
   registrationNumber: true,
   legalForm: true,
+  shareCapital: true,
   address: true,
   phone: true,
   additionalPhones: true,
@@ -283,8 +285,10 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     });
     if (!item) return null;
     const company = await this.companyForDocument(tx, item.companySettings, item.status);
+    const createdBy = (await invoiceCreatorNames(tx, [id])).get(id);
     return {
       kind,
+      ...(createdBy ? { createdBy } : {}),
       ...(await this.companyImages(tx, company)),
       company,
       number: item.number,

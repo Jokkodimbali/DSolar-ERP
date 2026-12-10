@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditActionLabel, auditEntityLabel } from './audit-labels';
+import { auditActionLabel, auditActionSentence, auditEntityLabel } from './audit-labels';
 
 describe('Libellés du journal d’audit', () => {
   it.each([
@@ -30,8 +30,11 @@ describe('Libellés du journal d’audit', () => {
     expect(auditEntityLabel(entityType)).toBe(expected);
   });
 
-  it('garde des libellés français pour les actions et types encore inconnus', () => {
-    expect(auditActionLabel('EXTERNAL_JOB_FINISHED')).toBe('Action non répertoriée');
-    expect(auditEntityLabel('ExternalResource')).toBe('Élément non répertorié');
+  it('affiche le code exact d’une action ou d’un type encore inconnu', () => {
+    expect(auditActionLabel('EXTERNAL_JOB_FINISHED')).toBe('Action « EXTERNAL_JOB_FINISHED »');
+    expect(auditActionSentence('EXTERNAL_JOB_FINISHED')).toBe(
+      'a effectué l’action « EXTERNAL_JOB_FINISHED »',
+    );
+    expect(auditEntityLabel('ExternalResource')).toBe('Élément « ExternalResource »');
   });
 });

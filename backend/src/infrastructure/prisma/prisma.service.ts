@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { currentClientPosition } from '../http/client-position';
 import { assertRuntimePrivileges } from './runtime-privileges';
 import { prismaConnectionErrorCode, runtimeDatabaseUrl } from './connection-errors';
 
@@ -13,6 +14,26 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor() {
     const url = runtimeDatabaseUrl(process.env.DATABASE_URL);
     super(url ? { datasources: { db: { url } } } : undefined);
+    this.carryClientPosition();
+  }
+
+  /**
+   * Dépose la position de l’utilisateur dans chaque transaction interactive, où le
+   * déclencheur du journal d’audit la lit. `set_config(..., true)` la retire à la fin.
+   */
+  private carryClientPosition(): void {
+    const transaction = this.$transaction.bind(this) as (
+      input: unknown,
+      options?: unknown,
+    ) => Promise<unknown>;
+    this.$transaction = ((input: unknown, options?: unknown) => {
+      const position = currentClientPosition();
+      if (!position || typeof input !== 'function') return transaction(input, options);
+      return transaction(async (tx: Prisma.TransactionClient) => {
+        await tx.$executeRaw`SELECT set_config('dsolar.client_position', ${position}, true)`;
+        return (input as (client: Prisma.TransactionClient) => unknown)(tx);
+      }, options);
+    }) as PrismaClient['$transaction'];
   }
 
   async onModuleInit(): Promise<void> {

@@ -702,6 +702,9 @@ model AuditLog {
   storeId String? @db.Uuid
   payload Json?
   createdAt DateTime @default(now())
+  latitude Float?
+  longitude Float?
+  positionAccuracy Float?
   notificationReads NotificationRead[]
   @@index([entityType,entityId,createdAt])
   @@index([createdAt, id])
@@ -1103,6 +1106,7 @@ model CompanySettings {
   taxId String @db.VarChar(80)
   registrationNumber String @db.VarChar(100)
   legalForm String @db.VarChar(100)
+  shareCapital String @default("") @db.VarChar(20)
   address String @db.VarChar(500)
   phone String @db.VarChar(60)
   additionalPhones String[] @default([])

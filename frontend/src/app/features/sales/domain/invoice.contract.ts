@@ -72,6 +72,7 @@ export function parseInvoice(value: unknown) {
     orderId: storeId(row['orderId']),
     status,
     issuedAt,
+    createdByName: typeof row['createdByName'] === 'string' ? row['createdByName'] : null,
     totalHt,
     totalTax,
     totalTtc,

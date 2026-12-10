@@ -16,7 +16,7 @@ describe('PrismaStoreAccessRepository.listVisible', () => {
   });
 
   it('liste tous les magasins pour un administrateur actif', async () => {
-    prisma.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin-role' }] });
+    prisma.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ role: { code: 'ADMIN' } }] });
 
     await repository.listVisible(userId);
 
@@ -30,6 +30,17 @@ describe('PrismaStoreAccessRepository.listVisible', () => {
 
     expect(prisma.store.findMany).toHaveBeenCalledWith({
       where: { status: 'ACTIVE', userAccess: { some: { userId } } },
+      orderBy: { name: 'asc' },
+    });
+  });
+
+  it('montre tous les magasins actifs au commercial, sans affectation', async () => {
+    prisma.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ role: { code: 'COMMERCIAL' } }] });
+
+    await repository.listVisible(userId);
+
+    expect(prisma.store.findMany).toHaveBeenCalledWith({
+      where: { status: 'ACTIVE' },
       orderBy: { name: 'asc' },
     });
   });

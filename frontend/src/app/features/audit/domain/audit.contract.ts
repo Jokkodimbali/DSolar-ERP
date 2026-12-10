@@ -26,6 +26,27 @@ const nullableId = (value: unknown) => (value === null ? null : storeId(value));
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : invalid();
 
+export interface AuditPosition {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly accuracy: number;
+}
+
+function position(row: Record<string, unknown>): AuditPosition | null {
+  const latitude = row['latitude'] ?? null;
+  const longitude = row['longitude'] ?? null;
+  const accuracy = row['positionAccuracy'] ?? null;
+  if (latitude === null && longitude === null && accuracy === null) return null;
+  if (
+    typeof latitude !== 'number' ||
+    typeof longitude !== 'number' ||
+    typeof accuracy !== 'number' ||
+    !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && accuracy >= 0)
+  )
+    return invalid();
+  return { latitude, longitude, accuracy };
+}
+
 function date(value: string): string {
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
@@ -69,6 +90,7 @@ export function parseAuditPage(value: unknown, filters: AuditFilters, limit: num
       entityType: text(row['entityType']),
       entityId: text(row['entityId']),
       createdAt,
+      position: position(row),
     };
     if (
       (filters.actorId && item.actorId !== filters.actorId) ||

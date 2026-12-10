@@ -81,7 +81,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
 
   it('audits downloads with the supplier, reference and checksum', async () => {
     const auditLog = { create: jest.fn().mockResolvedValue({}) };
-    const repository = new PrismaSupplierInvoicesRepository({ auditLog } as unknown as PrismaService);
+    const repository = new PrismaSupplierInvoicesRepository({
+      $transaction: (work: (tx: unknown) => unknown) => work({ auditLog }),
+    } as unknown as PrismaService);
     const invoice = {
       id: invoiceId,
       supplierId,
@@ -105,7 +107,9 @@ describe('PrismaSupplierInvoicesRepository', () => {
 
   it('audits invoice consultations with the supplier, reference and checksum', async () => {
     const auditLog = { create: jest.fn().mockResolvedValue({}) };
-    const repository = new PrismaSupplierInvoicesRepository({ auditLog } as unknown as PrismaService);
+    const repository = new PrismaSupplierInvoicesRepository({
+      $transaction: (work: (tx: unknown) => unknown) => work({ auditLog }),
+    } as unknown as PrismaService);
     const invoice = {
       id: invoiceId,
       supplierId,

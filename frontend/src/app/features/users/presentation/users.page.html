@@ -34,9 +34,16 @@
         >Rôle
         <select formControlName="role">
           <option value="MAGASINIER">Magasinier</option>
+          <option value="COMMERCIAL">Commercial</option>
           <option value="ADMIN">Super administrateur</option>
         </select></label
       >
+      @if (form.controls.role.value === 'COMMERCIAL') {
+      <p class="muted small ui-form-span">
+        Le commercial gère les ventes et consulte le stock de tous les magasins actifs. Aucune affectation
+        n’est nécessaire.
+      </p>
+      } @else {
       <fieldset class="ui-form-span ui-choice-group">
         <legend>Magasins actifs autorisés</legend>
         @for (store of stores(); track store.id) {
@@ -56,7 +63,7 @@
         </p>
         }
       </fieldset>
-      @if (target !== 'new') {
+      } @if (target !== 'new') {
       <p class="muted small ui-form-span">
         La modification remplace les affectations. Les accès aux magasins inactifs sont retirés et les
         sessions peuvent être révoquées.
@@ -129,8 +136,8 @@
             <strong>{{ user.nomComplet }}</strong>
             <p class="muted small">{{ user.email }}</p>
           </td>
-          <td>{{ user.role === 'ADMIN' ? 'Super administrateur' : 'Magasinier' }}</td>
-          <td>{{ user.magasinsAutorises.length }}</td>
+          <td>{{ roleLabels[user.role] }}</td>
+          <td>{{ user.role === 'COMMERCIAL' ? 'Tous' : user.magasinsAutorises.length }}</td>
           <td><app-status-badge [active]="user.status === 'ACTIVE'" inactiveLabel="Désactivé" /></td>
           <td>
             <div class="ui-actions">
