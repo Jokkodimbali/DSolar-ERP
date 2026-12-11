@@ -1,0 +1,9 @@
+services:
+  - type: cron
+    name: dsolar-catalog-sync
+    runtime: node
+    region: ohio
+    branch: main
+    schedule: "0 */6 * * *"
+    buildCommand: cd backend && npm ci && npm run prisma:generate
+    startCommand: cd backend && node scripts/sync-dsolar-catalog.cjs
