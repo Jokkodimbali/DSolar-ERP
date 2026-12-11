@@ -31,11 +31,17 @@ services:
     runtime: node
     rootDir: backend
     branch: main
-    schedule: "0 4 * * *"
+    schedule: "0 */6 * * *"
     buildCommand: npm ci && npm run prisma:generate
     startCommand: node scripts/sync-dsolar-catalog.cjs
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
+        sync: false
+      - key: DSOLAR_SITE_API_URL
+        value: https://solaire-1ol9.onrender.com/api
+      - key: DSOLAR_SITE_ADMIN_EMAIL
+        sync: false
+      - key: DSOLAR_SITE_ADMIN_PASSWORD
         sync: false
