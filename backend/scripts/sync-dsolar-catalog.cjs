@@ -384,6 +384,8 @@ async function readProducts(prisma, now = new Date()) {
     const page = await prisma.product.findMany({
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       take: PAGE_SIZE,
+      // L’article « Installation » est une prestation interne : il n’est pas publié sur le site.
+      where: { id: { not: 'f0000000-0000-4000-8000-000000000001' } },
       orderBy: { id: 'asc' },
       include: {
         category: { select: { name: true } },
