@@ -8,6 +8,7 @@ import {
 } from '../../../infrastructure/prisma/store-access';
 import { OrdersRepository } from '../application/orders.port';
 import { assertStoredSalesPricing } from './sales-pricing';
+import { goodsLines } from '../domain/installation';
 
 @Injectable()
 export class PrismaOrdersRepository implements OrdersRepository {
@@ -57,7 +58,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         if (order.status !== 'DRAFT')
           throw new ConflictException('Seule une commande brouillon peut être confirmée.');
         const totals = new Map<string, { storeId: string; productId: string; quantity: Prisma.Decimal }>();
-        for (const line of order.lines) {
+        for (const line of goodsLines(order.lines)) {
           if (!line.quantity.isFinite() || !line.quantity.greaterThan(0))
             throw new ConflictException('Quantité de commande invalide.');
           const key = `${line.storeId}:${line.productId}`;
@@ -133,7 +134,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         }
         if (order.status === 'CONFIRMED') {
           const releases = new Map<string, Prisma.Decimal>();
-          for (const line of order.lines) {
+          for (const line of goodsLines(order.lines)) {
             if (!line.quantity.isFinite() || !line.quantity.greaterThan(0))
               throw new ConflictException('Quantité de commande invalide.');
             const key = `${line.storeId}:${line.productId}`;

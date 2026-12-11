@@ -2,7 +2,7 @@ import { SuccessMessage } from '../../../infrastructure/http/success-message.int
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
-import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
+import { AccessGuard, RequireAdmin, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CreditNotesService } from '../application/credit-notes.service';
 import { IssueCreditNoteDto, PreviewCreditNoteDto } from './issue-credit-note.dto';
 
@@ -21,6 +21,7 @@ export class CreditNotesController {
 
   @Post('preview')
   @RequirePermissions('sales.manage')
+  @RequireAdmin()
   preview(
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
     @CurrentUserId() actorId: string,
@@ -31,6 +32,7 @@ export class CreditNotesController {
 
   @Post()
   @RequirePermissions('sales.manage')
+  @RequireAdmin()
   @SuccessMessage('Avoir client émis.')
   issue(
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,

@@ -2,7 +2,7 @@ import { SuccessMessage } from '../../../infrastructure/http/success-message.int
 import { Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
-import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
+import { AccessGuard, RequireAdmin, RequirePermissions } from '../../identity/presentation/access.guard';
 import { InvoicesService } from '../application/invoices.service';
 
 @ApiTags('Factures')
@@ -40,6 +40,7 @@ export class InvoicesController {
 
   @Post(':id/cancel')
   @RequirePermissions('sales.manage')
+  @RequireAdmin()
   @SuccessMessage('Facture annulée.')
   cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.invoices.cancel(id, actorId);

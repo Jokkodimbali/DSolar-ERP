@@ -39,7 +39,7 @@ export class NotificationsService {
       exhaustMap(async () => {
         const claims = await this.tokens.verifyAccess(authorization.slice(7));
         const [user, session] = await Promise.all([
-          this.users.findById(actorId),
+          this.users.findAccessById(actorId),
           this.sessions.findById(claims.sid),
         ]);
         if (

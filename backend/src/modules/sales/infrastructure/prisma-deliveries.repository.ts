@@ -7,6 +7,7 @@ import {
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
 import { DeliveryInput, DeliveriesRepository } from '../application/deliveries.port';
+import { goodsLines } from '../domain/installation';
 
 @Injectable()
 export class PrismaDeliveriesRepository implements DeliveriesRepository {
@@ -84,7 +85,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
             quantity: Prisma.Decimal;
           }
         >();
-        for (const line of order.lines) {
+        for (const line of goodsLines(order.lines)) {
           const key = line.storeId + ':' + line.productId;
           if (!line.quantity.isFinite() || !line.quantity.greaterThan(0))
             throw new ConflictException('Quantité de commande invalide.');
@@ -157,7 +158,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           throw new ConflictException('La commande doit être confirmée.');
         }
         const ordered = new Map<string, Prisma.Decimal>();
-        for (const line of order.lines) {
+        for (const line of goodsLines(order.lines)) {
           const key = `${line.storeId}:${line.productId}`;
           ordered.set(key, (ordered.get(key) ?? new Prisma.Decimal(0)).plus(line.quantity));
         }
@@ -248,7 +249,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           throw new ConflictException('Le bon doit contenir 1 à 100 lignes uniques.');
 
         const ordered = new Map<string, Prisma.Decimal>();
-        for (const line of order.lines) {
+        for (const line of goodsLines(order.lines)) {
           const key = `${line.storeId}:${line.productId}`;
           ordered.set(key, (ordered.get(key) ?? new Prisma.Decimal(0)).plus(line.quantity));
         }
@@ -324,7 +325,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         if (note.status !== 'DRAFT') throw new ConflictException('Bon déjà traité.');
         if (!note.lines.length) throw new ConflictException('Bon de livraison sans lignes.');
         const ordered = new Map<string, Prisma.Decimal>();
-        for (const line of order.lines) {
+        for (const line of goodsLines(order.lines)) {
           const key = `${line.storeId}:${line.productId}`;
           ordered.set(key, (ordered.get(key) ?? new Prisma.Decimal(0)).plus(line.quantity));
         }

@@ -2,7 +2,7 @@ import { SuccessMessage } from '../../../infrastructure/http/success-message.int
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
-import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
+import { AccessGuard, RequireAdmin, RequirePermissions } from '../../identity/presentation/access.guard';
 import { PaymentsService } from '../application/payments.service';
 import { RecordPaymentDto } from './record-payment.dto';
 import { ReversePaymentDto } from './reverse-payment.dto';
@@ -45,6 +45,7 @@ export class PaymentsController {
   }
   @Post(':paymentId/reverse')
   @RequirePermissions('sales.manage')
+  @RequireAdmin()
   @SuccessMessage('Règlement contrepassé.')
   reverse(
     @Param('orderId', ParseUUIDPipe) orderId: string,
@@ -56,6 +57,7 @@ export class PaymentsController {
   }
   @Post(':paymentId/allocations/:allocationId/cancel')
   @RequirePermissions('sales.manage')
+  @RequireAdmin()
   @SuccessMessage('Affectation du règlement annulée.')
   cancelAllocation(
     @Param('orderId', ParseUUIDPipe) orderId: string,

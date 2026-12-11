@@ -1,5 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
+import { splitInstallation } from './installation.contract';
 import { proformaInput, type LineDraft, type ProformaInput } from './proforma.contract';
 import type { Proforma } from './proforma-view.contract';
 
@@ -37,8 +38,14 @@ export function parsePendingProforma(value: unknown): PendingProforma {
   const expiry = value['expiresAt'];
   if (expiry !== undefined && (typeof expiry !== 'string' || !Number.isFinite(Date.parse(expiry))))
     return invalid();
+  const installation = value['installation'];
+  if (installation !== undefined && typeof installation !== 'number') return invalid();
   return {
-    ...proformaInput(storeId(value['customerId']), lines),
+    ...proformaInput(
+      storeId(value['customerId']),
+      lines,
+      installation === undefined ? undefined : String(installation),
+    ),
     number: value['number'],
     ...(expiry === undefined ? {} : { expiresAt: expiry }),
   };
@@ -53,15 +60,17 @@ function exactDecimal(left: string, right: number, scale: number): boolean {
 }
 
 export function matchesProforma(item: Proforma, input: ProformaInput): boolean {
+  const saved = splitInstallation(item.lines);
   return (
     item.number === input.number &&
     item.customerId === input.customerId &&
     (item.expiresAt === null
       ? input.expiresAt === undefined
       : input.expiresAt !== undefined && Date.parse(item.expiresAt) === Date.parse(input.expiresAt)) &&
-    item.lines.length === input.lines.length &&
+    (input.installation === undefined || exactDecimal(saved.installation || '0', input.installation, 2)) &&
+    saved.goods.length === input.lines.length &&
     input.lines.every((line) =>
-      item.lines.some(
+      saved.goods.some(
         (actual) =>
           actual.productId === line.productId &&
           actual.storeId === line.storeId &&

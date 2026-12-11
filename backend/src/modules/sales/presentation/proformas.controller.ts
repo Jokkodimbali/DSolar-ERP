@@ -51,6 +51,12 @@ class ProformasCreateProformaDto {
   @IsDateString()
   @SwaggerField({ required: false, type: String, format: 'date-time' })
   expiresAt?: string;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999999999999)
+  @SwaggerField({ required: false, type: Number, minimum: 0 })
+  installation?: number;
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })

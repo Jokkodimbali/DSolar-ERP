@@ -2,6 +2,8 @@ export interface ProformaInput {
   number?: string;
   customerId: string;
   expiresAt?: string;
+  /** Montant HT de l’installation. Absent : on garde l’existant. Réservé à l’administrateur. */
+  installation?: number;
   lines: Array<{
     productId: string;
     storeId: string;

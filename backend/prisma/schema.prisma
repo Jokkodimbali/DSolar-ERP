@@ -4,7 +4,9 @@
 // Une traduction des noms des modèles ou champs exigerait un refactoring coordonné.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Charge les relations en une seule requête : chaque aller-retour vers la base coûte cher.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

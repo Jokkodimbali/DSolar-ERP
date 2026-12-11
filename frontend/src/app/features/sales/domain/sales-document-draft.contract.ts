@@ -20,6 +20,7 @@ export interface SalesDocumentDraft {
     readonly address: string;
   };
   readonly lines: readonly LineDraft[];
+  readonly installation?: string;
   readonly expiry: string;
   readonly selectedOrderId: string;
   readonly orderQuery: string;
@@ -107,6 +108,7 @@ export function parseSalesDocumentDraft(value: unknown): SalesDocumentDraft {
       address: text(manualCustomer['address'], 500),
     },
     lines,
+    installation: value['installation'] === undefined ? '' : text(value['installation'], 32),
     expiry: text(value['expiry'], 32),
     selectedOrderId: optionalId(value['selectedOrderId']),
     orderQuery: text(value['orderQuery'], 180),

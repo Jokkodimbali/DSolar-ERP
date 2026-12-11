@@ -287,6 +287,21 @@
                 <strong>Votre devis est encore vide</strong>
                 <p>Sélectionnez un produit dans le catalogue pour commencer.</p>
               </div>
+              } @if (canEditInstallation()) {
+              <label class="ui-field">
+                <span>Installation, HT en FCFA <small>(facultatif)</small></span>
+                <input
+                  [formControl]="form.controls.installation"
+                  inputmode="numeric"
+                  maxlength="12"
+                  [appNumericInput]="0"
+                />
+              </label>
+              } @else if (form.controls.installation.value) {
+              <p class="muted small">
+                Installation : {{ previewMoney(form.controls.installation.value) }} HT, saisie par
+                l’administrateur.
+              </p>
               }
             </section>
             <div class="proforma-step-footer">

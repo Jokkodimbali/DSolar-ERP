@@ -73,7 +73,7 @@ export class CreditNotesPage {
     try {
       this.invoiceId.set(storeId(this.route.snapshot.paramMap.get('id')));
       const actor = this.session.user()?.id;
-      if (actor && this.session.can('sales.manage')) {
+      if (actor && this.session.can('users.manage')) {
         this.storage = creditStorageKey(actor, this.invoiceId());
         const saved = sessionStorage.getItem(this.storage);
         if (saved !== null) this.pending.set(parseCreditCommand(JSON.parse(saved)));
@@ -132,7 +132,7 @@ export class CreditNotesPage {
       this.blocked() ||
       this.pending() ||
       this.command() ||
-      !this.session.can('sales.manage')
+      !this.session.can('users.manage')
     )
       return;
     this.error.set('');
@@ -167,7 +167,7 @@ export class CreditNotesPage {
   }
   confirm(): void {
     const command = this.command();
-    if (!command || this.busy() || this.blocked() || this.pending() || !this.session.can('sales.manage'))
+    if (!command || this.busy() || this.blocked() || this.pending() || !this.session.can('users.manage'))
       return;
     try {
       if (!this.storage) throw new Error('Session indisponible.');
@@ -185,7 +185,7 @@ export class CreditNotesPage {
   }
   resume(): void {
     const command = this.pending();
-    if (!command || this.busy() || this.loading() || this.blocked() || !this.session.can('sales.manage'))
+    if (!command || this.busy() || this.loading() || this.blocked() || !this.session.can('users.manage'))
       return;
     this.busy.set(true);
     this.error.set('');

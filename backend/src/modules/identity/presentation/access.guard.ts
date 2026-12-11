@@ -24,6 +24,9 @@ export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
 export const RequireAnyPermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRED_ANY_PERMISSIONS, permissions);
+export const REQUIRED_ADMIN = 'required_admin';
+/** Corrections financières : seul l’administrateur, quelles que soient les autres permissions. */
+export const RequireAdmin = () => SetMetadata(REQUIRED_ADMIN, true);
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
@@ -66,7 +69,11 @@ export class AccessGuard implements CanActivate {
     const missingRequired = !required.every((permission) => user.permissions.includes(permission));
     const missingAny =
       requiredAny.length > 0 && !requiredAny.some((permission) => user.permissions.includes(permission));
-    if (!user.isAdmin && (missingRequired || missingAny)) {
+    const adminOnly = this.reflector.getAllAndOverride<boolean>(REQUIRED_ADMIN, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!user.isAdmin && (adminOnly || missingRequired || missingAny)) {
       throw new ForbiddenException('Accès non autorisé.');
     }
     request.identity = { id: user.id, sessionId: session.id };

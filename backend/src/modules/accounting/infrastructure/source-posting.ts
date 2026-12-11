@@ -5,6 +5,7 @@ import { SourceType } from '../domain/source-types';
 import { buildPurchaseOrPaymentPosting, withDeductibleVat } from './purchase-posting';
 import type { SourcePosting } from './posting-support';
 import { buildVatSettlementPosting } from './vat-settlement';
+import { INSTALLATION_PRODUCT_ID } from '../../sales/domain/installation';
 
 type Original = Prisma.LedgerEntryGetPayload<{ include: { lines: true; reversal: true } }>;
 
@@ -53,6 +54,12 @@ async function fromRule(
   return { date, description, journalId: rule.journalId, lines };
 }
 
+/** Compte de l'installation (services vendus), séparé des ventes de marchandises. */
+async function servicesAccountId(tx: Prisma.TransactionClient): Promise<string | undefined> {
+  const account = await tx.ledgerAccount.findUnique({ where: { code: '706000' }, select: { id: true } });
+  return account?.id;
+}
+
 export async function buildSourcePosting(
   tx: Prisma.TransactionClient,
   type: SourceType,
@@ -64,7 +71,35 @@ export async function buildSourcePosting(
       if (!item) throw new NotFoundException('Facture introuvable.');
       if (item.status !== 'ISSUED' || !item.issuedAt || !item.totalHt.plus(item.totalTax).eq(item.totalTtc))
         throw new ConflictException('Facture émise et totaux cohérents requis.');
-      return fromRule(tx, type, item.issuedAt, 'Facture ' + item.number, item.totalTtc, item.totalTax);
+      const posting = await fromRule(
+        tx,
+        type,
+        item.issuedAt,
+        'Facture ' + item.number,
+        item.totalTtc,
+        item.totalTax,
+      );
+      const installation = await tx.invoiceLine.aggregate({
+        where: { invoiceId: id, productId: INSTALLATION_PRODUCT_ID },
+        _sum: { lineTotal: true, taxAmount: true },
+      });
+      const services = new Prisma.Decimal(installation._sum.lineTotal ?? 0).minus(
+        installation._sum.taxAmount ?? 0,
+      );
+      if (services.lte(0)) return posting;
+      const accountId = await servicesAccountId(tx);
+      if (!accountId) throw new ConflictException('Compte 706000 (services vendus) manquant.');
+      const [receivable, revenue, ...taxes] = posting.lines;
+      const goods = new Prisma.Decimal(revenue.credit).minus(services);
+      return {
+        ...posting,
+        lines: [
+          receivable,
+          ...(goods.gt(0) ? [{ ...revenue, credit: goods.toFixed(2) }] : []),
+          { accountId, debit: '0', credit: services.toFixed(2) },
+          ...taxes,
+        ],
+      };
     }
     case 'CREDIT_NOTE': {
       const item = await tx.creditNote.findUnique({ where: { id }, include: { invoice: true } });
@@ -97,7 +132,19 @@ export async function buildSourcePosting(
       if (item.netAmount !== null && item.taxAmount !== null) {
         if (!item.netAmount.plus(item.taxAmount).eq(item.amount))
           throw new ConflictException('Ventilation de l’avoir incohérente.');
-        const candidates = credits.filter((line) => line.credit.eq(item.invoice.totalHt));
+        const servicesId = await servicesAccountId(tx);
+        const services = credits.find((line) => line.accountId === servicesId);
+        let serviceNet = new Prisma.Decimal(0);
+        if (services) {
+          const installation = await tx.creditNoteLine.aggregate({
+            where: { creditNoteId: item.id, invoiceLine: { productId: INSTALLATION_PRODUCT_ID } },
+            _sum: { netAmount: true },
+          });
+          serviceNet = new Prisma.Decimal(installation._sum.netAmount ?? 0);
+        }
+        const goodsNet = item.netAmount.minus(serviceNet);
+        const goodsHt = item.invoice.totalHt.minus(services?.credit ?? 0);
+        const candidates = credits.filter((line) => line !== services && line.credit.eq(goodsHt));
         let revenue = candidates.length === 1 ? candidates[0] : undefined;
         if (!revenue && candidates.length > 1) {
           const classified = await tx.ledgerAccountClassification.findMany({
@@ -107,13 +154,18 @@ export async function buildSourcePosting(
             revenue = candidates.find((line) => line.accountId === classified[0].accountId);
         }
         const tax = credits.find(
-          (line) => line.accountId !== revenue?.accountId && line.credit.eq(item.invoice.totalTax),
+          (line) =>
+            line !== services &&
+            line.accountId !== revenue?.accountId &&
+            line.credit.eq(item.invoice.totalTax),
         );
-        if ((item.netAmount.gt(0) && !revenue) || (item.taxAmount.gt(0) && !tax))
+        if ((goodsNet.gt(0) && !revenue) || (item.taxAmount.gt(0) && !tax))
           throw new ConflictException('Imputation fiscale historique ambiguë.');
         lines = [];
-        if (item.netAmount.gt(0) && revenue)
-          lines.push({ accountId: revenue.accountId, debit: item.netAmount.toFixed(2), credit: '0' });
+        if (goodsNet.gt(0) && revenue)
+          lines.push({ accountId: revenue.accountId, debit: goodsNet.toFixed(2), credit: '0' });
+        if (serviceNet.gt(0) && services)
+          lines.push({ accountId: services.accountId, debit: serviceNet.toFixed(2), credit: '0' });
         if (item.taxAmount.gt(0) && tax)
           lines.push({ accountId: tax.accountId, debit: item.taxAmount.toFixed(2), credit: '0' });
         for (const line of lines) {

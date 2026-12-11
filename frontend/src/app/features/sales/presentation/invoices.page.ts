@@ -193,6 +193,7 @@ export class InvoicesPage {
 
   ask(action: InvoiceAction | 'create'): void {
     if (this.loading() || this.busy() || this.pending() || !this.session.can('sales.manage')) return;
+    if (action === 'cancel' && !this.session.can('users.manage')) return;
     const order = this.order();
     if (
       action === 'create'
@@ -211,7 +212,8 @@ export class InvoicesPage {
       this.busy() ||
       this.pending() ||
       invoice.status !== 'DRAFT' ||
-      !this.session.can('sales.manage')
+      !this.session.can('sales.manage') ||
+      (action === 'cancel' && !this.session.can('users.manage'))
     )
       return;
     this.error.set('');
@@ -225,6 +227,7 @@ export class InvoicesPage {
     const order = this.order();
     const detail = this.detail();
     if (!action || this.busy() || !this.session.can('sales.manage')) return;
+    if (action === 'cancel' && !this.session.can('users.manage')) return;
     if (
       action === 'create'
         ? !order || !canInvoice(order) || !this.checked() || this.linked()

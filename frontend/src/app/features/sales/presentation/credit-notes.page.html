@@ -40,7 +40,7 @@
     >Consulter les règlements</a
   >
 </section>
-@if (source.status === 'ISSUED' && session.can('sales.manage') && !pending() && !blocked()) {
+@if (source.status === 'ISSUED' && session.can('users.manage') && !pending() && !blocked()) {
 <section class="panel">
   <h2>Préparer un avoir</h2>
   <p class="muted">Choisissez les montants à créditer et précisez le motif de la correction.</p>

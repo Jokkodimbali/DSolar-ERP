@@ -1,5 +1,11 @@
 import { type ApplicationConfig, LOCALE_ID } from '@angular/core';
-import { provideRouter, RouteReuseStrategy, withComponentInputBinding } from '@angular/router';
+import {
+  PreloadAllModules,
+  provideRouter,
+  RouteReuseStrategy,
+  withComponentInputBinding,
+  withPreloading,
+} from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
@@ -12,7 +18,8 @@ import { AuthenticatedRouteReuseStrategy } from './core/routing/authenticated-ro
 registerLocaleData(localeFr);
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes, withComponentInputBinding()),
+    // Les autres pages sont téléchargées après l’affichage : changer de page devient immédiat.
+    provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
     { provide: RouteReuseStrategy, useClass: AuthenticatedRouteReuseStrategy },
     provideHttpClient(
       withInterceptors([

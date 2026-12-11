@@ -14,6 +14,7 @@ import {
   StockAlertItem,
 } from '../application/inventory.port';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
+import { INSTALLATION_PRODUCT_ID } from '../../sales/domain/installation';
 
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
@@ -23,7 +24,7 @@ export class PrismaInventoryRepository implements InventoryRepository {
       async (tx) => {
         await this.authorizeStore(tx, storeId, actorId);
         const products = await tx.product.findMany({
-          where: { id: { in: productIds }, active: true },
+          where: { id: { in: productIds, not: INSTALLATION_PRODUCT_ID }, active: true },
           select: { id: true },
         });
         if (products.length !== productIds.length)

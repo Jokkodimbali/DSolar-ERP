@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { readReceivableGroups } from '../../../shared/receivables-query';
 import { DashboardPeriodEvent, DashboardRepository, DashboardSnapshot } from '../application/dashboard.port';
+import { INSTALLATION_PRODUCT_ID } from '../../sales/domain/installation';
 
 @Injectable()
 export class PrismaDashboardRepository implements DashboardRepository {
@@ -42,7 +43,10 @@ export class PrismaDashboardRepository implements DashboardRepository {
     return this.read(actorId, async (tx) => {
       const rows = await tx.salesOrderLine.groupBy({
         by: ['productId'],
-        where: { order: { status: { in: ['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'] } } },
+        where: {
+          productId: { not: INSTALLATION_PRODUCT_ID },
+          order: { status: { in: ['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'] } },
+        },
         _sum: { quantity: true },
         orderBy: [{ _sum: { quantity: 'desc' } }, { productId: 'asc' }],
         take: limit,
@@ -136,6 +140,16 @@ export class PrismaDashboardRepository implements DashboardRepository {
         },
         _sum: { quantity: true, lineTotal: true },
       });
+      // L’installation compte dans le montant vendu, pas dans le nombre d’articles.
+      const services = await tx.salesOrderLine.groupBy({
+        by: ['storeId'],
+        where: {
+          productId: INSTALLATION_PRODUCT_ID,
+          order: { status: { in: ['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'] } },
+        },
+        _sum: { quantity: true },
+      });
+      const serviceUnits = new Map(services.map((row) => [row.storeId, row._sum.quantity]));
       const stores = await tx.store.findMany({
         where: { id: { in: rows.map((row) => row.storeId) } },
         select: { id: true, name: true },
@@ -144,7 +158,9 @@ export class PrismaDashboardRepository implements DashboardRepository {
       return rows.map((row) => ({
         storeId: row.storeId,
         storeName: names.get(row.storeId) ?? '',
-        quantity: (row._sum.quantity ?? new Prisma.Decimal(0)).toFixed(3),
+        quantity: (row._sum.quantity ?? new Prisma.Decimal(0))
+          .minus(serviceUnits.get(row.storeId) ?? 0)
+          .toFixed(3),
         amount: (row._sum.lineTotal ?? new Prisma.Decimal(0)).toFixed(2),
       }));
     });
@@ -245,7 +261,7 @@ export class PrismaDashboardRepository implements DashboardRepository {
         stock,
       ] = await Promise.all([
         tx.store.count({ where: { status: 'ACTIVE' } }),
-        tx.product.count({ where: { active: true } }),
+        tx.product.count({ where: { id: { not: INSTALLATION_PRODUCT_ID }, active: true } }),
         tx.customer.count(),
         tx.supplier.count({ where: { active: true } }),
         tx.salesOrder.count({

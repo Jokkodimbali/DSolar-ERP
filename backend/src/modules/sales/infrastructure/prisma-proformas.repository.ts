@@ -6,6 +6,7 @@ import { salesPricing } from './sales-pricing';
 import { assertSolarDiscounts, discountedProductIds } from '../domain/solar-discounts';
 import { assertCataloguePrices } from '../domain/catalogue-price';
 import { newProformaReference } from '../domain/proforma-reference';
+import { goodsLines, INSTALLATION_PRODUCT_ID, isInstallation } from '../domain/installation';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 
 @Injectable()
@@ -132,6 +133,57 @@ export class PrismaProformasRepository implements ProformasRepository {
       : item;
   }
 
+  /**
+   * Lignes à enregistrer : les produits saisis, plus l'installation. Seul un administrateur
+   * en fixe le montant ; sans montant transmis, celui déjà enregistré est conservé.
+   * L'installation est facturée sans TVA.
+   */
+  private async pricedLines(
+    tx: Prisma.TransactionClient,
+    input: ProformaInput,
+    actorId: string,
+    currentAmount: Prisma.Decimal | null,
+  ) {
+    if (input.installation !== undefined) {
+      const admin = await tx.user.findFirst({
+        where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+        select: { id: true },
+      });
+      if (!admin) throw new ForbiddenException('Seul l’administrateur saisit l’installation.');
+    }
+    const amount = input.installation !== undefined ? new Prisma.Decimal(input.installation) : currentAmount;
+    const lines = [...input.lines];
+    if (amount?.gt(0)) {
+      lines.push({
+        productId: INSTALLATION_PRODUCT_ID,
+        storeId: input.lines[0].storeId,
+        quantity: 1,
+        unitPrice: amount.toNumber(),
+        discount: 0,
+        taxRate: 0,
+      });
+    }
+    const pricing = salesPricing(lines);
+    return {
+      total: new Prisma.Decimal(pricing.totalTtc),
+      installation: amount?.gt(0) ? amount.toFixed(2) : '0.00',
+      lines: lines.map((line, index) => ({
+        productId: line.productId,
+        storeId: line.storeId,
+        quantity: new Prisma.Decimal(line.quantity),
+        unitPrice: new Prisma.Decimal(line.unitPrice),
+        discount: new Prisma.Decimal(line.discount),
+        taxRate: new Prisma.Decimal(line.taxRate),
+        lineTotal: new Prisma.Decimal(pricing.lines[index].total),
+      })),
+    };
+  }
+
+  private assertGoodsOnly(input: ProformaInput): void {
+    if (input.lines.some(isInstallation))
+      throw new ConflictException('L’installation se saisit dans son propre champ, pas parmi les produits.');
+  }
+
   async list(actorId: string) {
     const ids = await this.accessibleStores(this.prisma, actorId);
     if (!ids.length) return [];
@@ -154,17 +206,7 @@ export class PrismaProformasRepository implements ProformasRepository {
     return item ? this.effectiveStatus(item, new Date()) : null;
   }
   async create(input: ProformaInput, actorId: string) {
-    const pricing = salesPricing(input.lines);
-    const lines = input.lines.map((line, index) => ({
-      productId: line.productId,
-      storeId: line.storeId,
-      quantity: new Prisma.Decimal(line.quantity),
-      unitPrice: new Prisma.Decimal(line.unitPrice),
-      discount: new Prisma.Decimal(line.discount),
-      taxRate: new Prisma.Decimal(line.taxRate),
-      lineTotal: new Prisma.Decimal(pricing.lines[index].total),
-    }));
-    const total = new Prisma.Decimal(pricing.totalTtc);
+    this.assertGoodsOnly(input);
     try {
       return await this.prisma.$transaction(
         async (tx) => {
@@ -173,7 +215,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
-            where: { id: { in: lines.map((line) => line.productId) }, active: true },
+            where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
             select: {
               id: true,
               isSolarPlant: true,
@@ -181,26 +223,27 @@ export class PrismaProformasRepository implements ProformasRepository {
               taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
             },
           });
-          if (products.length !== new Set(lines.map((line) => line.productId)).size)
+          if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
             throw new ConflictException('Produit inexistant ou inactif.');
           const companySettings = await tx.companySettings.findFirst({
             orderBy: { revision: 'desc' },
             select: { defaultTaxRate: true },
           });
           this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
-          this.validateDiscounts(lines, products);
-          await this.validateCataloguePrices(tx, lines);
+          this.validateDiscounts(input.lines, products);
+          await this.validateCataloguePrices(tx, input.lines);
           const stores = await tx.store.findMany({
-            where: { id: { in: lines.map((line) => line.storeId) }, status: 'ACTIVE' },
+            where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
             select: { id: true },
           });
-          if (stores.length !== new Set(lines.map((line) => line.storeId)).size)
+          if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
             throw new ConflictException('Magasin inexistant ou inactif.');
           await this.assertAccess(
             tx,
-            lines.map((line) => line.storeId),
+            input.lines.map((line) => line.storeId),
             actorId,
           );
+          const { lines, total, installation } = await this.pricedLines(tx, input, actorId, null);
           const created = await tx.proforma.create({
             data: {
               number: input.number ?? newProformaReference(),
@@ -223,6 +266,7 @@ export class PrismaProformasRepository implements ProformasRepository {
                 storeIds,
                 customerId: input.customerId,
                 lineCount: lines.length,
+                installation,
                 discounts: lines
                   .filter((line) => line.discount.gt(0))
                   .map((line) => ({
@@ -264,7 +308,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           });
           this.validateDiscounts(proforma.lines, products);
         }
-        await this.validateCataloguePrices(tx, proforma.lines);
+        await this.validateCataloguePrices(tx, goodsLines(proforma.lines));
         const updated = await tx.proforma.update({
           where: { id },
           data: { status: DocumentStatus.ISSUED, issuedAt: new Date() },
@@ -287,6 +331,7 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
 
   async update(id: string, input: ProformaInput, actorId: string) {
+    this.assertGoodsOnly(input);
     try {
       return await this.prisma.$transaction(
         async (tx) => {
@@ -295,7 +340,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           if (!existing) throw new NotFoundException('Devis introuvable.');
           const currentLines = await tx.proformaLine.findMany({
             where: { proformaId: id },
-            select: { storeId: true },
+            select: { storeId: true, productId: true, unitPrice: true },
           });
           await this.assertAccess(
             tx,
@@ -337,16 +382,12 @@ export class PrismaProformasRepository implements ProformasRepository {
           });
           if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
             throw new ConflictException('Magasin inexistant ou inactif.');
-          const pricing = salesPricing(input.lines);
-          const lines = input.lines.map((line, index) => ({
-            productId: line.productId,
-            storeId: line.storeId,
-            quantity: new Prisma.Decimal(line.quantity),
-            unitPrice: new Prisma.Decimal(line.unitPrice),
-            discount: new Prisma.Decimal(line.discount),
-            taxRate: new Prisma.Decimal(line.taxRate),
-            lineTotal: new Prisma.Decimal(pricing.lines[index].total),
-          }));
+          const { lines, total, installation } = await this.pricedLines(
+            tx,
+            input,
+            actorId,
+            currentLines.find(isInstallation)?.unitPrice ?? null,
+          );
           await tx.proformaLine.deleteMany({ where: { proformaId: id } });
           const updated = await tx.proforma.update({
             where: { id },
@@ -354,7 +395,7 @@ export class PrismaProformasRepository implements ProformasRepository {
               number: input.number ?? existing.number,
               customerId: input.customerId,
               expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-              total: new Prisma.Decimal(pricing.totalTtc),
+              total,
               lines: { create: lines },
             },
             include: { lines: true },
@@ -373,6 +414,7 @@ export class PrismaProformasRepository implements ProformasRepository {
                 storeIds,
                 customerId: input.customerId,
                 lineCount: lines.length,
+                installation,
                 discounts: lines
                   .filter((line) => line.discount.gt(0))
                   .map((line) => ({

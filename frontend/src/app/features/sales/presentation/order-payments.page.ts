@@ -125,7 +125,7 @@ export class OrderPaymentsPage {
   }
 
   openReversal(payment: Payment): void {
-    if (this.busy() || this.confirmation() || this.reversal() || !this.session.can('sales.manage')) return;
+    if (this.busy() || this.confirmation() || this.reversal() || !this.session.can('users.manage')) return;
     this.reversalFormPayment.set(payment);
   }
 
@@ -197,7 +197,7 @@ export class OrderPaymentsPage {
       this.pending() ||
       this.confirmation() ||
       this.reversal() ||
-      !this.session.can('sales.manage')
+      !this.session.can('users.manage')
     )
       return;
     const normalized = reason.trim();
@@ -212,7 +212,7 @@ export class OrderPaymentsPage {
 
   reverse(): void {
     const action = this.reversal();
-    if (!action || this.busy() || !this.session.can('sales.manage')) return;
+    if (!action || this.busy() || !this.session.can('users.manage')) return;
     this.busy.set(true);
     this.api
       .reverse(this.orderId(), action.payment.id, action.reason)

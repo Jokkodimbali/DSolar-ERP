@@ -3,12 +3,13 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CommercialProductOption, ProductRepository, ProductSearch } from '../application/product.repository';
 import { CreateProduct, UpdateProduct } from '../domain/product';
+import { INSTALLATION_PRODUCT_ID } from '../../sales/domain/installation';
 @Injectable()
 export class PrismaProductRepository implements ProductRepository {
   constructor(private readonly prisma: PrismaService) {}
   list(active?: boolean) {
     return this.prisma.product.findMany({
-      where: active === undefined ? {} : { active },
+      where: { id: { not: INSTALLATION_PRODUCT_ID }, ...(active === undefined ? {} : { active }) },
       orderBy: { name: 'asc' },
     });
   }
@@ -17,6 +18,7 @@ export class PrismaProductRepository implements ProductRepository {
     const limit = query.limit ?? 25;
     const search = query.search?.trim();
     const where: Prisma.ProductWhereInput = {
+      id: { not: INSTALLATION_PRODUCT_ID },
       active: query.active,
       categoryId: query.categoryId,
       brandId: query.brandId,

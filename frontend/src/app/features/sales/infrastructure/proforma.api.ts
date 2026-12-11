@@ -16,6 +16,7 @@ import { CustomersApi } from './customers.api';
 import { ProductsApi } from '../../products/infrastructure/products.api';
 import { emptyFilters } from '../../products/domain/product.contract';
 import type { Proforma } from '../domain/proforma-view.contract';
+import { splitInstallation } from '../domain/installation.contract';
 import { matchesProforma, type PendingProforma } from '../domain/pending-proforma.contract';
 import { parseConvertedOrder, parseLinkedOrder } from '../domain/proforma-conversion.contract';
 
@@ -109,8 +110,9 @@ export class ProformaApi {
   }
 
   editingDocumentOptions(item: Proforma) {
-    const ids = [...new Set(item.lines.map((line) => line.productId))];
-    const storeIds = [...new Set(item.lines.map((line) => line.storeId))];
+    const { goods } = splitInstallation(item.lines);
+    const ids = [...new Set(goods.map((line) => line.productId))];
+    const storeIds = [...new Set(goods.map((line) => line.storeId))];
     return forkJoin({
       customer: this.customers.get(item.customerId),
       selectedProducts: this.commercialOptions(ids, storeIds).pipe(

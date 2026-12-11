@@ -52,7 +52,7 @@
   @for (allocation of payment.allocations; track allocation.id) { @for (invoice of snapshot.invoices; track
   invoice.id) { @if (invoice.id === allocation.invoiceId) {
   <p>{{ invoice.number }} — {{ money(allocation.amount) }}</p>
-  } } @if (session.can('sales.manage') && payment.active) {
+  } } @if (session.can('users.manage') && payment.active) {
   <div class="ui-toolbar">
     <label class="ui-field">Motif de désaffectation<textarea #reason maxlength="500"></textarea></label>
     <button

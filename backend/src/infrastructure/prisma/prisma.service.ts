@@ -13,7 +13,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   constructor() {
     const url = runtimeDatabaseUrl(process.env.DATABASE_URL);
-    super(url ? { datasources: { db: { url } } } : undefined);
+    super({
+      ...(url ? { datasources: { db: { url } } } : {}),
+      // Base distante : chaque requête coûte un aller-retour, 5 s ne suffisent pas à un gros document.
+      transactionOptions: { maxWait: 10_000, timeout: 30_000 },
+    });
     this.carryClientPosition();
   }
 

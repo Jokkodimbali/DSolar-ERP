@@ -42,6 +42,7 @@ const SYSTEM_ACCOUNTS: { code: string; name: string }[] = [
   { code: '658800', name: 'Autres charges diverses' },
   { code: '661100', name: 'Appointements, salaires et commissions' },
   { code: '701000', name: 'Ventes de marchandises' },
+  { code: '706000', name: 'Services vendus' },
   { code: '758800', name: 'Autres produits divers (écarts de caisse)' },
 ];
 

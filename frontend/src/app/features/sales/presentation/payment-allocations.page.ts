@@ -106,7 +106,7 @@ export class PaymentAllocationsPage {
       this.loading() ||
       this.busy() ||
       this.pending() ||
-      !this.session.can('sales.manage')
+      !this.session.can('users.manage')
     )
       return;
     const normalized = reason.trim();
@@ -127,6 +127,7 @@ export class PaymentAllocationsPage {
   apply(): void {
     const action = this.pending();
     if (!action || this.busy() || this.loading() || !this.session.can('sales.manage')) return;
+    if (action.kind === 'cancel' && !this.session.can('users.manage')) return;
     const orderId = this.orderId();
     const request =
       action.kind === 'allocate'

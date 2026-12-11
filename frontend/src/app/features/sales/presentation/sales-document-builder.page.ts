@@ -40,6 +40,11 @@ import {
   type DeliveryInput,
 } from '../domain/delivery.contract';
 import { canInvoice } from '../domain/invoice.contract';
+import {
+  INSTALLATION_PRODUCT_ID,
+  splitInstallation,
+  withInstallation,
+} from '../domain/installation.contract';
 import { newProformaReference } from '../domain/proforma-reference';
 import { parsePendingProforma, type PendingProforma } from '../domain/pending-proforma.contract';
 import { expiryInput, keepSelected } from '../domain/proforma-form.contract';
@@ -190,7 +195,7 @@ export class SalesDocumentBuilderPage {
     if (this.kind() === 'invoice') return 'Numéro après création';
     return this.editingDelivery()?.number ?? 'Numéro après création';
   });
-  readonly draft = signal({ customerId: '', lines: [] as LineDraft[] });
+  readonly draft = signal({ customerId: '', lines: [] as LineDraft[], installation: '' });
   readonly today = new Date();
   private customerSearchTimer: ReturnType<typeof setTimeout> | null = null;
   private customerSearchRequest = 0;
@@ -215,15 +220,18 @@ export class SalesDocumentBuilderPage {
   readonly form = new FormGroup({
     customerId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     expiry: new FormControl('', { nonNullable: true }),
+    installation: new FormControl('', { nonNullable: true }),
     lines: new FormArray<SalesLineForm>([]),
   });
 
   readonly proformaPreview = computed(() => {
-    const totals = buildProformaPreview(
-      this.draft().lines,
-      (productId) =>
-        this.products().find((item) => item.id === productId)?.name ||
-        this.commercialProducts().find((item) => item.id === productId)?.name,
+    const draft = this.draft();
+    const lines = withInstallation(draft.lines, draft.installation);
+    const totals = buildProformaPreview(lines, (productId) =>
+      productId === INSTALLATION_PRODUCT_ID
+        ? 'Installation'
+        : this.products().find((item) => item.id === productId)?.name ||
+          this.commercialProducts().find((item) => item.id === productId)?.name,
     );
     const customer = this.selectedCustomer();
     const manual = this.manualCustomerForm.controls;
@@ -315,7 +323,7 @@ export class SalesDocumentBuilderPage {
 
   private formSnapshot() {
     const value = this.form.getRawValue();
-    return { customerId: value.customerId, lines: value.lines };
+    return { customerId: value.customerId, lines: value.lines, installation: value.installation };
   }
 
   private restoreActiveDocumentDraft(): void {
@@ -356,6 +364,7 @@ export class SalesDocumentBuilderPage {
     this.restoredDraft = restored;
     this.form.controls.customerId.setValue(restored.customerId, { emitEvent: false });
     this.form.controls.expiry.setValue(restored.expiry, { emitEvent: false });
+    this.form.controls.installation.setValue(restored.installation ?? '', { emitEvent: false });
     this.form.controls.lines.clear({ emitEvent: false });
     restored.lines.forEach((line) => this.form.controls.lines.push(lineForm(line), { emitEvent: false }));
     this.form.markAsPristine();
@@ -392,6 +401,7 @@ export class SalesDocumentBuilderPage {
   private resetDocumentDraftControls(): void {
     this.form.controls.customerId.setValue('', { emitEvent: false });
     this.form.controls.expiry.setValue('', { emitEvent: false });
+    this.form.controls.installation.setValue('', { emitEvent: false });
     this.form.controls.lines.clear({ emitEvent: false });
     this.form.markAsPristine();
     this.form.markAsUntouched();
@@ -427,6 +437,7 @@ export class SalesDocumentBuilderPage {
         manualCustomer: this.manualCustomerForm.getRawValue(),
         lines: this.form.controls.lines.getRawValue(),
         expiry: this.form.controls.expiry.value,
+        installation: this.form.controls.installation.value,
         selectedOrderId: this.selectedOrderId(),
         orderQuery: this.orderQuery(),
         orderPage: this.ordersPage()?.page ?? 1,
@@ -588,7 +599,7 @@ export class SalesDocumentBuilderPage {
               .map((product) => product.id);
             if (missingCommercialIds.length)
               this.loadCommercialOptions(missingCommercialIds, false, [
-                ...new Set(item.lines.map((line) => line.storeId)),
+                ...new Set(splitInstallation(item.lines).goods.map((line) => line.storeId)),
               ]);
           },
           error: (error: unknown) => {
@@ -645,7 +656,8 @@ export class SalesDocumentBuilderPage {
         }
       }
       const names = isRecord(state['productNames']) ? state['productNames'] : {};
-      const selectedProducts = [...new Set(item.lines.map((line) => line.productId))].map((productId) => {
+      const { goods } = splitInstallation(item.lines);
+      const selectedProducts = [...new Set(goods.map((line) => line.productId))].map((productId) => {
         const label = names[productId];
         if (typeof label !== 'string' || !label.trim())
           return { id: productId, name: 'Chargement du produit…' };
@@ -689,8 +701,10 @@ export class SalesDocumentBuilderPage {
     this.customerQuery.set(selectedCustomer.name);
     this.form.controls.customerId.setValue(item.customerId, { emitEvent: false });
     this.form.controls.expiry.setValue(toDateTimeLocal(item.expiresAt), { emitEvent: false });
+    const { goods, installation } = splitInstallation(item.lines);
+    this.form.controls.installation.setValue(installation, { emitEvent: false });
     this.form.controls.lines.clear({ emitEvent: false });
-    for (const line of item.lines)
+    for (const line of goods)
       this.form.controls.lines.push(
         lineForm({
           productId: line.productId,
@@ -1231,6 +1245,15 @@ export class SalesDocumentBuilderPage {
     return status === 'CONFIRMED' || status === 'PARTIALLY_DELIVERED';
   }
 
+  canEditInstallation(): boolean {
+    return this.session.can('users.manage');
+  }
+
+  /** Seul l’administrateur envoie le montant ; sinon le serveur conserve celui du devis. */
+  private installationToSend(): string | undefined {
+    return this.canEditInstallation() ? this.form.controls.installation.value : undefined;
+  }
+
   productsReady(): boolean {
     if (
       this.referencesLoading() ||
@@ -1241,7 +1264,11 @@ export class SalesDocumentBuilderPage {
     )
       return false;
     try {
-      proformaInput('00000000-0000-4000-8000-000000000000', this.form.controls.lines.getRawValue());
+      proformaInput(
+        '00000000-0000-4000-8000-000000000000',
+        this.form.controls.lines.getRawValue(),
+        this.installationToSend(),
+      );
       return true;
     } catch {
       return false;
@@ -1387,7 +1414,7 @@ export class SalesDocumentBuilderPage {
       const value = this.form.getRawValue();
       const expiry = expiryInput(value.expiry);
       const input = {
-        ...proformaInput(customer.id, value.lines),
+        ...proformaInput(customer.id, value.lines, this.installationToSend()),
         number: item.number,
         ...(expiry ? { expiresAt: expiry } : {}),
       };
@@ -1513,7 +1540,7 @@ export class SalesDocumentBuilderPage {
     }
     try {
       const value = this.form.getRawValue();
-      const input = proformaInput(customerId, value.lines);
+      const input = proformaInput(customerId, value.lines, this.installationToSend());
       const expiresAt = expiryInput(value.expiry);
       const pending: PendingProforma = {
         ...input,

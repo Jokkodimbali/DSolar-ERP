@@ -147,7 +147,7 @@
                 label="Reçu PDF"
                 [compact]="true"
               />
-              @if (session.can('sales.manage') && canReverse(data, payment) && !pending()) {
+              @if (session.can('users.manage') && canReverse(data, payment) && !pending()) {
               <button
                 type="button"
                 class="secondary table-action table-action--danger"

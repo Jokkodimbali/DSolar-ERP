@@ -27,6 +27,8 @@ export interface ProformaInput {
   readonly customerId: string;
   readonly number?: string;
   readonly expiresAt?: string;
+  /** Montant HT saisi par l’administrateur ; absent, le serveur conserve celui du devis. */
+  readonly installation?: number;
   readonly lines: readonly {
     productId: string;
     storeId: string;
@@ -84,11 +86,25 @@ function wholeQuantity(value: string): number {
   return quantity;
 }
 
-export function proformaInput(customerId: string, lines: readonly LineDraft[]): ProformaInput {
+function installationAmount(value: string): number {
+  if (!value.trim()) return 0;
+  try {
+    return decimal(value, 2);
+  } catch {
+    throw new Error('Vérifiez le montant de l’installation.');
+  }
+}
+
+export function proformaInput(
+  customerId: string,
+  lines: readonly LineDraft[],
+  installation?: string,
+): ProformaInput {
   if (!lines.length || lines.length > 100) throw new Error('Une à cent lignes sont requises.');
   const keys = new Set<string>();
   return {
     customerId: storeId(customerId),
+    ...(installation === undefined ? {} : { installation: installationAmount(installation) }),
     lines: lines.map((line) => {
       const productId = storeId(line.productId);
       const location = storeId(line.storeId);

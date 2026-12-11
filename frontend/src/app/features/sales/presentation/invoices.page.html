@@ -123,6 +123,7 @@
     >
       <app-ui-icon name="check" /> Émettre la facture
     </button>
+    @if (session.can('users.manage')) {
     <button
       type="button"
       class="secondary"
@@ -131,7 +132,7 @@
     >
       <app-ui-icon name="trash" /> Annuler le brouillon
     </button>
-    }
+    } }
   </div>
 </section>
 } @if (pending(); as action) {
@@ -213,8 +214,7 @@
               >
                 <app-ui-icon name="eye" /> Détails
               </button>
-              @if (invoice.status === 'DRAFT' && session.can('sales.manage', 'sales.read', 'products.read',
-              'stores.read')) {
+              @if (invoice.status === 'DRAFT' && session.can('users.manage')) {
               <button
                 class="secondary table-action table-action--danger table-action--icon"
                 type="button"
