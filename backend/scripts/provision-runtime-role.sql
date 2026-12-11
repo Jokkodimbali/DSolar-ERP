@@ -23,7 +23,10 @@ DECLARE
     'Customer','Proforma','ProformaLine','SalesOrder','SalesOrderLine','DeliveryNote','DeliveryLine','Invoice','InvoiceLine',
     'CreditNote','Payment','PaymentAllocation','PaymentReversal','DiscountApproval','DocumentSequence','IdempotencyKey',
     'CashRegister','CashSession','CashMovement','ExpenseCategory','Expense','SupplierReturn','SupplierReturnLine',
-    'SupplierReturnCredit','SupplierReturnSerial','LedgerAutomationFailure','AuthRateLimitBucket'];
+    'SupplierReturnCredit','SupplierReturnSerial','LedgerAutomationFailure','AuthRateLimitBucket',
+    'SupplierInvoice','SupplierPayment','VatSettlement','VatPayment',
+    'LedgerStockPeriodValuation','LedgerStockPeriodValuationLine',
+    'StockOpeningValuationBatch','StockOpeningValuationLine'];
 BEGIN
   SELECT * INTO account FROM pg_roles WHERE rolname = runtime;
   IF NOT FOUND OR NOT account.rolcanlogin OR runtime = current_user THEN

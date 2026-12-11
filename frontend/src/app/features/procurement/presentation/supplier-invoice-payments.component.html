@@ -1,0 +1,90 @@
+<app-modal [label]="'Règlements de la facture ' + invoice().reference" (closed)="closed.emit()">
+  <section class="panel supplier-payments">
+    <h2>Règlements · {{ invoice().reference }}</h2>
+    <p>
+      Montant {{ money(invoice().amount ?? '0') }} · payé {{ money(invoice().paid) }}
+      @if (invoice().credited !== '0.00') {
+        · avoir {{ money(invoice().credited) }}
+      }
+      · <strong>reste dû {{ money(invoice().remaining) }}</strong>
+    </p>
+    <app-feedback [message]="error()" kind="error" />
+    <app-feedback [message]="success()" kind="success" />
+    @if (error()) {
+      <p role="alert" class="error">{{ error() }}</p>
+    }
+    @if (invoice().remaining !== '0.00') {
+      <form #form class="ui-form-grid" (input)="changedInput()" (submit)="$event.preventDefault(); pay(form)">
+        <label class="ui-field"
+          >Montant payé (FCFA)<input name="amount" inputmode="decimal" autocomplete="off" required
+        /></label>
+        <label class="ui-field"
+          >Mode de paiement<select #method (change)="mode.set($any(method.value))">
+            @for (key of methodKeys; track key) {
+              <option [value]="key" [selected]="key === mode()">{{ methods[key] }}</option>
+            }
+          </select></label
+        >
+        @if (mode() === 'CASH') {
+          <label class="ui-field"
+            >Caisse ouverte<select name="sessionId">
+              <option value="">Sélectionner</option>
+              @for (item of sessions(); track item.id) {
+                <option [value]="item.id">{{ item.name }}</option>
+              }
+            </select></label
+          >
+        } @else {
+          <label class="ui-field"
+            >Référence du paiement<input name="reference" maxlength="200" autocomplete="off"
+          /></label>
+        }
+        <div class="ui-actions ui-form-span">
+          <button type="submit" class="primary" [disabled]="busy()">
+            {{ busy() ? 'Enregistrement…' : 'Enregistrer le paiement' }}
+          </button>
+        </div>
+      </form>
+    }
+    <h3>Historique</h3>
+    <ul class="supplier-payments-history">
+      @for (payment of invoice().payments; track payment.id) {
+        <li [class.is-reversed]="payment.reversedAt">
+          <span>
+            {{ payment.paidAt | appDate: 'dd/MM/yyyy' }} · {{ methods[payment.method] }}
+            @if (payment.reference) {
+              · {{ payment.reference }}
+            }
+          </span>
+          <strong>{{ money(payment.amount) }}</strong>
+          @if (payment.reversedAt) {
+            <small>
+              Annulé le {{ payment.reversedAt | appDate: 'dd/MM/yyyy' }} : {{ payment.reversalReason }}
+            </small>
+          } @else if (reversing() === payment.id) {
+            <label class="ui-field">Motif de l’annulation<input #reason maxlength="500" /></label>
+            <div class="ui-actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="busy()"
+                (click)="reverse(payment.id, reason.value)"
+              >
+                Confirmer l’annulation
+              </button>
+              <button type="button" class="secondary" [disabled]="busy()" (click)="reversing.set(null)">
+                Garder le paiement
+              </button>
+            </div>
+          } @else {
+            <button type="button" class="secondary" [disabled]="busy()" (click)="reversing.set(payment.id)">
+              Annuler ce paiement
+            </button>
+          }
+        </li>
+      } @empty {
+        <li>Aucun paiement enregistré.</li>
+      }
+    </ul>
+  </section>
+</app-modal>

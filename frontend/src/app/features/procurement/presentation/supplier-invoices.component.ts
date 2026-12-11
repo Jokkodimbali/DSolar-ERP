@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   input,
   signal,
@@ -23,6 +24,7 @@ import { ModalComponent } from '../../../shared/ui/modal.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { SupplierInvoicesApi } from '../infrastructure/supplier-invoices.api';
+import { SupplierInvoicePaymentsComponent } from './supplier-invoice-payments.component';
 import {
   supplierInvoiceFilename,
   type SupplierInvoice,
@@ -45,6 +47,7 @@ function localDate(): string {
     UiIconComponent,
     PaginationComponent,
     ModalComponent,
+    SupplierInvoicePaymentsComponent,
   ],
   templateUrl: './supplier-invoices.component.html',
   styleUrl: './supplier-invoices.component.css',
@@ -73,6 +76,10 @@ export class SupplierInvoicesComponent implements OnInit {
   readonly checkingFile = signal(false);
   readonly data = signal<SupplierInvoicePage | null>(null);
   readonly money = formatMoney;
+  readonly settlingId = signal<string | null>(null);
+  readonly settling = computed(
+    () => this.data()?.items.find((item) => item.id === this.settlingId()) ?? null,
+  );
   private fileCheckVersion = 0;
   private previewRequestVersion = 0;
   private previewObjectUrl = '';

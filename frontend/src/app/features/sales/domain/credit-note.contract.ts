@@ -172,7 +172,7 @@ export function verifyIssuedCredit(value: unknown, invoiceId: string, command: C
   if (
     !note.issuedAt ||
     !note.fiscal ||
-    note.number !== 'AV-' + command.operationKey.toUpperCase() ||
+    String(record(value)['operationKey']).toLowerCase() !== command.operationKey.toLowerCase() ||
     note.reason !== command.reason ||
     paymentCents(note.amount) !== paymentCents(command.amount) ||
     note.fiscal.lines.length !== command.lines.length ||

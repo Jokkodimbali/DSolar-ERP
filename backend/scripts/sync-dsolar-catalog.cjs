@@ -1,133 +1,597 @@
-/* Job Render : nouveaux produits uniquement, toutes les 48 h après un succès. */
+/* Render cron: ERP catalogue -> site catalogue. */
+'use strict';
+
 const { createHash } = require('node:crypto');
 const { PrismaClient } = require('@prisma/client');
-const { statements } = require('./seed-dsolar-catalog.cjs');
-const API = 'https://solaire-1ol9.onrender.com/api/products';
-const SOURCE = 'dsolar-public-catalog';
-const INTERVAL = 48 * 60 * 60 * 1000;
-async function download(url, limit) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(60000), redirect: 'error' });
-  if (!response.ok) throw new Error(`Source HTTP ${response.status}`);
+
+const SOURCE = 'dsolar-erp-to-site';
+const INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PAGE_SIZE = 100;
+// Keep the publisher aligned with the ERP media upload boundary (2 MiB).
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const MAX_SITE_PRICE_CENTS = 999_999_999_999n;
+const MAX_SITE_STOCK = 2_147_483_647n;
+const ACCESSIBLE_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png']);
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hasFlag(flag, argv = process.argv) {
+  return argv.includes(flag);
+}
+
+function apiUrl(baseUrl, path) {
+  return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+}
+
+function decimalToScaledInteger(value, scale) {
+  const text = value && typeof value.toFixed === 'function' ? value.toFixed(scale) : String(value);
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!match) throw new Error(`Valeur décimale invalide: ${text}`);
+  const fraction = (match[3] ?? '').padEnd(scale, '0');
+  const factor = 10n ** BigInt(scale);
+  const scaled = BigInt(match[2]) * factor + BigInt(fraction || '0');
+  return match[1] ? -scaled : scaled;
+}
+
+function centsToNumber(cents) {
+  if (cents < 0n || cents > MAX_SITE_PRICE_CENTS) {
+    throw new Error('Prix TTC hors limites pour le catalogue du site.');
+  }
+  const result = Number(cents) / 100;
+  if (!Number.isFinite(result) || !Number.isSafeInteger(Number(cents))) {
+    throw new Error('Prix TTC non représentable sans perte de précision.');
+  }
+  return result;
+}
+
+function calculateTtcCents(priceHt, taxRate) {
+  const rate = Number(taxRate && typeof taxRate.toFixed === 'function' ? taxRate.toFixed(4) : taxRate);
+  if (![0, 18].includes(rate)) {
+    throw new Error(`Taux de TVA non pris en charge: ${String(taxRate)}. Seuls 0 % et 18 % sont autorisés.`);
+  }
+  const htCents = decimalToScaledInteger(priceHt, 2);
+  if (htCents < 0n) throw new Error('Le prix HT ne peut pas être négatif.');
+  return (htCents * BigInt(100 + rate) + 50n) / 100n;
+}
+
+function calculateAvailableStock(stocks) {
+  const milliUnits = stocks.reduce((total, stock) => {
+    if (stock.store && stock.store.status !== 'ACTIVE') return total;
+    return total + decimalToScaledInteger(stock.quantity, 3) - decimalToScaledInteger(stock.reserved, 3);
+  }, 0n);
+  if (milliUnits <= 0n) return 0;
+  const wholeUnits = milliUnits / 1_000n;
+  if (wholeUnits > MAX_SITE_STOCK)
+    throw new Error('Stock disponible hors limites pour le catalogue du site.');
+  return Number(wholeUnits);
+}
+
+function extractWattage(name, description = '') {
+  const expression = /(\d+(?:[.,]\d+)?)\s*(kWp?|Wp?)\b/i;
+  for (const text of [name, description]) {
+    const match = expression.exec(String(text ?? ''));
+    if (!match) continue;
+    const magnitude = Number(match[1].replace(',', '.'));
+    const multiplier = /^k/i.test(match[2]) ? 1_000 : 1;
+    const watts = Math.round(magnitude * multiplier);
+    if (Number.isSafeInteger(watts) && watts > 0 && watts <= 2_147_483_647) return watts;
+  }
+  // The site requires an integer. Zero means "not specified" and its UI hides that badge.
+  return 0;
+}
+
+function normalizeSiteCategory(name) {
+  const category = String(name ?? '').trim();
+  if (!category) return 'Autres produits';
+  const normalized = category
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  if (normalized.includes('panneau') || normalized.includes('panel')) return 'panel';
+  if (normalized.includes('batterie') || normalized.includes('battery')) return 'battery';
+  if (normalized.includes('onduleur') || normalized.includes('inverter')) return 'inverter';
+  if (normalized.includes('centrale') || normalized.includes('kit')) return 'kit';
+  return category;
+}
+
+function isTaxRegimeCurrent(regime, now) {
+  if (!regime) return false;
+  return (!regime.validFrom || regime.validFrom <= now) && (!regime.validTo || regime.validTo > now);
+}
+
+function currentPrice(prices, now) {
+  return prices.find((price) => price.validFrom <= now && (!price.validTo || price.validTo > now)) ?? null;
+}
+
+function expectedTaxRate(name, categoryName) {
+  const label = `${name} ${categoryName ?? ''}`
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  return !label.includes('control box') && /(batter|panneau|regulateur|support)/.test(label) ? 0 : 18;
+}
+
+function buildSiteProduct(product, defaultTaxRate, now = new Date()) {
+  const name = String(product.name ?? '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(product.id ?? '')) {
+    throw new Error('Identifiant ERP invalide; impossible de garantir un upsert idempotent.');
+  }
+  if (name.length < 3 || name.length > 200) throw new Error('Nom produit requis entre 3 et 200 caractères.');
+
+  const description = String(product.description ?? '');
+  if (description.length > 200_000) throw new Error('Description trop longue pour le catalogue du site.');
+  const sku = String(product.sku ?? '').trim();
+  if (!sku || sku.length > 32)
+    throw new Error('Une référence SKU valide est requise pour publier le produit.');
+
+  const price = currentPrice(product.prices ?? [], now);
+  let priceTtc = 0;
+  let effectiveTaxRate = 0;
+  if (price) {
+    const regime = isTaxRegimeCurrent(product.taxRegime, now) ? product.taxRegime : null;
+    const rate = regime?.rate ?? defaultTaxRate;
+    if (rate === null || rate === undefined) {
+      throw new Error('Aucun régime fiscal valide ni taux fiscal par défaut pour calculer le prix TTC.');
+    }
+    effectiveTaxRate = Number(rate && typeof rate.toFixed === 'function' ? rate.toFixed(4) : rate);
+    const expectedRate = expectedTaxRate(name, product.category?.name);
+    if (effectiveTaxRate !== expectedRate) {
+      throw new Error(
+        `Régime fiscal incohérent: ${name} doit être à ${expectedRate} % selon la règle catalogue. Corriger le régime dans le catalogue avant la synchronisation.`,
+      );
+    }
+    priceTtc = centsToNumber(calculateTtcCents(price.salePrice, rate));
+  } else if (product.active) {
+    throw new Error('Produit actif sans prix de vente en vigueur; publication refusée.');
+  } else if (product.prices?.length) {
+    const lastPrice = product.prices[0];
+    const regime = isTaxRegimeCurrent(product.taxRegime, now) ? product.taxRegime : null;
+    const rate = regime?.rate ?? defaultTaxRate ?? 0;
+    effectiveTaxRate = Number(rate && typeof rate.toFixed === 'function' ? rate.toFixed(4) : rate);
+    priceTtc = centsToNumber(calculateTtcCents(lastPrice.salePrice, rate));
+  }
+
+  const category = normalizeSiteCategory(product.category?.name);
+  if (category.length > 200) throw new Error('Catégorie trop longue pour le catalogue du site.');
+
+  return {
+    id: product.id,
+    payload: {
+      sku,
+      name,
+      description,
+      category,
+      price: priceTtc,
+      wattage: extractWattage(name, description),
+      stock: calculateAvailableStock(product.stocks ?? []),
+      isApproved: Boolean(product.active),
+    },
+    taxRate: effectiveTaxRate,
+    priceHt: price?.salePrice?.toFixed?.(2) ?? product.prices?.[0]?.salePrice?.toFixed?.(2) ?? '0.00',
+    image: product.imageAssets?.[0] ?? null,
+    sku: product.sku,
+  };
+}
+
+async function readResponseText(response, maxBytes = 1_000_000) {
+  const declaredSize = Number(response.headers.get('content-length') ?? 0);
+  if (declaredSize > maxBytes) throw new Error('Réponse distante trop volumineuse.');
+  if (!response.body) return '';
+  const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > limit) throw new Error('Réponse source trop volumineuse.');
-    chunks.push(chunk);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new Error('Réponse distante trop volumineuse.');
+    }
+    chunks.push(Buffer.from(value));
   }
-  return Buffer.concat(chunks);
+  return Buffer.concat(chunks).toString('utf8');
 }
-function validate(p) {
-  if (
-    !p ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.id) ||
-    typeof p.name !== 'string' ||
-    !p.name.trim() ||
-    p.name.length > 200 ||
-    typeof p.description !== 'string' ||
-    p.description.length > 200000 ||
-    typeof p.category !== 'string' ||
-    !p.category.trim() ||
-    p.category.length > 200 ||
-    !/^\d{1,16}(?:\.\d{1,2})?$/.test(String(p.price)) ||
-    (p.isApproved !== undefined && p.isApproved !== true)
-  )
-    throw new Error('Fiche produit source invalide.');
-  const url = new URL(p.imageUrl);
-  if (
-    url.protocol !== 'https:' ||
-    url.hostname !== 'res.cloudinary.com' ||
-    url.username ||
-    url.password ||
-    !url.pathname.includes('/image/upload/')
-  )
-    throw new Error('Photo source hors hébergeur autorisé.');
-  if (p.pdfUrl && (typeof p.pdfUrl !== 'string' || !p.pdfUrl.startsWith('https://')))
-    throw new Error('Lien PDF invalide.');
-  return { ...p, price: String(p.price) };
+
+function isRetryable(error) {
+  return (
+    !(error instanceof HttpError) ||
+    error.status === 408 ||
+    error.status === 425 ||
+    error.status === 429 ||
+    error.status >= 500
+  );
 }
-async function readProducts() {
+
+async function requestJson(url, options = {}) {
+  const {
+    retrySafe = false,
+    maxAttempts = retrySafe ? 3 : 1,
+    timeoutMs = 30_000,
+    maxBytes = 1_000_000,
+    ...init
+  } = options;
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'error',
+      });
+      const text = await readResponseText(response, maxBytes);
+      if (!response.ok)
+        throw new HttpError(response.status, `HTTP ${response.status} sur ${new URL(url).pathname}.`);
+      if (!text) return {};
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('Réponse JSON invalide du service distant.');
+      }
+    } catch (error) {
+      lastError = error;
+      if (!retrySafe || attempt === maxAttempts || !isRetryable(error)) break;
+      await sleep(400 * 2 ** (attempt - 1));
+    }
+  }
+  throw lastError;
+}
+
+function createSiteClient({ baseUrl, email, password }) {
+  if (!baseUrl || !email || !password) {
+    throw new Error(
+      'Configurer DSOLAR_SITE_API_URL, DSOLAR_SITE_ADMIN_EMAIL et DSOLAR_SITE_ADMIN_PASSWORD dans Render.',
+    );
+  }
+  const root = baseUrl.replace(/\/+$/, '');
+  let accessToken = null;
+
+  async function login() {
+    const response = await requestJson(apiUrl(root, '/auth/login'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (typeof response.accessToken !== 'string' || !response.accessToken) {
+      throw new Error('Connexion admin au site invalide: jeton absent.');
+    }
+    accessToken = response.accessToken;
+  }
+
+  async function call(path, method, body) {
+    if (!accessToken) await login();
+    const send = () =>
+      requestJson(apiUrl(root, path), {
+        method,
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        retrySafe: method === 'GET' || method === 'PUT',
+      });
+    try {
+      return await send();
+    } catch (error) {
+      if (!(error instanceof HttpError) || error.status !== 401) throw error;
+      await login();
+      return send();
+    }
+  }
+
+  return {
+    async verifySyncContract() {
+      let response;
+      try {
+        response = await call('/products/integrations/erp/health', 'GET');
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) {
+          throw new Error(
+            'API du site non prête: déployer le contrat idempotent /products/integrations/erp avant d’activer le cron.',
+          );
+        }
+        throw error;
+      }
+      if (response.ready !== true || response.version !== 1) {
+        throw new Error('Version de synchronisation ERP du site incompatible; aucune écriture effectuée.');
+      }
+    },
+    upsertProduct(id, payload) {
+      return call(`/products/integrations/erp/${encodeURIComponent(id)}`, 'PUT', payload);
+    },
+    signProductImage(id) {
+      return call(`/cloudinary/signature/erp-product/${encodeURIComponent(id)}`, 'GET');
+    },
+  };
+}
+
+async function uploadProductImage(imageBytes, mimeType, signature) {
+  if (!ACCESSIBLE_IMAGE_MIME_TYPES.has(mimeType))
+    throw new Error(`Format photo non pris en charge: ${mimeType}.`);
+  if (!Buffer.isBuffer(imageBytes) || imageBytes.length === 0 || imageBytes.length > MAX_PHOTO_BYTES) {
+    throw new Error('Photo absente ou supérieure à 2 Mio.');
+  }
+  const cloudName = String(signature.cloudName ?? '');
+  const apiKey = String(signature.apiKey ?? '');
+  const sign = String(signature.signature ?? '');
+  const publicId = String(signature.publicId ?? '');
+  if (!/^[a-zA-Z0-9_-]+$/.test(cloudName) || !apiKey || !sign || !publicId || signature.overwrite !== true) {
+    throw new Error('Signature Cloudinary incomplète.');
+  }
+  if (typeof signature.timestamp !== 'number' || !Number.isInteger(signature.timestamp)) {
+    throw new Error('Horodatage de signature Cloudinary invalide.');
+  }
+
+  const url = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+  const attempts = 3;
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob([imageBytes], { type: mimeType }),
+        mimeType === 'image/png' ? 'product.png' : 'product.jpg',
+      );
+      form.append('api_key', apiKey);
+      form.append('timestamp', String(signature.timestamp));
+      form.append('signature', sign);
+      if (typeof signature.folder === 'string' && signature.folder) {
+        form.append('folder', signature.folder);
+      }
+      form.append('access_mode', String(signature.access_mode ?? 'public'));
+      form.append('public_id', publicId);
+      form.append('overwrite', 'true');
+      const response = await fetch(url, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(60_000),
+        redirect: 'error',
+      });
+      const responseText = await readResponseText(response, 1_000_000);
+      if (!response.ok) throw new HttpError(response.status, `Cloudinary HTTP ${response.status}.`);
+      const value = JSON.parse(responseText);
+      const photoUrl = new URL(value.secure_url);
+      if (photoUrl.protocol !== 'https:' || photoUrl.hostname !== 'res.cloudinary.com') {
+        throw new Error('Cloudinary a renvoyé une URL photo non autorisée.');
+      }
+      if (value.public_id !== publicId)
+        throw new Error('Cloudinary n’a pas conservé l’identifiant photo stable.');
+      return { imageUrl: photoUrl.toString(), publicId };
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts || !isRetryable(error)) break;
+      await sleep(500 * 2 ** (attempt - 1));
+    }
+  }
+  throw lastError;
+}
+
+async function readProducts(prisma, now = new Date()) {
   const products = [];
-  let total;
-  for (let page = 1; page <= 100; page++) {
-    const value = JSON.parse((await download(`${API}?limit=100&page=${page}`, 20000000)).toString());
-    if (
-      !Array.isArray(value.data) ||
-      !Number.isInteger(value.meta?.total) ||
-      value.meta.total < 0 ||
-      !Number.isInteger(value.meta?.totalPages) ||
-      value.meta.totalPages > 100 ||
-      value.meta.page !== page
-    )
-      throw new Error('Pagination source invalide.');
-    if (total !== undefined && total !== value.meta.total)
-      throw new Error('Catalogue modifié pendant la lecture : réessayer.');
-    total = value.meta.total;
-    products.push(...value.data.map(validate));
-    if (page >= value.meta.totalPages) break;
+  let cursor;
+  for (;;) {
+    const page = await prisma.product.findMany({
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: PAGE_SIZE,
+      orderBy: { id: 'asc' },
+      include: {
+        category: { select: { name: true } },
+        taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+        prices: {
+          where: { validFrom: { lte: now } },
+          orderBy: { validFrom: 'desc' },
+          take: 10,
+          select: { salePrice: true, validFrom: true, validTo: true },
+        },
+        stocks: {
+          select: {
+            quantity: true,
+            reserved: true,
+            store: { select: { status: true } },
+          },
+        },
+        imageAssets: {
+          where: { kind: 'PRODUCT_PHOTO' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: { id: true, mimeType: true },
+        },
+      },
+    });
+    products.push(...page);
+    if (page.length < PAGE_SIZE) break;
+    cursor = page[page.length - 1].id;
   }
-  if (products.length !== total || new Set(products.map((p) => p.id)).size !== total)
-    throw new Error('Catalogue source incomplet ou dupliqué.');
   return products;
 }
-async function readPhoto(product) {
-  const url = new URL(product.imageUrl);
-  // Cloudinary fournit une copie PNG de la même photo, compatible avec ImageAsset.
-  url.pathname = url.pathname.replace('/image/upload/', '/image/upload/f_png/');
-  const data = await download(url, 5000000);
-  if (!data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')))
-    throw new Error('Photo PNG invalide.');
-  return { data, localImage: 'photo.png', imageSha256: createHash('sha256').update(data).digest('hex') };
+
+async function latestPublishedStates(prisma, productIds) {
+  const stateByProductId = new Map();
+  for (let offset = 0; offset < productIds.length; offset += 500) {
+    const ids = productIds.slice(offset, offset + 500);
+    const logs = await prisma.auditLog.findMany({
+      where: {
+        action: 'CATALOG_PRODUCT_PUBLISHED',
+        entityType: 'Product',
+        entityId: { in: ids },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { entityId: true, payload: true },
+    });
+    for (const log of logs) {
+      if (!stateByProductId.has(log.entityId)) stateByProductId.set(log.entityId, log.payload ?? {});
+    }
+  }
+  return stateByProductId;
 }
-async function synchronize(prisma) {
-  const last = await prisma.auditLog.findFirst({
+
+async function validateProducts(products, defaultTaxRate, now) {
+  const valid = [];
+  const errors = [];
+  for (const product of products) {
+    try {
+      valid.push(buildSiteProduct(product, defaultTaxRate, now));
+    } catch (error) {
+      errors.push(`${product.sku ?? product.id}: ${error.message}`);
+    }
+  }
+  if (errors.length) {
+    throw new Error(
+      `Prévalidation interrompue: ${errors.length} produit(s) ne peuvent pas être synchronisés. ${errors.slice(0, 20).join(' | ')}`,
+    );
+  }
+  return valid;
+}
+
+async function synchronize(prisma, options = {}) {
+  const now = options.now ?? new Date();
+  const dryRun = options.dryRun ?? hasFlag('--dry-run');
+  const force = options.force ?? hasFlag('--force');
+  const apiBaseUrl = options.apiBaseUrl ?? process.env.DSOLAR_SITE_API_URL;
+  const adminEmail = options.adminEmail ?? process.env.DSOLAR_SITE_ADMIN_EMAIL;
+  const adminPassword = options.adminPassword ?? process.env.DSOLAR_SITE_ADMIN_PASSWORD;
+
+  const lastRun = await prisma.auditLog.findFirst({
     where: { action: 'CATALOG_SYNC_COMPLETED', entityType: 'CatalogSync', entityId: SOURCE },
     orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
   });
-  if (last && Date.now() - last.createdAt.getTime() < INTERVAL && !process.argv.includes('--force')) {
-    console.log('Synchronisation non échue : moins de 48 heures depuis le dernier succès.');
-    return;
+  if (lastRun && now.getTime() - lastRun.createdAt.getTime() < INTERVAL_MS && !force && !dryRun) {
+    console.log('Synchronisation ignorée : le dernier cycle complet date de moins de 6 heures.');
+    return { skipped: true };
   }
-  const products = await readProducts();
-  let added = 0;
-  for (const product of products) {
-    if (await prisma.product.findUnique({ where: { id: product.id }, select: { id: true } })) continue;
-    const photo = await readPhoto(product);
-    const sql = statements({ total: 1, products: [{ ...product, ...photo }] }, () => photo.data);
-    const inserted = await prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SOURCE}))`;
-        if (await tx.product.findUnique({ where: { id: product.id }, select: { id: true } })) return false;
-        for (const statement of sql) await tx.$executeRawUnsafe(statement);
-        await tx.auditLog.create({
-          data: {
-            action: 'CATALOG_PRODUCT_IMPORTED',
-            entityType: 'Product',
-            entityId: product.id,
-            payload: {
-              source: API,
-              sourceId: product.id,
-              publishedPrice: product.price,
-              photoSha256: photo.imageSha256,
-            },
-          },
+
+  const [products, settings] = await Promise.all([
+    readProducts(prisma, now),
+    prisma.companySettings.findFirst({ orderBy: { revision: 'desc' }, select: { defaultTaxRate: true } }),
+  ]);
+  const entries = await validateProducts(products, settings?.defaultTaxRate ?? null, now);
+  if (dryRun) {
+    console.log(`Prévalidation réussie : ${entries.length} produit(s), aucune écriture effectuée.`);
+    return { skipped: false, dryRun: true, total: entries.length };
+  }
+
+  const site = createSiteClient({ baseUrl: apiBaseUrl, email: adminEmail, password: adminPassword });
+  await site.verifySyncContract();
+
+  const previousStates = await latestPublishedStates(
+    prisma,
+    entries.map((entry) => entry.id),
+  );
+  let published = 0;
+  let deactivated = 0;
+  let imageUploads = 0;
+  const failures = [];
+
+  for (const entry of entries) {
+    try {
+      const previous = previousStates.get(entry.id) ?? {};
+      let imageSha256 = null;
+      let imageUrl = null;
+      if (entry.image && entry.payload.isApproved) {
+        if (!ACCESSIBLE_IMAGE_MIME_TYPES.has(entry.image.mimeType)) {
+          throw new Error(`Format photo non pris en charge: ${entry.image.mimeType}.`);
+        }
+        const image = await prisma.imageAsset.findUnique({
+          where: { id: entry.image.id },
+          select: { mimeType: true, data: true },
         });
-        return true;
-      },
-      { timeout: 60000 },
-    );
-    if (inserted) added++;
+        if (!image) throw new Error('La photo du produit a disparu pendant la synchronisation.');
+        if (image.data.byteLength > MAX_PHOTO_BYTES) throw new Error('Photo supérieure à 2 Mio.');
+        imageSha256 = createHash('sha256').update(image.data).digest('hex');
+        if (previous.imageSha256 === imageSha256 && typeof previous.imageUrl === 'string') {
+          imageUrl = previous.imageUrl;
+        } else {
+          const signature = await site.signProductImage(entry.id);
+          const expectedPublicId = `erp-products/erp-product-${entry.id}`;
+          if (signature.publicId !== expectedPublicId)
+            throw new Error('L’API du site a renvoyé une signature photo pour un autre produit.');
+          const uploaded = await uploadProductImage(Buffer.from(image.data), image.mimeType, signature);
+          imageUrl = uploaded.imageUrl;
+          imageUploads++;
+        }
+      }
+
+      const payload = {
+        ...entry.payload,
+        ...(entry.payload.isApproved ? { imageUrl } : {}),
+      };
+      const result = await site.upsertProduct(entry.id, payload);
+      if (result.id !== entry.id) throw new Error('L’API du site n’a pas conservé l’identifiant ERP stable.');
+
+      await prisma.auditLog.create({
+        data: {
+          action: 'CATALOG_PRODUCT_PUBLISHED',
+          entityType: 'Product',
+          entityId: entry.id,
+          payload: {
+            source: SOURCE,
+            remoteId: result.id,
+            sku: entry.sku,
+            priceHt: entry.priceHt,
+            priceTtc: entry.payload.price,
+            taxRate: entry.taxRate,
+            stock: entry.payload.stock,
+            wattage: entry.payload.wattage,
+            imageSha256,
+            imageUrl,
+            isApproved: entry.payload.isApproved,
+          },
+        },
+      });
+      published++;
+      if (!entry.payload.isApproved) deactivated++;
+    } catch (error) {
+      failures.push(`${entry.sku ?? entry.id}: ${error.message}`);
+      console.error(`Échec synchronisation produit ${entry.sku ?? entry.id}: ${error.message}`);
+    }
   }
+
+  if (failures.length) {
+    await prisma.auditLog.create({
+      data: {
+        action: 'CATALOG_SYNC_PARTIAL',
+        entityType: 'CatalogSync',
+        entityId: SOURCE,
+        payload: {
+          total: entries.length,
+          published,
+          failed: failures.length,
+          imageUploads,
+          examples: failures.slice(0, 20),
+        },
+      },
+    });
+    throw new Error(
+      `Synchronisation incomplète: ${published}/${entries.length} produit(s) publiés; ${failures.length} échec(s). Le prochain cycle réessaiera sans créer de doublons.`,
+    );
+  }
+
   await prisma.auditLog.create({
     data: {
       action: 'CATALOG_SYNC_COMPLETED',
       entityType: 'CatalogSync',
       entityId: SOURCE,
-      payload: { source: API, total: products.length, added },
+      payload: { total: entries.length, published, deactivated, imageUploads, direction: 'ERP_TO_SITE' },
     },
   });
-  console.log(`Catalogue vérifié : ${products.length} produits, ${added} ajout(s).`);
+  console.log(
+    `Synchronisation terminée : ${published} produit(s), ${deactivated} désactivation(s), ${imageUploads} photo(s) envoyée(s).`,
+  );
+  return { skipped: false, total: entries.length, published, deactivated, imageUploads };
 }
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL Render obligatoire.');
   const prisma = new PrismaClient();
@@ -140,7 +604,7 @@ async function main() {
           action: 'CATALOG_SYNC_FAILED',
           entityType: 'CatalogSync',
           entityId: SOURCE,
-          payload: { message: error.message.slice(0, 300) },
+          payload: { message: String(error.message ?? error).slice(0, 2_000) },
         },
       })
       .catch(() => {});
@@ -149,9 +613,26 @@ async function main() {
     await prisma.$disconnect();
   }
 }
-if (require.main === module)
+
+if (require.main === module) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
   });
-module.exports = { validate, readProducts, readPhoto, synchronize };
+}
+
+module.exports = {
+  ACCESSIBLE_IMAGE_MIME_TYPES,
+  INTERVAL_MS,
+  calculateAvailableStock,
+  calculateTtcCents,
+  buildSiteProduct,
+  createSiteClient,
+  decimalToScaledInteger,
+  extractWattage,
+  normalizeSiteCategory,
+  expectedTaxRate,
+  requestJson,
+  synchronize,
+  uploadProductImage,
+};

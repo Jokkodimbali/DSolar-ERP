@@ -39,6 +39,22 @@ export async function lockSource(tx: Prisma.TransactionClient, type: SourceType,
     case 'STOCK_PERIODIC_VALUATION':
       await tx.$queryRaw`SELECT id FROM "LedgerPeriod" WHERE id = ${id}::uuid FOR UPDATE`;
       break;
+    case 'SUPPLIER_INVOICE':
+      await tx.$queryRaw`SELECT id FROM "SupplierInvoice" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
+    case 'SUPPLIER_PAYMENT':
+    case 'SUPPLIER_PAYMENT_REVERSAL':
+      await tx.$queryRaw`SELECT id FROM "SupplierPayment" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
+    case 'SUPPLIER_CREDIT':
+      await tx.$queryRaw`SELECT id FROM "SupplierReturnCredit" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
+    case 'VAT_SETTLEMENT':
+      await tx.$queryRaw`SELECT id FROM "VatSettlement" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
+    case 'VAT_PAYMENT':
+      await tx.$queryRaw`SELECT id FROM "VatPayment" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
     case 'STOCK_OPENING_VALUATION':
       await tx.$queryRaw`SELECT id FROM "StockOpeningValuationBatch" WHERE id = ${id}::uuid FOR UPDATE`;
       break;

@@ -33,6 +33,7 @@ export class SupplierInvoicesService {
     const result = await this.invoices.list(supplierId, page, limit);
     return {
       items: result.items,
+      summary: result.summary,
       pagination: {
         page,
         limit,

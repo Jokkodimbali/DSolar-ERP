@@ -2,27 +2,47 @@ import { Prisma, type LedgerAccountClass, type PaymentMethod } from '@prisma/cli
 
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'BANK_TRANSFER', 'CHEQUE', 'MOBILE_MONEY', 'OTHER'];
 
+/** Plan de comptes SYSCOHADA révisé utilisé par l’application. */
 const SYSTEM_ACCOUNTS: { code: string; name: string }[] = [
   { code: '101000', name: 'Capital social' },
   { code: '311000', name: 'Stocks de marchandises' },
   { code: '401000', name: 'Fournisseurs' },
+  { code: '408100', name: 'Fournisseurs, factures non parvenues' },
   { code: '411000', name: 'Clients' },
-  { code: '445600', name: 'TVA déductible' },
-  { code: '445700', name: 'TVA collectée' },
-  { code: '471000', name: 'Compte d’attente' },
-  { code: '511000', name: 'Valeurs à encaisser' },
+  { code: '443100', name: 'État, TVA facturée sur ventes' },
+  { code: '444100', name: 'État, TVA due' },
+  { code: '444900', name: 'État, crédit de TVA à reporter' },
+  { code: '445200', name: 'État, TVA récupérable sur achats' },
+  { code: '445400', name: 'État, TVA récupérable sur services extérieurs' },
+  { code: '471000', name: 'Débiteurs et créditeurs divers (attente)' },
+  { code: '513000', name: 'Chèques à encaisser' },
   { code: '521000', name: 'Banque' },
   { code: '552000', name: 'Monnaie électronique' },
   { code: '571000', name: 'Caisse' },
   { code: '601000', name: 'Achats de marchandises' },
   { code: '603100', name: 'Variation des stocks de marchandises' },
-  { code: '605500', name: 'Fournitures non stockables' },
-  { code: '605900', name: 'Eau, électricité et énergie' },
-  { code: '618100', name: 'Transports et déplacements' },
-  { code: '624300', name: 'Entretien et maintenance' },
+  { code: '605100', name: 'Fournitures non stockables - Eau' },
+  { code: '605200', name: 'Fournitures non stockables - Électricité' },
+  { code: '605300', name: 'Fournitures non stockables - Autres énergies' },
+  { code: '605500', name: 'Fournitures de bureau non stockables' },
+  { code: '612000', name: 'Transports sur ventes' },
+  { code: '618100', name: 'Voyages et déplacements' },
+  { code: '622200', name: 'Locations de bâtiments' },
+  { code: '622800', name: 'Locations et charges locatives diverses' },
+  { code: '624300', name: 'Maintenance' },
+  { code: '625800', name: 'Autres primes d’assurances' },
+  { code: '627800', name: 'Autres charges de publicité et relations publiques' },
+  { code: '628000', name: 'Frais de télécommunications' },
+  { code: '631800', name: 'Autres frais bancaires' },
+  { code: '632400', name: 'Honoraires des professions réglementées' },
+  { code: '641200', name: 'Patentes, licences et taxes annexes' },
+  { code: '646200', name: 'Droits de timbre' },
+  { code: '647800', name: 'Autres amendes pénales et fiscales' },
+  { code: '648000', name: 'Autres impôts et taxes' },
   { code: '658800', name: 'Autres charges diverses' },
+  { code: '661100', name: 'Appointements, salaires et commissions' },
   { code: '701000', name: 'Ventes de marchandises' },
-  { code: '758800', name: 'Écarts de caisse excédentaires' },
+  { code: '758800', name: 'Autres produits divers (écarts de caisse)' },
 ];
 
 const SYSTEM_JOURNALS = [
@@ -47,13 +67,36 @@ const norm = (value: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('fr');
 
+/**
+ * Compte de charge déduit du nom de la catégorie. L’ordre compte : l’objet de la
+ * dépense (assurance, loyer…) prime sur le lieu ou l’usage (« bureau », « transport »).
+ */
+const EXPENSE_ACCOUNTS: [RegExp, string][] = [
+  [/assurance/, '625800'],
+  [/livraison|expedition/, '612000'],
+  [/loyer|location.*(bureau|local|magasin|boutique|entrepot|batiment|immeuble)/, '622200'],
+  [/\blocations?\b/, '622800'],
+  [/honoraire|avocat|notaire|huissier|comptable/, '632400'],
+  [/bancaire|\bbanques?\b|agios/, '631800'],
+  [/salaire|remuneration|\bpaie\b/, '661100'],
+  [/publicite|marketing|annonce/, '627800'],
+  [/patente/, '641200'],
+  [/timbre/, '646200'],
+  [/amende|penalite/, '647800'],
+  [/impot|\btaxes?\b/, '648000'],
+  [/internet|telecom|telephone/, '628000'],
+  [/electricite|courant/, '605200'],
+  [/\beau\b/, '605100'],
+  [/energie|carburant|gasoil|essence/, '605300'],
+  [/fourniture|papeterie/, '605500'],
+  [/maintenance|entretien|reparation/, '624300'],
+  [/transport|deplacement|voyage|\btaxi\b/, '618100'],
+  [/bureau/, '605500'],
+];
+
 export function expenseAccountCode(categoryName: string): string {
   const name = norm(categoryName);
-  if (/transport|livraison|deplacement|voyage/.test(name)) return '618100';
-  if (/fourniture|bureau|papeterie/.test(name)) return '605500';
-  if (/electricite|eau|energie|internet|telecom/.test(name)) return '605900';
-  if (/maintenance|entretien|reparation/.test(name)) return '624300';
-  return '658800';
+  return EXPENSE_ACCOUNTS.find(([pattern]) => pattern.test(name))?.[1] ?? '658800';
 }
 
 export function paymentAccountCode(method: PaymentMethod, direction: 'receipt' | 'expense'): string {
@@ -63,7 +106,7 @@ export function paymentAccountCode(method: PaymentMethod, direction: 'receipt' |
     case 'BANK_TRANSFER':
       return '521000';
     case 'CHEQUE':
-      return direction === 'receipt' ? '511000' : '521000';
+      return direction === 'receipt' ? '513000' : '521000';
     case 'MOBILE_MONEY':
       return '552000';
     case 'OTHER':
@@ -71,9 +114,10 @@ export function paymentAccountCode(method: PaymentMethod, direction: 'receipt' |
   }
 }
 
-function inferredClass(code: string, name: string): LedgerAccountClass | null {
-  if (/^4456/.test(code)) return 'ASSET';
-  if (/^4457/.test(code)) return 'LIABILITY';
+export function inferredClass(code: string, name: string): LedgerAccountClass | null {
+  // Compte d’attente : actif ou passif selon le signe de son solde, donc jamais figé.
+  if (code === '471000') return null;
+  if (/^445|^4449/.test(code)) return 'ASSET';
   if (/^10|^11|^12|^13|^14/.test(code)) return 'EQUITY';
   if (/^1/.test(code)) return 'LIABILITY';
   if (/^[23]/.test(code)) return 'ASSET';
@@ -154,8 +198,8 @@ export async function ensureSystemAccounting(tx: Prisma.TransactionClient, actor
   const journals = new Map(allJournals.map((journal) => [journal.code, journal.id]));
 
   const rules: SystemRule[] = [
-    { key: 'INVOICE', journal: 'VE', debit: '411000', credit: '701000', tax: '445700' },
-    { key: 'GOODS_RECEIPT', journal: 'AC', debit: '601000', credit: '401000' },
+    { key: 'INVOICE', journal: 'VE', debit: '411000', credit: '701000', tax: '443100' },
+    { key: 'GOODS_RECEIPT', journal: 'AC', debit: '601000', credit: '408100' },
     { key: 'CASH_IN', journal: 'CA', debit: '571000', credit: '471000' },
     { key: 'CASH_OUT', journal: 'CA', debit: '471000', credit: '571000' },
   ];

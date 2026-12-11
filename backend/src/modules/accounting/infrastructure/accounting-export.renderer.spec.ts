@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import type { AccountingExportData } from '../application/accounting.port';
+import { buildSyscohadaStatements } from '../domain/syscohada-statements';
 import { AccountingExportRenderer } from './accounting-export.renderer';
 
 const logo = readFileSync(__dirname + '/../../sales/infrastructure/assets/d-solar-and-agri.png');
@@ -32,6 +33,10 @@ const sample: AccountingExportData = {
     pendingSources: '1',
     unpostedEntries: 0,
     priorOpenPeriods: 0,
+    syscohada: buildSyscohadaStatements([
+      { code: '101000', openingDebit: '0', openingCredit: '0', periodDebit: '0', periodCredit: '1000' },
+      { code: '571000', openingDebit: '0', openingCredit: '0', periodDebit: '1000', periodCredit: '0' },
+    ]),
     coverage: {
       checked: true,
       unvaluedStockItems: '0',
@@ -126,5 +131,15 @@ describe('Exports des documents comptables', () => {
     expect(xlsx.has('xl/drawings/drawing1.xml')).toBe(false);
     expect(xlsx.has('xl/media/logo.png')).toBe(false);
     expect(xlsx.get('xl/worksheets/sheet1.xml')?.toString()).not.toContain('<drawing');
+  });
+
+  it('joint le bilan, le compte de résultat et les flux SYSCOHADA aux deux exports', () => {
+    const pdf = renderer.pdf(sample).toString('ascii');
+    const hex = (value: string) => Buffer.from(value, 'latin1').toString('hex');
+    for (const title of ['BILAN - ACTIF', 'BILAN - PASSIF', 'COMPTE DE R\u00c9SULTAT'])
+      expect(pdf).toContain(hex(title));
+    const xlsx = readXlsx(renderer.xlsx(sample));
+    expect(xlsx.get('xl/workbook.xml')?.toString()).toContain('États SYSCOHADA');
+    expect(xlsx.get('xl/worksheets/sheet4.xml')?.toString()).toContain('TOTAL GÉNÉRAL ACTIF');
   });
 });

@@ -1,0 +1,57 @@
+<section class="vat-panel" aria-labelledby="vat-payments-title">
+  <h3 id="vat-payments-title">Versements à l’État</h3>
+  <p>
+    TVA des mois terminés restant à verser : <strong>{{ money(due().outstanding) }}</strong>
+  </p>
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  @if (due().outstanding !== '0.00') {
+    <form #form class="ui-form-grid" (input)="changed()" (submit)="$event.preventDefault(); pay(form)">
+      <label class="ui-field"
+        >Montant versé (FCFA)<input name="amount" inputmode="decimal" autocomplete="off" required
+      /></label>
+      <label class="ui-field"
+        >Mode de paiement<select name="method">
+          @for (method of methods; track method[0]) {
+            <option [value]="method[0]">{{ method[1] }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-field"
+        >Référence du versement<input name="reference" maxlength="200" autocomplete="off" required
+      /></label>
+      @if (error()) {
+        <p role="alert" class="error ui-form-span">{{ error() }}</p>
+      }
+      <div class="ui-actions ui-form-span">
+        <button type="submit" class="primary" [disabled]="busy()">
+          {{ busy() ? 'Enregistrement…' : 'Enregistrer le versement' }}
+        </button>
+      </div>
+    </form>
+  }
+  @if (due().payments.length) {
+    <div class="ui-table" role="region" aria-label="Versements de TVA" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Mode</th>
+            <th>Référence</th>
+            <th>Montant</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (payment of due().payments; track payment.id) {
+            <tr>
+              <td>{{ payment.paidAt | appDate: 'dd/MM/yyyy' }}</td>
+              <td>{{ payment.method }}</td>
+              <td>{{ payment.reference }}</td>
+              <td>{{ money(payment.amount) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

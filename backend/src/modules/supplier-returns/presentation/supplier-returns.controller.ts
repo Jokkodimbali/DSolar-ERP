@@ -98,6 +98,11 @@ class SupplierReturnsCreditDto {
   @MaxLength(100)
   @SwaggerField({ type: String, maxLength: 100 })
   reference!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(19)
+  @SwaggerField({ required: false, type: String, maxLength: 19 })
+  taxAmount?: string;
 }
 
 @ApiTags('Retours fournisseurs')
@@ -188,6 +193,6 @@ export class SupplierReturnsController {
     @Body() dto: SupplierReturnsCreditDto,
     @CurrentUserId() actor: string,
   ) {
-    return this.service.credit(id, dto.reference, actor);
+    return this.service.credit(id, dto.reference, actor, dto.taxAmount);
   }
 }

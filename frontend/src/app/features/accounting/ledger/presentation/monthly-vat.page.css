@@ -122,30 +122,6 @@
   font-weight: 500;
 }
 
-.monthly-vat-page .ui-table {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.monthly-vat-page td,
-.monthly-vat-page th {
-  overflow-wrap: anywhere;
-}
-
-.monthly-vat-status {
-  display: inline-block;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #f6eae5;
-  color: #8b4a35;
-  font-weight: 700;
-}
-
-.monthly-vat-eligible {
-  background: #e8f5eb;
-  color: #287245;
-}
-
 @media (max-width: 600px) {
   .monthly-vat-page {
     padding: 16px;
@@ -158,4 +134,27 @@
   .monthly-vat-outcome {
     flex-direction: column;
   }
+}
+
+.monthly-vat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.monthly-vat-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.monthly-vat-toolbar app-ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.monthly-vat-toolbar .monthly-vat-period {
+  min-width: 220px;
 }

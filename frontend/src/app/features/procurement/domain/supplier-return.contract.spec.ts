@@ -71,8 +71,17 @@ describe('Contrats des retours fournisseurs', () => {
     expect(() => returnAction(draft, 'credit', 'AV-CI')).toThrow();
     const confirmed = parseSupplierReturn({ ...row, status: 'CONFIRMED' });
     expect(matchesReturnAction(confirmed, { kind: 'confirm' })).toBe(true);
-    expect(returnAction(confirmed, 'credit', ' AV-CI ')).toEqual({ kind: 'credit', reference: 'AV-CI' });
+    expect(returnAction(confirmed, 'credit', ' AV-CI ')).toEqual({
+      kind: 'credit',
+      reference: 'AV-CI',
+      taxAmount: '0',
+    });
+    expect(returnAction(confirmed, 'credit', 'AV-CI', '15,25')).toMatchObject({ taxAmount: '15.25' });
+    expect(() => returnAction(confirmed, 'credit', 'AV-CI', confirmed.total + '0')).toThrow();
+    expect(() => returnAction(confirmed, 'credit', 'AV-CI', '-1')).toThrow();
     expect(() => returnAction(confirmed, 'cancel', 'Motif')).toThrow();
-    expect(matchesReturnAction(confirmed, { kind: 'credit', reference: 'AV-CI' })).toBe(false);
+    expect(matchesReturnAction(confirmed, { kind: 'credit', reference: 'AV-CI', taxAmount: '0' })).toBe(
+      false,
+    );
   });
 });

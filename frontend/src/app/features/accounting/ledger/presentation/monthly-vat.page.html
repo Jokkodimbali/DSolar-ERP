@@ -1,0 +1,99 @@
+<section class="panel monthly-vat-page">
+  <header>
+    <p class="eyebrow">FISCALITÉ</p>
+    <h2>Tableau mensuel de TVA</h2>
+    <p>Ventes, avoirs, achats et dépenses du mois. Vérifiez les montants avant la déclaration officielle.</p>
+  </header>
+  <div class="monthly-vat-toolbar">
+    <label class="ui-field monthly-vat-period"
+      >Période <input type="month" [value]="month()" (change)="selectMonth($event)"
+    /></label>
+    @if (statement()) {
+    <div class="ui-actions">
+      <button type="button" class="secondary" [disabled]="!!exporting()" (click)="download('pdf')">
+        <app-ui-icon name="download" /> {{ exporting() === 'pdf' ? 'Préparation…' : 'PDF' }}
+      </button>
+      <button type="button" class="secondary" [disabled]="!!exporting()" (click)="download('xlsx')">
+        <app-ui-icon name="download" /> {{ exporting() === 'xlsx' ? 'Préparation…' : 'Excel' }}
+      </button>
+    </div>
+    }
+  </div>
+  <app-feedback [message]="error()" kind="error" />
+  @if (loading() && !statement()) {
+  <p role="status">Calcul de la période…</p>
+  } @if (error()) {
+  <p role="alert" class="error">{{ error() }}</p>
+  } @if (statement(); as data) { @if (!data.complete) {
+  <div role="alert" class="monthly-vat-warning">
+    <strong>Déclaration à vérifier : des pièces sont incomplètes.</strong>
+    @for (warning of data.warnings; track warning) {
+    <p>{{ warning }}</p>
+    }
+  </div>
+  }
+  <dl class="metrics monthly-vat-metrics">
+    <div>
+      <dt>TVA collectée</dt>
+      <dd>{{ money(data.totals.collected) }}</dd>
+    </div>
+    <div>
+      <dt>TVA des avoirs</dt>
+      <dd>{{ money(data.totals.credited) }}</dd>
+    </div>
+    <div>
+      <dt>TVA déductible</dt>
+      <dd>{{ money(data.totals.deductible) }}</dd>
+    </div>
+    <div>
+      <dt>TVA à payer</dt>
+      <dd>{{ money(data.totals.payable) }}</dd>
+    </div>
+    <div>
+      <dt>Crédit à reporter</dt>
+      <dd>{{ money(data.totals.credit) }}</dd>
+    </div>
+  </dl>
+  <section class="monthly-vat-calculation" aria-label="Calcul de la TVA du mois">
+    <h3>Calcul de la TVA du mois</h3>
+    <div class="monthly-vat-rates">
+      <p><span>Ventes à 0 % · base HT</span><strong>{{ money(data.rates.exemptHt) }}</strong></p>
+      <p><span>Ventes à 18 % · base HT</span><strong>{{ money(data.rates.standardHt) }}</strong></p>
+      <p><span>TVA des lignes à 18 %</span><strong>{{ money(data.rates.standardVat) }}</strong></p>
+    </div>
+    <div class="monthly-vat-equation">
+      <p><span>TVA collectée sur les ventes</span><strong>{{ money(data.totals.collected) }}</strong></p>
+      <p><span>− TVA des avoirs clients</span><strong>{{ money(data.totals.credited) }}</strong></p>
+      <p>
+        <span>− TVA déductible sur factures fournisseurs</span
+        ><strong>{{ money(data.totals.deductibleInvoices) }}</strong>
+      </p>
+      <p>
+        <span>− TVA déductible sur dépenses</span><strong>{{ money(data.totals.deductibleExpenses) }}</strong>
+      </p>
+      <p>
+        <span>+ TVA reprise par les avoirs fournisseurs</span
+        ><strong>{{ money(data.totals.supplierCredits) }}</strong>
+      </p>
+      <p class="monthly-vat-result">
+        <span>Solde du mois</span><strong>{{ money(data.totals.net) }}</strong>
+      </p>
+      <p>
+        <span>− Crédit de TVA reporté des mois précédents</span
+        ><strong>{{ money(data.totals.previousCredit) }}</strong>
+      </p>
+    </div>
+    <div class="monthly-vat-outcome" role="status">
+      @if (data.totals.credit !== '0.00') {
+      <strong>Crédit à reporter : {{ money(data.totals.credit) }}</strong>
+      } @else {
+      <strong>TVA à payer : {{ money(data.totals.payable) }}</strong>
+      } @if (!data.complete) {
+      <span>Montant provisoire : des pièces fiscales doivent être vérifiées.</span>
+      }
+    </div>
+  </section>
+  <app-vat-payments [due]="data.due" (paid)="load()" />
+  <app-vat-documents [statement]="data" />
+  }
+</section>

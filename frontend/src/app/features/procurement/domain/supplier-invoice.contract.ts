@@ -1,4 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
+import { paymentMethods, type PaymentMethod } from '../../sales/domain/payment.contract';
+import { cents } from '../../treasury/domain/treasury.contract';
 import { supplierId } from './supplier.contract';
 
 export interface SupplierInvoice {
@@ -19,8 +21,34 @@ export interface SupplierInvoice {
   readonly uploadedAt: string;
 }
 
+export interface SupplierInvoicePayment {
+  readonly id: string;
+  readonly amount: string;
+  readonly method: PaymentMethod;
+  readonly reference: string | null;
+  readonly paidAt: string;
+  readonly reversedAt: string | null;
+  readonly reversalReason: string | null;
+}
+
+/** Facture telle que listée, avec sa situation de règlement. */
+export interface SupplierInvoiceListItem extends SupplierInvoice {
+  readonly paid: string;
+  readonly credited: string;
+  readonly remaining: string;
+  readonly payments: SupplierInvoicePayment[];
+}
+
+export interface SupplierBalance {
+  readonly invoiced: string;
+  readonly paid: string;
+  readonly credits: string;
+  readonly balance: string;
+}
+
 export interface SupplierInvoicePage {
-  items: SupplierInvoice[];
+  items: SupplierInvoiceListItem[];
+  summary: SupplierBalance;
   page: number;
   limit: number;
   total: number;
@@ -88,6 +116,55 @@ export function parseSupplierInvoice(value: unknown, expectedSupplierId: string)
   };
 }
 
+function optionalText(value: unknown): string | null {
+  return value === null || typeof value === 'string' ? value : invalid();
+}
+
+function money(value: unknown): string {
+  return typeof value === 'string' && /^-?\d{1,40}(?:\.\d{1,2})?$/.test(value) ? value : invalid();
+}
+
+function parsePayment(value: unknown): SupplierInvoicePayment {
+  if (!isRecord(value) || typeof value['method'] !== 'string' || !(value['method'] in paymentMethods))
+    return invalid();
+  return {
+    id: supplierInvoiceId(value['id']),
+    amount: money(value['amount']),
+    method: value['method'] as PaymentMethod,
+    reference: optionalText(value['reference']),
+    paidAt: documentDate(value['paidAt']),
+    reversedAt: value['reversedAt'] === null ? null : documentDate(value['reversedAt']),
+    reversalReason: optionalText(value['reversalReason']),
+  };
+}
+
+function parseListItem(value: unknown, expectedSupplierId: string): SupplierInvoiceListItem {
+  const invoice = parseSupplierInvoice(value, expectedSupplierId);
+  if (!isRecord(value) || !Array.isArray(value['payments'])) return invalid();
+  const payments = value['payments'].map(parsePayment);
+  const paid = money(value['paid']);
+  const credited = money(value['credited']);
+  const remaining = money(value['remaining']);
+  const settled = payments.reduce((sum, row) => sum + (row.reversedAt ? 0n : cents(row.amount)), 0n);
+  const open = cents(invoice.amount ?? '0') - settled;
+  if (settled !== cents(paid) || (open > 0n ? open : 0n) !== cents(credited) + cents(remaining))
+    return invalid();
+  return { ...invoice, paid, credited, remaining, payments };
+}
+
+function parseBalance(value: unknown): SupplierBalance {
+  if (!isRecord(value)) return invalid();
+  const summary = {
+    invoiced: money(value['invoiced']),
+    paid: money(value['paid']),
+    credits: money(value['credits']),
+    balance: money(value['balance']),
+  };
+  if (cents(summary.invoiced) - cents(summary.paid) - cents(summary.credits) !== cents(summary.balance))
+    return invalid();
+  return summary;
+}
+
 export function parseSupplierInvoicePage(value: unknown, expectedSupplierId: string): SupplierInvoicePage {
   if (!isRecord(value) || !isRecord(value['pagination']) || !Array.isArray(value['items'])) return invalid();
   const { page, limit, total, pages } = value['pagination'];
@@ -106,9 +183,9 @@ export function parseSupplierInvoicePage(value: unknown, expectedSupplierId: str
   )
     return invalid();
 
-  const items = value['items'].map((item) => parseSupplierInvoice(item, expectedSupplierId));
+  const items = value['items'].map((item) => parseListItem(item, expectedSupplierId));
   if (new Set(items.map((item) => item.id)).size !== items.length) return invalid();
-  return { items, page, limit, total, pages };
+  return { items, summary: parseBalance(value['summary']), page, limit, total, pages };
 }
 
 export async function verifySupplierInvoicePdf(blob: Blob, invoice: SupplierInvoice): Promise<Blob> {

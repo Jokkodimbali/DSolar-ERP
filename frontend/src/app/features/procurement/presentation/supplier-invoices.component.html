@@ -4,8 +4,8 @@
       <p class="supplier-invoice-kicker">PIÈCES COMPTABLES ORIGINALES</p>
       <h2 id="supplier-invoice-archive-title">Factures fournisseurs</h2>
       <p class="supplier-invoice-intro">
-        Archivez le PDF reçu et retrouvez-le à tout moment. Le fichier est conservé à l’identique, sans
-        modifier les écritures ni les montants d’achat.
+        Facture de marchandises : elle est comptabilisée au compte du fournisseur et son règlement se suit
+        ici. Les services se saisissent dans Dépenses.
       </p>
     </div>
     <div class="supplier-invoice-count" aria-live="polite">
@@ -16,6 +16,27 @@
 
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
+
+  @if (data()?.summary; as totals) {
+    <dl class="supplier-invoice-balance" aria-label="Solde du fournisseur">
+      <div>
+        <dt>Facturé</dt>
+        <dd>{{ money(totals.invoiced) }}</dd>
+      </div>
+      <div>
+        <dt>Payé</dt>
+        <dd>{{ money(totals.paid) }}</dd>
+      </div>
+      <div>
+        <dt>Avoirs</dt>
+        <dd>{{ money(totals.credits) }}</dd>
+      </div>
+      <div>
+        <dt>Reste dû</dt>
+        <dd>{{ money(totals.balance) }}</dd>
+      </div>
+    </dl>
+  }
 
   <form class="supplier-invoice-upload" [formGroup]="form" (ngSubmit)="upload()">
     <div class="supplier-invoice-form-heading">
@@ -146,6 +167,7 @@
             <tr>
               <th scope="col">Facture</th>
               <th scope="col">Date et montant</th>
+              <th scope="col">Règlement</th>
               <th scope="col">Archivage et intégrité</th>
               <th scope="col">Actions</th>
             </tr>
@@ -170,6 +192,29 @@
                           {{ invoice.taxDeductible ? 'déductible' : 'non déductible' }}</span
                         >
                       }
+                    } @else {
+                      <span class="supplier-invoice-unspecified">Montant non renseigné</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <div class="supplier-invoice-billing">
+                    @if (invoice.amount) {
+                      <strong>{{
+                        invoice.remaining === '0.00' ? 'Soldée' : 'Reste ' + money(invoice.remaining)
+                      }}</strong>
+                      <span>Payé {{ money(invoice.paid) }}</span>
+                      @if (invoice.credited !== '0.00') {
+                        <span>Avoir {{ money(invoice.credited) }}</span>
+                      }
+                      <button
+                        type="button"
+                        class="secondary supplier-invoice-settle"
+                        [disabled]="busy()"
+                        (click)="settlingId.set(invoice.id)"
+                      >
+                        Règlements
+                      </button>
                     } @else {
                       <span class="supplier-invoice-unspecified">Montant non renseigné</span>
                     }
@@ -287,4 +332,13 @@
       }
     </section>
   </app-modal>
+}
+
+@if (settling(); as invoice) {
+  <app-supplier-invoice-payments
+    [supplierId]="supplierId()"
+    [invoice]="invoice"
+    (changed)="load()"
+    (closed)="settlingId.set(null)"
+  />
 }

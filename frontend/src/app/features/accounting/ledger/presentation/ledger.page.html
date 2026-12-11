@@ -156,7 +156,7 @@
     } @if (data.statements.coverage.unreconciledSuspenseBalance !== '0.00') {
     <span>
       Le compte d’attente 471000 présente un solde de {{
-      money(data.statements.coverage.unreconciledSuspenseBalance) }} FCFA. La contrepartie réelle des soldes
+      money(data.statements.coverage.unreconciledSuspenseBalance) }}. La contrepartie réelle des soldes
       d’ouverture doit être documentée avant la clôture définitive.
     </span>
     }
@@ -328,6 +328,8 @@
         }
       </div>
     </div>
+    } @if (data.statements.syscohada; as official) {
+    <app-syscohada-statements [statements]="official" />
     }
   </section>
   } @if (view() === 'balance') {

@@ -1,5 +1,6 @@
 import { isRecord } from '../../../../core/api/api-contract';
 import { calendarDate } from '../../domain/calendar.contract';
+import { parseSyscohada } from './syscohada.contract';
 import { storeId } from '../../../stores/domain/store.contract';
 import { cashAmount, cents } from '../../../treasury/domain/treasury.contract';
 
@@ -114,6 +115,7 @@ export function parseStatements(value: unknown, periodId: string) {
   const pendingSources = text(data['pendingSources']);
   if (!/^\d+$/.test(pendingSources)) return invalid();
   const common = {
+    syscohada: parseSyscohada(data['syscohada']),
     provisional: flag(data['provisional']),
     closed: flag(data['closed']),
     pendingSources,
@@ -283,6 +285,12 @@ const sourceLabels: Record<string, string> = {
   CASH_VARIANCE: 'Écart de clôture de caisse',
   CASH_SESSION_OPENING: 'Variation du fond initial de caisse',
   STOCK_PERIODIC_VALUATION: 'Valorisation du stock en fin de période',
+  SUPPLIER_INVOICE: 'Facture fournisseur',
+  SUPPLIER_PAYMENT: 'Paiement fournisseur',
+  SUPPLIER_PAYMENT_REVERSAL: 'Annulation de paiement fournisseur',
+  SUPPLIER_CREDIT: 'Avoir fournisseur',
+  VAT_SETTLEMENT: 'Liquidation de TVA',
+  VAT_PAYMENT: 'Versement de TVA',
 };
 export function sourceLabel(type: string | null): string {
   return type ? (sourceLabels[type] ?? type) : 'Historique / correction';

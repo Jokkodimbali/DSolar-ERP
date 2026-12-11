@@ -448,6 +448,7 @@ model SupplierInvoice {
   @@index([supplierId, referenceKey, issuedAt])
   @@index([supplierId, issuedAt, uploadedAt])
   @@index([issuedAt, taxDeductible])
+  payments SupplierPayment[]
 }
 model PurchaseOrder {
   id String @id @default(uuid()) @db.Uuid
@@ -626,6 +627,7 @@ model InvoiceLine {
 model CreditNote {
   id String @id @default(uuid()) @db.Uuid
   number String @unique
+  operationKey String? @unique @db.Uuid
   invoiceId String @db.Uuid
   invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
   amount Decimal @db.Decimal(18,2)
@@ -762,6 +764,8 @@ model CashMovement {
   @@index([sessionId, createdAt])
   @@index([transferKey])
   @@index([createdAt])
+  supplierPayment SupplierPayment? @relation("SupplierPaymentOut")
+  supplierPaymentReversal SupplierPayment? @relation("SupplierPaymentBack")
 }
 
 enum ExpenseStatus {
@@ -807,6 +811,7 @@ model Expense {
   @@index([categoryId])
   @@index([status, paidAt])
   @@index([status, endedAt])
+  taxAmount Decimal @default(0) @db.Decimal(18,2)
 }
 
 enum SupplierReturnStatus {
@@ -862,6 +867,7 @@ model SupplierReturnCredit {
   recordedBy String @db.Uuid
   recordedAt DateTime @default(now())
   @@unique([supplierId, reference])
+  taxAmount Decimal @default(0) @db.Decimal(18,2)
 }
 
 model SupplierReturnSerial {
@@ -1144,4 +1150,42 @@ model ImageAsset {
   data Bytes
   createdAt DateTime @default(now())
   @@index([productId, createdAt, id])
+}
+
+model SupplierPayment {
+  id String @id @default(uuid()) @db.Uuid
+  invoiceId String @db.Uuid
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  reference String? @db.VarChar(200)
+  operationKey String @unique @db.Uuid
+  paidAt DateTime @default(now())
+  paidBy String @db.Uuid
+  cashMovementId String? @unique @db.Uuid
+  cashMovement CashMovement? @relation("SupplierPaymentOut", fields: [cashMovementId], references: [id], onDelete: Restrict)
+  reversedAt DateTime?
+  reversedBy String? @db.Uuid
+  reversalReason String? @db.VarChar(500)
+  reversalMovementId String? @unique @db.Uuid
+  reversalMovement CashMovement? @relation("SupplierPaymentBack", fields: [reversalMovementId], references: [id], onDelete: Restrict)
+  @@index([invoiceId])
+  @@index([paidAt])
+}
+
+model VatSettlement {
+  id String @id @default(uuid()) @db.Uuid
+  month DateTime @unique @db.Date
+  createdAt DateTime @default(now())
+}
+
+model VatPayment {
+  id String @id @default(uuid()) @db.Uuid
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  reference String @db.VarChar(200)
+  operationKey String @unique @db.Uuid
+  paidAt DateTime @default(now())
+  paidBy String @db.Uuid
+  @@index([paidAt])
 }

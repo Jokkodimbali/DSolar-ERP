@@ -16,6 +16,8 @@ describe('PrismaCreditNotesRepository', () => {
     userStoreAccess: { findMany: jest.fn() },
     creditNote: { create: jest.fn(), findUnique: jest.fn() },
     auditLog: { create: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
+    documentSequence: { upsert: jest.fn() },
   };
   const prisma = {
     $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
@@ -38,6 +40,7 @@ describe('PrismaCreditNotesRepository', () => {
     tx.userStoreAccess.findMany.mockResolvedValue([{ storeId: 'store-1' }]);
     tx.creditNote.create.mockResolvedValue({ id: 'credit-1' });
     tx.auditLog.create.mockResolvedValue({});
+    tx.documentSequence.upsert.mockResolvedValue({ nextNumber: 2 });
   });
 
   it('rejoue un avoir identique sans nouvelle écriture', async () => {
@@ -171,5 +174,22 @@ describe('PrismaCreditNotesRepository', () => {
     await expect(repository.issue(invoiceId, actorId, '10.00', 'Correction de prix')).rejects.toThrow(
       ConflictException,
     );
+  });
+
+  it('numérote les avoirs à la suite et retient la clé d’opération', async () => {
+    const operationKey = '00000000-0000-4000-8000-000000000003';
+    tx.creditNote.findUnique.mockResolvedValue(null);
+    tx.documentSequence.upsert.mockResolvedValue({ nextNumber: 2 });
+    tx.invoice.findUnique.mockResolvedValue({ ...invoice, creditNotes: [], allocations: [] });
+
+    await repository.issue(invoiceId, actorId, '50.00', 'Correction de prix', undefined, operationKey);
+
+    expect(tx.creditNote.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { operationKey } }),
+    );
+    expect(tx.creditNote.create.mock.calls[0][0].data).toMatchObject({
+      number: `AV-${new Date().getUTCFullYear()}-00001`,
+      operationKey,
+    });
   });
 });

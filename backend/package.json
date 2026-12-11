@@ -22,7 +22,8 @@
     "seed:demo": "npm run prisma:generate && node scripts/seed-demo.cjs",
     "seed:admin": "npm run bootstrap:admin",
     "seed:catalog": "node scripts/seed-dsolar-catalog.cjs",
-    "sync:catalog": "node scripts/sync-dsolar-catalog.cjs"
+    "sync:catalog": "node scripts/sync-dsolar-catalog.cjs",
+    "test:catalog-sync": "node scripts/sync-dsolar-catalog.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

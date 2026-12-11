@@ -1,0 +1,41 @@
+<header>
+  <h3>États SYSCOHADA (système normal)</h3>
+  <p>Ouvrez un état pour voir ses postes. Les exports PDF et Excel les contiennent tous.</p>
+</header>
+@if (!statements().balanceSheet.balanced) {
+  <p role="alert" class="error">L’actif et le passif ne sont pas égaux : le bilan est à contrôler.</p>
+}
+@if (!statements().cashReconciled) {
+  <p role="alert" class="error">Le tableau des flux ne retrouve pas la trésorerie du bilan : à contrôler.</p>
+}
+@for (table of tables(); track table.title) {
+  <details>
+    <summary>{{ table.title }}</summary>
+    <div class="ui-table" role="region" [attr.aria-label]="table.title" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Réf.</th>
+            <th scope="col">Libellé</th>
+            <th scope="col" class="amount">Exercice</th>
+            @if (table.compared) {
+              <th scope="col" class="amount">Exercice précédent</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of table.lines; track line.ref) {
+            <tr [class.total]="line.total">
+              <td>{{ line.ref }}</td>
+              <th scope="row">{{ line.label }}</th>
+              <td class="amount">{{ money(line.amount) }}</td>
+              @if (table.compared) {
+                <td class="amount">{{ line.previous === null ? '—' : money(line.previous) }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+}

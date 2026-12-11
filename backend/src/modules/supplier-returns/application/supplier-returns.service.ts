@@ -66,7 +66,9 @@ export class SupplierReturnsService {
     return this.repository.cancel(id, this.text(reason, 500), actor);
   }
 
-  credit(id: string, reference: string, actor: string) {
-    return this.repository.credit(id, this.text(reference, 100), actor);
+  credit(id: string, reference: string, actor: string, taxAmount?: string) {
+    const tax = taxAmount?.trim() || '0';
+    if (!/^\d{1,16}(\.\d{1,2})?$/.test(tax)) throw new BadRequestException('Montant de TVA invalide.');
+    return this.repository.credit(id, this.text(reference, 100), actor, tax);
   }
 }

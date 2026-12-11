@@ -71,7 +71,7 @@ export class SupplierReturnsApi {
       action.kind === 'cancel'
         ? { reason: action.reason }
         : action.kind === 'credit'
-          ? { reference: action.reference }
+          ? { reference: action.reference, taxAmount: action.taxAmount }
           : {};
     return this.http
       .post<unknown>(apiPath('/supplier-returns/' + storeId(id) + '/' + action.kind), body)

@@ -1,0 +1,53 @@
+:host {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+h3 {
+  margin: 0;
+  color: #193b35;
+}
+
+.vat-panel {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #bdd9c7;
+  border-radius: 16px;
+  background: #f8fbf8;
+}
+
+.vat-panel p {
+  margin: 0;
+}
+
+.ui-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+td,
+th {
+  overflow-wrap: anywhere;
+}
+
+tfoot th,
+tfoot td {
+  border-top: 2px solid #bdd9c7;
+  font-weight: 750;
+}
+
+.monthly-vat-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f6eae5;
+  color: #8b4a35;
+  font-weight: 700;
+}
+
+.monthly-vat-eligible {
+  background: #e8f5eb;
+  color: #287245;
+}

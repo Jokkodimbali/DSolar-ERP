@@ -113,9 +113,16 @@ export function parseSupplierReturnPage(value: unknown) {
 }
 
 export type ReturnAction =
-  { kind: 'confirm' } | { kind: 'cancel'; reason: string } | { kind: 'credit'; reference: string };
+  | { kind: 'confirm' }
+  | { kind: 'cancel'; reason: string }
+  | { kind: 'credit'; reference: string; taxAmount: string };
 
-export function returnAction(item: SupplierReturn, kind: ReturnAction['kind'], value = ''): ReturnAction {
+export function returnAction(
+  item: SupplierReturn,
+  kind: ReturnAction['kind'],
+  value = '',
+  tax = '',
+): ReturnAction {
   if (kind === 'confirm' && item.status === 'DRAFT') return { kind };
   const normalized = value.trim();
   if (kind === 'cancel' && item.status === 'DRAFT' && normalized.length > 0 && normalized.length <= 500)
@@ -128,8 +135,16 @@ export function returnAction(item: SupplierReturn, kind: ReturnAction['kind'], v
     normalized.length > 0 &&
     normalized.length <= 100
   )
-    return { kind, reference: normalized };
+    return { kind, reference: normalized, taxAmount: creditTax(tax, item.total) };
   throw new Error('Action, statut ou texte invalide pour ce retour.');
+}
+
+/** TVA reprise par l'avoir fournisseur : jamais plus que le montant retourné. */
+function creditTax(value: string, total: string): string {
+  const tax = value.trim().replace(',', '.') || '0';
+  if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(tax) || cents(tax) > cents(total))
+    throw new Error('La TVA de l’avoir doit rester inférieure au montant retourné.');
+  return tax;
 }
 
 export function matchesReturnAction(item: SupplierReturn, action: ReturnAction): boolean {

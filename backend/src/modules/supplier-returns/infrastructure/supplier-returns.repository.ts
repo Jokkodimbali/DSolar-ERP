@@ -507,7 +507,7 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
     });
   }
 
-  credit(id: string, reference: string, actor: string) {
+  credit(id: string, reference: string, actor: string, taxAmount = '0') {
     return this.transaction(actor, async (tx) => {
       const item = await this.load(tx, id);
       if (item.credit) {
@@ -517,12 +517,16 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
       if (item.status !== 'CONFIRMED' || !item.receipt.purchaseOrderId || item.total.lte(0))
         throw new ConflictException('Retour confirmé valorisé obligatoire.');
       this.assertValuation(item);
+      const tax = new Prisma.Decimal(taxAmount);
+      if (tax.lt(0) || tax.gt(item.total))
+        throw new ConflictException('La TVA de l’avoir ne peut pas dépasser le montant retourné.');
       const order = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: item.receipt.purchaseOrderId } });
       const result = await tx.supplierReturnCredit.create({
         data: {
           returnId: id,
           supplierId: order.supplierId,
           amount: item.total,
+          taxAmount: tax,
           reference,
           recordedBy: actor,
         },

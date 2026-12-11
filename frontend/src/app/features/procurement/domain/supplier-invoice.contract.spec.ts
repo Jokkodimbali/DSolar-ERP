@@ -32,15 +32,56 @@ function invoice(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const paymentId = '44444444-4444-4444-8444-444444444444';
+
+function listed(overrides: Record<string, unknown> = {}) {
+  return invoice({
+    paid: '25000.00',
+    credited: '10000.00',
+    remaining: '90000.00',
+    payments: [
+      {
+        id: paymentId,
+        amount: '25000.00',
+        method: 'BANK_TRANSFER',
+        reference: 'VIR-1',
+        paidAt: '2026-04-23T10:00:00.000Z',
+        reversedAt: null,
+        reversalReason: null,
+      },
+    ],
+    ...overrides,
+  });
+}
+
+const summary = { invoiced: '125000.00', paid: '25000.00', credits: '10000.00', balance: '90000.00' };
+const onePage = (item: unknown, totals: unknown = summary) => ({
+  items: [item],
+  pagination: { page: 1, limit: 10, total: 1, pages: 1 },
+  summary: totals,
+});
+
 describe('supplier invoice contract', () => {
   it('parses historical invoice metadata and its page without changing the source values', () => {
-    const result = parseSupplierInvoicePage(
-      { items: [invoice()], pagination: { page: 1, limit: 10, total: 1, pages: 1 } },
-      supplierId,
-    );
+    const result = parseSupplierInvoicePage(onePage(listed()), supplierId);
     expect(result.items[0]?.reference).toBe('FAC-2026-04');
     expect(result.items[0]?.amount).toBe('125000.00');
     expect(result.items[0]?.sizeBytes).toBe(pdf.size);
+  });
+
+  it('keeps what was paid, credited and still due', () => {
+    const result = parseSupplierInvoicePage(onePage(listed()), supplierId);
+    expect(result.items[0]?.remaining).toBe('90000.00');
+    expect(result.items[0]?.payments[0]?.reference).toBe('VIR-1');
+    expect(result.summary.balance).toBe('90000.00');
+  });
+
+  it('rejects settlement amounts that do not add up', () => {
+    expect(() => parseSupplierInvoicePage(onePage(listed({ remaining: '90000.01' })), supplierId)).toThrow();
+    expect(() => parseSupplierInvoicePage(onePage(listed({ paid: '24000.00' })), supplierId)).toThrow();
+    expect(() =>
+      parseSupplierInvoicePage(onePage(listed(), { ...summary, balance: '1.00' }), supplierId),
+    ).toThrow();
   });
 
   it('rejects an invoice associated with a different supplier', () => {

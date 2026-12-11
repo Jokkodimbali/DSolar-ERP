@@ -2,8 +2,9 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { aggregateCents } from '../domain/ledger-policy';
 import { statementsForPeriod } from './financial-statements-snapshot';
-import { auditAccounting, companyToday } from './ledger-context';
+import { auditAccounting, companyToday, nextCalendarDay } from './ledger-context';
 import { pendingSources } from './pending-sources';
+import { unsettledVatMonths } from './vat-settlement';
 
 /**
  * Clôture une période après vérification de toutes les conditions comptables.
@@ -26,6 +27,8 @@ export async function closePeriod(
     throw new ConflictException('Écritures non validées.');
   if ((await pendingSources(tx, period.startsAt, period.endsAt, 1)).length)
     throw new ConflictException('Des pièces métier restent à comptabiliser.');
+  if ((await unsettledVatMonths(tx, nextCalendarDay(period.endsAt))).length)
+    throw new ConflictException('La TVA de la période reste à liquider.');
 
   const statements = await statementsForPeriod(tx, period);
   if (statements.pendingSources !== '0' || statements.unpostedEntries !== 0)

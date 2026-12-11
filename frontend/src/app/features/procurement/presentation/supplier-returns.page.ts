@@ -75,6 +75,7 @@ export class SupplierReturnsPage {
   readonly action = signal<ReturnAction | null>(null);
   readonly actionForm = signal<'cancel' | 'credit' | null>(null);
   readonly actionText = signal('');
+  readonly actionTax = signal('');
   readonly stores = signal<Store[]>([]);
   readonly search = signal('');
   readonly status = signal<ReturnStatus | ''>('');
@@ -190,7 +191,7 @@ export class SupplierReturnsPage {
     this.error.set('');
     this.success.set('');
     try {
-      this.action.set(returnAction(item, kind, this.actionText()));
+      this.action.set(returnAction(item, kind, this.actionText(), this.actionTax()));
       this.actionForm.set(null);
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Vérifiez les données du retour.');
@@ -200,6 +201,7 @@ export class SupplierReturnsPage {
   openActionForm(kind: 'cancel' | 'credit'): void {
     if (this.busy() || this.action()) return;
     this.actionText.set('');
+    this.actionTax.set('');
     this.actionForm.set(kind);
   }
 
