@@ -171,7 +171,10 @@ export class PrismaProductRepository implements ProductRepository {
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
-    const code = !label.includes('control box') && /(batter|panneau|regulateur|support)/.test(label) ? 'TVA-0' : 'TVA-18';
+    const code =
+      !label.includes('control box') && /(batter|panneau|regulateur|support)/.test(label)
+        ? 'TVA-0'
+        : 'TVA-18';
     const regime = await this.prisma.taxRegime.findUnique({ where: { code }, select: { id: true } });
     if (!regime) throw new ConflictException('Le régime fiscal automatique est absent de la base.');
     return regime.id;
