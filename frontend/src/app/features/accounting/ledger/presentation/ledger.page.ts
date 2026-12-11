@@ -5,14 +5,22 @@ import { finalize, map, of, switchMap } from 'rxjs';
 import { errorMessage } from '../../../../core/api/http-error';
 import { FeedbackComponent } from '../../../../shared/ui/feedback.component';
 import { ModalComponent } from '../../../../shared/ui/modal.component';
+import { saveFile } from '../../../../shared/ui/save-file';
 import { UiIconComponent } from '../../../../shared/ui/ui-icon.component';
 import { formatMoney } from '../../../dashboard/domain/dashboard.contract';
 import { sourceLabel, type parseEntries, type parseWorkspace } from '../domain/ledger.contract';
 import { LedgerApi } from '../infrastructure/ledger.api';
+import { SyscohadaStatementsComponent } from './syscohada-statements.component';
 
 @Component({
   selector: 'app-ledger-page',
-  imports: [ApplicationDatePipe, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [
+    ApplicationDatePipe,
+    FeedbackComponent,
+    ModalComponent,
+    SyscohadaStatementsComponent,
+    UiIconComponent,
+  ],
   templateUrl: './ledger.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -162,12 +170,7 @@ export class LedgerPage {
       )
       .subscribe({
         next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const anchor = document.createElement('a');
-          anchor.href = url;
-          anchor.download = `dossier-comptable-${periodId}.${format}`;
-          anchor.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          saveFile(blob, `dossier-comptable-${periodId}.${format}`);
         },
         error: (error: unknown) => this.exportError.set(errorMessage(error)),
       });

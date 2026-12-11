@@ -106,6 +106,8 @@ export class TreasuryRepository implements TreasuryPort {
             reversal: { select: { id: true } },
             expensePayment: { select: { id: true } },
             expenseRefund: { select: { id: true } },
+            supplierPayment: { select: { id: true } },
+            supplierPaymentReversal: { select: { id: true } },
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
@@ -212,7 +214,12 @@ export class TreasuryRepository implements TreasuryPort {
       const value = new Prisma.Decimal(amount);
       const existing = await tx.cashMovement.findUnique({
         where: { operationKey: key },
-        include: { expensePayment: true, expenseRefund: true },
+        include: {
+          expensePayment: true,
+          expenseRefund: true,
+          supplierPayment: true,
+          supplierPaymentReversal: true,
+        },
       });
       if (existing) {
         if (
@@ -224,10 +231,18 @@ export class TreasuryRepository implements TreasuryPort {
           existing.reversalOfId ||
           existing.paymentId ||
           existing.expensePayment ||
-          existing.expenseRefund
+          existing.expenseRefund ||
+          existing.supplierPayment ||
+          existing.supplierPaymentReversal
         )
           throw new ConflictException('Clé opération déjà utilisée.');
-        const { expensePayment: _payment, expenseRefund: _refund, ...movement } = existing;
+        const {
+          expensePayment: _payment,
+          expenseRefund: _refund,
+          supplierPayment: _supplierPayment,
+          supplierPaymentReversal: _supplierReversal,
+          ...movement
+        } = existing;
         return movement;
       }
       const session = await this.session(tx, id);
@@ -304,7 +319,12 @@ export class TreasuryRepository implements TreasuryPort {
       }
       const original = await tx.cashMovement.findUnique({
         where: { id },
-        include: { expensePayment: true, expenseRefund: true },
+        include: {
+          expensePayment: true,
+          expenseRefund: true,
+          supplierPayment: true,
+          supplierPaymentReversal: true,
+        },
       });
       if (!original) throw new NotFoundException('Mouvement introuvable.');
       if (
@@ -312,7 +332,9 @@ export class TreasuryRepository implements TreasuryPort {
         original.reversalOfId ||
         original.paymentId ||
         original.expensePayment ||
-        original.expenseRefund
+        original.expenseRefund ||
+        original.supplierPayment ||
+        original.supplierPaymentReversal
       )
         throw new ConflictException('Mouvement non contrepassable individuellement.');
       const session = await this.session(tx, original.sessionId);

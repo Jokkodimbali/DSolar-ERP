@@ -37,6 +37,7 @@ import { lockSource } from './source-lock';
 import { buildSourcePosting } from './source-posting';
 import { postStockPeriodValuation } from './stock-period-valuation';
 import { ensureSystemAccounting } from './system-accounting';
+import { ensureVatSettlements } from './vat-settlement';
 
 type AutomationCandidate = {
   periodId: string;
@@ -473,6 +474,7 @@ export class AccountingRepository implements AccountingPort {
     await this.transaction(actor.id, async (tx) => {
       await ensureSystemAccounting(tx, actor.id);
       for (const pendingYear of years) await ensurePeriodForYear(tx, actor.id, pendingYear);
+      await ensureVatSettlements(tx, await companyToday(tx));
     });
   }
 

@@ -6,6 +6,7 @@ import {
   parseExpenseSummary,
   parseOpenCashSessions,
   verifyCreatedExpense,
+  parseNewExpense,
 } from './expense.contract';
 const id = 'c31ac59c-8148-4664-8745-496a9618f202';
 const other = 'c31ac59c-8148-4664-8745-496a9618f203';
@@ -30,6 +31,14 @@ describe('Dépenses', () => {
     expect(() => verifyCreatedExpense({ ...row, amount: '70.26' }, input)).toThrow();
     expect(() => parseExpense({ ...row, status: 'PAID' })).toThrow();
     expect(expenseActions('REFUNDED')).toEqual([]);
+  });
+  it('contrôle la TVA déductible de la dépense', () => {
+    const taxed = parseNewExpense({ ...input, taxAmount: '10,50' });
+    expect(taxed.taxAmount).toBe('10.50');
+    expect(verifyCreatedExpense({ ...row, taxAmount: '10.5' }, taxed).taxAmount).toBe('10.5');
+    expect(() => verifyCreatedExpense({ ...row, taxAmount: '0' }, taxed)).toThrow();
+    expect(() => parseNewExpense({ ...input, taxAmount: input.amount })).toThrow();
+    expect(parseExpense(row).taxAmount).toBe('0');
   });
   it('réserve le paiement espèces à une caisse ouverte du bon magasin', () => {
     const approved = parseExpense({ ...row, status: 'APPROVED', approvedAt: row.createdAt });

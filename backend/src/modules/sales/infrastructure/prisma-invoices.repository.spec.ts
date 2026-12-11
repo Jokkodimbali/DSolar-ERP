@@ -36,6 +36,8 @@ describe('PrismaInvoicesRepository', () => {
     userStoreAccess: { findMany: jest.fn() },
     invoice: { create: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     auditLog: { create: jest.fn() },
+    companySettings: { findFirst: jest.fn() },
+    documentSequence: { upsert: jest.fn() },
   };
   const prisma = {
     $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
@@ -50,6 +52,7 @@ describe('PrismaInvoicesRepository', () => {
     tx.invoice.create.mockResolvedValue({ id: invoiceId });
     tx.invoice.update.mockResolvedValue({ id: invoiceId });
     tx.auditLog.create.mockResolvedValue({});
+    tx.documentSequence.upsert.mockResolvedValue({ nextNumber: 8 });
   });
 
   // prettier-ignore
@@ -235,5 +238,18 @@ describe('PrismaInvoicesRepository', () => {
     });
     await expect(repository.cancel(invoiceId, actorId)).rejects.toThrow(ConflictException);
     expect(tx.invoice.update).not.toHaveBeenCalled();
+  });
+
+  it('attribue le numéro définitif, à la suite, au moment de l’émission', async () => {
+    tx.invoice.findUnique.mockResolvedValue(draftInvoice());
+    await repository.issue(invoiceId, actorId);
+    const year = new Date().getUTCFullYear();
+    expect(tx.invoice.update.mock.calls[0][0].data.number).toBe(`FAC-${year}-00007`);
+  });
+
+  it('ne consomme aucun numéro pour un brouillon', async () => {
+    await repository.createFromOrder(orderId, actorId);
+    expect(tx.invoice.create.mock.calls[0][0].data.number).toMatch(/^BROUILLON-[0-9A-F-]{12}$/);
+    expect(tx.documentSequence.upsert).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,8 @@ export interface NewExpense {
   categoryId: string;
   description: string;
   amount: string;
+  /** TVA déductible comprise dans le montant TTC. */
+  taxAmount?: string;
   operationKey: string;
 }
 

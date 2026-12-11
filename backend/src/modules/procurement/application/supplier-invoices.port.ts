@@ -18,6 +18,30 @@ export interface SupplierInvoiceMetadata {
   uploadedAt: Date;
 }
 
+export interface SupplierInvoicePayment {
+  id: string;
+  amount: string;
+  method: string;
+  reference: string | null;
+  paidAt: Date;
+  reversedAt: Date | null;
+  reversalReason: string | null;
+}
+
+export interface SupplierInvoiceListItem extends SupplierInvoiceMetadata {
+  paid: string;
+  credited: string;
+  remaining: string;
+  payments: SupplierInvoicePayment[];
+}
+
+export interface SupplierBalance {
+  invoiced: string;
+  paid: string;
+  credits: string;
+  balance: string;
+}
+
 export interface SupplierInvoiceFile extends SupplierInvoiceMetadata {
   data: Uint8Array;
 }
@@ -37,8 +61,9 @@ export interface SupplierInvoiceCreateInput {
 }
 
 export interface SupplierInvoicesPage {
-  items: SupplierInvoiceMetadata[];
+  items: SupplierInvoiceListItem[];
   total: number;
+  summary: SupplierBalance;
 }
 
 export interface SupplierInvoicesPort {

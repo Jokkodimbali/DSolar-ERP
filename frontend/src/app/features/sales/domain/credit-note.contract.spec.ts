@@ -21,12 +21,15 @@ describe('Avoirs clients', () => {
     const note = {
       ...preview,
       id,
-      number: 'AV-' + id.toUpperCase(),
+      number: 'AV-2026-00001',
+      operationKey: id,
       reason: command.reason,
       issuedAt: '2026-11-26T00:00:00Z',
       lines: [{ invoiceLineId: id, netAmount: '50', taxAmount: '9', creditNoteId: id }],
     };
     expect(verifyIssuedCredit(note, id, command).id).toBe(id);
-    expect(() => verifyIssuedCredit({ ...note, number: 'AV-AUTRE' }, id, command)).toThrow();
+    expect(() =>
+      verifyIssuedCredit({ ...note, operationKey: 'c31ac59c-8148-4664-8745-496a9618f203' }, id, command),
+    ).toThrow();
   });
 });

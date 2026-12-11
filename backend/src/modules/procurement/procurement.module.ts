@@ -22,6 +22,11 @@ import { SupplierInvoicesService } from './application/supplier-invoices.service
 import { SUPPLIER_INVOICES } from './application/supplier-invoices.port';
 import { PrismaSupplierInvoicesRepository } from './infrastructure/prisma-supplier-invoices.repository';
 
+import { SupplierPaymentsController } from './presentation/supplier-payments.controller';
+import { SupplierPaymentsService } from './application/supplier-payments.service';
+import { SUPPLIER_PAYMENTS } from './application/supplier-payments.port';
+import { PrismaSupplierPaymentsRepository } from './infrastructure/prisma-supplier-payments.repository';
+
 import { PROCUREMENT_SEARCH } from './application/procurement-search.port';
 import { ProcurementSearchService } from './application/procurement-search.service';
 import { PrismaProcurementSearchRepository } from './infrastructure/prisma-procurement-search.repository';
@@ -36,6 +41,7 @@ import { ProcurementSearchController } from './presentation/procurement-search.c
     GoodsReceiptsController,
     SupplierPurchasesController,
     SupplierInvoicesController,
+    SupplierPaymentsController,
   ],
   providers: [
     ProcurementSearchService,
@@ -44,6 +50,8 @@ import { ProcurementSearchController } from './presentation/procurement-search.c
     { provide: SUPPLIER_PURCHASES, useClass: PrismaSupplierPurchasesRepository },
     SupplierInvoicesService,
     { provide: SUPPLIER_INVOICES, useClass: PrismaSupplierInvoicesRepository },
+    SupplierPaymentsService,
+    { provide: SUPPLIER_PAYMENTS, useClass: PrismaSupplierPaymentsRepository },
     SuppliersService,
     PurchaseOrdersService,
     PurchaseOrdersRepository,

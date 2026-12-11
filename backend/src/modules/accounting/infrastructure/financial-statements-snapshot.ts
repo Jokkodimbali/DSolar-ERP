@@ -1,6 +1,7 @@
 import { Prisma, type LedgerPeriod } from '@prisma/client';
 import { buildFinancialStatements, StatementAccount } from '../domain/financial-statements';
 import { aggregateCents, moneyText } from '../domain/ledger-policy';
+import { buildSyscohadaStatements, syscohadaTotals } from '../domain/syscohada-statements';
 
 export type SnapshotPeriod = Pick<LedgerPeriod, 'id' | 'startsAt' | 'endsAt' | 'closedAt'>;
 
@@ -114,6 +115,21 @@ export async function statementsSnapshot(tx: Prisma.TransactionClient, period: S
     unreconciledSuspenseBalance: status.unreconciledSuspenseBalance,
   };
   const report = buildFinancialStatements(rows);
+  // La colonne « exercice précédent » exigée par le SYSCOHADA, quand il existe.
+  const earlier = await tx.ledgerPeriod.findFirst({
+    where: { endsAt: { lt: period.startsAt } },
+    orderBy: { endsAt: 'desc' },
+    select: { id: true, startsAt: true, endsAt: true, closedAt: true },
+  });
+  const syscohada = buildSyscohadaStatements(
+    rows,
+    earlier ? await loadStatementAccounts(tx, earlier) : undefined,
+  );
+  // Le résumé reprend les totaux officiels : jamais deux bilans différents.
+  const totals = syscohadaTotals(syscohada.balanceSheet);
+  const summary = report.complete
+    ? { ...report, balanceSheet: { ...report.balanceSheet, ...totals } }
+    : report;
   const statements = {
     periodId: period.id,
     startsAt: period.startsAt,
@@ -123,6 +139,7 @@ export async function statementsSnapshot(tx: Prisma.TransactionClient, period: S
     unpostedEntries: status.unpostedEntries,
     priorOpenPeriods: status.priorOpenPeriods,
     coverage,
+    syscohada,
     provisional:
       !period.closedAt ||
       status.priorOpenPeriods !== 0 ||
@@ -132,8 +149,8 @@ export async function statementsSnapshot(tx: Prisma.TransactionClient, period: S
       status.cashVarianceSessions !== '0' ||
       aggregateCents(status.unreconciledSuspenseBalance) !== 0n ||
       !report.complete ||
-      (report.complete && !report.balanceSheet.balanced),
-    ...report,
+      (report.complete && !totals.balanced),
+    ...summary,
   };
   return { statements, balance: periodBalance(rows) };
 }

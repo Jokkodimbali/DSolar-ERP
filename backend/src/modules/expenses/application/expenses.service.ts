@@ -34,7 +34,13 @@ export class ExpensesService {
   create(input: NewExpense, actor: string) {
     if (!/^\d{1,16}(\.\d{1,2})?$/.test(input.amount) || Number(input.amount) <= 0)
       throw new BadRequestException('Montant invalide.');
-    return this.repository.create({ ...input, description: this.required(input.description, 500) }, actor);
+    const taxAmount = input.taxAmount?.trim() || '0';
+    if (!/^\d{1,16}(\.\d{1,2})?$/.test(taxAmount) || Number(taxAmount) >= Number(input.amount))
+      throw new BadRequestException('La TVA doit être inférieure au montant TTC de la dépense.');
+    return this.repository.create(
+      { ...input, taxAmount, description: this.required(input.description, 500) },
+      actor,
+    );
   }
 
   approve(id: string, actor: string) {

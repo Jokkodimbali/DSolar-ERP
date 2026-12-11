@@ -6,6 +6,7 @@ import { apiPath } from '../../../../core/api/api-contract';
 import { SessionService } from '../../../auth/application/session.service';
 import { storeId } from '../../../stores/domain/store.contract';
 import { parseEntries, parseWorkspace } from '../domain/ledger.contract';
+import { expectDocument, type DocumentFormat } from './document-type';
 
 export interface StockOpeningImportLine {
   storeCode: string;
@@ -74,19 +75,9 @@ export class LedgerApi {
     return this.http.post<unknown>(this.base + '/stock/opening-valuation', { effectiveAt, reference, lines });
   }
 
-  export(id: string, format: 'pdf' | 'xlsx') {
-    if (format !== 'pdf' && format !== 'xlsx') throw new Error('Format de document non autorisé.');
-    const expectedType =
-      format === 'pdf'
-        ? 'application/pdf'
-        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    return this.http.get(this.period(id) + '/export/' + format, { responseType: 'blob' }).pipe(
-      map((blob) => {
-        if (!blob.type.toLowerCase().startsWith(expectedType)) {
-          throw new Error('Le document comptable téléchargé est invalide.');
-        }
-        return blob;
-      }),
-    );
+  export(id: string, format: DocumentFormat) {
+    return this.http
+      .get(this.period(id) + '/export/' + format, { responseType: 'blob' })
+      .pipe(map((blob) => expectDocument(blob, format)));
   }
 }

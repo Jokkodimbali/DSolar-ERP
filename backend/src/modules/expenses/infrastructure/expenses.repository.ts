@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult } from '../../../shared/pagination';
 import { ExpenseCriteria, ExpensePayment, ExpensesPort, NewExpense } from '../application/expenses.port';
 import { validCashAmount } from '../../treasury/domain/cash-amount';
+import { recordDrawerMovement } from '../../treasury/infrastructure/cash-drawer-movement';
 
 @Injectable()
 export class ExpensesRepository implements ExpensesPort {
@@ -116,7 +116,8 @@ export class ExpensesRepository implements ExpensesPort {
           existing.storeId !== input.storeId ||
           existing.categoryId !== input.categoryId ||
           existing.description !== input.description ||
-          !existing.amount.eq(input.amount)
+          !existing.amount.eq(input.amount) ||
+          !existing.taxAmount.eq(input.taxAmount ?? 0)
         )
           throw new ConflictException('Clé opération déjà utilisée.');
         return existing;
@@ -158,19 +159,13 @@ export class ExpensesRepository implements ExpensesPort {
     reason: string,
     reversalOfId?: string,
   ) {
-    const session = await tx.cashSession.findFirst({
-      where: { id: sessionId, closedAt: null, register: { storeId } },
-    });
-    if (!session) throw new ConflictException('Session ouverte du magasin obligatoire.');
-    const total = await tx.cashMovement.aggregate({
-      where: { sessionId },
-      _sum: { amount: true },
-    });
-    const next = session.opening.plus(total._sum.amount ?? 0).plus(amount);
-    if (next.lt(0) || next.gt('9999999999999999.99'))
-      throw new ConflictException('Solde de caisse insuffisant ou hors limite.');
-    const movement = await tx.cashMovement.create({
-      data: { sessionId, amount, actorId: actor, reason, operationKey: randomUUID(), reversalOfId },
+    const { movement } = await recordDrawerMovement(tx, {
+      sessionId,
+      storeId,
+      amount,
+      actorId: actor,
+      reason,
+      reversalOfId,
     });
     await tx.auditLog.create({
       data: {

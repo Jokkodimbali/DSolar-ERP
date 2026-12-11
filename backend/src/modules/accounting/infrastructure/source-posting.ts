@@ -2,14 +2,9 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PostingLine } from '../domain/ledger-policy';
 import { SourceType } from '../domain/source-types';
-
-type SourcePosting = {
-  date: Date;
-  description: string;
-  journalId: string;
-  lines: PostingLine[];
-  reversalOfId?: string;
-};
+import { buildPurchaseOrPaymentPosting, withDeductibleVat } from './purchase-posting';
+import type { SourcePosting } from './posting-support';
+import { buildVatSettlementPosting } from './vat-settlement';
 
 type Original = Prisma.LedgerEntryGetPayload<{ include: { lines: true; reversal: true } }>;
 
@@ -209,13 +204,14 @@ export async function buildSourcePosting(
       if (!item) throw new NotFoundException('Dépense introuvable.');
       if (!item.paidAt || !item.method || !['PAID', 'REFUNDED'].includes(item.status))
         throw new ConflictException('Dépense payée obligatoire.');
-      return fromRule(
+      const posting = await fromRule(
         tx,
         type + ':' + item.method + ':' + item.categoryId,
         item.paidAt,
         'Dépense ' + id,
         item.amount,
       );
+      return item.taxAmount?.gt(0) ? withDeductibleVat(tx, posting, item.amount, item.taxAmount) : posting;
     }
     case 'EXPENSE_REFUND': {
       const item = await tx.expense.findUnique({ where: { id } });
@@ -277,7 +273,9 @@ export async function buildSourcePosting(
         include: {
           expensePayment: true,
           expenseRefund: true,
-          reversalOf: { include: { expensePayment: true } },
+          supplierPayment: true,
+          supplierPaymentReversal: true,
+          reversalOf: { include: { expensePayment: true, supplierPayment: true } },
         },
       });
       if (!item) throw new NotFoundException('Mouvement de caisse introuvable.');
@@ -287,7 +285,10 @@ export async function buildSourcePosting(
         item.expensePayment ||
         item.expenseRefund ||
         item.reversalOf?.paymentId ||
-        item.reversalOf?.expensePayment
+        item.reversalOf?.expensePayment ||
+        item.supplierPayment ||
+        item.supplierPaymentReversal ||
+        item.reversalOf?.supplierPayment
       )
         throw new ConflictException(
           'Comptabiliser la pièce commerciale liée ; transfert à traiter séparément.',
@@ -380,6 +381,22 @@ export async function buildSourcePosting(
             ],
       };
     }
+    case 'SUPPLIER_INVOICE':
+    case 'SUPPLIER_PAYMENT':
+    case 'SUPPLIER_CREDIT':
+    case 'VAT_PAYMENT':
+      return buildPurchaseOrPaymentPosting(tx, type, id);
+    case 'SUPPLIER_PAYMENT_REVERSAL': {
+      const item = await tx.supplierPayment.findUnique({ where: { id } });
+      if (!item?.reversedAt) throw new ConflictException('Paiement fournisseur non annulé.');
+      return reverse(
+        await original(tx, 'SUPPLIER_PAYMENT', id),
+        item.reversedAt,
+        'Annulation de paiement fournisseur ' + id,
+      );
+    }
+    case 'VAT_SETTLEMENT':
+      return buildVatSettlementPosting(tx, id);
     case 'STOCK_PERIODIC_VALUATION':
     case 'STOCK_OPENING_VALUATION':
       throw new ConflictException('Cette valorisation est traitée par le service comptable spécialisé.');

@@ -9,6 +9,7 @@ import { AccountingExportRenderer } from './infrastructure/accounting-export.ren
 
 import { LedgerAutomationWorker } from './infrastructure/ledger-automation.worker';
 import { MonthlyVatService } from './application/monthly-vat.service';
+import { VatPaymentService } from './application/vat-payment.service';
 import { MonthlyVatController } from './presentation/monthly-vat.controller';
 
 @Module({
@@ -17,6 +18,7 @@ import { MonthlyVatController } from './presentation/monthly-vat.controller';
   providers: [
     AccountingService,
     MonthlyVatService,
+    VatPaymentService,
     AccountingExportRenderer,
     LedgerAutomationWorker,
     { provide: ACCOUNTING, useClass: AccountingRepository },

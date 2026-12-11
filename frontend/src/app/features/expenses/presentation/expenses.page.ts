@@ -230,7 +230,7 @@ export class ExpensesPage {
   cashSessions(expense: Expense) {
     return this.sessions().filter((item) => item.storeId === expense.storeId);
   }
-  save(storeId: string, categoryId: string, description: string, amount: string): void {
+  save(storeId: string, categoryId: string, description: string, amount: string, taxAmount: string): void {
     if (
       !this.allowed() ||
       !this.ready() ||
@@ -254,6 +254,7 @@ export class ExpensesPage {
         categoryId,
         description: description.trim(),
         amount: amount.trim().replace(',', '.'),
+        taxAmount,
         operationKey: crypto.randomUUID(),
       });
       if (!this.storage) throw new Error('Session indisponible.');

@@ -402,6 +402,39 @@
   padding-top: 10px;
 }
 
+.supplier-invoice-balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.supplier-invoice-balance > div {
+  padding: 11px 14px;
+  border: 1px solid var(--supplier-invoice-line);
+  border-radius: 12px;
+  background: #f7faf9;
+}
+
+.supplier-invoice-balance dt {
+  color: var(--muted, #60767a);
+  font-size: 0.72rem;
+}
+
+.supplier-invoice-balance dd {
+  margin: 4px 0 0;
+  color: var(--supplier-invoice-ink);
+  font-weight: 760;
+}
+
+.supplier-invoice-settle {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+}
+
 @media (max-width: 1050px) {
   .supplier-invoice-upload {
     grid-template-columns: repeat(2, minmax(0, 1fr));

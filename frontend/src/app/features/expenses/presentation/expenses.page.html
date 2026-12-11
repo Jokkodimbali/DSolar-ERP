@@ -193,7 +193,7 @@
       <h2>Enregistrer une dépense</h2>
       <form
         class="ui-form-grid finance-form"
-        (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value)"
+        (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value, tax.value)"
       >
         <label class="ui-field"
           >Magasin<select #store required>
@@ -213,7 +213,10 @@
         >
         <label class="ui-field">Description<input #description maxlength="500" required /></label>
         <label class="ui-field"
-          >Montant (FCFA)<input #amount inputmode="decimal" maxlength="19" required
+          >Montant TTC (FCFA)<input #amount inputmode="decimal" maxlength="19" required
+        /></label>
+        <label class="ui-field"
+          >Dont TVA déductible (FCFA, facultatif)<input #tax inputmode="decimal" maxlength="19"
         /></label>
         <div class="ui-actions ui-form-span">
           <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
@@ -253,6 +256,10 @@
       <div>
         <dt>Montant</dt>
         <dd>{{ money(expense.amount) }}</dd>
+      </div>
+      <div>
+        <dt>TVA déductible</dt>
+        <dd>{{ money(expense.taxAmount) }}</dd>
       </div>
       <div>
         <dt>Magasin</dt>

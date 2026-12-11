@@ -134,4 +134,25 @@ describe('Protection de la valorisation des retours fournisseurs', () => {
       expect(tx.goodsReceiptLine.findUnique).not.toHaveBeenCalled();
     },
   );
+
+  it('enregistre la TVA de l’avoir fournisseur, jamais au-delà du montant retourné', async () => {
+    const confirmed = {
+      ...item,
+      status: 'CONFIRMED',
+      receipt: { ...item.receipt, purchaseOrderId: 'order' },
+    };
+    tx.supplierReturn.findUnique.mockResolvedValue(confirmed);
+    const client = tx as unknown as {
+      purchaseOrder?: unknown;
+      auditLog?: unknown;
+    };
+    client.purchaseOrder = { findUniqueOrThrow: jest.fn().mockResolvedValue({ supplierId: 'supplier' }) };
+    client.auditLog = { create: jest.fn() };
+
+    await expect(repository.credit('return', 'AV-1', 'admin', '0.02')).rejects.toThrow('TVA');
+    expect(tx.supplierReturnCredit.create).not.toHaveBeenCalled();
+
+    await repository.credit('return', 'AV-1', 'admin', '0.01');
+    expect(tx.supplierReturnCredit.create.mock.calls[0][0].data.taxAmount.toFixed(2)).toBe('0.01');
+  });
 });

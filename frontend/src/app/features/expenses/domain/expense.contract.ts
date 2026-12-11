@@ -61,6 +61,12 @@ function unique<T extends { id: string }>(items: T[]): T[] {
   if (new Set(items.map((item) => item.id)).size !== items.length) return invalid();
   return items;
 }
+/** TVA contenue dans le TTC ; absente ou vide quand la dépense n'en porte pas. */
+function taxPart(value: unknown): string {
+  if (value === undefined || value === null || value === '') return '0';
+  const raw = typeof value === 'string' ? value.trim().replace(',', '.') : invalid();
+  return /^\d{1,16}(?:\.\d{1,2})?$/.test(raw) ? raw : invalid();
+}
 export function parseCategories(value: unknown) {
   return unique(array(value).map(category));
 }
@@ -97,6 +103,7 @@ export function parseExpense(value: unknown) {
     categoryId,
     description: text(row['description'], 500),
     amount: expenseAmount(row['amount']),
+    taxAmount: taxPart(row['taxAmount']),
     status: state,
     operationKey: storeId(row['operationKey']),
     createdAt: date(row['createdAt']),
@@ -171,15 +178,21 @@ export interface NewExpense {
   categoryId: string;
   description: string;
   amount: string;
+  taxAmount?: string;
   operationKey: string;
 }
 export function parseNewExpense(value: unknown): NewExpense {
   const row = record(value);
+  const amount = expenseAmount(row['amount']);
+  const taxAmount = taxPart(row['taxAmount']);
+  if (cents(taxAmount) >= cents(amount))
+    throw new Error('La TVA doit être inférieure au montant TTC de la dépense.');
   return {
+    taxAmount,
     storeId: storeId(row['storeId']),
     categoryId: storeId(row['categoryId']),
     description: text(row['description'], 500).trim(),
-    amount: expenseAmount(row['amount']),
+    amount,
     operationKey: storeId(row['operationKey']),
   };
 }
@@ -190,7 +203,8 @@ export function verifyCreatedExpense(value: unknown, input: NewExpense): Expense
     expense.categoryId !== input.categoryId ||
     expense.operationKey !== input.operationKey ||
     expense.description !== input.description ||
-    cents(expense.amount) !== cents(input.amount)
+    cents(expense.amount) !== cents(input.amount) ||
+    cents(expense.taxAmount) !== cents(input.taxAmount ?? '0')
   )
     return invalid();
   return expense;

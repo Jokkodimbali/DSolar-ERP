@@ -1,0 +1,43 @@
+.supplier-payments {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.supplier-payments h2,
+.supplier-payments h3,
+.supplier-payments p {
+  margin: 0;
+}
+
+.supplier-payments-history {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.supplier-payments-history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid #d9e8dd;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.supplier-payments-history li > small,
+.supplier-payments-history li > label,
+.supplier-payments-history li > div {
+  grid-column: 1 / -1;
+}
+
+.supplier-payments-history li > button {
+  justify-self: start;
+}
+
+.supplier-payments-history .is-reversed strong {
+  text-decoration: line-through;
+}

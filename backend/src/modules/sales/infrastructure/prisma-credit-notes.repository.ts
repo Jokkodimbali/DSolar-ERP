@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { nextDocumentNumber } from './document-numbering';
 import {
   accessibleActiveStoreIds,
   assertActiveStoreAccess,
@@ -126,9 +126,11 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
         await tx.$queryRaw`SELECT o.id FROM "SalesOrder" o JOIN "Invoice" i ON i."orderId" = o.id WHERE i.id = ${invoiceId}::uuid FOR UPDATE OF o`;
         await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId}::uuid FOR UPDATE`;
         const { invoice, order, stores, available } = await this.context(tx, invoiceId, actorId);
-        const number = operationKey ? 'AV-' + operationKey.toUpperCase() : undefined;
-        if (number) {
-          const existing = await tx.creditNote.findUnique({ where: { number }, include: { lines: true } });
+        if (operationKey) {
+          const existing = await tx.creditNote.findUnique({
+            where: { operationKey },
+            include: { lines: true },
+          });
           if (existing) {
             if (
               existing.invoiceId !== invoiceId ||
@@ -164,7 +166,8 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
         }
         const creditNote = await tx.creditNote.create({
           data: {
-            number: number ?? `AV-${randomUUID().slice(0, 12).toUpperCase()}`,
+            number: await nextDocumentNumber(tx, 'AV'),
+            operationKey,
             invoiceId,
             amount,
             reason: normalizedReason,

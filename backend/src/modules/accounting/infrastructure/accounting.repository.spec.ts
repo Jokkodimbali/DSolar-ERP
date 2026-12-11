@@ -18,7 +18,7 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     ['411000', 'Clients', 'ASSET'],
     ['445600', 'TVA déductible', 'ASSET'],
     ['445700', 'TVA collectée', 'LIABILITY'],
-    ['471000', 'Compte d’attente', null],
+    ['471000', 'Débiteurs et créditeurs divers (attente)', null],
     ['511000', 'Valeurs à encaisser', 'ASSET'],
     ['521000', 'Banque', 'ASSET'],
     ['552000', 'Monnaie électronique', 'ASSET'],
@@ -31,7 +31,20 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     ['624300', 'Entretien et maintenance', 'EXPENSE'],
     ['658800', 'Autres charges diverses', 'EXPENSE'],
     ['701000', 'Ventes de marchandises', 'REVENUE'],
-    ['758800', 'Écarts de caisse excédentaires', 'REVENUE'],
+    ['758800', 'Autres produits divers (écarts de caisse)', 'REVENUE'],
+    ...[
+      '622200',
+      '622800',
+      '625800',
+      '627800',
+      '631800',
+      '632400',
+      '641200',
+      '646200',
+      '647800',
+      '648000',
+      '661100',
+    ].map((code) => [code, 'Compte de charge ' + code, 'EXPENSE'] as const),
   ] as const;
   const tx = {
     user: { findFirst: jest.fn() },
@@ -240,7 +253,8 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       }),
     );
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    // Recherche des mois de TVA à liquider, puis deux verrous de configuration.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
     expect(tx.ledgerAutomationFailure.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({

@@ -7,6 +7,7 @@ import {
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
 import { InvoicesRepository } from '../application/invoices.port';
+import { nextDocumentNumber } from './document-numbering';
 import { invoiceCreatorNames } from './invoice-creators';
 import { assertStoredSalesPricing } from './sales-pricing';
 
@@ -131,7 +132,8 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         const totalTtc = new Prisma.Decimal(pricing.totalTtc);
         const invoice = await tx.invoice.create({
           data: {
-            number: `FAC-${randomUUID().slice(0, 12).toUpperCase()}`,
+            // Le numéro définitif n’est attribué qu’à l’émission : un brouillon annulé ne laisse aucun trou.
+            number: `BROUILLON-${randomUUID().slice(0, 12).toUpperCase()}`,
             customerId: order.customerId,
             orderId,
             totalHt,
@@ -179,7 +181,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
           );
         const updated = await tx.invoice.update({
           where: { id },
-          data: { status: 'ISSUED', issuedAt: new Date() },
+          data: { status: 'ISSUED', issuedAt: new Date(), number: await nextDocumentNumber(tx, 'FAC') },
           include: { lines: true },
         });
         await tx.auditLog.create({

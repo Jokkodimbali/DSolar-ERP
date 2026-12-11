@@ -24,5 +24,5 @@ export interface SupplierReturnsPort {
   availableSerials(id: string, actor: string, criteria: ListCriteria): Promise<unknown>;
   confirm(id: string, actor: string): Promise<unknown>;
   cancel(id: string, reason: string, actor: string): Promise<unknown>;
-  credit(id: string, reference: string, actor: string): Promise<unknown>;
+  credit(id: string, reference: string, actor: string, taxAmount?: string): Promise<unknown>;
 }

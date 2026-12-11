@@ -1,5 +1,6 @@
 import { PostingLine } from '../domain/ledger-policy';
 import type { buildFinancialStatements } from '../domain/financial-statements';
+import type { SyscohadaStatements } from '../domain/syscohada-statements';
 
 export const ACCOUNTING = Symbol('ACCOUNTING');
 
@@ -36,6 +37,7 @@ export interface AccountingExportData {
     logo: { data: Uint8Array; mimeType: string } | null;
   };
   statements: ReturnType<typeof buildFinancialStatements> & {
+    syscohada: SyscohadaStatements;
     provisional: boolean;
     pendingSources: string;
     unpostedEntries: number;

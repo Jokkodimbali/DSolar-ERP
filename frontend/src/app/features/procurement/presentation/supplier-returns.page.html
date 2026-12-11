@@ -328,6 +328,14 @@
             [value]="actionText()"
             (input)="actionText.set(creditRef.value)"
         /></label>
+        <label class="ui-field ui-form-span"
+          >TVA reprise par l’avoir (FCFA, 0 si exonéré)<input
+            #creditTax
+            inputmode="decimal"
+            autocomplete="off"
+            [value]="actionTax()"
+            (input)="actionTax.set(creditTax.value)"
+        /></label>
         }
         <div class="ui-actions ui-form-span">
           <button type="submit" class="primary" [disabled]="busy() || !!action()">Continuer</button>

@@ -1,0 +1,199 @@
+<h3>Factures clients émises</h3>
+<div class="ui-table" role="region" aria-label="TVA des ventes" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th>Facture</th>
+        <th>Date</th>
+        <th>Client</th>
+        <th>HT</th>
+        <th>TVA</th>
+        <th>TTC</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of statement().sales; track row.id) {
+        <tr>
+          <td>{{ row.reference }}</td>
+          <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td>{{ row.customer }}</td>
+          <td>{{ money(row.ht) }}</td>
+          <td>{{ money(row.vat) }}</td>
+          <td>{{ money(row.ttc) }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6">Aucune facture émise sur cette période.</td>
+        </tr>
+      }
+    </tbody>
+    @if (statement().sales.length) {
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3">Total</th>
+          <td>{{ total(statement().sales, ht) }}</td>
+          <td>{{ total(statement().sales, vat) }}</td>
+          <td>{{ total(statement().sales, ttc) }}</td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<h3>Avoirs clients</h3>
+<div class="ui-table" role="region" aria-label="TVA des avoirs" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th>Avoir</th>
+        <th>Date</th>
+        <th>Facture</th>
+        <th>TVA des avoirs</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of statement().creditNotes; track row.id) {
+        <tr>
+          <td>{{ row.reference }}</td>
+          <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td>{{ row.invoice }}</td>
+          <td>{{ row.vat === null ? 'Non renseignée' : money(row.vat) }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4">Aucun avoir émis sur cette période.</td>
+        </tr>
+      }
+    </tbody>
+    @if (statement().creditNotes.length) {
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3">Total</th>
+          <td>{{ total(statement().creditNotes, vat) }}</td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<h3>Factures fournisseurs</h3>
+<div class="ui-table" role="region" aria-label="TVA des achats" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th>Facture</th>
+        <th>Date</th>
+        <th>Fournisseur et NINEA</th>
+        <th>HT</th>
+        <th>TVA</th>
+        <th>TTC</th>
+        <th>Déduction</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of statement().purchases; track row.id) {
+        <tr>
+          <td>{{ row.reference }}</td>
+          <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td>{{ row.supplier }} · {{ row.supplierTaxId || 'NINEA absent' }}</td>
+          <td>{{ row.ht === null ? 'Non renseigné' : money(row.ht) }}</td>
+          <td>{{ row.vat === null ? 'Non renseignée' : money(row.vat) }}</td>
+          <td>{{ row.ttc === null ? 'Non renseigné' : money(row.ttc) }}</td>
+          <td>
+            <span class="monthly-vat-status" [class.monthly-vat-eligible]="row.deductible">{{
+              row.deductible ? 'Incluse' : 'Exclue'
+            }}</span>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7">Aucune facture fournisseur sur cette période.</td>
+        </tr>
+      }
+    </tbody>
+    @if (statement().purchases.length) {
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3">Total</th>
+          <td>{{ total(statement().purchases, ht) }}</td>
+          <td>{{ total(statement().purchases, vat) }}</td>
+          <td>{{ total(statement().purchases, ttc) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<h3>Dépenses avec TVA déductible</h3>
+<div class="ui-table" role="region" aria-label="TVA des dépenses" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th>Dépense</th>
+        <th>Date</th>
+        <th>TVA</th>
+        <th>TTC</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of statement().expenses; track row.id) {
+        <tr>
+          <td>{{ row.description }}</td>
+          <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td>{{ money(row.vat) }}</td>
+          <td>{{ money(row.ttc) }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4">Aucune dépense avec TVA sur cette période.</td>
+        </tr>
+      }
+    </tbody>
+    @if (statement().expenses.length) {
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="2">Total</th>
+          <td>{{ total(statement().expenses, vat) }}</td>
+          <td>{{ total(statement().expenses, ttc) }}</td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<h3>Avoirs fournisseurs</h3>
+<div class="ui-table" role="region" aria-label="TVA des avoirs fournisseurs" tabindex="0">
+  <table>
+    <thead>
+      <tr>
+        <th>Avoir</th>
+        <th>Date</th>
+        <th>HT</th>
+        <th>TVA</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of statement().supplierCredits; track row.id) {
+        <tr>
+          <td>{{ row.reference }}</td>
+          <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
+          <td>{{ money(row.ht) }}</td>
+          <td>{{ money(row.vat) }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4">Aucun avoir fournisseur sur cette période.</td>
+        </tr>
+      }
+    </tbody>
+    @if (statement().supplierCredits.length) {
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="2">Total</th>
+          <td>{{ total(statement().supplierCredits, ht) }}</td>
+          <td>{{ total(statement().supplierCredits, vat) }}</td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<p class="muted">
+  Le total des factures fournisseurs inclut les factures dont la TVA est exclue de la déduction.
+</p>

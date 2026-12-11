@@ -43,6 +43,11 @@ class ExpensesExpenseDto {
   @MaxLength(19)
   @SwaggerField({ type: String, maxLength: 19 })
   amount!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(19)
+  @SwaggerField({ required: false, type: String, maxLength: 19 })
+  taxAmount?: string;
   @IsUUID()
   @SwaggerField({ type: String, format: 'uuid' })
   operationKey!: string;

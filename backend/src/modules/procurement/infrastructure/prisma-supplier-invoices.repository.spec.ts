@@ -34,7 +34,12 @@ describe('PrismaSupplierInvoicesRepository', () => {
     const tx = {
       supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId, taxId: 'NINEA-001' }) },
       user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Administrateur' }) },
-      supplierInvoice: { create: jest.fn().mockResolvedValue(stored) },
+      supplierInvoice: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(stored),
+      },
+      ledgerPeriod: { findFirst: jest.fn().mockResolvedValue(null) },
+      companySettings: { findFirst: jest.fn().mockResolvedValue(null) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = { $transaction: jest.fn((work: (client: typeof tx) => unknown) => work(tx)) };
@@ -139,7 +144,12 @@ describe('PrismaSupplierInvoicesRepository', () => {
     const tx = {
       supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId, taxId: 'NINEA-001' }) },
       user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Administrateur' }) },
-      supplierInvoice: { create: jest.fn().mockRejectedValue(duplicate) },
+      supplierInvoice: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockRejectedValue(duplicate),
+      },
+      ledgerPeriod: { findFirst: jest.fn().mockResolvedValue(null) },
+      companySettings: { findFirst: jest.fn().mockResolvedValue(null) },
       auditLog: { create: jest.fn() },
     };
     const repository = new PrismaSupplierInvoicesRepository({
@@ -163,5 +173,87 @@ describe('PrismaSupplierInvoicesRepository', () => {
     ).rejects.toThrow(ConflictException);
     expect(tx.supplierInvoice.create).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['le même numéro de facture', { id: invoiceId }, null, '2026-04-21', 'référence'],
+    ['une date dans un mois clôturé', null, { name: 'Exercice 2026' }, '2026-04-21', 'clôturé'],
+    ['une date future', null, null, '2999-01-01', 'future'],
+  ])('refuses %s', async (_case, sameReference, closedPeriod, day, message) => {
+    const tx = {
+      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId, taxId: 'NINEA-001' }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Administrateur' }) },
+      supplierInvoice: { findFirst: jest.fn().mockResolvedValue(sameReference), create: jest.fn() },
+      ledgerPeriod: { findFirst: jest.fn().mockResolvedValue(closedPeriod) },
+      companySettings: { findFirst: jest.fn().mockResolvedValue(null) },
+      auditLog: { create: jest.fn() },
+    };
+    const repository = new PrismaSupplierInvoicesRepository({
+      $transaction: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
+    } as unknown as PrismaService);
+
+    await expect(
+      repository.create(supplierId, actorId, {
+        reference: 'FAC-2026-04',
+        referenceKey: 'FAC-2026-04',
+        issuedAt: new Date(`${day}T00:00:00.000Z`),
+        amount: '118.00',
+        amountHt: '100.00',
+        taxAmount: '18.00',
+        taxDeductible: true,
+        fileName: 'facture.pdf',
+        sizeBytes: 32,
+        sha256: 'a'.repeat(64),
+        data: new Uint8Array([37, 80, 68, 70]),
+      }),
+    ).rejects.toThrow(message);
+    expect(tx.supplierInvoice.create).not.toHaveBeenCalled();
+  });
+
+  it('shows what is paid and what remains on each listed invoice', async () => {
+    const money = (value: number) => new Prisma.Decimal(value);
+    const listed = { ...row(), amount: money(11800), amountHt: money(10000), taxAmount: money(1800) };
+    const payment = {
+      id: 'paiement',
+      amount: money(5000),
+      method: 'BANK_TRANSFER',
+      reference: 'VIR-1',
+      paidAt: new Date('2026-04-23T09:00:00.000Z'),
+      reversedAt: null,
+      reversalReason: null,
+    };
+    const client = {
+      supplier: { findUnique: jest.fn().mockResolvedValue({ id: supplierId }) },
+      supplierInvoice: {
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([listed])
+          .mockResolvedValueOnce([{ ...listed, payments: [payment] }]),
+        count: jest.fn().mockResolvedValue(1),
+      },
+      supplierReturnCredit: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: money(1000), taxAmount: money(180) } }),
+      },
+    };
+    const repository = new PrismaSupplierInvoicesRepository({
+      ...client,
+      $transaction: (work: unknown) =>
+        typeof work === 'function' ? work(client) : Promise.all(work as unknown[]),
+    } as unknown as PrismaService);
+
+    const page = await repository.list(supplierId, 1, 10);
+
+    expect(page.items[0]).toMatchObject({
+      paid: '5000.00',
+      credited: '1180.00',
+      remaining: '5620.00',
+      payments: [{ id: 'paiement', amount: '5000.00', reference: 'VIR-1' }],
+    });
+    expect(page.summary).toEqual({
+      invoiced: '11800.00',
+      paid: '5000.00',
+      credits: '1180.00',
+      balance: '5620.00',
+    });
   });
 });
