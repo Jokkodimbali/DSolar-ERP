@@ -147,7 +147,11 @@ describe('PrismaCreditNotesRepository', () => {
         data: expect.objectContaining({
           netAmount: '50.00',
           taxAmount: '9.00',
-          lines: { create: [{ invoiceLineId: 'line-1', netAmount: '50.00', taxAmount: '9.00' }] },
+          lines: {
+            create: [
+              { id: expect.any(String), invoiceLineId: 'line-1', netAmount: '50.00', taxAmount: '9.00' },
+            ],
+          },
         }),
       }),
     );

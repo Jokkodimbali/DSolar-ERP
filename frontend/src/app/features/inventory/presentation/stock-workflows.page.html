@@ -323,7 +323,7 @@
             </span>
             <span class="transfer-product-available">
               <small>Disponible</small>
-              <strong>{{ item.available }}</strong>
+              <strong>{{ item.available | trimZeros }}</strong>
             </span>
           </label>
           } @empty {
@@ -351,7 +351,7 @@
             <span class="transfer-line-index">{{ i + 1 }}</span>
             <div class="transfer-line-product">
               <strong>{{ line.name }}</strong>
-              <small>{{ line.sku }} · Disponible : {{ line.available }} {{ line.unit }}</small>
+              <small>{{ line.sku }} · Disponible : {{ line.available | trimZeros }} {{ line.unit }}</small>
             </div>
             <label class="ui-field transfer-quantity-field">
               <span>Quantité <span aria-hidden="true">*</span></span>
@@ -468,8 +468,8 @@
             @for (line of visibleTransferLines(); track line.id) {
             <tr>
               <td>{{ line.name }} · {{ line.sku }}</td>
-              <td>{{ line.quantity }} {{ line.unit }}</td>
-              <td>{{ line.received }}</td>
+              <td>{{ line.quantity | trimZeros }} {{ line.unit }}</td>
+              <td>{{ line.received | trimZeros }}</td>
               <td>{{ line.damaged }}</td>
               <td>{{ line.missing }}</td>
             </tr>

@@ -323,7 +323,7 @@
             <strong
               class="stock-movement-quantity"
               [class.stock-movement-quantity--negative]="row.quantity.startsWith('-')"
-              >{{ row.quantity }} <small>{{ row.unit }}</small></strong
+              >{{ row.quantity | trimZeros }} <small>{{ row.unit }}</small></strong
             >
           </article>
           }
@@ -469,8 +469,8 @@
         <span class="stock-confirm-icon"><app-ui-icon name="alert" /></span>
         <div>
           <strong
-            >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity }}
-            ?</strong
+            >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity |
+            trimZeros }} ?</strong
           >
           <p>Le serveur revérifie la disponibilité et les réservations avant l’écriture.</p>
         </div>

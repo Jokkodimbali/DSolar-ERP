@@ -395,6 +395,10 @@
   background: #f7faf9;
 }
 
+.products-filter-form--without-solar {
+  grid-template-columns: minmax(180px, 1.65fr) repeat(4, minmax(105px, 1fr)) auto;
+}
+
 .products-search-field,
 .products-filter-field,
 .products-form-field {

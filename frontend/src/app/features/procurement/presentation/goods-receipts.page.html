@@ -194,7 +194,7 @@
           @for (line of receipt.lines; track line.id) {
           <tr>
             <td>{{ productNames()[line.productId] || line.productId }}</td>
-            <td>{{ line.quantity }}</td>
+            <td>{{ line.quantity | trimZeros }}</td>
             <td>{{ money(line.unitCost) }}</td>
           </tr>
           }

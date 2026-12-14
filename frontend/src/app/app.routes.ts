@@ -145,6 +145,35 @@ export const routes: Routes = [
       },
       {
         path: 'produits',
+        data: { productFamily: 'all' },
+        canActivate: [productsGuard],
+        loadComponent: () =>
+          import('./features/products/presentation/products.page').then((m) => m.ProductsPage),
+      },
+      {
+        path: 'materiel-solaire',
+        data: { productFamily: 'solar' },
+        canActivate: [productsGuard],
+        loadComponent: () =>
+          import('./features/products/presentation/products.page').then((m) => m.ProductsPage),
+      },
+      {
+        path: 'materiel-agricole',
+        data: { productFamily: 'agricultural' },
+        canActivate: [productsGuard],
+        loadComponent: () =>
+          import('./features/products/presentation/products.page').then((m) => m.ProductsPage),
+      },
+      {
+        path: 'materiel-plomberie',
+        data: { productFamily: 'plumbing' },
+        canActivate: [productsGuard],
+        loadComponent: () =>
+          import('./features/products/presentation/products.page').then((m) => m.ProductsPage),
+      },
+      {
+        path: 'electricite',
+        data: { productFamily: 'electricity' },
         canActivate: [productsGuard],
         loadComponent: () =>
           import('./features/products/presentation/products.page').then((m) => m.ProductsPage),

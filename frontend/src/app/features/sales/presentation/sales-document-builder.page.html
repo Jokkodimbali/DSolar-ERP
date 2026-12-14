@@ -204,11 +204,26 @@
                   [disabled]="busy() || cataloguePrefillLoading()"
                 />
               </label>
+              <div class="document-section-filters" role="group" aria-label="Filtrer par section">
+                @for (filter of sectionFilters; track filter.label) {
+                <button
+                  type="button"
+                  [class.is-active]="productSection() === filter.value"
+                  [attr.aria-pressed]="productSection() === filter.value"
+                  [disabled]="busy() || referencesLoading() || cataloguePrefillLoading()"
+                  (click)="selectSection(filter.value)"
+                >
+                  {{ filter.label }}
+                </button>
+                }
+              </div>
               @if (referencesLoading()) {
               <p class="document-product-loading" role="status">Chargement du catalogue de produits…</p>
               } @if (visibleProducts().length) {
               <div class="document-product-catalog" role="group" aria-label="Catalogue des produits actifs">
-                @for (product of visibleProducts(); track product.id) {
+                @for (section of productSections(); track section.title) {
+                <h5 class="document-product-section">{{ section.title }}</h5>
+                @for (product of section.products; track product.id) {
                 <button
                   class="document-product-option"
                   [class.selected]="isProductSelected(product.id)"
@@ -228,12 +243,13 @@
                     {{ isProductSelected(product.id) ? 'Sélectionné' : 'Ajouter' }}
                   </span>
                 </button>
-                }
+                } }
               </div>
               } @else if (!referencesLoading()) {
               <p class="document-product-empty">
-                {{ productQuery().trim() ? 'Aucun produit ne correspond à votre recherche.' : 'Aucun produit
-                actif à proposer pour le moment.' }}
+                @if (productQuery().trim()) { Aucun produit ne correspond à votre recherche. } @else if
+                (productSection()) { Aucun produit dans cette section. } @else { Aucun produit actif à
+                proposer pour le moment. }
               </p>
               }
             </section>
@@ -257,10 +273,10 @@
                   <strong>{{ productName(line.controls.productId.value) }}</strong>
                   <small>Réf. {{ productSku(line.controls.productId.value) }}</small>
                   <span class="document-line-auto-details">
-                    @if (line.controls.unitPrice.value) { {{ previewMoney(line.controls.unitPrice.value) }}
-                    FCFA / {{ productUnit(line.controls.productId.value) }} · @if
-                    (line.controls.taxRate.value) { TVA {{ line.controls.taxRate.value }} % } @else { Régime
-                    fiscal à définir } } @else { Tarif et fiscalité en cours de vérification… }
+                    @if (line.controls.unitPrice.value) { {{ previewMoney(line.controls.unitPrice.value) }} /
+                    {{ productUnit(line.controls.productId.value) }} · @if (line.controls.taxRate.value) { TVA
+                    {{ line.controls.taxRate.value | trimZeros }} % } @else { Régime fiscal à définir } }
+                    @else { Tarif et fiscalité en cours de vérification… }
                   </span>
                 </div>
                 <label class="ui-field document-quantity-field">
@@ -464,7 +480,7 @@
             <label class="ui-field delivery-quantity-field">
               <span
                 >{{ line.product }}<small
-                  >{{ line.sku }} · {{ line.store }} · reliquat {{ line.remaining }}</small
+                  >{{ line.sku }} · {{ line.store }} · reliquat {{ line.remaining | trimZeros }}</small
                 ></span
               >
               <input
@@ -532,7 +548,9 @@
             <label class="ui-field delivery-quantity-field">
               <span
                 >{{ line.product }}
-                <small>{{ line.sku }} · {{ line.store }} · reste {{ line.remaining }}</small></span
+                <small
+                  >{{ line.sku }} · {{ line.store }} · reste {{ line.remaining | trimZeros }}</small
+                ></span
               >
               <input
                 type="text"
@@ -685,12 +703,12 @@
             @for (line of proformaPreview().lines; track $index) {
             <div class="paper-table-row">
               <span><strong>{{ line.name }}</strong></span>
-              <span class="paper-number">{{ line.quantity || '—' }}</span>
+              <span class="paper-number">{{ (line.quantity | trimZeros) || '—' }}</span>
               <span class="paper-number"
                 >{{ line.unitPrice !== null ? previewAmount(line.unitPrice) : '—' }}</span
               >
               <span class="paper-tax-cell">
-                @if (line.taxRate !== null) { <strong>{{ line.taxRate }} %</strong> }
+                @if (line.taxRate !== null) { <strong>{{ line.taxRate | trimZeros }} %</strong> }
                 <small>
                   {{ line.taxRate === null ? 'À définir' : line.priced ? previewAmount(line.tax) : 'Total à
                   vérifier' }}
@@ -730,13 +748,13 @@
             deliveryKey(line)) {
             <div class="paper-table-row">
               <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span>
-              <span>{{ deliveryValues()[deliveryKey(line)] || '0' }} / {{ line.remaining }}</span>
+              <span>{{ deliveryValues()[deliveryKey(line)] || '0' }} / {{ line.remaining | trimZeros }}</span>
               <strong>{{ line.store }}</strong>
             </div>
             } } @else { @for (line of selected.lines; track line.id) {
             <div class="paper-table-row">
               <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span>
-              <span>{{ line.quantity }}</span><strong>{{ line.total }}</strong>
+              <span>{{ line.quantity | trimZeros }}</span><strong>{{ line.total }}</strong>
             </div>
             } }
           </div>

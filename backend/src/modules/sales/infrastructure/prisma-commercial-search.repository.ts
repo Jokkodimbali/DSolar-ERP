@@ -85,7 +85,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       const [items, total] = await Promise.all([
         db.proforma.findMany({
           where,
-          include: { lines: true, customer: { select: { name: true, phone: true } } },
+          include: { lines: { orderBy: { id: 'asc' } }, customer: { select: { name: true, phone: true } } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
@@ -115,7 +115,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       const [items, total] = await Promise.all([
         db.salesOrder.findMany({
           where,
-          include: { lines: true, customer: { select: { name: true } } },
+          include: { lines: { orderBy: { id: 'asc' } }, customer: { select: { name: true } } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
@@ -142,7 +142,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       const [items, total] = await Promise.all([
         db.deliveryNote.findMany({
           where,
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: [{ number: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
@@ -210,7 +210,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       const [items, total] = await Promise.all([
         db.creditNote.findMany({
           where,
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,
@@ -228,7 +228,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     const [items, total] = await Promise.all([
       db.invoice.findMany({
         where,
-        include: { lines: true },
+        include: { lines: { orderBy: { id: 'asc' } } },
         orderBy: [{ number: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,

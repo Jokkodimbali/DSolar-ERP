@@ -97,8 +97,8 @@
             @for (line of selected.lines; track line.receiptLineId) {
             <tr>
               <td>{{ line.name }} · {{ line.sku }}</td>
-              <td>{{ line.remaining }}</td>
-              <td>{{ line.available }}</td>
+              <td>{{ line.remaining | trimZeros }}</td>
+              <td>{{ line.available | trimZeros }}</td>
               <td>
                 @if (line.serialized) {
                 <button
@@ -254,7 +254,7 @@
           @for (line of item.lines; track line.id) {
           <tr>
             <td>{{ names()[line.productId || ''] || line.productId || line.receiptLineId }}</td>
-            <td>{{ line.quantity }}</td>
+            <td>{{ line.quantity | trimZeros }}</td>
             <td>{{ money(line.unitCost) }}</td>
             <td>{{ money(line.total) }}</td>
             <td>

@@ -1,5 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
+import type { ProductAttributes } from './product-family';
 
 export type ReferenceKind = 'categories' | 'brands' | 'tax-regimes';
 export interface Reference {
@@ -7,12 +8,14 @@ export interface Reference {
   name: string;
   code?: string;
   rate?: string;
+  parentId?: string | null;
 }
 export interface Product {
   id: string;
   sku: string;
   name: string;
   description: string | null;
+  attributes: ProductAttributes;
   unit: string;
   active: boolean;
   isSolarPlant: boolean;
@@ -24,11 +27,14 @@ export interface Product {
 export interface ProductInput {
   name: string;
   description: string | null;
+  attributes: ProductAttributes;
   unit: string;
   isSolarPlant: boolean;
   categoryId: string | null;
   brandId: string | null;
   taxRegimeId: string | null;
+  initialSalePrice?: string;
+  initialPurchasePrice?: string;
 }
 export interface ProductFilters {
   search: string;
@@ -51,6 +57,18 @@ const text = (value: unknown): string => {
   return value;
 };
 const nullableId = (value: unknown): string | null => (value === null ? null : storeId(value));
+const parseAttributes = (value: unknown): ProductAttributes => {
+  if (value === null || value === undefined) return {};
+  if (!isRecord(value)) throw new Error('Caractéristiques du matériel invalides.');
+  const attributes: ProductAttributes = {};
+  for (const [key, attribute] of Object.entries(value)) {
+    if (!/^[a-z][a-z0-9_]{1,63}$/.test(key) || typeof attribute !== 'string' || attribute.length > 160)
+      throw new Error('Caractéristique du matériel invalide.');
+    const normalized = attribute.trim();
+    if (normalized) (attributes as Record<string, string>)[key] = normalized;
+  }
+  return attributes;
+};
 const count = (value: unknown): number => {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
     throw new Error('Pagination invalide.');
@@ -71,6 +89,7 @@ export function parseProduct(value: unknown): Product {
     sku: text(value['sku']),
     name: text(value['name']),
     description: value['description'],
+    attributes: parseAttributes(value['attributes']),
     unit: text(value['unit']),
     active: value['active'],
     isSolarPlant: value['isSolarPlant'],
@@ -112,6 +131,12 @@ export function parseReferences(value: unknown, kind: ReferenceKind): Reference[
       id: storeId(row['id']),
       name: text(row['name']),
       ...(kind !== 'brands' ? { code: text(row['code']) } : {}),
+      ...(kind === 'categories'
+        ? {
+            parentId:
+              row['parentId'] === null || row['parentId'] === undefined ? null : storeId(row['parentId']),
+          }
+        : {}),
       ...(kind === 'tax-regimes' ? { rate: decimalInput(text(row['rate']), 4) } : {}),
     };
   });

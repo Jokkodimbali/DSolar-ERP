@@ -216,12 +216,12 @@
           @for (line of order.lines; track line.id) {
           <tr>
             <td>{{ productNames()[line.productId] || line.productId }}</td>
-            <td>{{ line.quantity }}</td>
+            <td>{{ line.quantity | trimZeros }}</td>
             <td>{{ money(line.unitCost) }}</td>
             @for (item of progress()?.lines ?? []; track item.productId) { @if (item.productId ===
             line.productId) {
-            <td>{{ item.received }}</td>
-            <td>{{ item.remaining }}</td>
+            <td>{{ item.received | trimZeros }}</td>
+            <td>{{ item.remaining | trimZeros }}</td>
             } }
           </tr>
           }

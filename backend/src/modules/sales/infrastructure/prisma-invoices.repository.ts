@@ -59,6 +59,7 @@ export function assertInvoiceMatchesOrder(
     );
 }
 
+import { inEntryOrder } from '../domain/line-order';
 @Injectable()
 export class PrismaInvoicesRepository implements InvoicesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -77,7 +78,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         if (!storeIds.length) return [];
         return tx.invoice.findMany({
           where: { order: this.visibleOrder(storeIds) },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { number: 'desc' },
         });
       },
@@ -92,7 +93,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         if (!storeIds.length) return null;
         const invoice = await tx.invoice.findFirst({
           where: { id, order: this.visibleOrder(storeIds) },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!invoice) return null;
         const createdByName = (await invoiceCreatorNames(tx, [id])).get(id) ?? null;
@@ -108,7 +109,10 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true, invoices: { where: { status: { not: 'CANCELLED' } } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            invoices: { where: { status: { not: 'CANCELLED' } } },
+          },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -118,7 +122,8 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         }
         if (order.invoices.length) throw new ConflictException('Commande déjà facturée.');
         const pricing = assertStoredSalesPricing(order.lines, order.total);
-        const lines = order.lines.map((line, index) => ({
+        const lines = inEntryOrder(order.lines).map((line, index) => ({
+          id: line.id,
           productId: line.productId,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
@@ -143,7 +148,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
               create: lines,
             },
           },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -167,7 +172,10 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
         const invoice = await tx.invoice.findUnique({
           where: { id },
-          include: { lines: true, order: { include: { lines: true } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            order: { include: { lines: { orderBy: { id: 'asc' } } } },
+          },
         });
         if (!invoice) throw new NotFoundException('Facture introuvable.');
         if (!invoice.order) throw new ForbiddenException('Accès insuffisant aux magasins.');
@@ -182,7 +190,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         const updated = await tx.invoice.update({
           where: { id },
           data: { status: 'ISSUED', issuedAt: new Date(), number: await nextDocumentNumber(tx, 'FAC') },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -206,7 +214,11 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
         const invoice = await tx.invoice.findUnique({
           where: { id },
-          include: { order: { include: { lines: true } }, allocations: true, creditNotes: true },
+          include: {
+            order: { include: { lines: { orderBy: { id: 'asc' } } } },
+            allocations: true,
+            creditNotes: true,
+          },
         });
         if (!invoice) throw new NotFoundException('Facture introuvable.');
         if (!invoice.order) throw new ForbiddenException('Accès insuffisant aux magasins.');
@@ -221,7 +233,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
         const updated = await tx.invoice.update({
           where: { id },
           data: { status: 'CANCELLED' },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {

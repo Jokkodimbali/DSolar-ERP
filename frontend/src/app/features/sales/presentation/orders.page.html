@@ -60,10 +60,10 @@
         <tr>
           <td>{{ line.product }} · {{ line.sku }}</td>
           <td>{{ line.store }}</td>
-          <td>{{ line.quantity }}</td>
+          <td>{{ line.quantity | trimZeros }}</td>
           <td>{{ line.price }}</td>
           <td>{{ line.discount }}</td>
-          <td>{{ line.taxRate }} %</td>
+          <td>{{ line.taxRate | trimZeros }} %</td>
           <td>{{ line.total }}</td>
         </tr>
         }

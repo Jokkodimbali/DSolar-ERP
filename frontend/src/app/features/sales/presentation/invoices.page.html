@@ -96,10 +96,10 @@
         @for (line of invoice.lines; track line.id) {
         <tr>
           <td>{{ productsNames()[line.productId] || line.productId }}</td>
-          <td>{{ line.quantity }}</td>
+          <td>{{ line.quantity | trimZeros }}</td>
           <td>{{ money(line.unitPrice) }}</td>
           <td>{{ money(line.discount) }}</td>
-          <td>{{ line.taxRate }} %</td>
+          <td>{{ line.taxRate | trimZeros }} %</td>
           <td>{{ money(line.tax) }}</td>
           <td>{{ money(line.total) }}</td>
         </tr>

@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -39,6 +40,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 @Component({
   selector: 'app-order-deliveries',
   imports: [
+    TrimZerosPipe,
     ApplicationDatePipe,
     RouterLink,
     ConfirmComponent,

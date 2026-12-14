@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -39,6 +40,7 @@ import {
   selector: 'app-proformas-page',
   host: { class: 'sales-page sales-page--proformas' },
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,

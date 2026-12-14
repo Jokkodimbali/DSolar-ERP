@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -45,6 +46,7 @@ import {
 @Component({
   selector: 'app-stock-workflows-page',
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     FeedbackComponent,
     PaginationComponent,

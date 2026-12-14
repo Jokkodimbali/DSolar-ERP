@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -40,6 +41,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 @Component({
   selector: 'app-inventory-page',
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     ReactiveFormsModule,
     FeedbackComponent,

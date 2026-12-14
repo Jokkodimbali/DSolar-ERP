@@ -13,6 +13,7 @@ const product = {
   sku: 'PV-001',
   name: 'Panneau',
   description: null,
+  attributes: {},
   unit: 'PIECE',
   active: true,
   isSolarPlant: false,

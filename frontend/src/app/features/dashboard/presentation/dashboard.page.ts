@@ -144,7 +144,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
         <a routerLink="/ventes/nouvelle"><app-ui-icon name="plus" /><span>Nouvelle vente</span><b>↗</b></a>
       }
       @if (session.can('products.read')) {
-        <a routerLink="/produits"><app-ui-icon name="box" /><span>Catalogue produits</span><b>↗</b></a>
+        <a routerLink="/materiel-solaire"><app-ui-icon name="box" /><span>Matériel solaire</span><b>↗</b></a>
       }
       @if (session.can('stores.read', 'inventory.read')) {
         <a routerLink="/stocks"><app-ui-icon name="layers" /><span>Vue des stocks</span><b>↗</b></a>

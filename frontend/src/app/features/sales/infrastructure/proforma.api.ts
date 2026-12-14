@@ -16,6 +16,7 @@ import { CustomersApi } from './customers.api';
 import { ProductsApi } from '../../products/infrastructure/products.api';
 import { emptyFilters } from '../../products/domain/product.contract';
 import type { Proforma } from '../domain/proforma-view.contract';
+import { isSection, type Section } from '../domain/sale-sections';
 import { splitInstallation } from '../domain/installation.contract';
 import { matchesProforma, type PendingProforma } from '../domain/pending-proforma.contract';
 import { parseConvertedOrder, parseLinkedOrder } from '../domain/proforma-conversion.contract';
@@ -33,8 +34,8 @@ export class ProformaApi {
       .pipe(map((result) => ({ ...result, items: result.items.map(({ id, name }) => ({ id, name })) })));
   }
 
-  productOptions(page: number, search = '') {
-    return this.products.search(page, { ...emptyFilters, active: 'true', search }).pipe(
+  productOptions(page: number, search = '', section: Section | null = null) {
+    return this.products.search(page, { ...emptyFilters, active: 'true', search }, section).pipe(
       map((result) => ({
         ...result,
         items: result.items.filter((item) => item.active).map(({ id, name, sku }) => ({ id, name, sku })),
@@ -64,6 +65,7 @@ export class ProformaApi {
             unit: row['unit'],
             salePrice: row['salePrice'],
             taxRate: row['taxRate'],
+            family: isSection(row['family']) ? row['family'] : null,
             stocks: row['stocks'].map((stock) => {
               if (
                 !isRecord(stock) ||

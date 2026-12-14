@@ -53,6 +53,7 @@ model Product {
   sku String @unique @default(dbgenerated()) @db.VarChar(80)
   name String @db.VarChar(200)
   description String?
+  attributes Json? @db.JsonB
   unit String @default("PIECE")
   active Boolean @default(true)
   createdAt DateTime @default(now())

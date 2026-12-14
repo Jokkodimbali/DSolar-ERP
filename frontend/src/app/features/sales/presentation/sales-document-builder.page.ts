@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
@@ -48,6 +49,7 @@ import {
 import { newProformaReference } from '../domain/proforma-reference';
 import { parsePendingProforma, type PendingProforma } from '../domain/pending-proforma.contract';
 import { expiryInput, keepSelected } from '../domain/proforma-form.contract';
+import { groupBySection, inSection, sectionFilters, type Section } from '../domain/sale-sections';
 import { proformaInput, type LineDraft, type SaleOption } from '../domain/proforma.contract';
 import { type SalesDocumentDraft, type SalesDocumentKind } from '../domain/sales-document-draft.contract';
 import {
@@ -96,6 +98,7 @@ type DocumentKind = SalesDocumentKind;
   selector: 'app-sales-document-builder',
   host: { class: 'sales-page sales-page--builder' },
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,
@@ -137,6 +140,12 @@ export class SalesDocumentBuilderPage {
   readonly productQuery = signal('');
   private productSearchTimer: ReturnType<typeof setTimeout> | null = null;
   private productSearchSubscription?: Subscription;
+  readonly sectionFilters = sectionFilters;
+  readonly productSection = signal<Section | null>(null);
+  readonly commercialProducts = signal<SaleOption[]>([]);
+  private readonly productFamilies = computed(
+    () => new Map(this.commercialProducts().map(({ id, family }) => [id, family])),
+  );
   readonly visibleProducts = computed(() => {
     const normalize = (value: string) =>
       value
@@ -144,11 +153,14 @@ export class SalesDocumentBuilderPage {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
     const query = normalize(this.productQuery().trim());
-    return this.products().filter(
+    const matching = this.products().filter(
       (product) => !query || normalize(`${product.name} ${product.sku}`).includes(query),
     );
+    return inSection(matching, this.productSection(), (id) => this.productFamilies().get(id));
   });
-  readonly commercialProducts = signal<SaleOption[]>([]);
+  readonly productSections = computed(() =>
+    groupBySection(this.visibleProducts(), (id) => this.productFamilies().get(id)),
+  );
   readonly stores = signal<Store[]>([]);
   readonly company = this.brandPreview.company;
   readonly companyLogo = this.brandPreview.logo;
@@ -496,6 +508,7 @@ export class SalesDocumentBuilderPage {
       .subscribe({
         next: ({ customers, products, stores }) => {
           this.customers.set(customers.items);
+          this.productSection.set(null);
           this.products.set(products.items);
           this.stores.set(stores.filter((store) => store.status === 'ACTIVE'));
           this.commercialProducts.set([]);
@@ -737,6 +750,7 @@ export class SalesDocumentBuilderPage {
             .map((line) => line.productId)
             .filter(Boolean);
           const selectedProducts = this.products().filter((product) => selectedIds.includes(product.id));
+          this.productSection.set(null);
           this.productPage.set({ page: products.page, pages: products.pages });
           this.products.set(keepSelected(products.items, selectedProducts, selectedIds));
           this.stores.set(stores.filter((store) => store.status === 'ACTIVE'));
@@ -1022,12 +1036,18 @@ export class SalesDocumentBuilderPage {
     this.productSearchTimer = setTimeout(() => this.loadProducts(1), 200);
   }
 
+  selectSection(section: Section | null): void {
+    if (this.productSearchTimer) clearTimeout(this.productSearchTimer);
+    this.productSection.set(section);
+    this.loadProducts(1);
+  }
+
   loadProducts(page = 1): void {
     if (this.cataloguePrefillLoading() || this.busy()) return;
     this.productSearchSubscription?.unsubscribe();
     this.referencesLoading.set(true);
     this.productSearchSubscription = this.proformas
-      .productOptions(page, this.productQuery().trim())
+      .productOptions(page, this.productQuery().trim(), this.productSection())
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.referencesLoading.set(false)),

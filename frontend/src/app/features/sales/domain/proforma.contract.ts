@@ -9,6 +9,7 @@ export interface SaleOption {
   readonly unit?: string;
   readonly salePrice?: string | null;
   readonly taxRate?: string | null;
+  readonly family?: 'solar' | 'agricultural' | 'plumbing' | 'electricity' | null;
   readonly stocks?: readonly {
     readonly storeId: string;
     readonly storeName: string;

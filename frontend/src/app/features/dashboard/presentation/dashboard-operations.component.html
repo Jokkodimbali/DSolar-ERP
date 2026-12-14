@@ -31,7 +31,7 @@
                 <div class="stock-product-text">
                   <strong>{{ item.name }}</strong>
                   <p class="muted small">
-                    {{ item.sku }} · {{ item.available }} {{ item.unit }} disponible(s)
+                    {{ item.sku }} · {{ item.available | trimZeros }} {{ item.unit }} disponible(s)
                   </p>
                 </div>
                 <app-status-badge

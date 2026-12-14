@@ -109,13 +109,40 @@ import { ApplicationPreferencesService } from '../features/settings/application/
             }
             @if (session.can('products.read')) {
               <a
-                routerLink="/produits"
+                routerLink="/materiel-solaire"
                 routerLinkActive="active"
                 (click)="menuOpen.set(false)"
-                aria-label="Produits"
-                title="Produits"
+                aria-label="Matériel solaire"
+                title="Matériel solaire"
               >
-                <app-ui-icon name="layers" /><span class="nav-text">Produits</span>
+                <app-ui-icon name="layers" /><span class="nav-text">Matériel solaire</span>
+              </a>
+              <a
+                routerLink="/materiel-agricole"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Matériel agricole"
+                title="Matériel agricole"
+              >
+                <app-ui-icon name="sprout" /><span class="nav-text">Matériel agricole</span>
+              </a>
+              <a
+                routerLink="/materiel-plomberie"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Matériel plomberie"
+                title="Matériel plomberie"
+              >
+                <app-ui-icon name="wrench" /><span class="nav-text">Matériel plomberie</span>
+              </a>
+              <a
+                routerLink="/electricite"
+                routerLinkActive="active"
+                (click)="menuOpen.set(false)"
+                aria-label="Électricité"
+                title="Électricité"
+              >
+                <app-ui-icon name="zap" /><span class="nav-text">Électricité</span>
               </a>
             }
             @if (session.can('stores.read', 'inventory.read')) {

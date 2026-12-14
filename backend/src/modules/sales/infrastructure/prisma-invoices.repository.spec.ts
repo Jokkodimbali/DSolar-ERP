@@ -141,7 +141,7 @@ describe('PrismaInvoicesRepository', () => {
     await repository.createFromOrder(orderId, actorId);
     expect(tx.salesOrder.findUnique).toHaveBeenCalledWith({
       where: { id: orderId },
-      include: { lines: true, invoices: { where: { status: { not: 'CANCELLED' } } } },
+      include: { lines: { orderBy: { id: 'asc' } }, invoices: { where: { status: { not: 'CANCELLED' } } } },
     });
     expect(tx.invoice.create).toHaveBeenCalled();
   });

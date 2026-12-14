@@ -20,6 +20,7 @@ import { ProductsService } from '../application/products.service';
 import { StoreAccessUseCases } from '../../stores/application/store-access.use-cases';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
+import { PRODUCT_FAMILY_KEYS } from '../domain/product-family';
 class ProductsProductSearchDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['true', 'false'])
@@ -33,6 +34,10 @@ class ProductsProductSearchDto extends PageQueryDto {
   @IsUUID()
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   categoryId?: string;
+  @IsOptional()
+  @IsIn(PRODUCT_FAMILY_KEYS)
+  @SwaggerField({ required: false, enum: PRODUCT_FAMILY_KEYS })
+  family?: (typeof PRODUCT_FAMILY_KEYS)[number];
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) brandId?: string;
   @IsOptional()
   @IsUUID()

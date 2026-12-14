@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -28,6 +29,7 @@ import { OrderDeliveriesComponent } from './order-deliveries.component';
   selector: 'app-orders-page',
   host: { class: 'sales-page sales-page--orders' },
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     PageHeaderComponent,
     FeedbackComponent,

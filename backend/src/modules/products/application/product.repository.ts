@@ -1,4 +1,5 @@
 import { CreateProduct, ProductRecord, UpdateProduct } from '../domain/product';
+import type { ProductFamilyKey } from '../domain/product-family';
 export interface ProductSearch {
   page?: number;
   limit?: number;
@@ -8,6 +9,7 @@ export interface ProductSearch {
   brandId?: string;
   taxRegimeId?: string;
   isSolarPlant?: boolean;
+  family?: ProductFamilyKey;
   visibleStoreIds?: string[];
 }
 export interface CommercialProductOption {
@@ -18,6 +20,7 @@ export interface CommercialProductOption {
   salePrice: string | null;
   taxRate: string | null;
   stocks: { storeId: string; storeName: string; available: string }[];
+  family: ProductFamilyKey | null;
 }
 import { PageResult } from '../../../infrastructure/http/page-query.dto';
 
@@ -27,6 +30,7 @@ export interface ProductRepository {
   search(query: ProductSearch): Promise<PageResult<ProductRecord>>;
   commercialOptions(ids: string[], storeIds: string[]): Promise<CommercialProductOption[]>;
   findById(id: string): Promise<ProductRecord | null>;
+  familyForCategory(categoryId: string): Promise<ProductFamilyKey | null>;
   create(input: CreateProduct): Promise<ProductRecord>;
   update(id: string, input: UpdateProduct): Promise<ProductRecord>;
   setActive(id: string, active: boolean): Promise<ProductRecord>;

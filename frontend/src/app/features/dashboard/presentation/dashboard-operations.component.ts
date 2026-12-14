@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +26,7 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 @Component({
   selector: 'app-dashboard-operations',
   imports: [
+    TrimZerosPipe,
     FeedbackComponent,
     UiIconComponent,
     RouterLink,

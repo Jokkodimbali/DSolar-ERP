@@ -7,6 +7,7 @@ import {
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
 import { DeliveryInput, DeliveriesRepository } from '../application/deliveries.port';
+import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
 
 @Injectable()
@@ -20,7 +21,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         if (!storeIds.length) return [];
         return tx.deliveryNote.findMany({
           where: { orderId, order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { number: 'desc' },
         });
       },
@@ -39,7 +40,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
             orderId,
             order: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
           },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
@@ -127,14 +128,20 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true, deliveries: { where: { status: 'CONFIRMED' }, include: { lines: true } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            deliveries: { where: { status: 'CONFIRMED' }, include: { lines: { orderBy: { id: 'asc' } } } },
+          },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         const number = input.operationKey ? 'BL-' + input.operationKey.toUpperCase() : undefined;
         if (number) {
-          const existing = await tx.deliveryNote.findUnique({ where: { number }, include: { lines: true } });
+          const existing = await tx.deliveryNote.findUnique({
+            where: { number },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
           if (existing) {
             if (
               existing.orderId !== orderId ||
@@ -199,14 +206,15 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
             number: number ?? `BL-${randomUUID().slice(0, 12).toUpperCase()}`,
             orderId,
             lines: {
-              create: input.lines.map((line) => ({
+              create: inEntryOrder(input.lines).map((line) => ({
+                id: line.id,
                 storeId: line.storeId,
                 productId: line.productId,
                 quantity: new Prisma.Decimal(line.quantity),
               })),
             },
           },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -230,7 +238,10 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true, deliveries: { include: { lines: true } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            deliveries: { include: { lines: { orderBy: { id: 'asc' } } } },
+          },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -288,7 +299,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         });
         const updated = await tx.deliveryNote.findUniqueOrThrow({
           where: { id: deliveryId },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -312,7 +323,10 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true, deliveries: { include: { lines: true } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            deliveries: { include: { lines: { orderBy: { id: 'asc' } } } },
+          },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -379,7 +393,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         const updated = await tx.deliveryNote.update({
           where: { id: deliveryId },
           data: { status: 'CONFIRMED', deliveredAt: new Date() },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.salesOrder.update({
           where: { id: orderId },
@@ -411,7 +425,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const note = await tx.deliveryNote.findFirst({
           where: { id: deliveryId, orderId },
-          include: { order: { include: { lines: true } } },
+          include: { order: { include: { lines: { orderBy: { id: 'asc' } } } } },
         });
         if (!note) throw new NotFoundException('Bon de livraison introuvable.');
         const stores = [...new Set(note.order.lines.map((line) => line.storeId))];
@@ -420,7 +434,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
         const updated = await tx.deliveryNote.update({
           where: { id: deliveryId },
           data: { status: 'CANCELLED' },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {

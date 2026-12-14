@@ -25,7 +25,10 @@ export type UiIcon =
   | 'plus'
   | 'download'
   | 'message'
-  | 'chevron-left';
+  | 'chevron-left'
+  | 'sprout'
+  | 'wrench'
+  | 'zap';
 
 const paths: Record<UiIcon, string> = {
   home: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
@@ -54,6 +57,9 @@ const paths: Record<UiIcon, string> = {
   message:
     'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-4-.98L3 21l1.98-5.5A8.5 8.5 0 1 1 21 11.5z M8 11.5h.01 M12.5 11.5h.01 M17 11.5h.01',
   'chevron-left': 'm15 18-6-6 6-6 M20 12H9',
+  sprout: 'M12 21v-9 M12 12c0-5 4-8 9-8 0 5-3 9-9 9 M12 15c0-4-3-7-9-7 0 4 2 8 9 8',
+  wrench: 'M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3 3-3-3z',
+  zap: 'M13 2 4 14h7l-1 8 10-13h-7z',
 };
 
 @Component({

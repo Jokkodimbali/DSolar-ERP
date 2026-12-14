@@ -3,6 +3,7 @@ import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { ProformaInput, ProformasRepository } from '../application/proformas.port';
 import { salesPricing } from './sales-pricing';
+import { inEntryOrder } from '../domain/line-order';
 import { assertSolarDiscounts, discountedProductIds } from '../domain/solar-discounts';
 import { assertCataloguePrices } from '../domain/catalogue-price';
 import { newProformaReference } from '../domain/proforma-reference';
@@ -167,7 +168,8 @@ export class PrismaProformasRepository implements ProformasRepository {
     return {
       total: new Prisma.Decimal(pricing.totalTtc),
       installation: amount?.gt(0) ? amount.toFixed(2) : '0.00',
-      lines: lines.map((line, index) => ({
+      lines: inEntryOrder(lines).map((line, index) => ({
+        id: line.id,
         productId: line.productId,
         storeId: line.storeId,
         quantity: new Prisma.Decimal(line.quantity),
@@ -189,7 +191,7 @@ export class PrismaProformasRepository implements ProformasRepository {
     if (!ids.length) return [];
     const rows = await this.prisma.proforma.findMany({
       where: { lines: { some: {}, every: { storeId: { in: ids } } } },
-      include: { lines: true },
+      include: { lines: { orderBy: { id: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
     const now = new Date();
@@ -201,7 +203,7 @@ export class PrismaProformasRepository implements ProformasRepository {
     if (!ids.length) return null;
     const item = await this.prisma.proforma.findFirst({
       where: { id, lines: { some: {}, every: { storeId: { in: ids } } } },
-      include: { lines: true },
+      include: { lines: { orderBy: { id: 'asc' } } },
     });
     return item ? this.effectiveStatus(item, new Date()) : null;
   }
@@ -252,7 +254,7 @@ export class PrismaProformasRepository implements ProformasRepository {
               ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
               lines: { create: lines },
             },
-            include: { lines: true },
+            include: { lines: { orderBy: { id: 'asc' } } },
           });
           const storeIds = [...new Set(lines.map((line) => line.storeId))];
           await tx.auditLog.create({
@@ -291,7 +293,10 @@ export class PrismaProformasRepository implements ProformasRepository {
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-        const proforma = await tx.proforma.findUnique({ where: { id }, include: { lines: true } });
+        const proforma = await tx.proforma.findUnique({
+          where: { id },
+          include: { lines: { orderBy: { id: 'asc' } } },
+        });
         if (!proforma) throw new NotFoundException('Devis introuvable.');
         const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
         await this.assertAccess(tx, storeIds, actorId);
@@ -312,7 +317,7 @@ export class PrismaProformasRepository implements ProformasRepository {
         const updated = await tx.proforma.update({
           where: { id },
           data: { status: DocumentStatus.ISSUED, issuedAt: new Date() },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -398,7 +403,7 @@ export class PrismaProformasRepository implements ProformasRepository {
               total,
               lines: { create: lines },
             },
-            include: { lines: true },
+            include: { lines: { orderBy: { id: 'asc' } } },
           });
           const storeIds = [
             ...new Set([...currentLines.map((line) => line.storeId), ...lines.map((line) => line.storeId)]),
@@ -439,7 +444,10 @@ export class PrismaProformasRepository implements ProformasRepository {
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-        const proforma = await tx.proforma.findUnique({ where: { id }, include: { lines: true } });
+        const proforma = await tx.proforma.findUnique({
+          where: { id },
+          include: { lines: { orderBy: { id: 'asc' } } },
+        });
         if (!proforma) throw new NotFoundException('Devis introuvable.');
         const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
         await this.assertAccess(tx, storeIds, actorId);
@@ -462,7 +470,7 @@ export class PrismaProformasRepository implements ProformasRepository {
         const updated = await tx.proforma.update({
           where: { id },
           data: { status: to },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {

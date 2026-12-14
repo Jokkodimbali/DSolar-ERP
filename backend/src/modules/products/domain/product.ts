@@ -1,8 +1,11 @@
+import type { ProductAttributes } from './product-attributes';
+
 export interface ProductRecord {
   id: string;
   sku: string;
   name: string;
   description: string | null;
+  attributes?: ProductAttributes;
   unit: string;
   active: boolean;
   categoryId: string | null;
@@ -14,6 +17,9 @@ export interface ProductRecord {
 export interface CreateProduct {
   name: string;
   description?: string | null;
+  attributes?: ProductAttributes;
+  initialSalePrice?: string;
+  initialPurchasePrice?: string;
   unit?: string;
   categoryId?: string | null;
   brandId?: string | null;
@@ -24,6 +30,7 @@ export type NewProduct = CreateProduct;
 export interface UpdateProduct {
   name?: string;
   description?: string | null;
+  attributes?: ProductAttributes;
   unit?: string;
   categoryId?: string | null;
   brandId?: string | null;

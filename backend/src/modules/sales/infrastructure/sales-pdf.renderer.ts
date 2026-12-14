@@ -8,7 +8,7 @@ import {
   SalesPdfPort,
 } from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
-import { formatPdfDate as date, numberFr, renderCommercialPdf } from './commercial-pdf';
+import { formatPdfDate as date, numberFr, quantityFr, renderCommercialPdf } from './commercial-pdf';
 import { renderTextPdf } from './text-pdf';
 
 const APPLICATION_LOGO = preparePdfImage(
@@ -85,7 +85,7 @@ function detail(document: Exclude<SalesDocument, { kind: 'INVOICE' | 'PROFORMA' 
           '',
           index + 1 + '. ' + line.sku + ' | ' + line.name,
           'Magasin : ' + line.store,
-          'Quantité : ' + numberFr(line.quantity),
+          'Quantité : ' + quantityFr(line.quantity),
         ]),
         '',
         'Réceptionnaire : __________________________',

@@ -6,6 +6,7 @@ import {
   accessibleActiveStoreIds,
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
+import { inEntryOrder } from '../domain/line-order';
 import { allocateCredit, CreditAllocation } from '../domain/credit-tax';
 import { CreditNotesRepository } from '../application/credit-notes.port';
 
@@ -23,7 +24,7 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
             invoiceId,
             invoice: { order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
           },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { issuedAt: 'desc' },
         });
       },
@@ -35,10 +36,10 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
     const invoice = await tx.invoice.findUnique({
       where: { id: invoiceId },
       include: {
-        creditNotes: { include: { lines: true } },
-        lines: true,
+        creditNotes: { include: { lines: { orderBy: { id: 'asc' } } } },
+        lines: { orderBy: { id: 'asc' } },
         allocations: true,
-        order: { include: { lines: true } },
+        order: { include: { lines: { orderBy: { id: 'asc' } } } },
       },
     });
     if (!invoice) throw new NotFoundException('Facture introuvable.');
@@ -129,7 +130,7 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
         if (operationKey) {
           const existing = await tx.creditNote.findUnique({
             where: { operationKey },
-            include: { lines: true },
+            include: { lines: { orderBy: { id: 'asc' } } },
           });
           if (existing) {
             if (
@@ -173,10 +174,14 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
             reason: normalizedReason,
             issuedAt: new Date(),
             ...(detail
-              ? { netAmount: detail.netAmount, taxAmount: detail.taxAmount, lines: { create: detail.lines } }
+              ? {
+                  netAmount: detail.netAmount,
+                  taxAmount: detail.taxAmount,
+                  lines: { create: inEntryOrder(detail.lines) },
+                }
               : {}),
           },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         // Publish a new order row version to serialize concurrent payments and credits.
         await tx.salesOrder.update({

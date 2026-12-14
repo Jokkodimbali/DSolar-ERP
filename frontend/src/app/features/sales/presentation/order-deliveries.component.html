@@ -33,9 +33,9 @@
             <tr>
               <td>{{ line.product }} · {{ line.sku }}</td>
               <td>{{ line.store }}</td>
-              <td>{{ line.ordered }}</td>
-              <td>{{ line.delivered }}</td>
-              <td>{{ line.remaining }}</td>
+              <td>{{ line.ordered | trimZeros }}</td>
+              <td>{{ line.delivered | trimZeros }}</td>
+              <td>{{ line.remaining | trimZeros }}</td>
             </tr>
           }
         </tbody>
@@ -78,7 +78,7 @@
                   <tr>
                     <td>{{ line.product }} · {{ line.sku }}</td>
                     <td>{{ line.store }}</td>
-                    <td>{{ line.remaining }}</td>
+                    <td>{{ line.remaining | trimZeros }}</td>
                     <td>
                       <input
                         #amount
@@ -129,7 +129,7 @@
                 @for (line of note.lines; track line.id) {
                   @for (reference of progress()?.lines || []; track key(reference)) {
                     @if (key(reference) === key(line)) {
-                      <p>{{ reference.product }} · {{ reference.store }} : {{ line.quantity }}</p>
+                      <p>{{ reference.product }} · {{ reference.store }} : {{ line.quantity | trimZeros }}</p>
                     }
                   }
                 }

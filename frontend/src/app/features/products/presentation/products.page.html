@@ -4,16 +4,14 @@
       <span class="products-title-mark"><app-ui-icon name="box" /></span>
       <div>
         <p class="products-eyebrow">GESTION COMMERCIALE</p>
-        <h1>Produits</h1>
-        <p class="products-heading-description">
-          Organisez les références, la fiscalité et les tarifs de votre catalogue.
-        </p>
+        <h1>{{ family().title }}</h1>
+        <p class="products-heading-description">{{ family().description }}</p>
       </div>
     </div>
     @if (session.can('products.manage')) {
     <button class="products-primary-action" type="button" [disabled]="busy()" (click)="edit('new')">
       <app-ui-icon name="plus" />
-      Nouveau produit
+      {{ family().addActionLabel }}
     </button>
     }
   </header>
@@ -26,8 +24,8 @@
     <header class="products-catalogue-heading">
       <div>
         <span class="products-section-label">VOTRE OFFRE</span>
-        <h2 id="catalogue-title">Catalogue produits</h2>
-        <p>Recherchez une référence ou affinez la liste avec les filtres.</p>
+        <h2 id="catalogue-title">{{ family().catalogueTitle }}</h2>
+        <p>{{ family().catalogueDescription }}</p>
       </div>
       <div class="products-catalogue-tools">
         @if (result(); as data) {
@@ -131,6 +129,7 @@
     <form
       #filtersForm
       class="products-filter-form"
+      [class.products-filter-form--without-solar]="family().key !== 'solar'"
       appAutoFilter
       [appAutoFilterBusy]="loading() || busy()"
       (submit)="
@@ -164,7 +163,7 @@
         <span>Catégorie</span>
         <select #category>
           <option value="">Toutes</option>
-          @for (ref of categories(); track ref.id) {
+          @for (ref of categoryOptions(); track ref.id) {
           <option [value]="ref.id">{{ ref.name }}</option>
           }
         </select>
@@ -187,7 +186,7 @@
           }
         </select>
       </label>
-      <label class="products-filter-field">
+      <label class="products-filter-field" [style.display]="family().key === 'solar' ? null : 'none'">
         <span>Centrale solaire</span>
         <select #solar>
           <option value="">Tous</option>
@@ -258,7 +257,9 @@
                 <div class="products-product-name">
                   <strong>{{ product.name }}</strong>
                   <span class="products-product-sku">{{ product.sku }}</span>
-                  @if (product.isSolarPlant) {
+                  @if (attributePreview(product)) {
+                  <span class="products-product-sku">{{ attributePreview(product) }}</span>
+                  } @if (product.isSolarPlant) {
                   <span class="products-product-tag">Centrale solaire</span>
                   }
                 </div>
@@ -355,7 +356,9 @@
             <div class="products-product-name">
               <strong>{{ product.name }}</strong>
               <span class="products-product-sku">{{ product.sku }}</span>
-              @if (product.isSolarPlant) {
+              @if (attributePreview(product)) {
+              <span class="products-product-sku">{{ attributePreview(product) }}</span>
+              } @if (product.isSolarPlant) {
               <span class="products-product-tag">Centrale solaire</span>
               }
             </div>
@@ -531,7 +534,7 @@
 </app-modal>
 } @if (editing(); as target) {
 <app-modal
-  [label]="target === 'new' ? 'Créer une référence produit' : 'Modifier la référence produit'"
+  [label]="target === 'new' ? 'Créer une référence de matériel' : 'Modifier la référence de matériel'"
   [wide]="true"
   (closed)="close()"
 >
@@ -542,7 +545,7 @@
         <span class="products-section-label"
           >{{ target === 'new' ? 'NOUVELLE RÉFÉRENCE' : 'MISE À JOUR DU CATALOGUE' }}</span
         >
-        <h2>{{ target === 'new' ? 'Créer un produit' : 'Modifier ' + target.name }}</h2>
+        <h2>{{ target === 'new' ? family().createFormTitle : 'Modifier ' + target.name }}</h2>
       </div>
     </header>
     <app-feedback [message]="error()" kind="error" />
@@ -556,6 +559,7 @@
             formControlName="name"
             maxlength="200"
             autocomplete="off"
+            [placeholder]="namePlaceholder()"
             [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
             [attr.aria-describedby]="form.controls.name.invalid ? 'product-name-error' : null"
           />
@@ -607,8 +611,9 @@
             [attr.aria-invalid]="form.controls.categoryId.invalid"
             [attr.aria-describedby]="form.controls.categoryId.invalid ? 'product-category-error' : null"
           >
+            @if (!family().familyFilter || family().key === 'solar') {
             <option value="">Sans catégorie</option>
-            @for (ref of categories(); track ref.id) {
+            } @for (ref of categoryOptions(target); track ref.id) {
             <option [value]="ref.id">{{ ref.name }}</option>
             }
           </select>
@@ -637,7 +642,125 @@
           >
           }
         </div>
-        @if (target === 'new' && session.can('inventory.manage')) {
+        @if (formPresentation().attributes.length) {
+        <section
+          class="products-detail-card products-form-field--wide"
+          aria-labelledby="product-technical-title"
+        >
+          <span class="products-detail-label">FICHE TECHNIQUE</span>
+          <strong id="product-technical-title">{{ formPresentation().technicalSectionTitle }}</strong>
+          <p>
+            {{ formPresentation().technicalSectionDescription }} Seules les caractéristiques utiles au type
+            sélectionné sont affichées.
+          </p>
+          <div class="products-form-grid" [formGroup]="form.controls.attributes">
+            @for (field of visibleAttributeFields(); track field.key) {
+            <div class="products-form-field">
+              <label [for]="'product-attribute-' + field.key">
+                {{ field.label }} @if (isAttributeRequired(field)) { <span aria-hidden="true">*</span> }
+              </label>
+              @if (field.options; as options) {
+              <select
+                [id]="'product-attribute-' + field.key"
+                [formControlName]="field.key"
+                [attr.aria-required]="isAttributeRequired(field)"
+                [attr.aria-invalid]="form.controls.attributes.controls[field.key].touched && form.controls.attributes.controls[field.key].invalid"
+                [attr.aria-describedby]="form.controls.attributes.controls[field.key].invalid ? 'product-attribute-' + field.key + '-error' : null"
+              >
+                <option value="">{{ field.placeholder }}</option>
+                @for (option of options; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+              } @else {
+              <input
+                [id]="'product-attribute-' + field.key"
+                [formControlName]="field.key"
+                [attr.aria-required]="isAttributeRequired(field)"
+                [placeholder]="field.placeholder"
+                maxlength="160"
+                autocomplete="off"
+                [attr.aria-invalid]="form.controls.attributes.controls[field.key].touched && form.controls.attributes.controls[field.key].invalid"
+                [attr.aria-describedby]="form.controls.attributes.controls[field.key].invalid ? 'product-attribute-' + field.key + '-error' : null"
+              />
+              } @if (form.controls.attributes.controls[field.key].touched &&
+              form.controls.attributes.controls[field.key].hasError('required')) {
+              <span class="products-field-error" [id]="'product-attribute-' + field.key + '-error'"
+                >Ce champ est obligatoire pour ce type de matériel.</span
+              >
+              } @else if (form.controls.attributes.controls[field.key].hasError('maxlength')) {
+              <span class="products-field-error" [id]="'product-attribute-' + field.key + '-error'"
+                >160 caractères maximum.</span
+              >
+              } @else if (form.controls.attributes.controls[field.key].touched &&
+              form.controls.attributes.controls[field.key].hasError('pattern')) {
+              <span class="products-field-error" [id]="'product-attribute-' + field.key + '-error'"
+                >Ce champ ne peut pas être composé uniquement d’espaces.</span
+              >
+              }
+            </div>
+            }
+          </div>
+        </section>
+        } @if (target === 'new') {
+        <section
+          class="products-detail-card products-form-field--wide"
+          aria-labelledby="product-pricing-title"
+        >
+          <span class="products-detail-label">TARIFICATION INITIALE</span>
+          <strong id="product-pricing-title">Prix du matériel</strong>
+          <p>
+            Le prix de vente est requis pour les ventes. La TVA est calculée automatiquement selon le régime
+            fiscal du produit.
+          </p>
+          <div class="products-form-grid">
+            <div class="products-form-field">
+              <label for="product-initial-sale-price"
+                >{{ priceLabels().sale }} <span aria-hidden="true">*</span></label
+              >
+              <input
+                id="product-initial-sale-price"
+                formControlName="initialSalePrice"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Ex. 125000"
+                required
+                [attr.aria-invalid]="form.controls.initialSalePrice.touched && form.controls.initialSalePrice.invalid"
+                [attr.aria-describedby]="form.controls.initialSalePrice.invalid ? 'product-initial-sale-price-error' : null"
+              />
+              @if (form.controls.initialSalePrice.touched &&
+              form.controls.initialSalePrice.hasError('required')) {
+              <span class="products-field-error" id="product-initial-sale-price-error"
+                >Saisissez le prix de vente.</span
+              >
+              } @else if (form.controls.initialSalePrice.touched &&
+              form.controls.initialSalePrice.hasError('pattern')) {
+              <span class="products-field-error" id="product-initial-sale-price-error"
+                >Saisissez un montant positif ou nul avec deux décimales maximum.</span
+              >
+              }
+            </div>
+            <div class="products-form-field">
+              <label for="product-initial-purchase-price">{{ priceLabels().purchase }}</label>
+              <input
+                id="product-initial-purchase-price"
+                formControlName="initialPurchasePrice"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Facultatif"
+                [attr.aria-invalid]="form.controls.initialPurchasePrice.touched && form.controls.initialPurchasePrice.invalid"
+                [attr.aria-describedby]="form.controls.initialPurchasePrice.invalid ? 'product-initial-purchase-price-error' : null"
+              />
+              @if (form.controls.initialPurchasePrice.touched &&
+              form.controls.initialPurchasePrice.hasError('pattern')) {
+              <span class="products-field-error" id="product-initial-purchase-price-error"
+                >Saisissez un montant positif ou nul avec deux décimales maximum.</span
+              >
+              }
+            </div>
+          </div>
+        </section>
+        } @if (target === 'new' && session.can('inventory.manage')) {
         <div class="products-form-field">
           <label for="product-store">Magasin</label>
           <select id="product-store" formControlName="storeId">
@@ -688,6 +811,7 @@
             placeholder="Caractéristiques ou précisions utiles à l’équipe…"
           ></textarea>
         </div>
+        @if (showSolarPlantOption()) {
         <label class="products-solar-option">
           <input type="checkbox" formControlName="isSolarPlant" />
           <span class="products-solar-check"><app-ui-icon name="check" /></span>
@@ -696,10 +820,10 @@
             <small>Identifier cette référence comme une centrale solaire.</small>
           </span>
         </label>
+        }
         <p class="products-form-note">
-          TVA automatique : 0 % pour batteries, panneaux, régulateurs et supports, 18 % pour le reste. @if
-          (target === 'new' && session.can('inventory.manage')) { Stock facultatif : pour un achat
-          fournisseur, utilisez la réception. }
+          {{ formVatNotice() }} @if (target === 'new' && session.can('inventory.manage')) { Stock facultatif :
+          pour un achat fournisseur, utilisez la réception. }
         </p>
       </div>
 
@@ -711,7 +835,8 @@
           </button>
           <button class="products-primary-action products-form-submit" type="submit" [disabled]="busy()">
             <app-ui-icon name="check" />
-            {{ busy() ? 'Enregistrement…' : 'Enregistrer le produit' }}
+            {{ busy() ? 'Enregistrement…' : family().key === 'all' ? 'Enregistrer le produit' : 'Enregistrer
+            le matériel' }}
           </button>
         </div>
       </footer>
@@ -762,10 +887,19 @@
           >{{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Régime à attribuer' }}</strong
         >
       </article>
+      @if (showSolarPlantType(product)) {
       <article class="products-detail-card">
         <span class="products-detail-label">Type de référence</span>
         <strong>{{ product.isSolarPlant ? 'Centrale solaire' : 'Produit standard' }}</strong>
       </article>
+      } @if (attributeEntries(product).length) {
+      <article class="products-detail-card products-detail-description">
+        <span class="products-detail-label">Caractéristiques techniques</span>
+        @for (attribute of attributeEntries(product); track attribute.key) {
+        <p><strong>{{ attribute.label }}</strong> : {{ attribute.value }}</p>
+        }
+      </article>
+      }
     </div>
 
     @if (session.can('products.manage')) {

@@ -32,6 +32,11 @@ export function numberFr(value: string): string {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (decimals === undefined ? '' : ',' + decimals);
 }
 
+/** « 1,000 » se lit « mille » : les quantités s’impriment sans zéros décimaux inutiles. */
+export function quantityFr(value: string): string {
+  return numberFr(value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
+}
+
 function rateFr(value: string): string {
   const [whole = '0', fraction = ''] = value.split('.');
   const trimmed = fraction.replace(/0+$/, '');
@@ -282,7 +287,7 @@ function drawRows(
       commands.push(label(line, 47, y, size(8), COLORS.ink, true));
       y -= largeText ? 9 : 9;
     });
-    commands.push(rightFit(numberFr(item.row.quantity), 262, 300, top - (largeText ? 20 : 19), size(7.8)));
+    commands.push(rightFit(quantityFr(item.row.quantity), 262, 300, top - (largeText ? 20 : 19), size(7.8)));
     commands.push(rightFit(numberFr(item.row.unitPrice), 306, 380, top - (largeText ? 20 : 19), size(7.4)));
     commands.push(
       rightFit(
@@ -324,7 +329,7 @@ function finalSection(
   const size = (value: number) => readableSize(value, largeText);
   const result: string[] = [];
   const totalBottom = Math.min(rowBottom - 94, 345);
-  if (document.kind === 'PROFORMA' && document.totalHt !== undefined)
+  if (document.totalHt !== undefined)
     result.push(
       right(
         'Total HT  ' + numberFr(document.totalHt) + ' FCFA',
@@ -334,7 +339,7 @@ function finalSection(
         COLORS.muted,
       ),
     );
-  if (document.kind === 'PROFORMA' && document.totalTax !== undefined)
+  if (document.totalTax !== undefined)
     result.push(
       right('TVA  ' + numberFr(document.totalTax) + ' FCFA', 550, totalBottom + 66, size(8), COLORS.muted),
     );

@@ -28,24 +28,39 @@ import {
   type parseProductPage,
 } from '../domain/product.contract';
 import { ProductsApi } from '../infrastructure/products.api';
+import { SaleSelection } from '../application/sale-selection';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import { type Store } from '../../stores/domain/store.contract';
 import { InventoryApi } from '../../inventory/infrastructure/inventory.api';
+import {
+  PRODUCT_FAMILIES,
+  PRODUCT_ATTRIBUTE_KEYS,
+  PRODUCT_ATTRIBUTE_LABELS,
+  PRODUCT_ATTRIBUTE_VALUE_LABELS,
+  type ProductAttributeKey,
+  type ProductAttributeField,
+  type ProductAttributes,
+  type ProductFamilyKey,
+  allowsSolarPlant,
+  productFamilyOf,
+  unitsFor,
+  defaultUnitFor,
+  nameExample,
+  priceLabels,
+  vatNotice,
+} from '../domain/product-family';
 
 const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
 const stockPattern = /^[1-9]\d{0,14}$/;
 const initialStockReason = 'Stock initial à la création du produit';
-const productUnits = [
-  { value: 'PIECE', label: 'Pièce' },
-  { value: 'PANNEAU', label: 'Panneau' },
-  { value: 'KIT', label: 'Kit' },
-  { value: 'LOT', label: 'Lot' },
-  { value: 'PAIRE', label: 'Paire' },
-  { value: 'CARTON', label: 'Carton' },
-  { value: 'METRE', label: 'Mètre' },
-  { value: 'ROULEAU', label: 'Rouleau' },
-];
+const technicalTextControl = () =>
+  new FormControl('', { nonNullable: true, validators: [Validators.maxLength(160)] });
+type ProductAttributeControls = { [Key in ProductAttributeKey]: FormControl<string> };
+const productAttributeControls = (): ProductAttributeControls =>
+  Object.fromEntries(
+    PRODUCT_ATTRIBUTE_KEYS.map((key) => [key, technicalTextControl()]),
+  ) as ProductAttributeControls;
 const isPhoto = (file: File) =>
   ['image/jpeg', 'image/png'].includes(file.type) && file.size > 0 && file.size <= 2 * 1024 * 1024;
 
@@ -82,13 +97,18 @@ export class ProductsPage {
   readonly success = signal('');
   readonly result = signal<ReturnType<typeof parseProductPage> | null>(null);
   readonly viewMode = signal<'list' | 'cards'>('list');
-  readonly saleSelection = signal<Product[]>([]);
+  private readonly sharedSelection = inject(SaleSelection);
+  readonly saleSelection = this.sharedSelection.items;
   readonly assignmentMode = signal(false);
   readonly assignmentSelection = signal<Product[]>([]);
   readonly assignmentOpen = signal(false);
   readonly assignmentStores = signal<Store[]>([]);
   readonly assignmentStoresLoading = signal(false);
   readonly filters = signal<ProductFilters>(emptyFilters);
+  readonly family = signal(
+    PRODUCT_FAMILIES[(this.route.snapshot.data['productFamily'] as ProductFamilyKey | undefined) ?? 'all'] ??
+      PRODUCT_FAMILIES.all,
+  );
   readonly categories = signal<Reference[]>([]);
   readonly brands = signal<Reference[]>([]);
   readonly taxes = signal<Reference[]>([]);
@@ -108,6 +128,15 @@ export class ProductsPage {
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)],
     }),
     description: new FormControl('', { nonNullable: true }),
+    attributes: new FormGroup(productAttributeControls()),
+    initialSalePrice: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(pricePattern)],
+    }),
+    initialPurchasePrice: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(pricePattern)],
+    }),
     unit: new FormControl('PIECE', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(40)],
@@ -133,6 +162,27 @@ export class ProductsPage {
   });
 
   constructor() {
+    this.sharedSelection.ownedBy(this.session.user()?.id ?? '');
+    const choices = Object.values(PRODUCT_FAMILIES)
+      .flatMap(({ attributes }) => attributes)
+      .filter(({ options }) => options?.length)
+      .map(({ key }) => this.form.controls.attributes.controls[key]);
+    for (const control of [this.form.controls.categoryId, ...choices]) {
+      control.valueChanges
+        .pipe(takeUntilDestroyed(this.destroy))
+        .subscribe(() => this.syncAttributeValidators());
+    }
+    const attributes = this.form.controls.attributes.controls;
+    for (const control of [
+      attributes.solar_product_type,
+      attributes.agri_product_type,
+      attributes.plumbing_product_type,
+      attributes.electricity_product_type,
+    ]) {
+      control.valueChanges
+        .pipe(takeUntilDestroyed(this.destroy))
+        .subscribe((type) => this.useUsualUnit(type));
+    }
     this.loadReferences();
     this.load(1);
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
@@ -182,7 +232,7 @@ export class ProductsPage {
     this.loading.set(true);
     this.error.set('');
     this.api
-      .search(page, this.filters())
+      .search(page, this.filters(), this.family().familyFilter)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.loading.set(false)),
@@ -197,6 +247,173 @@ export class ProductsPage {
 
   nameOf(references: readonly Reference[], id: string | null): string {
     return references.find((ref) => ref.id === id)?.name ?? '—';
+  }
+
+  attributeEntries(product: Product): { key: string; label: string; value: string }[] {
+    return Object.entries(product.attributes ?? {})
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1].trim())
+      .map(([key, value]) => ({
+        key,
+        label: PRODUCT_ATTRIBUTE_LABELS[key as ProductAttributeKey] ?? key,
+        value: PRODUCT_ATTRIBUTE_VALUE_LABELS[key as ProductAttributeKey]?.[value] ?? value,
+      }));
+  }
+
+  attributePreview(product: Product): string {
+    return this.attributeEntries(product)
+      .slice(0, 2)
+      .map(({ label, value }) => `${label} : ${value}`)
+      .join(' · ');
+  }
+
+  private attributeFormValue(attributes: ProductAttributes = {}): Record<ProductAttributeKey, string> {
+    return Object.fromEntries(PRODUCT_ATTRIBUTE_KEYS.map((key) => [key, attributes[key] ?? ''])) as Record<
+      ProductAttributeKey,
+      string
+    >;
+  }
+
+  private matchesAttributeCondition(
+    condition: NonNullable<ProductAttributeField['visibleWhen']>,
+    values: Record<ProductAttributeKey, string>,
+  ): boolean {
+    return condition.values.includes(values[condition.key]);
+  }
+
+  // Section du formulaire ouvert : celle de la page, sinon celle du produit ou de sa catégorie.
+  formFamily() {
+    const page = this.family().familyFilter;
+    if (page) return page;
+    const target = this.editing();
+    return productFamilyOf(
+      this.categories(),
+      this.form.controls.categoryId.value,
+      target && target !== 'new' ? target.attributes : {},
+    );
+  }
+
+  formPresentation() {
+    return PRODUCT_FAMILIES[this.formFamily() ?? 'all'];
+  }
+
+  showSolarPlantOption(): boolean {
+    const target = this.editing();
+    return allowsSolarPlant(this.formFamily(), !!target && target !== 'new' && target.isSolarPlant);
+  }
+
+  showSolarPlantType(product: Product): boolean {
+    const family = productFamilyOf(this.categories(), product.categoryId, product.attributes);
+    return allowsSolarPlant(family, product.isSolarPlant);
+  }
+
+  formVatNotice(): string {
+    return vatNotice(this.formFamily());
+  }
+
+  private selectedType(): string {
+    const selector = this.formPresentation().attributes[0];
+    return selector ? this.form.controls.attributes.controls[selector.key].value : '';
+  }
+
+  // Nouvelle référence : l’unité suit le type tant que l’utilisateur ne l’a pas choisie lui-même.
+  private useUsualUnit(type: string): void {
+    const family = this.formFamily();
+    const unit = this.form.controls.unit;
+    if (this.editing() === 'new' && family && type && unit.pristine)
+      unit.setValue(defaultUnitFor(family, type));
+  }
+
+  namePlaceholder(): string {
+    return nameExample(this.formFamily(), this.selectedType());
+  }
+
+  priceLabels() {
+    return priceLabels(this.form.controls.unit.value);
+  }
+
+  visibleAttributeFields(): ProductAttributeField[] {
+    const values = this.form.controls.attributes.getRawValue() as Record<ProductAttributeKey, string>;
+    const target = this.editing();
+    return this.formPresentation().attributes.filter((field) => {
+      if (!field.visibleWhen || this.matchesAttributeCondition(field.visibleWhen, values)) return true;
+      return (
+        target !== 'new' &&
+        target !== null &&
+        !values[field.visibleWhen.key] &&
+        Boolean(target.attributes[field.key] || values[field.key])
+      );
+    });
+  }
+
+  isAttributeRequired(field: ProductAttributeField): boolean {
+    const values = this.form.controls.attributes.getRawValue() as Record<ProductAttributeKey, string>;
+    if (field.required && field.options?.length) {
+      const target = this.editing();
+      if (target !== 'new' && target !== null && !values[field.key]) return false;
+      return true;
+    }
+    return Boolean(field.requiredWhen && this.matchesAttributeCondition(field.requiredWhen, values));
+  }
+
+  private syncAttributeValidators(): void {
+    const fields = this.formPresentation().attributes;
+    for (const key of PRODUCT_ATTRIBUTE_KEYS) {
+      const control = this.form.controls.attributes.controls[key];
+      const validators = [Validators.maxLength(160)];
+      const field = fields.find((candidate) => candidate.key === key);
+      if (field && this.isAttributeRequired(field))
+        validators.push(Validators.required, Validators.pattern(/\S/));
+      control.setValidators(validators);
+      control.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  private attributesForSave(
+    target: Product | 'new',
+    values: Record<ProductAttributeKey, string>,
+  ): ProductAttributes {
+    const { familyFilter, attributes: fields } = this.formPresentation();
+    if (!familyFilter) return target === 'new' ? {} : (target.attributes ?? {});
+    const selector = fields.find(({ options }) => options?.length)?.key;
+    if (target !== 'new' && selector && !values[selector]) {
+      return Object.fromEntries(
+        fields.map(({ key }) => [key, values[key].trim()] as const).filter(([, value]) => value),
+      );
+    }
+    return Object.fromEntries(
+      this.visibleAttributeFields()
+        .map(({ key }) => [key, values[key].trim()] as const)
+        .filter(([, value]) => value),
+    );
+  }
+
+  categoryOptions(target: Product | 'new' | null = null): Reference[] {
+    const categories = this.categories();
+    const rootCode = this.family().rootCategoryCode;
+    if (!rootCode) return categories;
+    const root = categories.find((category) => category.code === rootCode);
+    if (!root) {
+      const selectedId = target && target !== 'new' ? target.categoryId : null;
+      return selectedId ? categories.filter((category) => category.id === selectedId) : [];
+    }
+    const ids = new Set([root.id]);
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const category of categories) {
+        if (category.parentId && ids.has(category.parentId) && !ids.has(category.id)) {
+          ids.add(category.id);
+          expanded = true;
+        }
+      }
+    }
+    const selectedId = target && target !== 'new' ? target.categoryId : null;
+    return categories.filter((category) => ids.has(category.id) || category.id === selectedId);
+  }
+
+  private familyRootCategory(): Reference | undefined {
+    const rootCode = this.family().rootCategoryCode;
+    return rootCode ? this.categories().find((category) => category.code === rootCode) : undefined;
   }
 
   isSelectedForSale(productId: string): boolean {
@@ -320,6 +537,7 @@ export class ProductsPage {
   prepareSale(): void {
     const productIds = this.saleSelection().map((product) => product.id);
     if (!productIds.length || productIds.length > 100 || !this.session.can('sales.manage')) return;
+    this.saleSelection.set([]);
     void this.router.navigate(['/ventes/nouvelle'], {
       state: { catalogueProductIds: productIds },
     });
@@ -337,15 +555,31 @@ export class ProductsPage {
 
   edit(product: Product | 'new'): void {
     if (this.busy() || !this.session.can('products.manage')) return;
+    if (product === 'new' && this.family().rootCategoryCode && !this.familyRootCategory()) {
+      this.error.set(
+        'La configuration des familles de matériel est absente. Appliquez la migration du catalogue puis réessayez.',
+      );
+      return;
+    }
     this.close();
     this.editing.set(product);
+    this.form.controls.initialSalePrice.setValidators([
+      ...(product === 'new' ? [Validators.required] : []),
+      Validators.pattern(pricePattern),
+    ]);
+    this.form.controls.initialSalePrice.updateValueAndValidity({ emitEvent: false });
+    this.form.controls.initialPurchasePrice.setValidators([Validators.pattern(pricePattern)]);
+    this.form.controls.initialPurchasePrice.updateValueAndValidity({ emitEvent: false });
     this.form.reset(
       product === 'new'
         ? {
             name: '',
             description: '',
+            attributes: this.attributeFormValue(),
+            initialSalePrice: '',
+            initialPurchasePrice: '',
             unit: 'PIECE',
-            categoryId: '',
+            categoryId: this.familyRootCategory()?.id ?? '',
             brandId: '',
             isSolarPlant: false,
             storeId: '',
@@ -354,6 +588,9 @@ export class ProductsPage {
         : {
             name: product.name,
             description: product.description ?? '',
+            attributes: this.attributeFormValue(product.attributes),
+            initialSalePrice: '',
+            initialPurchasePrice: '',
             unit: product.unit,
             categoryId: product.categoryId ?? '',
             brandId: product.brandId ?? '',
@@ -362,15 +599,17 @@ export class ProductsPage {
             stockQuantity: '',
           },
     );
+    this.syncAttributeValidators();
     if (product === 'new' && this.session.can('inventory.manage')) this.loadStockStores();
   }
 
   unitOptions(): { value: string; label: string }[] {
     const target = this.editing();
-    const current = target && target !== 'new' ? target.unit : '';
-    return !current || productUnits.some((unit) => unit.value === current)
-      ? productUnits
-      : [...productUnits, { value: current, label: current }];
+    const units = unitsFor(this.formFamily());
+    const current = target ? this.form.controls.unit.value : '';
+    return !current || units.some((unit) => unit.value === current)
+      ? units
+      : [...units, { value: current, label: current }];
   }
 
   selectPhoto(file: File | undefined): void {
@@ -400,6 +639,7 @@ export class ProductsPage {
   save(): void {
     const target = this.editing();
     if (!target || this.busy() || !this.session.can('products.manage')) return;
+    this.syncAttributeValidators();
     this.form.markAllAsTouched();
     const value = this.form.getRawValue();
     if (this.form.invalid) {
@@ -409,11 +649,20 @@ export class ProductsPage {
     const input: ProductInput = {
       name: value.name.trim(),
       description: value.description.trim() || null,
+      attributes: this.attributesForSave(target, value.attributes),
       unit: value.unit.trim(),
       categoryId: value.categoryId || null,
       brandId: value.brandId || null,
       taxRegimeId: null,
-      isSolarPlant: value.isSolarPlant,
+      isSolarPlant: this.showSolarPlantOption() && value.isSolarPlant,
+      ...(target === 'new'
+        ? {
+            initialSalePrice: decimalInput(value.initialSalePrice),
+            ...(value.initialPurchasePrice.trim()
+              ? { initialPurchasePrice: decimalInput(value.initialPurchasePrice) }
+              : {}),
+          }
+        : {}),
     };
     const stock =
       target === 'new' && this.session.can('inventory.manage')
@@ -427,7 +676,7 @@ export class ProductsPage {
     const saved = target === 'new' ? this.api.create(input) : this.api.update(target.id, input);
     this.mutate(
       saved.pipe(switchMap((product) => this.completeProduct(product, photo, stock))),
-      'Produit enregistré.',
+      this.family().key === 'all' ? 'Produit enregistré.' : 'Matériel enregistré.',
       (failures) => {
         this.close();
         if (photo) this.photoVersion.update((version) => version + 1);

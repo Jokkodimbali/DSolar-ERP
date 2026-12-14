@@ -8,6 +8,7 @@ import {
 } from '../../../infrastructure/prisma/store-access';
 import { OrdersRepository } from '../application/orders.port';
 import { assertStoredSalesPricing } from './sales-pricing';
+import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
 
 @Injectable()
@@ -21,7 +22,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
       if (!storeIds.length) return [];
       return tx.salesOrder.findMany({
         where: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
-        include: { lines: { include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } }, customer: { select: { name: true } } },
+        include: { lines: { orderBy: { id: 'asc' }, include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } }, customer: { select: { name: true } } },
         orderBy: { createdAt: 'desc' },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -36,7 +37,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         where: { id, lines: { some: {}, every: { storeId: { in: storeIds } } } },
         include: {
           customer: { select: { name: true } },
-          lines: { include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } },
+          lines: { orderBy: { id: 'asc' }, include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } },
         },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -49,7 +50,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${id}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
@@ -93,7 +94,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         const updated = await tx.salesOrder.update({
           where: { id },
           data: { status: 'CONFIRMED' },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -118,7 +119,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${id}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id },
-          include: { lines: true, deliveries: true, payments: true, invoices: true },
+          include: { lines: { orderBy: { id: 'asc' } }, deliveries: true, payments: true, invoices: true },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
@@ -158,7 +159,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
         const updated = await tx.salesOrder.update({
           where: { id },
           data: { status: 'CANCELLED' },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         await tx.auditLog.create({
           data: {
@@ -184,7 +185,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
           await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${proformaId}::uuid FOR UPDATE`;
           const proforma = await tx.proforma.findUnique({
             where: { id: proformaId },
-            include: { lines: true },
+            include: { lines: { orderBy: { id: 'asc' } } },
           });
           if (!proforma) throw new NotFoundException('Devis proforma introuvable.');
           const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
@@ -201,7 +202,8 @@ export class PrismaOrdersRepository implements OrdersRepository {
               proformaId,
               total: proforma.total,
               lines: {
-                create: proforma.lines.map((line) => ({
+                create: inEntryOrder(proforma.lines).map((line) => ({
+                  id: line.id,
                   productId: line.productId,
                   storeId: line.storeId,
                   quantity: line.quantity,
@@ -212,7 +214,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
                 })),
               },
             },
-            include: { lines: true },
+            include: { lines: { orderBy: { id: 'asc' } } },
           });
           await tx.auditLog.create({
             data: {

@@ -60,10 +60,10 @@
         <tr>
           <td>{{ productNames()[line.productId] || line.productId }}</td>
           <td>{{ storeNames()[line.storeId] || line.storeId }}</td>
-          <td>{{ line.quantity }}</td>
+          <td>{{ line.quantity | trimZeros }}</td>
           <td>{{ money(line.unitPrice) }}</td>
           <td>{{ money(line.discount) }}</td>
-          <td>{{ line.taxRate }} %</td>
+          <td>{{ line.taxRate | trimZeros }} %</td>
           <td>{{ money(line.lineTotal) }}</td>
         </tr>
         }

@@ -13,6 +13,7 @@ import {
   type ProductFilters,
   type ReferenceKind,
 } from '../domain/product.contract';
+import type { ProductFamilyKey } from '../domain/product-family';
 
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
@@ -26,8 +27,9 @@ export class ProductsApi {
     return apiPath('/products/' + storeId(id));
   }
 
-  search(page: number, filters: ProductFilters) {
+  search(page: number, filters: ProductFilters, family?: Exclude<ProductFamilyKey, 'all'> | null) {
     let params = new HttpParams().set('page', page).set('limit', 10);
+    if (family) params = params.set('family', family);
     for (const [key, value] of Object.entries(filters)) {
       if (typeof value === 'string' && value) params = params.set(key, value);
     }

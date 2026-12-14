@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
@@ -44,6 +45,7 @@ import {
 @Component({
   selector: 'app-supplier-returns-page',
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ConfirmComponent,

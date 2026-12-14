@@ -134,7 +134,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
           include: {
-            lines: true,
+            lines: { orderBy: { id: 'asc' } },
             payments: { include: { reversals: true }, orderBy: { installmentNumber: 'asc' } },
           },
         });
@@ -248,7 +248,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -325,7 +325,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
@@ -400,7 +400,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          include: { lines: true },
+          include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
         const stores = [...new Set(order.lines.map((line) => line.storeId))];

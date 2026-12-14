@@ -1,3 +1,4 @@
+import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -33,6 +34,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
   selector: 'app-invoices-page',
   host: { class: 'sales-page sales-page--invoices' },
   imports: [
+    TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,

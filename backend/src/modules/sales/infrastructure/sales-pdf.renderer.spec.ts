@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { SalesDocumentsService } from '../application/sales-documents.service';
 import { SalesDocument } from '../application/sales-documents.port';
+import { quantityFr } from './commercial-pdf';
 import { SalesPdfRenderer } from './sales-pdf.renderer';
 import { renderTextPdf } from './text-pdf';
 
@@ -40,6 +41,21 @@ describe('Documents PDF commerciaux', () => {
     expect(data).toContain('/Subtype /Image');
     expect(data).toContain('/Logo Do');
     expect(data).toContain(' W n ');
+  });
+  it('affiche le total HT et le total TVA sur la facture comme sur le devis', () => {
+    for (const kind of ['INVOICE', 'PROFORMA'] as const) {
+      const data = new SalesPdfRenderer().render({ ...doc, kind }).toString('ascii');
+      expect(data).toContain(Buffer.from('Total HT  100,00 FCFA', 'latin1').toString('hex'));
+      expect(data).toContain(Buffer.from('TVA  18,00 FCFA', 'latin1').toString('hex'));
+    }
+  });
+  it('affiche les quantités sans zéros décimaux inutiles', () => {
+    const data = new SalesPdfRenderer().render(doc).toString('ascii');
+    expect(data).not.toContain(Buffer.from('1,000', 'latin1').toString('hex'));
+    expect(quantityFr('10')).toBe('10');
+    expect(quantityFr('10.000')).toBe('10');
+    expect(quantityFr('1.500')).toBe('1,5');
+    expect(quantityFr('1500.000')).toBe('1 500');
   });
   it('affiche toutes les lignes de l’adresse de l’entreprise dans l’entête', () => {
     const address =
@@ -258,7 +274,8 @@ describe('Documents PDF commerciaux', () => {
         lines: [{ sku: 'SOL', name: 'Centrale', quantity: '2.000', store: 'M1 - Dakar' }],
       })
       .toString('ascii');
-    expect(data).toContain(Buffer.from('Quantité : 2,000', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('Quantité : 2', 'latin1').toString('hex'));
+    expect(data).not.toContain(Buffer.from('2,000', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('Prix unitaire', 'latin1').toString('hex'));
   });
   it('marque un règlement contrepassé comme non valide', () => {
