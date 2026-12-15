@@ -1,24 +1,5 @@
 # CI/CD — DSolar-ERP
 
-## Responsabilités des trois workflows
-
-```mermaid
-flowchart TD
-  A[Push / PR / déclenchement manuel] --> B[ci.yml — orchestration]
-  B --> E[validation.yml — qualité backend et frontend]
-  E --> T[PostgreSQL et contrats API — intégration]
-  T --> F[deploy.yml — assemblage de la livraison]
-  F --> G[Bundle versionné + SHA256]
-  G --> H{Main + demande manuelle explicite}
-  H -->|Non| I[Artefact disponible]
-  H -->|Oui| J[Environnement production]
-  J --> K[Adaptateur SSH serveur]
-```
-
-- `ci.yml` est le déclencheur unique. Il orchestre validation, contrôle global et livraison.
-- `validation.yml` regroupe les contrôles backend, frontend, sécurité des dépendances, PostgreSQL éphémère et intégration API HTTP.
-- `deploy.yml` assemble les artefacts du commit validé. Son job de production actuel est un ancien déploiement SSH/VPS ; il ne déploie pas sur Render ni Vercel.
-
 `validation.yml` lance en parallèle les contrôles de qualité backend, l'audit des dépendances, l'intégration PostgreSQL et la qualité frontend. L'intégration API démarre NestJS sur une base PostgreSQL éphémère puis valide les contrats HTTP d'authentification depuis le frontend. La suite de parcours Chromium et son utilitaire ont été retirés ; la recette visuelle responsive n'est plus exécutée par le pipeline. Toute erreur de validation restante bloque le contrôle global et l'assemblage. Les workflows réutilisables ne possèdent pas de déclencheur push autonome. Les validations ordinaires peuvent annuler une validation obsolète de la même branche ; une mise en production manuelle utilise un groupe de concurrence distinct et ne peut pas être annulée par un nouveau push. Les anciens workflows ponctuels qui modifiaient Git sont retirés ; l'historique Git les conserve. Les contrôles utilisent des permissions de lecture ; aucun commit automatique.
 
 ## Politique de branches
