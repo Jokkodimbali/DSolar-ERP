@@ -6,6 +6,7 @@ const { PrismaClient } = require('@prisma/client');
 
 const SOURCE = 'dsolar-erp-to-site';
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
+const SITE_LOGIN_TIMEOUT_MS = 90_000;
 const PAGE_SIZE = 100;
 // Keep the publisher aligned with the ERP media upload boundary (2 MiB).
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -239,8 +240,14 @@ async function requestJson(url, options = {}) {
         throw new Error('Réponse JSON invalide du service distant.');
       }
     } catch (error) {
-      lastError = error;
-      if (!retrySafe || attempt === maxAttempts || !isRetryable(error)) break;
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      lastError = timedOut
+        ? new Error(`Délai dépassé après ${timeoutMs} ms sur ${new URL(url).pathname}.`, { cause: error })
+        : error;
+      if (!retrySafe || attempt === maxAttempts || !isRetryable(lastError)) break;
+      console.warn(
+        `Appel distant en échec, nouvelle tentative ${attempt + 1}/${maxAttempts}: ${lastError.message}`,
+      );
       await sleep(400 * 2 ** (attempt - 1));
     }
   }
@@ -261,6 +268,9 @@ function createSiteClient({ baseUrl, email, password }) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password }),
+      retrySafe: true,
+      maxAttempts: 3,
+      timeoutMs: SITE_LOGIN_TIMEOUT_MS,
     });
     if (typeof response.accessToken !== 'string' || !response.accessToken) {
       throw new Error('Connexion admin au site invalide: jeton absent.');

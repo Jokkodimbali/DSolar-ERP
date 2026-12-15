@@ -129,6 +129,36 @@ test('réessaie seulement les appels idempotents', async () => {
   assert.equal(calls, 1);
 });
 
+test('réessaie la connexion au site après un timeout transitoire', async () => {
+  const paths = [];
+  global.fetch = async (url) => {
+    const path = new URL(String(url)).pathname;
+    paths.push(path);
+    if (path === '/api/auth/login' && paths.filter((item) => item === path).length === 1) {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    }
+    if (path === '/api/auth/login') {
+      return new Response('{"accessToken":"temporary-test-token"}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response('{"ready":true,"version":1}', {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  const site = createSiteClient({
+    baseUrl: 'https://site.test/api',
+    email: 'admin@example.test',
+    password: 'not-a-real-password',
+  });
+  await site.verifySyncContract();
+
+  assert.deepEqual(paths, ['/api/auth/login', '/api/auth/login', '/api/products/integrations/erp/health']);
+});
+
 test('remplace une photo sur un identifiant Cloudinary stable signé', async () => {
   let uploadedForm;
   global.fetch = async (_url, init) => {
