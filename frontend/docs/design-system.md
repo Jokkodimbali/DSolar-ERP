@@ -10,6 +10,8 @@ Les primitives communes des formulaires, tableaux et états sont dans `shared/ui
 - Pagination : page contrôlée par le parent, aucun appel réseau interne.
 - EmptyState : absence de données et actions projetées.
 - Confirm : confirmation explicite en ligne, sans modifier directement les données.
+- Modal, KpiCard, SectionTabs, UiIcon, Toast (service et sortie) : fenêtre, indicateur, onglets de section, pictogrammes et notifications éphémères.
+- Pipe trimZeros (retire les zéros inutiles des montants et quantités), directives appDismissOutside, numeric-input, debounced-search et auto-filter-submit.
 - Classes ui-field, ui-toolbar, ui-table et ui-actions : conventions communes.
 
 Les composants ne connaissent ni les API, ni les autorisations, ni les règles métier.
@@ -22,13 +24,13 @@ Aucun dégradé. Toute couleur de statut doit être accompagnée d'un libellé.
 
 La proposition UI/UX DSolar-ERP responsive fournie par le propriétaire du projet est la référence visuelle : navigation claire, fond blanc cassé, accent framboise, pictogrammes linéaires, cartes KPI, graphique et panneaux d'activité, navigation mobile basse. Pas de dégradés.
 
-Les indicateurs sont uniquement ceux réellement retournés par les API. Les liens de navigation sont limités aux modules effectivement disponibles et autorisés. Le logo officiel, la recherche globale, les notifications et les raccourcis métier restent à intégrer.
+Les indicateurs sont uniquement ceux réellement retournés par les API. Les liens de navigation sont limités aux modules effectivement disponibles et autorisés. Le logo officiel, la recherche globale, les notifications et le raccourci Nouvelle vente sont intégrés au shell.
 
 Le graphique de facturation présente les 12 mois de l'année sélectionnée depuis l'API monthly-revenue. La table conserve les montants exacts ; seules les proportions graphiques sont calculées côté interface, avec une arithmétique entière. Les montants négatifs restent distincts sous l'axe zéro.
 
 ## Navigation opérationnelle
 
-La recherche globale interroge les cinq sources existantes autorisées par session : produits, magasins, clients, commandes, factures. Les résultats sont limités aux cinq premières lignes par catégorie et n'exposent que les libellés et références utiles. La recherche respecte les autorisations du serveur ; les liens de détail seront raccordés avec les écrans métier.
+La recherche globale interroge les cinq sources existantes autorisées par session : produits, magasins, clients, commandes, factures. Les résultats sont limités aux cinq premières lignes par catégorie et n'exposent que les libellés et références utiles. La recherche respecte les autorisations du serveur ; les liens de détail renvoient vers les écrans métier.
 
 Le centre de notifications utilise GET /notifications et le flux SSE /notifications/stream avec le jeton Bearer en en-tête. Le flux est interrompu à la fermeture de session et reconnecté après interruption, sans persistance de jeton. La lecture individuelle et collective est enregistrée exclusivement par le backend.
 
@@ -48,7 +50,7 @@ Les pages métier réutilisent PageHeader, les panneaux .panel, les champs .ui-f
 
 ## Utilisateurs et menus déroulants
 
-Le module Utilisateurs (permission users.manage) réutilise les primitives partagées. GET /users retourne explicitement status et roleCodes en plus de l'identité publique. La création et les modifications utilisent les DTO NestJS existants, avec les seuls rôles ADMIN et MAGASINIER. La désactivation est définitive dans l'interface actuelle : le backend ne fournit pas de route de réactivation. La désactivation de son propre compte n'est pas proposée. Les droits, révocations de sessions et protections du dernier administrateur sont appliqués au serveur. Aucun secret de compte n'est exposé par la liste.
+Le module Utilisateurs (permission users.manage) réutilise les primitives partagées. GET /users retourne explicitement status et roleCodes en plus de l'identité publique. La création et les modifications utilisent les DTO NestJS existants, avec les rôles ADMIN, MAGASINIER et COMMERCIAL. Un compte désactivé peut être réactivé (PATCH /users/:id/enable). La désactivation de son propre compte n'est pas proposée. Les droits, révocations de sessions et protections du dernier administrateur sont appliqués au serveur. Aucun secret de compte n'est exposé par la liste.
 
 La directive appDismissOutside ferme les panneaux transitoires lors d'un clic extérieur ou d'Échap, avec restauration du focus sur le déclencheur pour Échap. Les déclencheurs externes explicitement déclarés sont exclus du clic extérieur de leur panneau. Les nouveaux menus doivent réutiliser cette directive ; les filtres natifs select conservent le comportement du navigateur.
 
@@ -56,9 +58,15 @@ La directive appDismissOutside ferme les panneaux transitoires lors d'un clic ex
 
 La page Produits utilise les filtres et la pagination du serveur, les références réelles, les DTO du catalogue et le service média authentifié. Le SKU est immuable après création. Les montants sont transmis sous forme de chaînes décimales ; le serveur clôture les périodes tarifaires. Les seuls formats d'image acceptés sont PNG et JPEG, 2 Mio maximum. Les mutations sont réservées à products.manage. Les références disposent d'une liste et d'une modification de libellé. Les catégories sans enfant ni produit et les marques sans produit peuvent être supprimées avec confirmation. Les codes, la hiérarchie existante et les taux fiscaux sont conservés ; un changement de taux exige un nouveau régime. Aucun régime fiscal n'est supprimé.
 
+## Sections de produits et page de vente
+
+Le catalogue est réparti en quatre familles, chacune avec sa page et ses champs techniques : Solaire (`/materiel-solaire`), Agricole (`/materiel-agricole`), Plomberie (`/materiel-plomberie`) et Électricité (`/electricite`), en plus de la vue complète `/produits`. Les attributs propres à chaque famille sont stockés dans `Product.attributes`.
+
+La page de vente (`/ventes/nouvelle`) range les produits par section, affiche leurs noms en entier et propose les boutons **Tous / Solaire / Agricole / Plomberie / Électricité** (composant de bascule `.document-section-filters`, `aria-pressed`). Le filtre est appliqué par le serveur (`family`) ; les articles déjà ajoutés restent dans le devis quand on change de section.
+
 ## Stocks — consultation, ajustements et journal
 
-L'écran /stocks présente quatre compteurs de références (pas de somme de pièces et de mètres), le magasin actif autorisé, les quantités exactes retournées par NestJS, la recherche et une pagination d'affichage. Les ajustements conservent une clé UUID et une commande immuable pendant les tentatives de la même opération. Le journal /inventory/stores/:storeId/movements/search utilise une pagination serveur et inclut les mouvements des produits devenus inactifs. Les droits sont revérifiés côté serveur pour chaque consultation. Les transferts et inventaires physiques seront intégrés dans un lot distinct.
+L'écran /stocks présente quatre compteurs de références (pas de somme de pièces et de mètres), le magasin actif autorisé, les quantités exactes retournées par NestJS, la recherche et une pagination d'affichage. Les ajustements conservent une clé UUID et une commande immuable pendant les tentatives de la même opération. Le journal /inventory/stores/:storeId/movements/search utilise une pagination serveur et inclut les mouvements des produits devenus inactifs. Les droits sont revérifiés côté serveur pour chaque consultation. Les transferts et inventaires physiques ont leurs propres pages (voir la section suivante).
 
 ## Transferts et inventaires physiques
 

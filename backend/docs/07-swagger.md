@@ -29,4 +29,4 @@ Les DTO contiennent les métadonnées OpenAPI : champs requis/facultatifs, types
 
 Le téléchargement de fichiers, les uploads multipart (champ file) et le flux SSE sont documentés selon leur type de contenu. Pour SSE, utiliser un client compatible avec les en-têtes Bearer ; Swagger UI n'est pas un client SSE temps réel dédié.
 
-Les tests de génération OpenAPI exécutés dans Jest vérifient les 214 routes, la sécurité, les DTO clés, les fichiers et le résumé financier sans connexion à Neon. Ne jamais activer Swagger sur une instance de production : la condition de démarrage interdit son montage dans ce mode, même si ENABLE_SWAGGER=true.
+Les tests de génération OpenAPI exécutés dans Jest vérifient les 240 routes, la sécurité, les DTO clés, les fichiers et le résumé financier sans connexion à Neon. Ne jamais activer Swagger sur une instance de production : la condition de démarrage interdit son montage dans ce mode, même si ENABLE_SWAGGER=true.

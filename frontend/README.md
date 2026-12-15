@@ -1,31 +1,79 @@
 # DSolar-ERP — Frontend
 
-Application Angular 21 LTS, TypeScript 5.9 strict, composants standalone, routes lazy, RxJS et signals. Développement en français, sans données fictives ni logique financière dupliquée.
+Application Angular 21, TypeScript 5.9 strict, composants standalone, routes chargées à la demande, RxJS et signals, formulaires réactifs typés. Interface en français, sans données fictives et sans logique financière dupliquée : le backend NestJS reste l'autorité des droits, des transitions et des calculs.
 
 ## Démarrage
 
-Node.js 22.12+ (branche 22), npm 11.6.2. Installer cette version de npm avec `npm install --global npm@11.6.2` si nécessaire. Depuis frontend/ : exécuter `npm ci`, puis `npm start`. Le proxy de développement relaie /api vers localhost:3000. Démarrer le backend séparément avec sa base de développement. Aucun secret, URL PostgreSQL ou clé JWT dans le navigateur. Pour Vercel, définir `frontend/` comme répertoire racine et conserver le routage de `vercel.json` : `/api/*` va vers Render et les routes Angular renvoient vers `index.html`. Régler dans Render `CORS_ORIGINS` sur l'origine HTTPS Vercel. L'image Docker frontend sert à l'exécution autonome sous Nginx ; Vercel construit directement le site statique Angular.
+Node.js 22.12+ (branche 22), npm 11.6.2 (`npm install --global npm@11.6.2` si nécessaire). Depuis `frontend/` :
 
-## Architecture
+```bash
+npm ci
+npm start        # http://localhost:4200
+```
 
-- core/api : transport, préfixe, erreurs et intercepteur.
-- features/auth : contrats de domaine, port HTTP, service de session, guards et écran.
-- features/dashboard : contrat de lecture, adaptateur API et présentation.
-- layout : shell responsive et navigation.
-- shared : réservé aux composants véritablement réutilisables.
+Le proxy de développement ([proxy.conf.json](proxy.conf.json)) relaie `/api` vers `http://localhost:3000`. Démarrer le backend séparément avec sa base de développement. Aucun secret, URL PostgreSQL ou clé JWT n'est présent dans le navigateur.
 
-Les DTO externes sont validés à l'exécution depuis unknown. Les montants restent des chaînes. Le backend est l'autorité des droits, transitions et calculs. Les guards frontend ne remplacent pas la sécurité serveur. Les tokens sont conservés seulement en mémoire, sans localStorage/sessionStorage : un rechargement nécessite une nouvelle connexion. Le renouvellement est mutualisé pour éviter la révocation concurrente des refresh tokens. Les lectures sont rejouées au plus une fois dans la même session ; aucune mutation n’est rejouée automatiquement. Les requêtes authentifiées restent limitées au préfixe relatif /api/v1.
+## Structure
+
+```text
+src/app/
+├── core/api/          # préfixe /api/v1, erreurs, intercepteurs (jeton, position, toasts, cache de pages)
+├── core/routing/      # réutilisation des pages détachées
+├── layout/            # shell responsive : menu latéral, en-tête, recherche globale, notifications
+├── shared/ui/         # composants et directives réutilisables (voir docs/design-system.md)
+└── features/          # un dossier par domaine : domain/ · infrastructure/ · presentation/
+```
+
+Domaines : `auth`, `dashboard`, `sales`, `products`, `inventory`, `procurement`, `stores`, `treasury`, `expenses`, `accounting`, `audit`, `notifications`, `search`, `settings`, `users`. Dans chaque domaine, `domain/` porte les contrats et règles pures, `infrastructure/` les adaptateurs HTTP, `presentation/` les pages et composants. Les réponses de l'API sont validées à l'exécution depuis `unknown`. Les montants restent des chaînes décimales.
+
+## Écrans et routes
+
+| Route                                                                            | Contenu                                                                             | Accès (permission)                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `/connexion`                                                                     | Connexion                                                                           | visiteur                                                             |
+| `/`                                                                              | Accueil                                                                             | session                                                              |
+| `/tableau-de-bord` (+ `/activite`)                                               | Indicateurs, graphique mensuel, activité récente                                    | `sales.read` ou `users.manage`                                       |
+| `/ventes`                                                                        | Commandes, devis (proformas), factures, avoirs, règlements, clients, nouvelle vente | `sales.read` ; création : permissions de vente, produits et magasins |
+| `/produits`                                                                      | Catalogue complet                                                                   | `products.read`                                                      |
+| `/materiel-solaire`, `/materiel-agricole`, `/materiel-plomberie`, `/electricite` | Une section par famille de produits, avec ses champs techniques                     | `products.read`                                                      |
+| `/approvisionnements`                                                            | Fournisseurs, commandes d'achat, réceptions, retours                                | `inventory.manage` ; retours : `users.manage` ou `inventory.manage`  |
+| `/magasins`                                                                      | Magasins                                                                            | `stores.read`                                                        |
+| `/stocks`                                                                        | Stocks, transferts, inventaires, alertes                                            | `stores.read` ou `inventory.read`                                    |
+| `/comptabilite`                                                                  | Espace comptable, TVA mensuelle, trésorerie, dépenses                               | `users.manage` ; trésorerie et dépenses : aussi `sales.read`         |
+| `/notifications`, `/audit`                                                       | Notifications, journal d'audit                                                      | selon les permissions                                                |
+| `/parametres`                                                                    | Entreprise, logo, cachet, signature                                                 | administration                                                       |
+| `/utilisateurs`, `/utilisateurs/mon-compte`                                      | Comptes et accès ; mon compte                                                       | `users.manage` ; mon compte : session                                |
+
+Les gardes ([auth.guards.ts](src/app/features/auth/application/auth.guards.ts)) améliorent l'expérience mais ne remplacent jamais les contrôles du backend. Le menu n'affiche que les rubriques autorisées pour la session. Anciennes adresses redirigées : `/banque`, `/gestion-financiere/*`, `/tresorerie`, `/depenses`, `/mon-compte`.
+
+### Page de vente
+
+La page `/ventes/nouvelle` compose un devis en deux étapes. Le catalogue affiche les noms de produits en entier, rangés par section, avec des boutons **Tous / Solaire / Agricole / Plomberie / Électricité** pour filtrer côté serveur ; la recherche s'applique à la section choisie et les articles déjà ajoutés restent dans le devis. Les prix, la TVA et les magasins sont repris automatiquement du catalogue : le vendeur ne peut pas baisser un prix. Seul l'administrateur saisit la ligne « Installation » (sans TVA).
+
+## Session et sécurité
+
+- La connexion utilise les routes `/auth/browser/*`. Le jeton de renouvellement est un cookie `dsolar_refresh` (HttpOnly, SameSite=Strict, 7 jours, requêtes marquées par l'en-tête `X-DSolar-Browser`) que le JavaScript ne lit jamais. Le jeton d'accès reste uniquement en mémoire ; un rechargement de page le reconstitue par un renouvellement silencieux tant que le cookie est valide.
+- Le renouvellement est mutualisé pour éviter la révocation concurrente des refresh tokens. Les lectures sont rejouées au plus une fois après un 401 ; aucune mutation n'est rejouée automatiquement.
+- Les requêtes authentifiées sont limitées au préfixe relatif `/api/v1`.
+- Pour tracer les actions, l'application envoie la position du navigateur (en-tête `X-Client-Position`, si l'utilisateur l'autorise) ; le backend la stocke dans le journal d'audit.
+- Les mutations réussies vident le cache des pages détachées pour ne jamais afficher de données périmées.
 
 ## Qualité
 
-npm run typecheck, npm run lint, npm test, npm run format:check, npm run build. Le workflow frontend.yml est appelé par ci.yml et valide le socle indépendamment du backend. Les deux validations sont requises pour la livraison. La charte initiale reprend framboise, bleu nuit, blanc et beige clair, sans dégradé. Le logo officiel reste à intégrer (le mot-symbole provisoire n'est pas le logo officiel).
+```bash
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+# ou, en une fois :
+npm run check
+```
 
-## Périmètre initial
+ESLint n'accepte aucun avertissement ; `npm run lint:fix` et `npm run format` corrigent avant un commit. Les tests utilisent Vitest (`npm test` lance `vitest run`). Le workflow [validation.yml](../.github/workflows/validation.yml) rejoue ces contrôles et un job d'intégration confronte les contrats d'authentification du frontend au véritable NestJS sur un PostgreSQL éphémère. Une recette navigateur complète reste nécessaire avant une mise en production : la compilation et les tests ne la remplacent pas.
 
-Connexion réelle, déconnexion, session, guards, shell responsive, lecture des indicateurs globaux du backend réservée au périmètre administratif. Les autres interfaces seront développées module par module. La compatibilité intégrale ne peut être affirmée qu'après tests de recette sur toutes les routes utilisées. Voir ../backend/docs/05-integration-frontend.md et ../backend/docs/07-swagger.md.
+## Déploiement
 
-## Module authentification
+Vercel construit directement Angular : `frontend/` comme répertoire racine, Node.js 22, `npm run build`, sortie `dist/dsolar-erp/browser`. [vercel.json](vercel.json) relaie `/api/*` vers le service Render, renvoie les routes Angular vers `index.html` et définit la politique de sécurité du contenu. Régler dans Render `CORS_ORIGINS` sur l'origine HTTPS Vercel. Le [Dockerfile](Dockerfile) sert à exécuter la version statique derrière Nginx hors Vercel.
 
-Les quatre endpoints `/auth/login`, `/auth/refresh`, `/auth/logout` et `/auth/me` sont intégrés. La page Mon compte lit les droits effectifs et les magasins affectés. Aucun rôle n'est déduit de manière arbitraire. Les requêtes anciennes ne doivent jamais alimenter une nouvelle session. Les mutations ne sont pas rejouées après 401. En cas d'échec de révocation, la session locale est supprimée avec un avertissement explicite. Le renouvellement et la déconnexion sont bornés à 15 secondes par requête.
+## Charte
 
-Avant un commit : `npm run lint:fix`, `npm run format`, puis `npm run check`. ESLint n'accepte aucun avertissement. Le CI ne modifie pas Git ; une anomalie bloque la livraison. Tests Vitest du cycle de session et de l'intercepteur HTTP avec doubles contrôlés ; un job d’intégration HTTP confronte aussi les contrats frontend aux quatre routes d’authentification du véritable NestJS, à PostgreSQL éphémère et aux permissions du magasinier. Une recette navigateur complète reste nécessaire.
+Voir [docs/design-system.md](docs/design-system.md). Palette framboise, bleu nuit, blanc et beige clair, sans dégradé ; le logo officiel est `public/d-solar-and-agri.svg`.
+
+Références backend : [intégration frontend](../backend/docs/05-integration-frontend.md) et [Swagger](../backend/docs/07-swagger.md).

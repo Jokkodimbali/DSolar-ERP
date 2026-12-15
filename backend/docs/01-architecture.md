@@ -2,7 +2,7 @@
 
 ## 1. Positionnement
 
-DSolar-ERP est une API de gestion interne. NestJS 11, TypeScript strict, Prisma 6 et PostgreSQL (Neon prévu pour le déploiement) composent le backend. Node.js 22 est utilisé dans le CI. L'interface Angular est un consommateur séparé dans `frontend/`. L'API n'est pas le site marchand public.
+DSolar-ERP est une API de gestion interne. NestJS 11, TypeScript strict, Prisma 6 et PostgreSQL (hébergé sur Neon en production) composent le backend. Node.js 22 est utilisé dans le CI. L'interface Angular est un consommateur séparé dans `frontend/`. L'API n'est pas le site marchand public.
 
 Le backend est un **monolithe modulaire** : un seul processus NestJS et une base relationnelle, avec des frontières fonctionnelles. Il s'inspire de Clean Architecture, DDD et des ports/adaptateurs ; ce n'est pas une implémentation puriste : plusieurs services utilisent les exceptions NestJS et des invariants transactionnels résident dans les repositories Prisma. Il n'y a ni microservices, ni broker d'événements externe, ni bus distribué obligatoire.
 

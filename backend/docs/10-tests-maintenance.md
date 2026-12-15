@@ -2,7 +2,7 @@
 
 ## Situation de référence
 
-Le commit e44804ae427e5227965ca1829f994fc9b1763010, après séparation backend/frontend, a été validé par le [pipeline 45433363023](https://github.com/Jokkodimbali/DSolar-ERP/actions/runs/45433363023) : les trois jobs ont réussi. Ce constat est limité à cette version du code.
+Le dépôt contient un backend NestJS (tests Jest sous `src/`, plus des scripts d'intégration sous `scripts/`) et un frontend Angular (tests Vitest). L'intégration continue rejoue l'ensemble à chaque push et pull request ; un pipeline vert ne vaut que pour la version du code testée.
 
 ## Tests locaux
 
@@ -24,19 +24,21 @@ Jest exécute les fichiers .spec.ts situés sous src/. Les tests conditionnels P
 
 ## GitHub Actions
 
-Le workflow réutilisable [backend.yml](../../.github/workflows/backend.yml) est appelé par [ci.yml](../../.github/workflows/ci.yml) sur push main/dev, pull requests et déclenchement manuel. Son working-directory est backend/ et le cache npm pointe sur backend/package-lock.json. Il comporte trois jobs :
+Trois workflows existent dans [.github/workflows](../../.github/workflows) : [ci.yml](../../.github/workflows/ci.yml) (point d'entrée : appelle la validation, puis une porte de qualité et la publication), [validation.yml](../../.github/workflows/validation.yml) (les contrôles) et [deploy.yml](../../.github/workflows/deploy.yml) (paquet de déploiement et mise en production par SSH). `validation.yml` comporte cinq jobs :
 
-| Job | Contenu |
-| --- | --- |
-| quality | Génération/validation Prisma, TypeScript, ESLint, Jest, compilation, garde de base locale, Prettier |
-| dependency-security | Installation sans scripts, npm audit des dépendances de production au seuil high |
-| postgres-integration | Service PostgreSQL 16 éphémère, migrations, smoke, intégrations métier et contrôles de rôle SQL |
+| Job                          | Contenu                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------- |
+| backend-quality              | Génération/validation Prisma, TypeScript, ESLint, Jest, compilation, garde de base locale, Prettier |
+| backend-dependency-security  | Installation sans scripts, npm audit des dépendances de production au seuil high                    |
+| backend-postgres-integration | Service PostgreSQL 16 éphémère, migrations, smoke, intégrations métier et contrôles de rôle SQL     |
+| frontend-quality             | Typage, ESLint, Prettier, tests Vitest et compilation Angular                                       |
+| api-contract-integration     | Contrats d'authentification du frontend confrontés au vrai backend sur PostgreSQL éphémère          |
 
 Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
 
 Les tests HTTP sur notifications et images se trouvent dans [new-endpoints.spec.ts](../src/infrastructure/http/new-endpoints.spec.ts). Ils utilisent NestJS et des doubles des ports ; ils ne remplacent pas des tests de bout en bout sur une base réelle de préproduction.
 
-Le workflow de formatage fournit un patch de diagnostic en cas d'échec, sans rendre le contrôle facultatif. Les workflows ponctuels de remédiation ont été retirés ; consulter [l'organisation CI/CD](../../.github/README.md).
+Consulter [l'organisation CI/CD](../../.github/README.md).
 
 ## Préparer une modification
 

@@ -13,7 +13,9 @@ Content-Type: application/json
 {"email":"admin@example.test","password":"<mot-de-passe-local>"}
 ```
 
-Réponse : objet avec `jetonAcces`, `jetonRenouvellement`, `utilisateur`. Utiliser `Authorization: Bearer <jetonAcces>` pour les routes protégées. GET /auth/me permet de récupérer l'identité. POST /auth/refresh et /auth/logout acceptent `{"refreshToken":"<jeton>"}`. Le renouvellement doit être unique et partagé entre les requêtes concurrentes ; éviter les renouvellements en parallèle. Un 401 non récupérable doit vider l'état de session et rediriger vers la connexion. Un 403 ne doit pas déclencher de rafraîchissement infini.
+**Session navigateur (utilisée par le frontend Angular).** `POST /auth/browser/login`, `/auth/browser/refresh` et `/auth/browser/logout` exigent l'en-tête `X-DSolar-Browser: 1`. Le jeton de renouvellement n'apparaît jamais dans le JSON : il est posé dans le cookie HttpOnly `dsolar_refresh` (SameSite=Strict, chemin `/api/v1/auth/browser`, 7 jours, Secure en production). Le jeton d'accès est gardé en mémoire ; après un rechargement de page, le frontend appelle `/auth/browser/refresh` pour le reconstituer. `PATCH /auth/me` met à jour le compte courant. Le frontend peut aussi envoyer l'en-tête `X-Client-Position` pour la traçabilité de l'audit.
+
+**Jetons dans le corps (clients non navigateur).** Réponse : objet avec `jetonAcces`, `jetonRenouvellement`, `utilisateur`. Utiliser `Authorization: Bearer <jetonAcces>` pour les routes protégées. GET /auth/me permet de récupérer l'identité. POST /auth/refresh et /auth/logout acceptent `{"refreshToken":"<jeton>"}`. Le renouvellement doit être unique et partagé entre les requêtes concurrentes ; éviter les renouvellements en parallèle. Un 401 non récupérable doit vider l'état de session et rediriger vers la connexion. Un 403 ne doit pas déclencher de rafraîchissement infini.
 
 Le menu se construit à partir des permissions et du rôle ; les guards Angular améliorent l'UX mais ne remplacent jamais les guards backend.
 
@@ -53,7 +55,7 @@ Les notifications ajoutent enabled et unread ; leur limite par défaut est 50. L
 
 Exemples de listes :
 
-- GET /products/search?page=1&limit=25&search=panneau&active=true
+- GET /products/search?page=1&limit=25&search=panneau&active=true (le paramètre `family=solar|agricultural|plumbing|electricity` filtre par section ; `POST /products/commercial-options` renvoie les options commerciales d'un produit, dont sa `family`)
 - GET /customers/search?page=1&limit=25&search=client
 - GET /sales-orders/search?page=1&limit=25&status=CONFIRMED
 - GET /purchase-orders/search?page=1&limit=25&outstanding=true
@@ -77,7 +79,7 @@ La clé est propre à une intention de paiement et doit être conservée pour un
 
 ## 5. Téléversement et PDF
 
-POST /media/company/logo ou POST /media/products/:id/photo avec multipart/form-data, champ file unique. Laisser le navigateur produire le boundary ; ne pas définir manuellement Content-Type. Prévisualiser le fichier et afficher les contraintes de format/dimensions. La réponse contient id, mimeType, createdAt, url et message. La lecture GET /media/images/:id nécessite Bearer : utiliser HttpClient avec responseType blob, puis URL.createObjectURL et révoquer l'URL lorsqu'elle n'est plus nécessaire. Ne jamais placer le JWT dans une URL.
+POST /media/company/logo, POST /media/company/stamp, POST /media/company/signature ou POST /media/products/:id/photo avec multipart/form-data, champ file unique. Laisser le navigateur produire le boundary ; ne pas définir manuellement Content-Type. Prévisualiser le fichier et afficher les contraintes de format/dimensions. La réponse contient id, mimeType, createdAt, url et message. La lecture GET /media/images/:id nécessite Bearer : utiliser HttpClient avec responseType blob, puis URL.createObjectURL et révoquer l'URL lorsqu'elle n'est plus nécessaire. Ne jamais placer le JWT dans une URL.
 
 Pour le logo, téléverser puis utiliser l'URL interne retournée dans PUT /settings/company. GET /settings/company fournit la révision ; envoyer expectedRevision (0 lors de la première version). Un conflit 409 implique relecture des paramètres. Les champs texte du DTO sont requis sauf timeZone optionnel ; utiliser une chaîne vide pour les champs facultatifs métier.
 
@@ -114,6 +116,7 @@ Le frontend consomme `GET /accounting/workspace` pour afficher la période activ
 - `GET /accounting/periods/:id/trial-balance`
 - `GET /accounting/periods/:id/export/pdf`
 - `GET /accounting/periods/:id/export/xlsx`
+- `GET /accounting/vat/monthly` (+ `/export/pdf`, `/export/xlsx`) et `POST /accounting/vat/payments` pour la TVA mensuelle
 - `POST /accounting/entries/:id/reverse` avec `periodId`, `date`, `reason` et une `operationKey` UUID
 
 Le référentiel, les règles d’imputation, les journaux et les périodes sont créés et entretenus par le backend. Il n’existe pas de formulaire de paramétrage comptable ni de route de saisie manuelle d’écriture. Le worker traite les pièces métier de façon idempotente et journalise ses échecs ; le frontend affiche ces états et ne refait jamais les calculs.

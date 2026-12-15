@@ -13,6 +13,8 @@ npm ci
 cp .env.example .env
 npm run prisma:generate
 npm run prisma:validate
+npm run prisma:deploy      # applique les migrations sur la base locale
+npm run bootstrap:admin    # crée le premier administrateur (voir docs/09-exploitation.md)
 npm run start:dev
 ```
 
@@ -35,16 +37,31 @@ npm run build
 node --test scripts/local-integration-database.test.cjs
 ```
 
-Les tests PostgreSQL utilisent une base éphémère dédiée (voir le workflow qualité à la racine).
+Les tests PostgreSQL utilisent une base éphémère dédiée (voir les workflows `.github/workflows/ci.yml` et `validation.yml`).
 Les migrations versionnées sont conservées dans `prisma/migrations/`.
 Leur déplacement n'exige pas de régénération ni de réinitialisation de la base.
 
+## Scripts utiles
+
+| Commande                                                       | Rôle                                                                                                    |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run start:dev` / `npm run build` / `npm run start:prod`   | Développement avec rechargement, compilation, exécution de `dist/main.js`                               |
+| `npm test` / `npm run test:integration`                        | Tests unitaires (Jest) ; test d'intégration HTTP (`scripts/integration-smoke.cjs`)                      |
+| `npm run prisma:migrate` / `prisma:deploy` / `prisma:validate` | Nouvelle migration en développement ; application des migrations existantes ; validation du schéma      |
+| `npm run bootstrap:admin` (alias `seed:admin`)                 | Crée ou met à jour l'administrateur initial (`ADMIN_EMAIL`, `ADMIN_PASSWORD` de 16 caractères minimum)  |
+| `npm run seed:demo`                                            | Données de démonstration, base locale uniquement ([demo-data.md](docs/demo-data.md))                    |
+| `npm run seed:catalog`                                         | Import ponctuel du catalogue public D-Solar ([seeds/dsolar-catalog](seeds/dsolar-catalog/README.md))    |
+| `npm run sync:catalog`                                         | Synchronisation du catalogue ERP vers le site D-Solar ([dsolar-site-sync.md](docs/dsolar-site-sync.md)) |
+| `npm run test:catalog-sync`                                    | Tests du script de synchronisation                                                                      |
+
 ## Architecture
 
-- `src/modules/` : modules métier, présentation, application, domaine et infrastructure.
+- `src/modules/` : 16 modules métier, présentation, application, domaine et infrastructure.
 - `src/infrastructure/` : infrastructure commune, sécurité HTTP et Prisma.
 - `src/shared/` : fonctions et types partagés.
-- `scripts/` : contrôles d'intégration et provisionnement des privilèges SQL.
+- `scripts/` : intégration, graines (`seed-*`), synchronisation du catalogue et provisionnement des privilèges SQL.
+- `prisma/` : schéma et migrations versionnées.
+- `seeds/` : jeux de données du catalogue.
 - `docs/` : documentation technique du backend.
 
 Les controllers délèguent la logique métier aux services applicatifs ; les repositories gèrent la persistance.

@@ -6,18 +6,18 @@ Toutes les routes incluent `/api/v1`. Les permissions déclarées ne remplacent 
 
 [Controller source](../src/modules/procurement/presentation/goods-receipts.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/goods-receipts` | inventory.read | `list` |
-| GET | `/api/v1/goods-receipts/:id` | inventory.read | `get` |
-| POST | `/api/v1/goods-receipts` | inventory.manage | `create` |
-| POST | `/api/v1/goods-receipts/:id/cancel` | inventory.manage | `cancel` |
-| POST | `/api/v1/goods-receipts/:id/confirm` | inventory.manage | `confirm` |
+| Méthode | Route                                | Accès déclaré    | Handler   |
+| ------- | ------------------------------------ | ---------------- | --------- |
+| GET     | `/api/v1/goods-receipts`             | inventory.manage | `list`    |
+| GET     | `/api/v1/goods-receipts/:id`         | inventory.manage | `get`     |
+| POST    | `/api/v1/goods-receipts`             | inventory.manage | `create`  |
+| POST    | `/api/v1/goods-receipts/:id/cancel`  | inventory.manage | `cancel`  |
+| POST    | `/api/v1/goods-receipts/:id/confirm` | inventory.manage | `confirm` |
 
 ```typescript
 list(@CurrentUserId() actorId: string)
 get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-create(@Body() dto: CreateGoodsReceiptDto, @CurrentUserId() actorId: string)
+create(@Body() dto: GoodsReceiptsCreateGoodsReceiptDto, @CurrentUserId() actorId: string)
 cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 ```
@@ -25,22 +25,27 @@ confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string
 DTO définis dans ce controller :
 
 ```typescript
-class ReceiptLineDto {
-  @IsUUID() productId!: string;
-  @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) quantity!: number;
-  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) unitCost!: number;
+class GoodsReceiptsReceiptLineDto {
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
+  @IsInt({ message: WHOLE_QUANTITY_MESSAGE })
+  @Min(1)
+  @Max(MAX_WHOLE_QUANTITY)
+  @SwaggerField({ type: Number, minimum: 1, maximum: MAX_WHOLE_QUANTITY })
+  quantity!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) unitCost!: number;
 }
 
-class CreateGoodsReceiptDto {
-  @IsString() @IsNotEmpty() @MaxLength(100) number!: string;
-  @IsUUID() purchaseOrderId!: string;
-  @IsUUID() storeId!: string;
+class GoodsReceiptsCreateGoodsReceiptDto {
+  @IsString() @IsNotEmpty() @MaxLength(100) @SwaggerField({ type: String, maxLength: 100 }) number!: string;
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) purchaseOrderId!: string;
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) storeId!: string;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
-  @Type(() => ReceiptLineDto)
-  lines!: ReceiptLineDto[];
+  @Type(() => GoodsReceiptsReceiptLineDto)
+  @SwaggerField({ type: () => [GoodsReceiptsReceiptLineDto], minItems: 1, maxItems: 100 })
+  lines!: GoodsReceiptsReceiptLineDto[];
 }
 ```
 
@@ -48,27 +53,40 @@ class CreateGoodsReceiptDto {
 
 [Controller source](../src/modules/procurement/presentation/procurement-search.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/suppliers/search` | inventory.read | `suppliers` |
-| GET | `/api/v1/purchase-orders/search` | inventory.read | `orders` |
-| GET | `/api/v1/goods-receipts/search` | inventory.read | `receipts` |
+| Méthode | Route                            | Accès déclaré    | Handler     |
+| ------- | -------------------------------- | ---------------- | ----------- |
+| GET     | `/api/v1/suppliers/search`       | inventory.manage | `suppliers` |
+| GET     | `/api/v1/purchase-orders/search` | inventory.manage | `orders`    |
+| GET     | `/api/v1/goods-receipts/search`  | inventory.manage | `receipts`  |
 
 ```typescript
-suppliers(@CurrentUserId() actor: string, @Query() query: ProcurementQueryDto)
-orders(@CurrentUserId() actor: string, @Query() query: ProcurementQueryDto)
-receipts(@CurrentUserId() actor: string, @Query() query: ProcurementQueryDto)
+suppliers(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto)
+orders(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto)
+receipts(@CurrentUserId() actor: string, @Query() query: ProcurementSearchProcurementQueryDto)
 ```
 
 DTO définis dans ce controller :
 
 ```typescript
-class ProcurementQueryDto extends PageQueryDto {
-  @IsOptional() @IsIn(['true', 'false']) active?: string;
-  @IsOptional() @IsIn(['true', 'false']) outstanding?: string;
-  @IsOptional() @IsString() @MaxLength(40) status?: string;
-  @IsOptional() @IsUUID() supplierId?: string;
-  @IsOptional() @IsUUID() storeId?: string;
+class ProcurementSearchProcurementQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  @SwaggerField({ required: false, enum: ['true', 'false'] })
+  active?: string;
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  @SwaggerField({ required: false, enum: ['true', 'false'] })
+  outstanding?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  @SwaggerField({ required: false, type: String, maxLength: 40 })
+  status?: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  supplierId?: string;
+  @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) storeId?: string;
 }
 ```
 
@@ -76,22 +94,22 @@ class ProcurementQueryDto extends PageQueryDto {
 
 [Controller source](../src/modules/procurement/presentation/purchase-orders.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/purchase-orders` | inventory.read | `list` |
-| GET | `/api/v1/purchase-orders/outstanding` | inventory.read | `outstanding` |
-| GET | `/api/v1/purchase-orders/:id` | inventory.read | `get` |
-| GET | `/api/v1/purchase-orders/:id/progress` | inventory.read | `progress` |
-| POST | `/api/v1/purchase-orders` | inventory.manage | `create` |
-| POST | `/api/v1/purchase-orders/:id/cancel` | inventory.manage | `cancel` |
-| POST | `/api/v1/purchase-orders/:id/confirm` | inventory.manage | `confirm` |
+| Méthode | Route                                  | Accès déclaré    | Handler       |
+| ------- | -------------------------------------- | ---------------- | ------------- |
+| GET     | `/api/v1/purchase-orders`              | inventory.manage | `list`        |
+| GET     | `/api/v1/purchase-orders/outstanding`  | inventory.manage | `outstanding` |
+| GET     | `/api/v1/purchase-orders/:id`          | inventory.manage | `get`         |
+| GET     | `/api/v1/purchase-orders/:id/progress` | inventory.manage | `progress`    |
+| POST    | `/api/v1/purchase-orders`              | inventory.manage | `create`      |
+| POST    | `/api/v1/purchase-orders/:id/cancel`   | inventory.manage | `cancel`      |
+| POST    | `/api/v1/purchase-orders/:id/confirm`  | inventory.manage | `confirm`     |
 
 ```typescript
 list()
 outstanding()
 get(@Param('id', ParseUUIDPipe) id: string)
-progress(@Param('id', ParseUUIDPipe) id: string,)
-create(@Body() dto: CreatePurchaseOrderDto, @CurrentUserId() actorId: string,)
+progress(@Param('id', ParseUUIDPipe) id: string)
+create(@Body() dto: PurchaseOrdersCreatePurchaseOrderDto, @CurrentUserId() actorId: string)
 cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 ```
@@ -99,21 +117,26 @@ confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string
 DTO définis dans ce controller :
 
 ```typescript
-class PurchaseOrderLineDto {
-  @IsUUID() productId!: string;
-  @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) quantity!: number;
-  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) unitCost!: number;
+class PurchaseOrdersPurchaseOrderLineDto {
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
+  @IsInt({ message: WHOLE_QUANTITY_MESSAGE })
+  @Min(1)
+  @Max(MAX_WHOLE_QUANTITY)
+  @SwaggerField({ type: Number, minimum: 1, maximum: MAX_WHOLE_QUANTITY })
+  quantity!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) unitCost!: number;
 }
 
-class CreatePurchaseOrderDto {
-  @IsString() @IsNotEmpty() @MaxLength(100) number!: string;
-  @IsUUID() supplierId!: string;
+class PurchaseOrdersCreatePurchaseOrderDto {
+  @IsString() @IsNotEmpty() @MaxLength(100) @SwaggerField({ type: String, maxLength: 100 }) number!: string;
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) supplierId!: string;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
-  @Type(() => PurchaseOrderLineDto)
-  lines!: PurchaseOrderLineDto[];
+  @Type(() => PurchaseOrdersPurchaseOrderLineDto)
+  @SwaggerField({ type: () => [PurchaseOrdersPurchaseOrderLineDto], minItems: 1, maxItems: 100 })
+  lines!: PurchaseOrdersPurchaseOrderLineDto[];
 }
 ```
 
@@ -121,9 +144,9 @@ class CreatePurchaseOrderDto {
 
 [Controller source](../src/modules/procurement/presentation/supplier-purchases.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/suppliers/:id/purchases-summary` | users.manage | `summary` |
+| Méthode | Route                                     | Accès déclaré | Handler   |
+| ------- | ----------------------------------------- | ------------- | --------- |
+| GET     | `/api/v1/suppliers/:id/purchases-summary` | users.manage  | `summary` |
 
 ```typescript
 summary(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
@@ -133,20 +156,20 @@ summary(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string
 
 [Controller source](../src/modules/procurement/presentation/suppliers.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/suppliers` | inventory.read | `list` |
-| GET | `/api/v1/suppliers/:id` | inventory.read | `get` |
-| POST | `/api/v1/suppliers` | inventory.manage | `create` |
-| PATCH | `/api/v1/suppliers/:id` | inventory.manage | `update` |
-| POST | `/api/v1/suppliers/:id/activate` | inventory.manage | `activate` |
-| POST | `/api/v1/suppliers/:id/deactivate` | inventory.manage | `deactivate` |
+| Méthode | Route                              | Accès déclaré    | Handler      |
+| ------- | ---------------------------------- | ---------------- | ------------ |
+| GET     | `/api/v1/suppliers`                | inventory.manage | `list`       |
+| GET     | `/api/v1/suppliers/:id`            | inventory.manage | `get`        |
+| POST    | `/api/v1/suppliers`                | inventory.manage | `create`     |
+| PATCH   | `/api/v1/suppliers/:id`            | inventory.manage | `update`     |
+| POST    | `/api/v1/suppliers/:id/activate`   | inventory.manage | `activate`   |
+| POST    | `/api/v1/suppliers/:id/deactivate` | inventory.manage | `deactivate` |
 
 ```typescript
 list()
 get(@Param('id', ParseUUIDPipe) id: string)
-create(@Body() dto: SupplierDto, @CurrentUserId() actorId: string,)
-update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto, @CurrentUserId() actorId: string,)
+create(@Body() dto: SupplierDto, @CurrentUserId() actorId: string)
+update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSupplierDto, @CurrentUserId() actorId: string)
 activate(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 deactivate(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 ```
@@ -155,19 +178,348 @@ DTO définis dans ce controller :
 
 ```typescript
 export class SupplierDto {
-  @IsString() @IsNotEmpty() @MaxLength(180) name!: string;
-  @IsOptional() @IsString() @MaxLength(100) taxId?: string;
-  @IsOptional() @IsString() @MaxLength(50) phone?: string;
-  @IsOptional() @IsEmail() email?: string;
-  @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @IsOptional()
+  @IsUUID('4')
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  operationKey?: string;
+  @IsString() @IsNotEmpty() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) name!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @SwaggerField({ type: String, maxLength: 100 })
+  taxId!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 50 })
+  phone?: string | null;
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  @SwaggerField({ required: false, nullable: true, type: String, format: 'email', maxLength: 254 })
+  email?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 500 })
+  address?: string | null;
 }
 
 export class UpdateSupplierDto {
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(180) name?: string;
-  @IsOptional() @IsString() @MaxLength(100) taxId?: string;
-  @IsOptional() @IsString() @MaxLength(50) phone?: string;
-  @IsOptional() @IsEmail() email?: string;
-  @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(180)
+  @SwaggerField({ required: false, type: String, maxLength: 180 })
+  name?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 100 })
+  taxId?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 50 })
+  phone?: string | null;
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  @SwaggerField({ required: false, nullable: true, type: String, format: 'email', maxLength: 254 })
+  email?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 500 })
+  address?: string | null;
+}
+```
+
+## supplier-invoices
+
+[Controller source](../src/modules/procurement/presentation/supplier-invoices.controller.ts).
+
+| Méthode | Route                                                | Accès déclaré | Handler    |
+| ------- | ---------------------------------------------------- | ------------- | ---------- |
+| GET     | `/api/v1/suppliers/:id/invoices`                     | users.manage  | `list`     |
+| POST    | `/api/v1/suppliers/:id/invoices`                     | users.manage  | `upload`   |
+| GET     | `/api/v1/suppliers/:id/invoices/:invoiceId/preview`  | users.manage  | `preview`  |
+| GET     | `/api/v1/suppliers/:id/invoices/:invoiceId/download` | users.manage  | `download` |
+
+```typescript
+list(@Param('id', ParseUUIDPipe) supplierId: string, @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number)
+upload(@Param('id', ParseUUIDPipe) supplierId: string, @CurrentUserId() actorId: string, @Body() body: SupplierInvoiceUploadDto, @UploadedFile() file?: UploadedSupplierInvoice)
+preview(@Param('id', ParseUUIDPipe) supplierId: string, @Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string)
+download(@Param('id', ParseUUIDPipe) supplierId: string, @Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+export class SupplierInvoiceUploadDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @SwaggerField({ type: String, maxLength: 100 })
+  reference!: string;
+
+  @IsDateString()
+  @SwaggerField({ type: String, format: 'date' })
+  issuedAt!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,16}(?:\.\d{1,2})?$/)
+  @SwaggerField({ required: false, type: String, pattern: '^\\d{1,16}(?:\\.\\d{1,2})?$' })
+  amount?: string;
+
+  @IsString() @Matches(/^\d{1,16}(?:\.\d{1,2})?$/) amountHt!: string;
+  @IsString() @Matches(/^\d{1,16}(?:\.\d{1,2})?$/) taxAmount!: string;
+  @IsString() @IsIn(['true', 'false']) taxDeductible!: string;
+}
+```
+
+## supplier-payments
+
+[Controller source](../src/modules/procurement/presentation/supplier-payments.controller.ts).
+
+| Méthode | Route                                                                    | Accès déclaré | Handler   |
+| ------- | ------------------------------------------------------------------------ | ------------- | --------- |
+| POST    | `/api/v1/suppliers/:id/invoices/:invoiceId/payments`                     | users.manage  | `pay`     |
+| POST    | `/api/v1/suppliers/:id/invoices/:invoiceId/payments/:paymentId/reversal` | users.manage  | `reverse` |
+
+```typescript
+pay(@Param('id', ParseUUIDPipe) supplierId: string, @Param('invoiceId', ParseUUIDPipe) invoiceId: string, @Body() body: SupplierPaymentDto, @CurrentUserId() actorId: string)
+reverse(@Param('id', ParseUUIDPipe) supplierId: string, @Param('invoiceId', ParseUUIDPipe) invoiceId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @Body() body: SupplierPaymentReversalDto, @CurrentUserId() actorId: string)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+export class SupplierPaymentDto {
+  @IsString()
+  @Matches(/^\d{1,16}(?:\.\d{1,2})?$/)
+  @SwaggerField({ type: String })
+  amount!: string;
+
+  @IsIn(methods)
+  @SwaggerField({ enum: methods })
+  method!: (typeof methods)[number];
+
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  sessionId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  @SwaggerField({ required: false, type: String, maxLength: 200 })
+  reference?: string;
+
+  @IsUUID()
+  @SwaggerField({ type: String, format: 'uuid' })
+  operationKey!: string;
+}
+
+export class SupplierPaymentReversalDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  @SwaggerField({ type: String, maxLength: 500 })
+  reason!: string;
+}
+```
+
+## supplier-returns
+
+[Controller source](../src/modules/supplier-returns/presentation/supplier-returns.controller.ts).
+
+| Méthode | Route                                                | Accès déclaré    | Handler            |
+| ------- | ---------------------------------------------------- | ---------------- | ------------------ |
+| GET     | `/api/v1/supplier-returns`                           | inventory.manage | `list`             |
+| GET     | `/api/v1/supplier-returns/search`                    | inventory.manage | `search`           |
+| GET     | `/api/v1/supplier-returns/receipts/:id/options`      | inventory.manage | `receiptOptions`   |
+| GET     | `/api/v1/supplier-returns/:id`                       | inventory.manage | `get`              |
+| POST    | `/api/v1/supplier-returns`                           | inventory.manage | `create`           |
+| GET     | `/api/v1/supplier-returns/receipt-lines/:id/serials` | inventory.manage | `availableSerials` |
+| POST    | `/api/v1/supplier-returns/receipt-lines/:id/serials` | inventory.manage | `registerSerials`  |
+| POST    | `/api/v1/supplier-returns/:id/confirm`               | inventory.manage | `confirm`          |
+| POST    | `/api/v1/supplier-returns/:id/cancel`                | inventory.manage | `cancel`           |
+| POST    | `/api/v1/supplier-returns/:id/credit`                | sales.manage     | `credit`           |
+
+```typescript
+list(@CurrentUserId() actor: string, @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string)
+search(@CurrentUserId() actor: string, @Query() query: SupplierReturnQueryDto)
+receiptOptions(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
+get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
+create(@Body() dto: SupplierReturnsReturnDto, @CurrentUserId() actor: string)
+availableSerials(@Param('id', ParseUUIDPipe) id: string, @Query() query: PageQueryDto, @CurrentUserId() actor: string)
+registerSerials(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SupplierReturnsRegisterSerialsDto, @CurrentUserId() actor: string)
+confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
+cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SupplierReturnsReasonDto, @CurrentUserId() actor: string)
+credit(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SupplierReturnsCreditDto, @CurrentUserId() actor: string)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+class SupplierReturnQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  storeId?: string;
+
+  @IsOptional()
+  @IsIn(['DRAFT', 'CONFIRMED', 'CANCELLED'])
+  @SwaggerField({ required: false, enum: ['DRAFT', 'CONFIRMED', 'CANCELLED'] })
+  status?: SupplierReturnCriteria['status'];
+}
+
+class SupplierReturnsReturnLineDto {
+  @IsUUID()
+  @SwaggerField({ type: String, format: 'uuid' })
+  receiptLineId!: string;
+  @IsString()
+  @Matches(POSITIVE_WHOLE_QUANTITY_PATTERN, { message: WHOLE_QUANTITY_MESSAGE })
+  @SwaggerField({ type: String, pattern: POSITIVE_WHOLE_QUANTITY_PATTERN.source })
+  quantity!: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  @SwaggerField({ required: false, type: [String], maxItems: 100, uniqueItems: true })
+  serialIds?: string[];
+}
+
+class SupplierReturnsReturnDto {
+  @IsUUID()
+  @SwaggerField({ type: String, format: 'uuid' })
+  receiptId!: string;
+  @IsUUID()
+  @SwaggerField({ type: String, format: 'uuid' })
+  operationKey!: string;
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ type: String, maxLength: 500 })
+  reason!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => SupplierReturnsReturnLineDto)
+  @SwaggerField({ type: () => [SupplierReturnsReturnLineDto], minItems: 1, maxItems: 100 })
+  lines!: SupplierReturnsReturnLineDto[];
+}
+
+class SupplierReturnsRegisterSerialsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(150, { each: true })
+  @SwaggerField({ type: [String], minItems: 1, maxItems: 100, uniqueItems: true })
+  serials!: string[];
+}
+
+class SupplierReturnsReasonDto {
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ type: String, maxLength: 500 })
+  reason!: string;
+}
+
+class SupplierReturnsCreditDto {
+  @IsString()
+  @MaxLength(100)
+  @SwaggerField({ type: String, maxLength: 100 })
+  reference!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(19)
+  @SwaggerField({ required: false, type: String, maxLength: 19 })
+  taxAmount?: string;
+}
+```
+
+## customers
+
+[Controller source](../src/modules/sales/presentation/customers.controller.ts).
+
+| Méthode | Route                   | Accès déclaré | Handler  |
+| ------- | ----------------------- | ------------- | -------- |
+| GET     | `/api/v1/customers`     | sales.read    | `list`   |
+| GET     | `/api/v1/customers/:id` | sales.read    | `get`    |
+| POST    | `/api/v1/customers`     | sales.manage  | `create` |
+| PATCH   | `/api/v1/customers/:id` | sales.manage  | `update` |
+
+```typescript
+list()
+get(@Param('id', ParseUUIDPipe) id: string)
+create(@Body() dto: CreateCustomerDto, @CurrentUserId() actorId: string)
+update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto, @CurrentUserId() actorId: string)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+export class CreateCustomerDto {
+  @IsOptional()
+  @IsUUID('4')
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  operationKey?: string;
+  @IsString() @IsNotEmpty() @MaxLength(180) @SwaggerField({ type: String, maxLength: 180 }) name!: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 100 })
+  taxId?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 50 })
+  phone?: string | null;
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  @SwaggerField({ required: false, nullable: true, type: String, format: 'email', maxLength: 254 })
+  email?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 500 })
+  address?: string | null;
+}
+
+export class UpdateCustomerDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(180)
+  @SwaggerField({ required: false, type: String, maxLength: 180 })
+  name?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 100 })
+  taxId?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 50 })
+  phone?: string | null;
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  @SwaggerField({ required: false, nullable: true, type: String, format: 'email', maxLength: 254 })
+  email?: string | null;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ required: false, nullable: true, type: String, maxLength: 500 })
+  address?: string | null;
 }
 ```
 
@@ -175,141 +527,133 @@ export class UpdateSupplierDto {
 
 [Controller source](../src/modules/sales/presentation/commercial-search.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/customers/search` | sales.read | `customers` |
-| GET | `/api/v1/proformas/search` | sales.read | `proformas` |
-| GET | `/api/v1/sales-orders/search` | sales.read | `orders` |
-| GET | `/api/v1/invoices/search` | sales.read | `invoices` |
-| GET | `/api/v1/deliveries/search` | sales.read | `deliveries` |
-| GET | `/api/v1/payments/search` | sales.read | `payments` |
-| GET | `/api/v1/credit-notes/search` | sales.read | `creditNotes` |
+| Méthode | Route                         | Accès déclaré | Handler       |
+| ------- | ----------------------------- | ------------- | ------------- |
+| GET     | `/api/v1/customers/search`    | sales.read    | `customers`   |
+| GET     | `/api/v1/proformas/search`    | sales.read    | `proformas`   |
+| GET     | `/api/v1/sales-orders/search` | sales.read    | `orders`      |
+| GET     | `/api/v1/invoices/search`     | sales.read    | `invoices`    |
+| GET     | `/api/v1/deliveries/search`   | sales.read    | `deliveries`  |
+| GET     | `/api/v1/payments/search`     | sales.read    | `payments`    |
+| GET     | `/api/v1/credit-notes/search` | sales.read    | `creditNotes` |
 
 ```typescript
-customers(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-proformas(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-orders(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-invoices(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-deliveries(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-payments(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
-creditNotes(@CurrentUserId() actor: string, @Query() query: CommercialQueryDto)
+customers(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+proformas(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+orders(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+invoices(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+deliveries(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+payments(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
+creditNotes(@CurrentUserId() actor: string, @Query() query: CommercialSearchCommercialQueryDto)
 ```
 
 DTO définis dans ce controller :
 
 ```typescript
-class CommercialQueryDto extends PageQueryDto {
-  @IsOptional() @IsString() @MaxLength(40) status?: string;
-  @IsOptional() @IsUUID() customerId?: string;
-  @IsOptional() @IsUUID() storeId?: string;
-  @IsOptional() @IsUUID() orderId?: string;
-  @IsOptional() @IsUUID() invoiceId?: string;
+class CommercialSearchCommercialQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  @SwaggerField({ required: false, type: String, maxLength: 40 })
+  status?: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  customerId?: string;
+  @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) storeId?: string;
+  @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) orderId?: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  proformaId?: string;
+  @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) invoiceId?: string;
 }
 ```
 
-## credit-notes
+## proformas
 
-[Controller source](../src/modules/sales/presentation/credit-notes.controller.ts).
+[Controller source](../src/modules/sales/presentation/proformas.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/invoices/:invoiceId/credit-notes` | sales.read | `list` |
-| POST | `/api/v1/invoices/:invoiceId/credit-notes` | sales.manage | `issue` |
-
-```typescript
-list(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string)
-issue(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string, @Body() input: IssueCreditNoteDto,)
-```
-
-## customers
-
-[Controller source](../src/modules/sales/presentation/customers.controller.ts).
-
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/customers` | sales.read | `list` |
-| GET | `/api/v1/customers/:id` | sales.read | `get` |
-| POST | `/api/v1/customers` | sales.manage | `create` |
-| PATCH | `/api/v1/customers/:id` | sales.manage | `update` |
-
-```typescript
-list()
-get(@Param('id', ParseUUIDPipe) id: string)
-create(@Body() dto: CreateCustomerDto)
-update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto)
-```
-
-DTO définis dans ce controller :
-
-```typescript
-export class CreateCustomerDto {
-  @IsString() @IsNotEmpty() @MaxLength(180) name!: string;
-  @IsOptional() @IsString() @MaxLength(100) taxId?: string;
-  @IsOptional() @IsString() @MaxLength(50) phone?: string;
-  @IsOptional() @IsEmail() email?: string;
-  @IsOptional() @IsString() @MaxLength(500) address?: string;
-}
-
-export class UpdateCustomerDto {
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(180) name?: string;
-  @IsOptional() @IsString() @MaxLength(100) taxId?: string;
-  @IsOptional() @IsString() @MaxLength(50) phone?: string;
-  @IsOptional() @IsEmail() email?: string;
-  @IsOptional() @IsString() @MaxLength(500) address?: string;
-}
-```
-
-## deliveries
-
-[Controller source](../src/modules/sales/presentation/deliveries.controller.ts).
-
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| POST | `/api/v1/sales-orders/:orderId/deliveries` | sales.manage | `create` |
-| POST | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId/confirm` | sales.manage | `confirm` |
-| POST | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId/cancel` | sales.manage | `cancel` |
-| GET | `/api/v1/sales-orders/:orderId/deliveries` | sales.read | `list` |
-| GET | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId` | sales.read | `get` |
-
-```typescript
-create(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string, @Body() input: CreateDeliveryDto,)
-confirm(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string,)
-cancel(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string,)
-list(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
-get(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string,)
-```
-
-## invoices
-
-[Controller source](../src/modules/sales/presentation/invoices.controller.ts).
-
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/invoices` | sales.read | `list` |
-| GET | `/api/v1/invoices/:id` | sales.read | `get` |
-| POST | `/api/v1/invoices/from-order/:orderId` | sales.manage | `createFromOrder` |
-| POST | `/api/v1/invoices/:id/issue` | sales.manage | `issue` |
-| POST | `/api/v1/invoices/:id/cancel` | sales.manage | `cancel` |
+| Méthode | Route                          | Accès déclaré | Handler  |
+| ------- | ------------------------------ | ------------- | -------- |
+| GET     | `/api/v1/proformas`            | sales.read    | `list`   |
+| GET     | `/api/v1/proformas/:id`        | sales.read    | `get`    |
+| POST    | `/api/v1/proformas`            | sales.manage  | `create` |
+| POST    | `/api/v1/proformas/:id/issue`  | sales.manage  | `issue`  |
+| PUT     | `/api/v1/proformas/:id`        | sales.manage  | `update` |
+| POST    | `/api/v1/proformas/:id/accept` | sales.manage  | `accept` |
+| POST    | `/api/v1/proformas/:id/cancel` | sales.manage  | `cancel` |
+| POST    | `/api/v1/proformas/:id/expire` | sales.manage  | `expire` |
 
 ```typescript
 list(@CurrentUserId() actorId: string)
 get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-createFromOrder(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
+create(@Body() dto: ProformasCreateProformaDto, @CurrentUserId() actorId: string)
 issue(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ProformasCreateProformaDto, @CurrentUserId() actorId: string)
+accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+expire(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+class ProformasProformaLineDto {
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) productId!: string;
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) storeId!: string;
+  @IsInt({ message: WHOLE_QUANTITY_MESSAGE })
+  @Min(1)
+  @Max(MAX_WHOLE_QUANTITY)
+  @SwaggerField({ type: Number, minimum: 1, maximum: MAX_WHOLE_QUANTITY })
+  quantity!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) unitPrice!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @SwaggerField({ type: Number, minimum: 0 }) discount!: number;
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(100)
+  @SwaggerField({ type: Number, minimum: 0, maximum: 100 })
+  taxRate!: number;
+}
+
+class ProformasCreateProformaDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @SwaggerField({ required: false, type: String, maxLength: 100 })
+  number?: string;
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) customerId!: string;
+  @IsOptional()
+  @IsDateString()
+  @SwaggerField({ required: false, type: String, format: 'date-time' })
+  expiresAt?: string;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999999999999)
+  @SwaggerField({ required: false, type: Number, minimum: 0 })
+  installation?: number;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ProformasProformaLineDto)
+  @SwaggerField({ type: () => [ProformasProformaLineDto], minItems: 1 })
+  lines!: ProformasProformaLineDto[];
+}
 ```
 
 ## orders
 
 [Controller source](../src/modules/sales/presentation/orders.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/sales-orders` | sales.read | `list` |
-| GET | `/api/v1/sales-orders/:id` | sales.read | `get` |
-| POST | `/api/v1/sales-orders/:id/cancel` | sales.manage | `cancel` |
-| POST | `/api/v1/sales-orders/:id/confirm` | sales.manage | `confirm` |
-| POST | `/api/v1/sales-orders/from-proforma/:id` | sales.manage | `convert` |
+| Méthode | Route                                    | Accès déclaré | Handler   |
+| ------- | ---------------------------------------- | ------------- | --------- |
+| GET     | `/api/v1/sales-orders`                   | sales.read    | `list`    |
+| GET     | `/api/v1/sales-orders/:id`               | sales.read    | `get`     |
+| POST    | `/api/v1/sales-orders/:id/cancel`        | sales.manage  | `cancel`  |
+| POST    | `/api/v1/sales-orders/:id/confirm`       | sales.manage  | `confirm` |
+| POST    | `/api/v1/sales-orders/from-proforma/:id` | sales.manage  | `convert` |
 
 ```typescript
 list(@CurrentUserId() actorId: string)
@@ -319,186 +663,132 @@ confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string
 convert(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 ```
 
-## payments
+## deliveries
 
-[Controller source](../src/modules/sales/presentation/payments.controller.ts).
+[Controller source](../src/modules/sales/presentation/deliveries.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/sales-orders/:orderId/payments` | sales.read | `list` |
-| GET | `/api/v1/sales-orders/:orderId/payments/summary` | sales.read | `summary` |
-| POST | `/api/v1/sales-orders/:orderId/payments` | sales.manage | `record` |
-| POST | `/api/v1/sales-orders/:orderId/payments/:paymentId/reverse` | sales.manage | `reverse` |
-| POST | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations/:allocationId/cancel` | sales.manage | `cancelAllocation` |
-| POST | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations` | sales.manage | `allocate` |
+| Méthode | Route                                                          | Accès déclaré | Handler    |
+| ------- | -------------------------------------------------------------- | ------------- | ---------- |
+| POST    | `/api/v1/sales-orders/:orderId/deliveries`                     | sales.manage  | `create`   |
+| PUT     | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId`         | sales.manage  | `update`   |
+| POST    | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId/confirm` | sales.manage  | `confirm`  |
+| POST    | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId/cancel`  | sales.manage  | `cancel`   |
+| GET     | `/api/v1/sales-orders/:orderId/deliveries`                     | sales.read    | `list`     |
+| GET     | `/api/v1/sales-orders/:orderId/deliveries/progress`            | sales.read    | `progress` |
+| GET     | `/api/v1/sales-orders/:orderId/deliveries/:deliveryId`         | sales.read    | `get`      |
 
 ```typescript
+create(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string, @Body() input: CreateDeliveryDto)
+update(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string, @Body() input: UpdateDeliveryDto)
+confirm(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string)
+cancel(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string)
 list(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
-summary(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
-record(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string, @Body() input: RecordPaymentDto,)
-reverse(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @CurrentUserId() actorId: string, @Body() input: ReversePaymentDto,)
-cancelAllocation(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @Param('allocationId', ParseUUIDPipe) allocationId: string, @CurrentUserId() actorId: string, @Body() input: ReversePaymentDto,)
-allocate(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @CurrentUserId() actorId: string, @Body() input: AllocatePaymentDto,)
+progress(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
+get(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', ParseUUIDPipe) deliveryId: string, @CurrentUserId() actorId: string)
 ```
 
-## proformas
+## invoices
 
-[Controller source](../src/modules/sales/presentation/proformas.controller.ts).
+[Controller source](../src/modules/sales/presentation/invoices.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/proformas` | sales.read | `list` |
-| GET | `/api/v1/proformas/:id` | sales.read | `get` |
-| POST | `/api/v1/proformas` | sales.manage | `create` |
-| POST | `/api/v1/proformas/:id/issue` | sales.manage | `issue` |
-| PUT | `/api/v1/proformas/:id` | sales.manage | `update` |
-| POST | `/api/v1/proformas/:id/accept` | sales.manage | `accept` |
-| POST | `/api/v1/proformas/:id/cancel` | sales.manage | `cancel` |
-| POST | `/api/v1/proformas/:id/expire` | sales.manage | `expire` |
+| Méthode | Route                                  | Accès déclaré | Handler           |
+| ------- | -------------------------------------- | ------------- | ----------------- |
+| GET     | `/api/v1/invoices`                     | sales.read    | `list`            |
+| GET     | `/api/v1/invoices/:id`                 | sales.read    | `get`             |
+| POST    | `/api/v1/invoices/from-order/:orderId` | sales.manage  | `createFromOrder` |
+| POST    | `/api/v1/invoices/:id/issue`           | sales.manage  | `issue`           |
+| POST    | `/api/v1/invoices/:id/cancel`          | sales.manage  | `cancel`          |
 
 ```typescript
 list(@CurrentUserId() actorId: string)
 get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-create(@Body() dto: CreateProformaDto, @CurrentUserId() actorId: string)
+createFromOrder(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
 issue(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateProformaDto, @CurrentUserId() actorId: string,)
-accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-expire(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 ```
 
-DTO définis dans ce controller :
+## credit-notes
+
+[Controller source](../src/modules/sales/presentation/credit-notes.controller.ts).
+
+| Méthode | Route                                              | Accès déclaré | Handler   |
+| ------- | -------------------------------------------------- | ------------- | --------- |
+| GET     | `/api/v1/invoices/:invoiceId/credit-notes`         | sales.read    | `list`    |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes/preview` | sales.manage  | `preview` |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes`         | sales.manage  | `issue`   |
 
 ```typescript
-class ProformaLineDto {
-  @IsUUID() productId!: string;
-  @IsUUID() storeId!: string;
-  @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) quantity!: number;
-  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) unitPrice!: number;
-  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) discount!: number;
-  @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(100) taxRate!: number;
-}
+list(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string)
+preview(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string, @Body() input: PreviewCreditNoteDto)
+issue(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string, @Body() input: IssueCreditNoteDto)
+```
 
-class CreateProformaDto {
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) number?: string;
-  @IsUUID() customerId!: string;
-  @IsOptional() @IsDateString() expiresAt?: string;
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => ProformaLineDto)
-  lines!: ProformaLineDto[];
-}
+## payments
+
+[Controller source](../src/modules/sales/presentation/payments.controller.ts).
+
+| Méthode | Route                                                                                | Accès déclaré | Handler            |
+| ------- | ------------------------------------------------------------------------------------ | ------------- | ------------------ |
+| GET     | `/api/v1/sales-orders/:orderId/payments`                                             | sales.read    | `list`             |
+| GET     | `/api/v1/sales-orders/:orderId/payments/allocations`                                 | sales.read    | `allocations`      |
+| GET     | `/api/v1/sales-orders/:orderId/payments/summary`                                     | sales.read    | `summary`          |
+| POST    | `/api/v1/sales-orders/:orderId/payments`                                             | sales.manage  | `record`           |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/reverse`                          | sales.manage  | `reverse`          |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations/:allocationId/cancel` | sales.manage  | `cancelAllocation` |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations`                      | sales.manage  | `allocate`         |
+
+```typescript
+list(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
+allocations(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
+summary(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
+record(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string, @Body() input: RecordPaymentDto)
+reverse(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @CurrentUserId() actorId: string, @Body() input: ReversePaymentDto)
+cancelAllocation(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @Param('allocationId', ParseUUIDPipe) allocationId: string, @CurrentUserId() actorId: string, @Body() input: ReversePaymentDto)
+allocate(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('paymentId', ParseUUIDPipe) paymentId: string, @CurrentUserId() actorId: string, @Body() input: AllocatePaymentDto)
 ```
 
 ## sales-documents
 
 [Controller source](../src/modules/sales/presentation/sales-documents.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/proformas/:id/pdf` | sales.read | `proforma` |
-| GET | `/api/v1/sales-orders/:orderId/deliveries/:id/pdf` | sales.read | `delivery` |
-| GET | `/api/v1/sales-orders/:orderId/payments/:id/pdf` | sales.read | `payment` |
-| GET | `/api/v1/invoices/:id/pdf` | sales.read | `invoice` |
+| Méthode | Route                                              | Accès déclaré | Handler      |
+| ------- | -------------------------------------------------- | ------------- | ------------ |
+| GET     | `/api/v1/proformas/:id/pdf`                        | sales.read    | `proforma`   |
+| GET     | `/api/v1/sales-orders/:orderId/deliveries/:id/pdf` | sales.read    | `delivery`   |
+| GET     | `/api/v1/sales-orders/:orderId/payments/:id/pdf`   | sales.read    | `payment`    |
+| GET     | `/api/v1/credit-notes/:id/pdf`                     | sales.read    | `creditNote` |
+| GET     | `/api/v1/invoices/:id/pdf`                         | sales.read    | `invoice`    |
 
 ```typescript
 proforma(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
-delivery(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string,)
-payment(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string,)
+delivery(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+payment(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+creditNote(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 invoice(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+```
+
+## sales-company-brand
+
+[Controller source](../src/modules/sales/presentation/sales-company-brand.controller.ts).
+
+| Méthode | Route                         | Accès déclaré                                                  | Handler |
+| ------- | ----------------------------- | -------------------------------------------------------------- | ------- |
+| GET     | `/api/v1/sales/company-brand` | une parmi sales.read, sales.manage, products.read, stores.read | `get`   |
+
+```typescript
+get();
 ```
 
 ## sales-report
 
 [Controller source](../src/modules/sales/presentation/sales-report.controller.ts).
 
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/sales/reports/summary` | sales.read | `summary` |
+| Méthode | Route                           | Accès déclaré | Handler   |
+| ------- | ------------------------------- | ------------- | --------- |
+| GET     | `/api/v1/sales/reports/summary` | sales.read    | `summary` |
 
 ```typescript
 summary(@CurrentUserId() actorId: string)
-```
-
-## supplier-returns
-
-[Controller source](../src/modules/supplier-returns/presentation/supplier-returns.controller.ts).
-
-| Méthode | Route | Accès déclaré | Handler |
-| --- | --- | --- | --- |
-| GET | `/api/v1/supplier-returns` | inventory.read | `list` |
-| GET | `/api/v1/supplier-returns/:id` | inventory.read | `get` |
-| POST | `/api/v1/supplier-returns` | inventory.manage | `create` |
-| POST | `/api/v1/supplier-returns/receipt-lines/:id/serials` | inventory.manage | `registerSerials` |
-| POST | `/api/v1/supplier-returns/:id/confirm` | inventory.manage | `confirm` |
-| POST | `/api/v1/supplier-returns/:id/cancel` | inventory.manage | `cancel` |
-| POST | `/api/v1/supplier-returns/:id/credit` | sales.manage | `credit` |
-
-```typescript
-list(@CurrentUserId() actor: string, @Query('storeId', new ParseUUIDPipe({ optional: true })) storeId?: string,)
-get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-create(@Body() dto: ReturnDto, @CurrentUserId() actor: string)
-registerSerials(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RegisterSerialsDto, @CurrentUserId() actor: string,)
-confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actor: string)
-cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto, @CurrentUserId() actor: string)
-credit(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreditDto, @CurrentUserId() actor: string)
-```
-
-DTO définis dans ce controller :
-
-```typescript
-class ReturnLineDto {
-  @IsUUID()
-  receiptLineId!: string;
-  @IsString()
-  @MaxLength(19)
-  quantity!: string;
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(100)
-  @ArrayUnique()
-  @IsUUID(undefined, { each: true })
-  serialIds?: string[];
-}
-
-class ReturnDto {
-  @IsUUID()
-  receiptId!: string;
-  @IsUUID()
-  operationKey!: string;
-  @IsString()
-  @MaxLength(500)
-  reason!: string;
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => ReturnLineDto)
-  lines!: ReturnLineDto[];
-}
-
-class RegisterSerialsDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(100)
-  @ArrayUnique()
-  @IsString({ each: true })
-  @MaxLength(150, { each: true })
-  serials!: string[];
-}
-
-class ReasonDto {
-  @IsString()
-  @MaxLength(500)
-  reason!: string;
-}
-
-class CreditDto {
-  @IsString()
-  @MaxLength(100)
-  reference!: string;
-}
 ```
 
 ## DTO externes
@@ -511,3 +801,4 @@ Sources de validation complémentaires :
 - [modules/sales/presentation/issue-credit-note.dto.ts](../src/modules/sales/presentation/issue-credit-note.dto.ts)
 - [modules/sales/presentation/record-payment.dto.ts](../src/modules/sales/presentation/record-payment.dto.ts)
 - [modules/sales/presentation/reverse-payment.dto.ts](../src/modules/sales/presentation/reverse-payment.dto.ts)
+- [modules/sales/presentation/update-delivery.dto.ts](../src/modules/sales/presentation/update-delivery.dto.ts)

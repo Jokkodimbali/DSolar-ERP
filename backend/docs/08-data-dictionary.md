@@ -1,117 +1,128 @@
 # Base de données — dictionnaire Prisma
 
-Référence : [schema.prisma](../prisma/schema.prisma), commit `e44804ae427e5227965ca1829f994fc9b1763010`. 69 modèles et 14 énumérations. Les définitions suivantes sont extraites du schéma actuel, pas d'une introspection de Neon. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
+Référence : [schema.prisma](../prisma/schema.prisma). 78 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
+
+Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque famille de produits (solaire, agricole, plomberie, électricité) ; ajouter une clé n'exige pas de migration.
 
 ## Organisation métier
 
 ### Identité et accès
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `User` | Compte interne et version de révocation des jetons |
-| `Role` | Rôle métier |
-| `Permission` | Permission élémentaire |
-| `UserRole` | Association utilisateur-rôle |
-| `RolePermission` | Association rôle-permission |
-| `UserStoreAccess` | Accès d'un utilisateur à un magasin |
-| `RefreshSession` | Session de renouvellement révocable |
+| Modèle                | Responsabilité                                                    |
+| --------------------- | ----------------------------------------------------------------- |
+| `User`                | Compte interne et version de révocation des jetons                |
+| `Role`                | Rôle métier                                                       |
+| `Permission`          | Permission élémentaire                                            |
+| `UserRole`            | Association utilisateur-rôle                                      |
+| `RolePermission`      | Association rôle-permission                                       |
+| `UserStoreAccess`     | Accès d'un utilisateur à un magasin                               |
+| `RefreshSession`      | Session de renouvellement révocable                               |
 | `AuthRateLimitBucket` | Compteur persistant de limitation des requêtes d'authentification |
 
 ### Catalogue et magasins
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `Store` | Magasin |
-| `Product` | Référentiel produit |
-| `Category` | Catégorie de produit |
-| `Brand` | Marque |
-| `TaxRegime` | Régime fiscal |
-| `ProductPrice` | Tarif historisé |
-| `StoreStock` | Quantité et réservation par magasin et produit |
-| `SerialNumber` | Traçabilité des numéros de série |
+| Modèle         | Responsabilité                                 |
+| -------------- | ---------------------------------------------- |
+| `Store`        | Magasin                                        |
+| `Product`      | Référentiel produit                            |
+| `Category`     | Catégorie de produit                           |
+| `Brand`        | Marque                                         |
+| `TaxRegime`    | Régime fiscal                                  |
+| `ProductPrice` | Tarif historisé                                |
+| `StoreStock`   | Quantité et réservation par magasin et produit |
+| `SerialNumber` | Traçabilité des numéros de série               |
 
 ### Stocks et inventaires
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `StockMovement` | Journal des variations de stock |
-| `StockTransfer` | Transfert intermagasins |
-| `StockTransferLine` | Produit et quantité transférés |
-| `StockTransferEvent` | Historique des événements du transfert |
-| `InventorySession` | Session d'inventaire |
-| `InventoryLine` | Comptage par produit |
+| Modèle                       | Responsabilité                               |
+| ---------------------------- | -------------------------------------------- |
+| `StockMovement`              | Journal des variations de stock              |
+| `StockTransfer`              | Transfert intermagasins                      |
+| `StockTransferLine`          | Produit et quantité transférés               |
+| `StockTransferEvent`         | Historique des événements du transfert       |
+| `InventorySession`           | Session d'inventaire                         |
+| `InventoryLine`              | Comptage par produit                         |
+| `StockAlertState`            | État persistant de l'alerte de stock bas     |
+| `StockOpeningValuationBatch` | Lot d'import de la valorisation initiale     |
+| `StockOpeningValuationLine`  | Valeur initiale d'un produit dans un magasin |
 
 ### Achats
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `Supplier` | Fournisseur |
-| `PurchaseOrder` | Commande d'achat |
-| `PurchaseOrderLine` | Ligne d'achat |
-| `GoodsReceipt` | Réception fournisseur |
-| `GoodsReceiptLine` | Ligne réceptionnée |
-| `SupplierReturn` | Retour fournisseur |
-| `SupplierReturnLine` | Ligne retournée |
-| `SupplierReturnCredit` | Avoir fournisseur |
-| `SupplierReturnSerial` | Numéro de série retourné |
+| Modèle                 | Responsabilité                     |
+| ---------------------- | ---------------------------------- |
+| `Supplier`             | Fournisseur                        |
+| `PurchaseOrder`        | Commande d'achat                   |
+| `PurchaseOrderLine`    | Ligne d'achat                      |
+| `GoodsReceipt`         | Réception fournisseur              |
+| `GoodsReceiptLine`     | Ligne réceptionnée                 |
+| `SupplierReturn`       | Retour fournisseur                 |
+| `SupplierReturnLine`   | Ligne retournée                    |
+| `SupplierReturnCredit` | Avoir fournisseur                  |
+| `SupplierReturnSerial` | Numéro de série retourné           |
+| `SupplierInvoice`      | Facture fournisseur archivée       |
+| `SupplierPayment`      | Paiement d'une facture fournisseur |
 
 ### Ventes
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `Customer` | Client |
-| `Proforma` | Devis proforma |
-| `ProformaLine` | Ligne de devis |
-| `SalesOrder` | Commande client |
-| `SalesOrderLine` | Ligne de commande |
-| `DeliveryNote` | Bon de livraison |
-| `DeliveryLine` | Ligne livrée |
-| `Invoice` | Facture |
-| `InvoiceLine` | Ligne de facture |
-| `CreditNote` | Avoir client |
-| `CreditNoteLine` | Ventilation de l'avoir |
-| `Payment` | Encaissement |
-| `PaymentAllocation` | Affectation à une facture |
-| `PaymentReversal` | Contrepassation d'un paiement |
-| `DiscountApproval` | Trace d'approbation de remise |
-| `DocumentSequence` | Séquence de documents |
+| Modèle              | Responsabilité                |
+| ------------------- | ----------------------------- |
+| `Customer`          | Client                        |
+| `Proforma`          | Devis proforma                |
+| `ProformaLine`      | Ligne de devis                |
+| `SalesOrder`        | Commande client               |
+| `SalesOrderLine`    | Ligne de commande             |
+| `DeliveryNote`      | Bon de livraison              |
+| `DeliveryLine`      | Ligne livrée                  |
+| `Invoice`           | Facture                       |
+| `InvoiceLine`       | Ligne de facture              |
+| `CreditNote`        | Avoir client                  |
+| `CreditNoteLine`    | Ventilation de l'avoir        |
+| `Payment`           | Encaissement                  |
+| `PaymentAllocation` | Affectation à une facture     |
+| `PaymentReversal`   | Contrepassation d'un paiement |
+| `DiscountApproval`  | Trace d'approbation de remise |
+| `DocumentSequence`  | Séquence de documents         |
 
 ### Finance
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `CashRegister` | Caisse |
-| `CashSession` | Session de caisse |
-| `CashMovement` | Mouvement de trésorerie |
-| `ExpenseCategory` | Catégorie de dépense |
-| `Expense` | Dépense |
+| Modèle            | Responsabilité          |
+| ----------------- | ----------------------- |
+| `CashRegister`    | Caisse                  |
+| `CashSession`     | Session de caisse       |
+| `CashMovement`    | Mouvement de trésorerie |
+| `ExpenseCategory` | Catégorie de dépense    |
+| `Expense`         | Dépense                 |
 
 ### Comptabilité
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `LedgerAccount` | Compte comptable |
-| `LedgerJournal` | Journal |
-| `LedgerPeriod` | Période comptable |
-| `LedgerEntry` | Écriture |
-| `LedgerLine` | Ligne débit/crédit |
-| `LedgerPostingRule` | Règle de comptabilisation |
-| `LedgerAccountClassification` | Classification pour les états financiers |
-| `LedgerBankAccount` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
-| `LedgerBankStatement` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
-| `LedgerBankLine` | Fonction de rapprochement retirée ; table conservée pour les données historiques |
-| `LedgerAutomation` | Configuration de traitement automatique |
-| `LedgerAutomationFailure` | Échec de comptabilisation suivi |
+| Modèle                           | Responsabilité                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| `LedgerAccount`                  | Compte comptable                                                                 |
+| `LedgerJournal`                  | Journal                                                                          |
+| `LedgerPeriod`                   | Période comptable                                                                |
+| `LedgerEntry`                    | Écriture                                                                         |
+| `LedgerLine`                     | Ligne débit/crédit                                                               |
+| `LedgerPostingRule`              | Règle de comptabilisation                                                        |
+| `LedgerAccountClassification`    | Classification pour les états financiers                                         |
+| `LedgerBankAccount`              | Fonction de rapprochement retirée ; table conservée pour les données historiques |
+| `LedgerBankStatement`            | Fonction de rapprochement retirée ; table conservée pour les données historiques |
+| `LedgerBankLine`                 | Fonction de rapprochement retirée ; table conservée pour les données historiques |
+| `LedgerAutomation`               | Configuration de traitement automatique                                          |
+| `LedgerAutomationFailure`        | Échec de comptabilisation suivi                                                  |
+| `LedgerStockPeriodValuation`     | Valorisation du stock d'une période                                              |
+| `LedgerStockPeriodValuationLine` | Valorisation d'un produit sur une période                                        |
+| `VatSettlement`                  | Mois de TVA liquidé                                                              |
+| `VatPayment`                     | Versement de TVA                                                                 |
 
 ### Services transversaux
 
-| Modèle | Responsabilité |
-| --- | --- |
-| `AuditLog` | Journal d'audit |
-| `IdempotencyKey` | Déduplication |
-| `CompanySettings` | Version immuable des paramètres |
+| Modèle             | Responsabilité                          |
+| ------------------ | --------------------------------------- |
+| `AuditLog`         | Journal d'audit                         |
+| `IdempotencyKey`   | Déduplication                           |
+| `CompanySettings`  | Version immuable des paramètres         |
 | `NotificationRead` | Lecture individuelle d'une notification |
-| `ImageAsset` | Fichier image binaire |
+| `ImageAsset`       | Fichier image binaire                   |
 
 ## Relations, champs et contraintes déclarées
 
@@ -129,6 +140,7 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   stocks StoreStock[]
+  stockAlertStates StockAlertState[]
   userAccess UserStoreAccess[]
   stocksOut StockMovement[]
   transfersOut StockTransfer[] @relation("TransferOrigin")
@@ -139,6 +151,7 @@ model Store {
   salesLines SalesOrderLine[]
   cashRegisters CashRegister[]
   expenses Expense[]
+  openingValuations StockOpeningValuationLine[]
 }
 ```
 
@@ -150,14 +163,16 @@ Référentiel produit.
 model Product {
   imageAssets ImageAsset[]
   id String @id @default(uuid()) @db.Uuid
-  sku String @unique @db.VarChar(80)
+  sku String @unique @default(dbgenerated()) @db.VarChar(80)
   name String @db.VarChar(200)
   description String?
+  attributes Json? @db.JsonB
   unit String @default("PIECE")
   active Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   stocks StoreStock[]
+  stockAlertStates StockAlertState[]
   categoryId String? @db.Uuid
   brandId String? @db.Uuid
   taxRegimeId String? @db.Uuid
@@ -175,6 +190,8 @@ model Product {
   invoiceLines InvoiceLine[]
   serials SerialNumber[]
   isSolarPlant Boolean @default(false)
+  openingValuations StockOpeningValuationLine[]
+  ledgerStockValuations LedgerStockPeriodValuationLine[]
 }
 ```
 
@@ -189,11 +206,32 @@ model StoreStock {
   productId String @db.Uuid
   quantity Decimal @default(0) @db.Decimal(18,3)
   reserved Decimal @default(0) @db.Decimal(18,3)
+  physicalRevision Int @default(0)
   store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
   product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
   updatedAt DateTime @updatedAt
   @@unique([storeId,productId])
   @@index([productId])
+}
+```
+
+### StockAlertState
+
+État persistant de l'alerte de stock bas, par magasin et produit.
+
+```prisma
+model StockAlertState {
+  storeId String @db.Uuid
+  productId String @db.Uuid
+  active Boolean @default(false)
+  severity String? @db.VarChar(20)
+  available Decimal @default(0) @db.Decimal(18,3)
+  threshold Int @default(5)
+  updatedAt DateTime @updatedAt
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@id([storeId,productId])
+  @@index([active, updatedAt])
 }
 ```
 
@@ -217,6 +255,8 @@ model User {
   auditLogs AuditLog[]
   payments Payment[]
   notificationReads NotificationRead[]
+  stockOpeningImports StockOpeningValuationBatch[]
+  uploadedSupplierInvoices SupplierInvoice[]
 }
 ```
 
@@ -389,7 +429,48 @@ model StockMovement {
   reason String?
   createdAt DateTime @default(now())
   @@index([storeId,productId,createdAt])
+  @@index([storeId,createdAt])
   @@index([referenceType,referenceId])
+}
+```
+
+### StockOpeningValuationBatch
+
+Lot d'import de la valorisation initiale du stock.
+
+```prisma
+model StockOpeningValuationBatch {
+  id String @id @default(uuid()) @db.Uuid
+  reference String @unique @db.VarChar(100)
+  effectiveAt DateTime @unique @db.Date
+  createdBy String @db.Uuid
+  creator User @relation(fields:[createdBy],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  lineCount Int
+  entryId String? @unique @db.Uuid
+  entry LedgerEntry? @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  lines StockOpeningValuationLine[]
+  periodValuations LedgerStockPeriodValuation[]
+}
+```
+
+### StockOpeningValuationLine
+
+Quantité et valeur initiales d'un produit dans un magasin.
+
+```prisma
+model StockOpeningValuationLine {
+  id String @id @default(uuid()) @db.Uuid
+  batchId String @db.Uuid
+  storeId String @db.Uuid
+  productId String @db.Uuid
+  quantity Decimal @db.Decimal(18,3)
+  totalValue Decimal @db.Decimal(18,2)
+  batch StockOpeningValuationBatch @relation(fields:[batchId],references:[id],onDelete:Restrict)
+  store Store @relation(fields:[storeId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@unique([storeId,productId])
+  @@index([batchId])
 }
 ```
 
@@ -439,6 +520,8 @@ model StockTransfer {
   createdAt DateTime @default(now())
   shippedAt DateTime?
   receivedAt DateTime?
+  @@index([originId,createdAt])
+  @@index([destinationId,createdAt])
 }
 ```
 
@@ -492,6 +575,7 @@ model InventorySession {
   startedAt DateTime @default(now())
   validatedAt DateTime?
   lines InventoryLine[]
+  @@index([storeId,startedAt])
 }
 ```
 
@@ -507,6 +591,10 @@ model InventoryLine {
   session InventorySession @relation(fields:[sessionId],references:[id],onDelete:Restrict)
   product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
   expected Decimal @db.Decimal(18,3)
+  expectedStockRevision Int?
+  unitCost Decimal? @db.Decimal(18,6)
+  costSource InventoryCostSource?
+  costEffectiveAt DateTime? @db.Date
   counted Decimal? @db.Decimal(18,3)
   reason String?
   @@unique([sessionId,productId])
@@ -527,6 +615,41 @@ model Supplier {
   address String?
   active Boolean @default(true)
   orders PurchaseOrder[]
+  invoices SupplierInvoice[]
+}
+```
+
+### SupplierInvoice
+
+Facture fournisseur archivée : fichier, empreinte SHA-256, montants et TVA.
+
+```prisma
+model SupplierInvoice {
+  id String @id @default(uuid()) @db.Uuid
+  supplierId String @db.Uuid
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  reference String @db.VarChar(100)
+  referenceKey String @db.VarChar(300)
+  issuedAt DateTime
+  amount Decimal? @db.Decimal(18,2)
+  amountHt Decimal? @db.Decimal(18,2)
+  taxAmount Decimal? @db.Decimal(18,2)
+  taxDeductible Boolean @default(false)
+  currency String @default("XOF") @db.VarChar(3)
+  fileName String @db.VarChar(255)
+  mimeType String @default("application/pdf") @db.VarChar(50)
+  sizeBytes Int
+  sha256 String @db.Char(64)
+  data Bytes
+  uploadedBy String @db.Uuid
+  uploader User @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  uploadedByName String @db.VarChar(180)
+  uploadedAt DateTime @default(now())
+  @@unique([supplierId, sha256])
+  @@index([supplierId, referenceKey, issuedAt])
+  @@index([supplierId, issuedAt, uploadedAt])
+  @@index([issuedAt, taxDeductible])
+  payments SupplierPayment[]
 }
 ```
 
@@ -578,6 +701,7 @@ model GoodsReceipt {
   receivedAt DateTime?
   lines GoodsReceiptLine[]
   supplierReturns SupplierReturn[]
+  @@index([status, receivedAt])
 }
 ```
 
@@ -596,6 +720,8 @@ model GoodsReceiptLine {
   unitCost Decimal @db.Decimal(18,2)
   returnLines SupplierReturnLine[]
   serialNumbers SerialNumber[]
+  @@index([receiptId])
+  @@index([productId,receiptId])
 }
 ```
 
@@ -763,6 +889,7 @@ model Invoice {
   lines InvoiceLine[]
   creditNotes CreditNote[]
   allocations PaymentAllocation[]
+  @@index([status, issuedAt])
 }
 ```
 
@@ -795,6 +922,7 @@ Avoir client.
 model CreditNote {
   id String @id @default(uuid()) @db.Uuid
   number String @unique
+  operationKey String? @unique @db.Uuid
   invoiceId String @db.Uuid
   invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
   amount Decimal @db.Decimal(18,2)
@@ -803,6 +931,7 @@ model CreditNote {
   netAmount Decimal? @db.Decimal(18,2)
   taxAmount Decimal? @db.Decimal(18,2)
   lines CreditNoteLine[]
+  @@index([issuedAt])
 }
 ```
 
@@ -829,6 +958,7 @@ model Payment {
   reversals PaymentReversal[]
   cashMovement CashMovement?
   @@unique([orderId,installmentNumber])
+  @@index([receivedAt])
 }
 ```
 
@@ -860,6 +990,8 @@ model PaymentReversal {
   amount Decimal @db.Decimal(18,2)
   reason String
   createdAt DateTime @default(now())
+  @@index([paymentId])
+  @@index([createdAt])
 }
 ```
 
@@ -909,6 +1041,9 @@ model AuditLog {
   storeId String? @db.Uuid
   payload Json?
   createdAt DateTime @default(now())
+  latitude Float?
+  longitude Float?
+  positionAccuracy Float?
   notificationReads NotificationRead[]
   @@index([entityType,entityId,createdAt])
   @@index([createdAt, id])
@@ -990,6 +1125,9 @@ model CashMovement {
   createdAt DateTime @default(now())
   @@index([sessionId, createdAt])
   @@index([transferKey])
+  @@index([createdAt])
+  supplierPayment SupplierPayment? @relation("SupplierPaymentOut")
+  supplierPaymentReversal SupplierPayment? @relation("SupplierPaymentBack")
 }
 ```
 
@@ -1037,6 +1175,9 @@ model Expense {
   endReason String? @db.VarChar(500)
   @@index([storeId, status, createdAt])
   @@index([categoryId])
+  @@index([status, paidAt])
+  @@index([status, endedAt])
+  taxAmount Decimal @default(0) @db.Decimal(18,2)
 }
 ```
 
@@ -1064,6 +1205,7 @@ model SupplierReturn {
   credit SupplierReturnCredit?
   @@index([receiptId, status])
   @@index([createdAt])
+  @@index([status, confirmedAt])
 }
 ```
 
@@ -1084,6 +1226,7 @@ model SupplierReturnLine {
   serials SupplierReturnSerial[]
   @@unique([returnId, receiptLineId])
   @@index([receiptLineId])
+  @@index([receiptLineId,returnId])
 }
 ```
 
@@ -1102,6 +1245,7 @@ model SupplierReturnCredit {
   recordedBy String @db.Uuid
   recordedAt DateTime @default(now())
   @@unique([supplierId, reference])
+  taxAmount Decimal @default(0) @db.Decimal(18,2)
 }
 ```
 
@@ -1166,6 +1310,7 @@ model LedgerPeriod {
   closedBy String? @db.Uuid
   automation LedgerAutomation?
   entries LedgerEntry[]
+  stockValuation LedgerStockPeriodValuation?
 }
 ```
 
@@ -1192,9 +1337,60 @@ model LedgerEntry {
   sourceType String? @db.VarChar(40)
   sourceId String? @db.Uuid
   lines LedgerLine[]
+  stockValuation LedgerStockPeriodValuation?
+  stockOpeningValuation StockOpeningValuationBatch?
   @@unique([sourceType, sourceId])
   @@index([periodId, date, id])
   @@index([journalId, date])
+}
+```
+
+### LedgerStockPeriodValuation
+
+Valorisation du stock d'une période comptable : stock initial, achats, retours et stock final.
+
+```prisma
+model LedgerStockPeriodValuation {
+  id String @id @default(uuid()) @db.Uuid
+  periodId String @unique @db.Uuid
+  openingBatchId String? @db.Uuid
+  openingBatch StockOpeningValuationBatch? @relation(fields:[openingBatchId],references:[id],onDelete:Restrict)
+  entryId String? @unique @db.Uuid
+  openingValue Decimal @db.Decimal(18,2)
+  purchaseValue Decimal @db.Decimal(18,2)
+  returnValue Decimal @db.Decimal(18,2)
+  closingValue Decimal @db.Decimal(18,2)
+  adjustment Decimal @db.Decimal(18,2)
+  lineCount Int
+  createdAt DateTime @default(now())
+  period LedgerPeriod @relation(fields:[periodId],references:[id],onDelete:Restrict)
+  entry LedgerEntry? @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  lines LedgerStockPeriodValuationLine[]
+}
+```
+
+### LedgerStockPeriodValuationLine
+
+Valorisation d'un produit sur une période, au coût moyen pondéré.
+
+```prisma
+model LedgerStockPeriodValuationLine {
+  id String @id @default(uuid()) @db.Uuid
+  valuationId String @db.Uuid
+  productId String @db.Uuid
+  openingQuantity Decimal @db.Decimal(18,3)
+  openingValue Decimal @db.Decimal(18,2)
+  purchaseQuantity Decimal @db.Decimal(18,3)
+  purchaseValue Decimal @db.Decimal(18,2)
+  returnQuantity Decimal @db.Decimal(18,3)
+  returnValue Decimal @db.Decimal(18,2)
+  closingQuantity Decimal @db.Decimal(18,3)
+  averageCost Decimal @db.Decimal(18,6)
+  closingValue Decimal @db.Decimal(18,2)
+  valuation LedgerStockPeriodValuation @relation(fields:[valuationId],references:[id],onDelete:Restrict)
+  product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+  @@unique([valuationId,productId])
+  @@index([productId])
 }
 ```
 
@@ -1394,15 +1590,20 @@ model CompanySettings {
   taxId String @db.VarChar(80)
   registrationNumber String @db.VarChar(100)
   legalForm String @db.VarChar(100)
+  shareCapital String @default("") @db.VarChar(20)
   address String @db.VarChar(500)
   phone String @db.VarChar(60)
+  additionalPhones String[] @default([])
   email String @db.VarChar(254)
   website String @db.VarChar(300)
   logoUrl String @db.VarChar(500)
+  stampUrl String @db.VarChar(500)
+  signatureUrl String @db.VarChar(500)
   bankName String @db.VarChar(180)
   bankAccount String @db.VarChar(180)
   documentFooter String @db.VarChar(500)
   timeZone String @default("Africa/Dakar") @db.VarChar(80)
+  defaultTaxRate Decimal @default(18) @db.Decimal(7,4)
   notificationsEnabled Boolean @default(true)
   lowStockThreshold Int @default(5)
   createdAt DateTime @default(now())
@@ -1439,6 +1640,62 @@ model ImageAsset {
   data Bytes
   createdAt DateTime @default(now())
   @@index([productId, createdAt, id])
+}
+```
+
+### SupplierPayment
+
+Paiement d'une facture fournisseur, avec sa contrepassation éventuelle.
+
+```prisma
+model SupplierPayment {
+  id String @id @default(uuid()) @db.Uuid
+  invoiceId String @db.Uuid
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  reference String? @db.VarChar(200)
+  operationKey String @unique @db.Uuid
+  paidAt DateTime @default(now())
+  paidBy String @db.Uuid
+  cashMovementId String? @unique @db.Uuid
+  cashMovement CashMovement? @relation("SupplierPaymentOut", fields: [cashMovementId], references: [id], onDelete: Restrict)
+  reversedAt DateTime?
+  reversedBy String? @db.Uuid
+  reversalReason String? @db.VarChar(500)
+  reversalMovementId String? @unique @db.Uuid
+  reversalMovement CashMovement? @relation("SupplierPaymentBack", fields: [reversalMovementId], references: [id], onDelete: Restrict)
+  @@index([invoiceId])
+  @@index([paidAt])
+}
+```
+
+### VatSettlement
+
+Mois de TVA déjà liquidé.
+
+```prisma
+model VatSettlement {
+  id String @id @default(uuid()) @db.Uuid
+  month DateTime @unique @db.Date
+  createdAt DateTime @default(now())
+}
+```
+
+### VatPayment
+
+Versement de TVA à l'administration fiscale.
+
+```prisma
+model VatPayment {
+  id String @id @default(uuid()) @db.Uuid
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  reference String @db.VarChar(200)
+  operationKey String @unique @db.Uuid
+  paidAt DateTime @default(now())
+  paidBy String @db.Uuid
+  @@index([paidAt])
 }
 ```
 
@@ -1546,6 +1803,14 @@ enum DiscountType {
 ```
 
 ```prisma
+enum InventoryCostSource {
+  PERIOD_CMP
+  CURRENT_CMP
+  OPENING_IMPORT
+}
+```
+
+```prisma
 enum ExpenseStatus {
   DRAFT
   APPROVED
@@ -1575,7 +1840,7 @@ enum LedgerAccountClass {
 
 ## Migrations versionnées
 
-Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne jamais régénérer une migration déjà appliquée.
+Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne jamais régénérer une migration déjà appliquée. Un dossier de migration sans fichier `migration.sql` n'est pas une migration : ne pas le créer à la main.
 
 - [20261112_initial](../prisma/migrations/20261112_initial/migration.sql)
 - [20261112_integrity_constraints](../prisma/migrations/20261112_integrity_constraints/migration.sql)
@@ -1605,3 +1870,30 @@ Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne
 - [20261210_company_document_snapshot_stock_alert](../prisma/migrations/20261210_company_document_snapshot_stock_alert/migration.sql)
 - [20261211_uploaded_images](../prisma/migrations/20261211_uploaded_images/migration.sql)
 - [20261212_company_timezone](../prisma/migrations/20261212_company_timezone/migration.sql)
+- [20261213_stock_integrity_revision](../prisma/migrations/20261213_stock_integrity_revision/migration.sql)
+- [20261214_seed_company_identity](../prisma/migrations/20261214_seed_company_identity/migration.sql)
+- [20261215_ledger_source_query_indexes](../prisma/migrations/20261215_ledger_source_query_indexes/migration.sql)
+- [20261216_ledger_closure_coverage_guard](../prisma/migrations/20261216_ledger_closure_coverage_guard/migration.sql)
+- [20261217_accounting_cash_variance](../prisma/migrations/20261217_accounting_cash_variance/migration.sql)
+- [20261218_accounting_stock_cmp](../prisma/migrations/20261218_accounting_stock_cmp/migration.sql)
+- [20261219_accounting_opening_valuation_source](../prisma/migrations/20261219_accounting_opening_valuation_source/migration.sql)
+- [20261220_supplier_invoice_archive](../prisma/migrations/20261220_supplier_invoice_archive/migration.sql)
+- [20261221_inventory_cost_snapshot](../prisma/migrations/20261221_inventory_cost_snapshot/migration.sql)
+- [20261222_company_document_marks](../prisma/migrations/20261222_company_document_marks/migration.sql)
+- [20261223_company_additional_phones](../prisma/migrations/20261223_company_additional_phones/migration.sql)
+- [20261224_automatic_product_sku](../prisma/migrations/20261224_automatic_product_sku/migration.sql)
+- [20261225_seed_senegal_standard_vat](../prisma/migrations/20261225_seed_senegal_standard_vat/migration.sql)
+- [20261226_company_default_vat](../prisma/migrations/20261226_company_default_vat/migration.sql)
+- [20261227_product_sku_function_permissions](../prisma/migrations/20261227_product_sku_function_permissions/migration.sql)
+- [20261228_invoice_order_active_uniqueness](../prisma/migrations/20261228_invoice_order_active_uniqueness/migration.sql)
+- [20261229_persistent_stock_alerts](../prisma/migrations/20261229_persistent_stock_alerts/migration.sql)
+- [20261230_remove_legacy_stock_alert_trigger](../prisma/migrations/20261230_remove_legacy_stock_alert_trigger/migration.sql)
+- [20261231_whole_quantities](../prisma/migrations/20261231_whole_quantities/migration.sql)
+- [20270101_solar_vat_and_supplier_invoice_tax](../prisma/migrations/20270101_solar_vat_and_supplier_invoice_tax/migration.sql)
+- [20270102_commercial_role_and_audit_position](../prisma/migrations/20270102_commercial_role_and_audit_position/migration.sql)
+- [20270103_company_share_capital](../prisma/migrations/20270103_company_share_capital/migration.sql)
+- [20270104_move_share_capital_to_header](../prisma/migrations/20270104_move_share_capital_to_header/migration.sql)
+- [20270105_syscohada](../prisma/migrations/20270105_syscohada/migration.sql)
+- [20270107_installation_service](../prisma/migrations/20270107_installation_service/migration.sql)
+- [20270108_product_families](../prisma/migrations/20270108_product_families/migration.sql)
+- [20270109_product_technical_attributes](../prisma/migrations/20270109_product_technical_attributes/migration.sql)
