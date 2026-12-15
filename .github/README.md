@@ -1,37 +1,62 @@
 # CI/CD — DSolar-ERP
 
-`validation.yml` lance en parallèle les contrôles de qualité backend, l'audit des dépendances, l'intégration PostgreSQL et la qualité frontend. L'intégration API démarre NestJS sur une base PostgreSQL éphémère puis valide les contrats HTTP d'authentification depuis le frontend. La suite de parcours Chromium et son utilitaire ont été retirés ; la recette visuelle responsive n'est plus exécutée par le pipeline. Toute erreur de validation restante bloque le contrôle global et l'assemblage. Les workflows réutilisables ne possèdent pas de déclencheur push autonome. Les validations ordinaires peuvent annuler une validation obsolète de la même branche ; une mise en production manuelle utilise un groupe de concurrence distinct et ne peut pas être annulée par un nouveau push. Les anciens workflows ponctuels qui modifiaient Git sont retirés ; l'historique Git les conserve. Les contrôles utilisent des permissions de lecture ; aucun commit automatique.
+Ce document décrit les automatisations réellement définies dans `.github/workflows/`. Le dépôt contient une application interne Angular et NestJS, ainsi qu’un job qui publie le catalogue ERP vers le site public D-Solar and Agri.
 
-## Politique de branches
+## Déclenchements et parcours
 
-- dev : développement et validation complète sur des bases de test éphémères, aucune migration automatique sur Neon ni production.
-- Pull request vers dev ou main : mêmes validations sur le commit de fusion GitHub, aucun déploiement de production. Un push sur une branche protégée et une PR peuvent viser deux arbres différents ; leurs contrôles ne sont pas interchangeables. La concurrence annule les validations obsolètes de la même référence.
-- main : livraison du commit validé. Render est configuré pour un déploiement manuel ; régler séparément les déploiements Git Vercel selon la politique de production souhaitée.
-- Ne pas activer `deploy_production` pour les PaaS : ce paramètre appelle encore le chemin SSH/VPS historique.
+Le workflow [ci.yml](workflows/ci.yml) démarre lors d’un push sur `main` ou `dev`, d’une pull request vers ces branches ou d’un lancement manuel depuis GitHub Actions. Les validations et la création des livrables s’exécutent sur ces événements. Le job `Contrôle qualité global` échoue si les validations ne réussissent pas.
 
-Configurer une règle de protection de main et dev dans GitHub, avec PR et statut obligatoire **Contrôle qualité global** (sélectionner le nom effectivement affiché dans les checks). Configurer l'environnement GitHub production avec reviewers requis et restriction à main ; ces protections dépendent des paramètres et de l'offre GitHub, et ne sont pas créées par YAML. Ne pas donner de secrets de production aux jobs CI.
+La validation appelle [validation.yml](workflows/validation.yml), qui n’a pas de déclencheur autonome. Après le contrôle global, [deploy.yml](workflows/deploy.yml) assemble les artefacts du même commit. Une validation réussie produit donc un livrable ; elle ne met pas automatiquement l’application en production.
 
-## Migrations de développement
+Les validations ordinaires d’une même référence peuvent annuler une exécution devenue obsolète. Le lancement manuel de production utilise un groupe de concurrence séparé et n’est pas annulé par un nouveau push.
 
-Le pipeline valide les migrations sans accès à une base distante. Pour mettre à jour la branche Neon develop, utiliser une procédure distincte depuis un environnement autorisé, avec une connexion directe configurée localement et les droits nécessaires. Vérifier la cible et les sauvegardes avant `npm run prisma:deploy`, puis exécuter `npx --no-install prisma migrate status` dans `backend/`. Aucun identifiant de base distante ne doit être ajouté au dépôt.
+## Vérifications exécutées
 
-## Artefacts
+Le workflow vérifie les composants du projet séparément :
 
-Chaque build fournit backend-<SHA> et frontend-<SHA>, conservés 14 jours. Le workflow de livraison produit dsolar-release-<SHA> (30 jours), contenant :
+- **Backend NestJS / Prisma :** génération et validation du client Prisma, typage TypeScript, ESLint, tests Jest, compilation et contrôle local de la configuration PostgreSQL.
+- **Migrations et intégration backend :** migrations appliquées sur PostgreSQL 16 éphémère, vérification de leur état et de leur réexécution, puis tests d’intégration des modules métier et des permissions du rôle runtime.
+- **Frontend Angular :** vérification TypeScript, ESLint, tests Vitest, compilation et audit des dépendances de production.
+- **Contrats HTTP :** démarrage du véritable backend avec PostgreSQL éphémère et vérification des contrats d’authentification consommés par le frontend.
 
-- COMMIT : identifiant exact de la version ;
-- SHA256SUMS : sommes de contrôle ;
-- backend.tar.gz : code compilé, manifests npm et schéma/migrations Prisma ;
-- frontend.tar.gz : site Angular compilé.
+Le pipeline ne lance pas de recette visuelle dans un navigateur. Les tests PostgreSQL utilisent des bases jetables dans GitHub Actions ; aucune migration ou donnée de test n’est envoyée vers Neon ou vers la base de production. Les contrôles n’ont que des permissions GitHub en lecture et ne créent pas de commit automatiquement.
 
-Le bundle n'inclut ni .env ni identifiants Neon. Le serveur doit installer les dépendances du backend à partir du lockfile et générer Prisma pour son environnement cible ; les artefacts ne contiennent pas node_modules. La base PostgreSQL de CI est détruite après le job.
+## Livrables
 
-## Hébergement Render et Vercel
+Après validation, GitHub Actions publie les artefacts `backend-<SHA>` et `frontend-<SHA>` pour 14 jours. Le workflow de livraison les assemble dans `dsolar-release-<SHA>` pour 30 jours. Le bundle contient :
 
-Le backend se déploie avec `render.yaml` et `backend/Dockerfile`. Render écoute `/api/v1/health`; fournir un `DATABASE_URL` avec un rôle runtime limité et `CORS_ORIGINS`. Le Blueprint impose `DB_REQUIRE_RESTRICTED_ROLE=true` et désactive les déploiements automatiques. Ne pas transmettre `DIRECT_URL` ou les droits propriétaire au processus NestJS. Le frontend se déploie depuis `frontend/` avec `frontend/vercel.json`, qui sert Angular et relaie `/api/*` vers le service Render.
+- `COMMIT`, le SHA du commit livré ;
+- `SHA256SUMS`, les sommes de contrôle ;
+- `backend.tar.gz`, le backend compilé, les fichiers npm et le schéma avec les migrations Prisma ;
+- `frontend.tar.gz`, les fichiers Angular compilés.
 
-La configuration des fournisseurs n'est pas un déploiement : créer les projets Render et Vercel dans leurs interfaces, relier le dépôt et vérifier le domaine réel Render avant la première publication. Si son domaine diffère, mettre à jour la destination du rewrite dans `frontend/vercel.json`. Régler `CORS_ORIGINS` avec l'origine HTTPS de production Vercel.
+Les artefacts ne contiennent ni `node_modules`, ni fichier `.env`, ni identifiants de base de données. Le job de production valide les archives et leurs sommes avant leur transfert.
 
-Appliquer les migrations de production séparément, après sauvegarde et vérification de la cible. Elles ne sont pas exécutées au démarrage du conteneur ni par le workflow. Utiliser une connexion directe avec les droits de migration et garder un compte runtime aux droits limités.
+## Publication manuelle par GitHub Actions
 
-L'ancien job SSH/VPS reste dans `deploy.yml` pour l'instant. Ne pas fournir ses secrets ni l'activer pour Render/Vercel ; il devra être remplacé si le déploiement PaaS doit être déclenché directement par GitHub Actions. Le contrôle de santé public ne certifie pas à lui seul la disponibilité de la base ou des fonctions comptables.
+Le job de production de `deploy.yml` ne s’exécute que si toutes les validations réussissent, si le workflow a été lancé manuellement sur `main` et si l’option `deploy_production` a été activée. Il utilise l’environnement GitHub `production`, vérifie que le commit lancé est toujours le sommet de `main`, puis transmet le bundle par SSH à `/usr/local/bin/dsolar-deploy <SHA>`.
+
+Ce chemin est un déploiement **SSH vers un serveur/VPS**. Il nécessite les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` et `DEPLOY_KNOWN_HOSTS`, ainsi que l’adaptateur `/usr/local/bin/dsolar-deploy` sur le serveur. L’adaptateur doit vérifier les sommes, activer la version et renvoyer exactement le SHA déployé. Ce job ne déploie pas sur Render ni sur Vercel. Ne pas activer `deploy_production` pour publier sur ces plateformes.
+
+Les approbateurs, les restrictions de branche de l’environnement `production`, les règles de protection de `main` et `dev`, ainsi que les statuts exigés pour fusionner une pull request se règlent dans les paramètres GitHub ; leur présence n’est pas garantie par les fichiers YAML. Pour protéger les branches, exiger une pull request et le statut `Contrôle qualité global`, après avoir confirmé le nom affiché par GitHub Actions.
+
+## Render et Vercel
+
+La configuration des plateformes est distincte du job SSH :
+
+- [render.yaml](../render.yaml) décrit l’API NestJS sur `main`, avec déploiement automatique désactivé et contrôle `/api/v1/health`. Render doit recevoir `DATABASE_URL` avec le rôle runtime restreint et `CORS_ORIGINS`. Le conteneur ne lance pas les migrations. `DIRECT_URL` reste réservé aux opérations de migration contrôlées et ne doit pas être fourni à l’API.
+- Le même Blueprint décrit le job Render `dsolar-catalog-sync`, exécuté toutes les six heures. Il publie les produits de l’ERP vers le site et transmet leur famille — Solaire, Agricole, Plomberie ou Électricité. Ses paramètres sont détaillés dans la [documentation de synchronisation](../backend/docs/dsolar-site-sync.md). Il doit disposer de ses propres identifiants et du rôle PostgreSQL dédié ; ne pas ajouter ces secrets au dépôt.
+- [vercel.json](../frontend/vercel.json) configure la compilation Angular depuis `frontend/`, le service des fichiers statiques et le relais de `/api/*` vers `https://dsolar-erp.onrender.com/api/*`. Le projet Vercel doit avoir `frontend/` comme répertoire racine et utiliser Node.js 22.
+
+Un changement YAML ne crée pas les projets chez les fournisseurs et ne confirme pas qu’un déploiement est actif. Après configuration ou changement de domaine, vérifier les URL réelles, les variables d’environnement, le contrôle de santé de l’API et l’origine autorisée dans `CORS_ORIGINS`.
+
+## Migrations et bases de données
+
+Les migrations de CI ne tournent que sur le PostgreSQL éphémère du workflow. Pour une base Neon de développement ou de production, utiliser une procédure séparée depuis un environnement autorisé : vérifier l’identité de la base et la branche ciblées, préparer une sauvegarde, puis appliquer les migrations avec les droits dédiés. Vérifier ensuite avec `npx --no-install prisma migrate status` depuis `backend/`. Ne jamais enregistrer une URL de connexion ou un secret dans Git.
+
+## Documentation associée
+
+- [README du projet](../README.md)
+- [Installation et qualité du backend](../backend/README.md)
+- [Installation et qualité du frontend](../frontend/README.md)
+- [Synchronisation du catalogue vers le site public](../backend/docs/dsolar-site-sync.md)
