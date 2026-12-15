@@ -11,11 +11,12 @@ Le job reste volontairement en échec fermé tant que ces routes ne sont pas dé
 - `PUT /api/products/integrations/erp/:erpProductId` : route admin d’upsert, avec une contrainte unique sur `Product.id`. `erpProductId` est l’UUID du produit ERP et devient l’identifiant du produit site. Une répétition du même `PUT` met à jour la même ligne. La réponse doit contenir `id` égal à `erpProductId`. Le DTO dédié accepte le SKU ERP, les noms jusqu’à 200 caractères et les descriptions vides jusqu’à 200 000 caractères. Le SKU est unique côté site.
 - `GET /api/cloudinary/signature/erp-product/:erpProductId` : route admin qui signe l’envoi image avec le `public_id` stable `erp-products/erp-product-${erpProductId}` et `overwrite: true`. Le préfixe est inclus dans le public ID pour ne pas dépendre du mode de dossiers Cloudinary. Un nouvel envoi remplace l’image du même produit au lieu d’en créer une seconde. Le contrat accepte seulement JPEG/PNG et une image de 2 Mio maximum, comme l’ERP.
 
-Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `price` TTC, `wattage`, `stock`, `imageUrl` nullable et `isApproved`. `pdfUrl` et `specs`, qui restent gérés sur le site, sont omis par l’ERP afin de ne pas effacer les enrichissements propres au site. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
+Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `family` (`solar`, `agricultural`, `plumbing` ou `electricity`), `price` TTC, `wattage`, `stock`, `imageUrl` nullable et `isApproved`. La famille vient de la racine de catégorie ERP et alimente les sections publiques du catalogue. `pdfUrl` et `specs`, qui restent gérés sur le site, sont omis par l’ERP afin de ne pas effacer les enrichissements propres au site. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
 
 ## Mapping de données
 
 - `Product.id` devient l’identifiant stable côté site.
+- Toutes les familles de produits sont synchronisées. La catégorie détaillée reste le filtre de catégorie ; la famille ERP alimente les sections Solaire, Agricole, Plomberie et Électricité du catalogue public.
 - `ProductPrice.salePrice` est HT. Le cron ajoute le régime fiscal du produit (ou le taux par défaut valide de l’entreprise) et accepte uniquement 0 % ou 18 %.
 - La prévalidation vérifie aussi que le régime affecté respecte la règle automatique : batteries, panneaux, régulateurs et supports à 0 % ; autres références à 18 % ; « Control Box » à 18 %. Un produit incohérent bloque le cycle avant tout envoi.
 - Le stock publié est la somme des quantités disponibles dans les magasins actifs, arrondie à l’entier inférieur et jamais négative.

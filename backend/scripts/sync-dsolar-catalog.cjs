@@ -5,6 +5,12 @@ const { createHash } = require('node:crypto');
 const { PrismaClient } = require('@prisma/client');
 
 const SOURCE = 'dsolar-erp-to-site';
+const FAMILY_BY_ROOT_CODE = new Map([
+  ['DSOLAR-FAMILY-SOLAR', 'solar'],
+  ['DSOLAR-FAMILY-AGRICULTURE', 'agricultural'],
+  ['DSOLAR-FAMILY-PLUMBING', 'plumbing'],
+  ['DSOLAR-FAMILY-ELECTRICITY', 'electricity'],
+]);
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
 const SITE_LOGIN_TIMEOUT_MS = 90_000;
 const PAGE_SIZE = 100;
@@ -105,6 +111,31 @@ function normalizeSiteCategory(name) {
   return category;
 }
 
+function familyForProduct(product, categories) {
+  let categoryId = product.categoryId;
+  const visited = new Set();
+  while (categoryId && !visited.has(categoryId)) {
+    visited.add(categoryId);
+    const category = categories.get(categoryId);
+    if (!category) break;
+    const family = FAMILY_BY_ROOT_CODE.get(category.code);
+    if (family) return family;
+    categoryId = category.parentId;
+  }
+
+  const label = `${product.category?.name ?? ''} ${product.name ?? ''}`
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  if (/(agric|agro|irrig|semence|engrais|tracteur|motopompe|elevage|jardin)/.test(label))
+    return 'agricultural';
+  if (/(plomb|sanitaire|robinet|tuyau|raccord|canalisation|lavabo|douche)/.test(label))
+    return 'plumbing';
+  if (/(electric|cable|wire|disjonct|breaker|interrupteur|prise|ampoule|luminaire|eclairage)/.test(label))
+    return 'electricity';
+  return 'solar';
+}
+
 function isTaxRegimeCurrent(regime, now) {
   if (!regime) return false;
   return (!regime.validFrom || regime.validFrom <= now) && (!regime.validTo || regime.validTo > now);
@@ -164,6 +195,9 @@ function buildSiteProduct(product, defaultTaxRate, now = new Date()) {
 
   const category = normalizeSiteCategory(product.category?.name);
   if (category.length > 200) throw new Error('Catégorie trop longue pour le catalogue du site.');
+  const family = product.family ?? 'solar';
+  if (!['solar', 'agricultural', 'plumbing', 'electricity'].includes(family))
+    throw new Error(`Famille produit non prise en charge: ${String(family)}.`);
 
   return {
     id: product.id,
@@ -172,6 +206,7 @@ function buildSiteProduct(product, defaultTaxRate, now = new Date()) {
       name,
       description,
       category,
+      family,
       price: priceTtc,
       wattage: extractWattage(name, description),
       stock: calculateAvailableStock(product.stocks ?? []),
@@ -390,6 +425,10 @@ async function uploadProductImage(imageBytes, mimeType, signature) {
 async function readProducts(prisma, now = new Date()) {
   const products = [];
   let cursor;
+  const categoryRows = prisma.category?.findMany
+    ? await prisma.category.findMany({ select: { id: true, parentId: true, code: true } })
+    : [];
+  const categories = new Map(categoryRows.map((category) => [category.id, category]));
   for (;;) {
     const page = await prisma.product.findMany({
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -421,7 +460,12 @@ async function readProducts(prisma, now = new Date()) {
         },
       },
     });
-    products.push(...page);
+    products.push(
+      ...page.map((product) => ({
+        ...product,
+        family: familyForProduct(product, categories),
+      })),
+    );
     if (page.length < PAGE_SIZE) break;
     cursor = page[page.length - 1].id;
   }
