@@ -1817,6 +1817,26 @@ app-dashboard-page app-page-header .muted {
 .new-sale-action {
   text-decoration: none;
 }
+.install-app-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.install-app-action app-ui-icon {
+  display: inline-flex;
+}
+@media (max-width: 760px) {
+  .install-app-action {
+    width: 42px;
+    padding-inline: 0;
+  }
+  .install-app-action span {
+    display: none;
+  }
+}
 .new-sale-action:hover {
   background: var(--brand-teal-dark);
 }

@@ -1,4 +1,4 @@
-import { type ApplicationConfig, LOCALE_ID } from '@angular/core';
+import { inject, type ApplicationConfig, LOCALE_ID, provideAppInitializer } from '@angular/core';
 import {
   PreloadAllModules,
   provideRouter,
@@ -15,9 +15,13 @@ import { authInterceptor } from './core/api/auth.interceptor';
 import { routeCacheInvalidationInterceptor } from './core/api/route-cache-invalidation.interceptor';
 import { toastInterceptor } from './core/api/toast.interceptor';
 import { AuthenticatedRouteReuseStrategy } from './core/routing/authenticated-route-reuse.strategy';
+import { PwaInstallService } from './shared/application/pwa-install.service';
 registerLocaleData(localeFr);
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideAppInitializer(() => {
+      void inject(PwaInstallService);
+    }),
     // Les autres pages sont téléchargées après l’affichage : changer de page devient immédiat.
     provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
     { provide: RouteReuseStrategy, useClass: AuthenticatedRouteReuseStrategy },

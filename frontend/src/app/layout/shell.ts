@@ -16,6 +16,7 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
 import { DismissOutsideDirective } from '../shared/ui/dismiss-outside.directive';
 import { SessionService } from '../features/auth/application/session.service';
 import { ApplicationPreferencesService } from '../features/settings/application/application-preferences.service';
+import { PwaInstallService } from '../shared/application/pwa-install.service';
 @Component({
   selector: 'app-shell',
   imports: [
@@ -267,6 +268,18 @@ import { ApplicationPreferencesService } from '../features/settings/application/
               >+ Nouvelle vente</a
             >
           }
+          @if (pwaInstall.canInstall()) {
+            <button
+              class="secondary install-app-action"
+              type="button"
+              (click)="pwaInstall.install()"
+              aria-label="Installer DSolar ERP sur cet ordinateur"
+              title="Installer l’application"
+            >
+              <app-ui-icon name="download" />
+              <span>Installer</span>
+            </button>
+          }
           <app-notifications />
           <details
             #account
@@ -361,6 +374,7 @@ export class Shell {
     return this.session.can('sales.manage') ? 'Commercial' : 'Magasinier';
   }
   readonly session = inject(SessionService);
+  readonly pwaInstall = inject(PwaInstallService);
   private readonly preferences = inject(ApplicationPreferencesService);
   private readonly document = inject(DOCUMENT);
   private readonly destroy = inject(DestroyRef);
