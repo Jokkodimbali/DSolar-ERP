@@ -1,0 +1,275 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-access';
+import { SalesDocumentsService } from './sales-documents.service';
+
+type TicketSource = 'ORDER' | 'INVOICE' | 'PAYMENT';
+type ArchiveKind = 'PROFORMA' | 'INVOICE';
+
+function dakarDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Dakar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+@Injectable()
+export class SalesRecordsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pdf: SalesDocumentsService,
+  ) {}
+
+  private async visible(actorId: string, storeIds: string[]): Promise<void> {
+    const allowed = new Set(await accessibleActiveStoreIds(this.prisma, actorId));
+    if (!storeIds.length || storeIds.some((id) => !allowed.has(id)))
+      throw new ForbiddenException('Accès aux magasins refusé.');
+  }
+
+  async createTicket(sourceType: TicketSource, sourceId: string, actorId: string) {
+    const existing = await this.prisma.cashTicket.findUnique({
+      where: { sourceType_sourceId: { sourceType, sourceId } },
+    });
+    if (existing) {
+      await this.visible(actorId, existing.storeIds);
+      return existing;
+    }
+    const order =
+      sourceType === 'ORDER'
+        ? await this.prisma.salesOrder.findUnique({
+            where: { id: sourceId },
+            include: { customer: true, lines: { include: { product: true } } },
+          })
+        : null;
+    const invoice =
+      sourceType === 'INVOICE'
+        ? await this.prisma.invoice.findUnique({
+            where: { id: sourceId },
+            include: {
+              customer: true,
+              lines: { include: { product: true } },
+              order: { include: { lines: true } },
+            },
+          })
+        : null;
+    const payment =
+      sourceType === 'PAYMENT'
+        ? await this.prisma.payment.findUnique({
+            where: { id: sourceId },
+            include: { order: { include: { customer: true, lines: { include: { product: true } } } } },
+          })
+        : null;
+    if (!order && !invoice && !payment) throw new NotFoundException('Opération introuvable.');
+    const lines = order?.lines ?? invoice?.lines ?? payment?.order.lines ?? [];
+    const storeIds = [
+      ...new Set(
+        order?.lines.map((line) => line.storeId) ??
+          invoice?.order?.lines.map((line) => line.storeId) ??
+          payment?.order.lines.map((line) => line.storeId) ??
+          [],
+      ),
+    ];
+    await this.visible(actorId, storeIds);
+    const date = order?.createdAt ?? invoice?.issuedAt ?? payment?.receivedAt ?? new Date();
+    const businessDate = dakarDate(date);
+    const [company, cashier] = await Promise.all([
+      this.prisma.companySettings.findFirst({
+        orderBy: { revision: 'desc' },
+        select: { tradeName: true, legalName: true, address: true, phone: true, taxId: true },
+      }),
+      this.prisma.user.findUnique({ where: { id: actorId }, select: { fullName: true } }),
+    ]);
+    const snapshot = {
+      type: sourceType,
+      reference: order?.number ?? invoice?.number ?? payment?.order.number ?? '',
+      customer: order?.customer.name ?? invoice?.customer.name ?? payment?.order.customer.name ?? '',
+      amount: (order?.total ?? invoice?.totalTtc ?? payment?.amount)?.toFixed(2) ?? '0.00',
+      orderTotal: payment?.order.total.toFixed(2) ?? null,
+      method: payment?.method ?? null,
+      company: company ?? null,
+      cashier: cashier?.fullName ?? '',
+      issuedAt: date.toISOString(),
+      lines: lines.map((line) => ({
+        name: line.product.name,
+        quantity: line.quantity.toFixed(3),
+        total: line.lineTotal.toFixed(2),
+      })),
+    };
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash-ticket-${businessDate}`}))`;
+        const repeated = await tx.cashTicket.findUnique({
+          where: { sourceType_sourceId: { sourceType, sourceId } },
+        });
+        if (repeated) return repeated;
+        const last = await tx.cashTicket.findFirst({
+          where: { businessDate },
+          orderBy: { sequence: 'desc' },
+          select: { sequence: true },
+        });
+        const sequence = (last?.sequence ?? 0) + 1;
+        return tx.cashTicket.create({
+          data: {
+            sourceType,
+            sourceId,
+            businessDate,
+            sequence,
+            number: `TC-${businessDate.replaceAll('-', '')}-${String(sequence).padStart(4, '0')}`,
+            storeIds,
+            snapshot,
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  async tickets(day: string, actorId: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException('Date invalide.');
+    const allowed = new Set(await accessibleActiveStoreIds(this.prisma, actorId));
+    const records = await this.prisma.cashTicket.findMany({
+      where: { businessDate: day },
+      orderBy: { sequence: 'asc' },
+    });
+    return records.filter(
+      (record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id)),
+    );
+  }
+
+  async syncTickets(actorId: string) {
+    const [orders, invoices, payments] = await Promise.all([
+      this.prisma.salesOrder.findMany({ select: { id: true, createdAt: true } }),
+      this.prisma.invoice.findMany({
+        where: { issuedAt: { not: null } },
+        select: { id: true, issuedAt: true },
+      }),
+      this.prisma.payment.findMany({ select: { id: true, receivedAt: true } }),
+    ]);
+    const sources = [
+      ...orders.map((item) => ({ type: 'ORDER' as const, id: item.id, date: item.createdAt })),
+      ...invoices
+        .filter((item) => item.issuedAt)
+        .map((item) => ({ type: 'INVOICE' as const, id: item.id, date: item.issuedAt! })),
+      ...payments.map((item) => ({ type: 'PAYMENT' as const, id: item.id, date: item.receivedAt })),
+    ].sort((a, b) => a.date.getTime() - b.date.getTime());
+    let saved = 0;
+    for (const item of sources) {
+      try {
+        const existing = await this.prisma.cashTicket.findUnique({
+          where: { sourceType_sourceId: { sourceType: item.type, sourceId: item.id } },
+          select: { id: true },
+        });
+        if (!existing) {
+          await this.createTicket(item.type, item.id, actorId);
+          saved++;
+        }
+      } catch (error) {
+        if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return { saved };
+  }
+
+  async ticket(id: string, actorId: string) {
+    const record = await this.prisma.cashTicket.findUnique({ where: { id } });
+    if (!record) throw new NotFoundException('Ticket introuvable.');
+    await this.visible(actorId, record.storeIds);
+    return record;
+  }
+
+  async archive(kind: ArchiveKind, sourceId: string, actorId: string) {
+    const existing = await this.prisma.archivedSalesPdf.findUnique({
+      where: { kind_sourceId: { kind, sourceId } },
+    });
+    if (existing) {
+      await this.visible(actorId, existing.storeIds);
+      return existing.id;
+    }
+    const document =
+      kind === 'PROFORMA'
+        ? await this.prisma.proforma.findUnique({
+            where: { id: sourceId },
+            select: { number: true, status: true, issuedAt: true, lines: { select: { storeId: true } } },
+          })
+        : await this.prisma.invoice.findUnique({
+            where: { id: sourceId },
+            select: {
+              number: true,
+              status: true,
+              issuedAt: true,
+              order: { select: { lines: { select: { storeId: true } } } },
+            },
+          });
+    if (!document || !document.issuedAt) throw new NotFoundException('Document émis introuvable.');
+    const storeIds = [
+      ...new Set(
+        kind === 'PROFORMA'
+          ? (document as { lines: { storeId: string }[] }).lines.map((line) => line.storeId)
+          : ((document as { order: { lines: { storeId: string }[] } | null }).order?.lines.map(
+              (line) => line.storeId,
+            ) ?? []),
+      ),
+    ];
+    await this.visible(actorId, storeIds);
+    const content = await this.pdf.download(kind, sourceId, actorId);
+    const saved = await this.prisma.archivedSalesPdf.upsert({
+      where: { kind_sourceId: { kind, sourceId } },
+      create: { kind, sourceId, number: document.number, storeIds, content: Uint8Array.from(content) },
+      update: {},
+      select: { id: true },
+    });
+    return saved.id;
+  }
+
+  async archives(actorId: string) {
+    const allowed = new Set(await accessibleActiveStoreIds(this.prisma, actorId));
+    const records = await this.prisma.archivedSalesPdf.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, kind: true, number: true, sourceId: true, storeIds: true, createdAt: true },
+    });
+    return records.filter(
+      (record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id)),
+    );
+  }
+
+  async syncArchives(actorId: string) {
+    const [proformas, invoices] = await Promise.all([
+      this.prisma.proforma.findMany({ where: { issuedAt: { not: null } }, select: { id: true } }),
+      this.prisma.invoice.findMany({ where: { issuedAt: { not: null } }, select: { id: true } }),
+    ]);
+    let saved = 0;
+    for (const { kind, id } of [
+      ...proformas.map((item) => ({ kind: 'PROFORMA' as const, id: item.id })),
+      ...invoices.map((item) => ({ kind: 'INVOICE' as const, id: item.id })),
+    ]) {
+      try {
+        const existed = await this.prisma.archivedSalesPdf.findUnique({
+          where: { kind_sourceId: { kind, sourceId: id } },
+          select: { id: true },
+        });
+        if (!existed) {
+          await this.archive(kind, id, actorId);
+          saved++;
+        }
+      } catch (error) {
+        if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return { saved };
+  }
+
+  async archivedPdf(id: string, actorId: string) {
+    const record = await this.prisma.archivedSalesPdf.findUnique({ where: { id } });
+    if (!record) throw new NotFoundException('Archive introuvable.');
+    await this.visible(actorId, record.storeIds);
+    return {
+      content: Buffer.from(record.content),
+      filename: `${record.kind === 'PROFORMA' ? 'devis' : 'facture'}-${record.number.replace(/[^a-z0-9-]/gi, '-')}.pdf`,
+    };
+  }
+}

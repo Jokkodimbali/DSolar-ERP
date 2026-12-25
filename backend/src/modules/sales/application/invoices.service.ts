@@ -1,9 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { INVOICES_REPOSITORY, InvoicesRepository } from './invoices.port';
+import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
 export class InvoicesService {
-  constructor(@Inject(INVOICES_REPOSITORY) private readonly invoices: InvoicesRepository) {}
+  constructor(
+    @Inject(INVOICES_REPOSITORY) private readonly invoices: InvoicesRepository,
+    private readonly records?: SalesRecordsService,
+  ) {}
 
   list(actorId: string) {
     return this.invoices.list(actorId);
@@ -19,8 +23,11 @@ export class InvoicesService {
     return this.invoices.createFromOrder(orderId, actorId);
   }
 
-  issue(id: string, actorId: string) {
-    return this.invoices.issue(id, actorId);
+  async issue(id: string, actorId: string) {
+    const invoice = await this.invoices.issue(id, actorId);
+    await this.records?.createTicket('INVOICE', id, actorId);
+    await this.records?.archive('INVOICE', id, actorId);
+    return invoice;
   }
 
   cancel(id: string, actorId: string) {

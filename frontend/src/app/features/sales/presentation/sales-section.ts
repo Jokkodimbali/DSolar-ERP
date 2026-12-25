@@ -36,6 +36,8 @@ export class SalesSection {
           { label: 'Commandes', path: '/ventes/commandes' },
           { label: 'Devis proforma', path: '/ventes/proformas' },
           { label: 'Factures', path: '/ventes/factures' },
+          { label: 'Tickets de caisse', path: '/ventes/tickets' },
+          { label: 'Archives PDF', path: '/ventes/archives-pdf' },
           { label: 'Avoirs', path: '/ventes/avoirs' },
           { label: 'Clients', path: '/ventes/clients' },
         ]

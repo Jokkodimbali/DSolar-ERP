@@ -46,6 +46,8 @@ import { PrismaCommercialSearchRepository } from './infrastructure/prisma-commer
 import { CommercialSearchController } from './presentation/commercial-search.controller';
 import { SalesCompanyBrandController } from './presentation/sales-company-brand.controller';
 import { SettingsModule } from '../settings/settings.module';
+import { SalesRecordsService } from './application/sales-records.service';
+import { SalesRecordsController } from './presentation/sales-records.controller';
 
 @Module({
   imports: [PrismaModule, IdentityModule, SettingsModule],
@@ -61,11 +63,13 @@ import { SettingsModule } from '../settings/settings.module';
     CreditNotesController,
     SalesReportController,
     SalesCompanyBrandController,
+    SalesRecordsController,
   ],
   providers: [
     CommercialSearchService,
     { provide: COMMERCIAL_SEARCH, useClass: PrismaCommercialSearchRepository },
     SalesDocumentsService,
+    SalesRecordsService,
     { provide: SALES_DOCUMENTS, useClass: PrismaSalesDocumentsRepository },
     { provide: SALES_PDF, useClass: SalesPdfRenderer },
     CustomersService,

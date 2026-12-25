@@ -9,10 +9,14 @@ import { calculateSalesTotals } from '../domain/sales-pricing';
 import { PROFORMAS_REPOSITORY, ProformaInput, ProformasRepository } from './proformas.port';
 import { isProformaReference, newProformaReference } from '../domain/proforma-reference';
 import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
+import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
 export class ProformasService {
-  constructor(@Inject(PROFORMAS_REPOSITORY) private readonly proformas: ProformasRepository) {}
+  constructor(
+    @Inject(PROFORMAS_REPOSITORY) private readonly proformas: ProformasRepository,
+    private readonly records?: SalesRecordsService,
+  ) {}
   list(actorId: string) {
     return this.proformas.list(actorId);
   }
@@ -35,7 +39,9 @@ export class ProformasService {
     const proforma = await this.get(id, actorId);
     if (proforma.status !== 'DRAFT') throw new ConflictException('Seul un devis brouillon peut être émis.');
     this.ensureNotExpired(proforma.expiresAt);
-    return this.proformas.issue(id, actorId);
+    const issued = await this.proformas.issue(id, actorId);
+    await this.records?.archive('PROFORMA', id, actorId);
+    return issued;
   }
 
   async update(id: string, input: ProformaInput, actorId: string) {

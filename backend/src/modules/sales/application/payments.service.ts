@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PAYMENTS_REPOSITORY, PaymentsRepository, RecordPaymentInput } from './payments.port';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
+import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
 export class PaymentsService {
-  constructor(@Inject(PAYMENTS_REPOSITORY) private readonly payments: PaymentsRepository) {}
+  constructor(
+    @Inject(PAYMENTS_REPOSITORY) private readonly payments: PaymentsRepository,
+    private readonly records?: SalesRecordsService,
+  ) {}
 
   list(orderId: string, actorId: string) {
     return this.payments.list(orderId, actorId);
@@ -18,8 +22,10 @@ export class PaymentsService {
     return summarizeOrderPayments(await this.payments.summarySnapshot(orderId, actorId));
   }
 
-  record(orderId: string, actorId: string, input: RecordPaymentInput) {
-    return this.payments.record(orderId, actorId, input);
+  async record(orderId: string, actorId: string, input: RecordPaymentInput) {
+    const payment = (await this.payments.record(orderId, actorId, input)) as { id: string };
+    await this.records?.createTicket('PAYMENT', payment.id, actorId);
+    return payment;
   }
   reverse(orderId: string, paymentId: string, actorId: string, reason: string) {
     return this.payments.reverse(orderId, paymentId, actorId, reason);

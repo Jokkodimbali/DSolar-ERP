@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { formatMoney } from '../domain/dashboard.contract';
 import { aggregatePeriodWeeks, type PeriodStats } from '../domain/dashboard-period.contract';
 import { revenueAxis, revenueChart } from '../domain/dashboard-reports.contract';
 
 @Component({
   selector: 'app-period-chart',
-  imports: [UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './period-chart.component.html',
 })

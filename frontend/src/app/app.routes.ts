@@ -266,6 +266,20 @@ export const routes: Routes = [
           import('./features/sales/presentation/sales-section').then((m) => m.SalesSection),
         children: [
           {
+            path: 'tickets',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/cash-tickets.page').then((m) => m.CashTicketsPage),
+          },
+          {
+            path: 'archives-pdf',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/sales/presentation/sales-pdf-archive.page').then(
+                (m) => m.SalesPdfArchivePage,
+              ),
+          },
+          {
             path: 'proformas',
             canActivate: [ordersReadGuard],
             loadComponent: () =>

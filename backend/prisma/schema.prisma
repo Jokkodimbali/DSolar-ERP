@@ -661,6 +661,31 @@ model Payment {
   @@unique([orderId,installmentNumber])
   @@index([receivedAt])
 }
+model CashTicket {
+  id String @id @default(uuid()) @db.Uuid
+  sourceType String
+  sourceId String @db.Uuid
+  businessDate String @db.VarChar(10)
+  sequence Int
+  number String @unique
+  storeIds String[] @db.Uuid
+  snapshot Json
+  createdAt DateTime @default(now())
+  @@unique([sourceType, sourceId])
+  @@unique([businessDate, sequence])
+  @@index([businessDate, createdAt])
+}
+model ArchivedSalesPdf {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  sourceId String @db.Uuid
+  number String
+  storeIds String[] @db.Uuid
+  content Bytes
+  createdAt DateTime @default(now())
+  @@unique([kind, sourceId])
+  @@index([createdAt])
+}
 model PaymentAllocation {
   id String @id @default(uuid()) @db.Uuid
   paymentId String @db.Uuid

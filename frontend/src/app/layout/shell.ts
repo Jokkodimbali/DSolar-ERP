@@ -131,19 +131,19 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
                 routerLink="/materiel-plomberie"
                 routerLinkActive="active"
                 (click)="menuOpen.set(false)"
-                aria-label="Matériel plomberie"
-                title="Matériel plomberie"
+                aria-label="Matériel de plomberie"
+                title="Matériel de plomberie"
               >
-                <app-ui-icon name="wrench" /><span class="nav-text">Matériel plomberie</span>
+                <app-ui-icon name="wrench" /><span class="nav-text">Matériel de plomberie</span>
               </a>
               <a
                 routerLink="/electricite"
                 routerLinkActive="active"
                 (click)="menuOpen.set(false)"
-                aria-label="Électricité"
-                title="Électricité"
+                aria-label="Matériel électrique"
+                title="Matériel électrique"
               >
-                <app-ui-icon name="zap" /><span class="nav-text">Électricité</span>
+                <app-ui-icon name="zap" /><span class="nav-text">Matériel électrique</span>
               </a>
             }
             @if (session.can('stores.read', 'inventory.read')) {
