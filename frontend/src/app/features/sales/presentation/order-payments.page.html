@@ -1,9 +1,10 @@
 <app-page-header
-  eyebrow="VENTES"
+  eyebrow="VENTES · COMMANDE"
   heading="Règlements de la commande"
   description="Enregistrez uniquement les paiements déjà reçus. Aucun débit réel n’est déclenché."
+  [backLink]="['/ventes/commandes', orderId()]"
+  backLabel="Retour à la commande"
 >
-  <a class="secondary" [routerLink]="['/ventes/commandes', orderId()]">Retour à la commande</a>
   @if (orderId() && !pending() && !busy() && !confirmation() && !reversal()) {
   <a class="secondary" [routerLink]="['/ventes/reglements/commande', orderId(), 'affectations']"
     >Affectations comptables</a
@@ -12,10 +13,12 @@
   <button
     type="button"
     class="secondary"
+    title="Actualiser"
+    aria-label="Actualiser"
     [disabled]="loading() || busy() || !!confirmation() || !!reversal()"
     (click)="load()"
   >
-    Actualiser
+    <app-ui-icon name="refresh" />
   </button>
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
@@ -32,58 +35,38 @@
   </button>
 </section>
 } @if (summary(); as data) {
-<section class="panel">
-  <h2>Situation financière</h2>
-  <dl class="metrics">
-    <div>
-      <dt>Total TTC</dt>
-      <dd>{{ money(data.total) }}</dd>
-    </div>
-    <div>
-      <dt>Avoirs</dt>
-      <dd>{{ money(data.credited) }}</dd>
-    </div>
-    <div>
-      <dt>Total net</dt>
-      <dd>{{ money(data.netTotal) }}</dd>
-    </div>
-    <div>
-      <dt>Encaissé</dt>
-      <dd>{{ money(data.paid) }}</dd>
-    </div>
-    <div>
-      <dt>Reste à payer</dt>
-      <dd>{{ money(data.remaining) }}</dd>
-    </div>
-    <div>
-      <dt>Tranches actives</dt>
-      <dd>{{ data.activeInstallments }} / 2</dd>
-    </div>
-  </dl>
-</section>
-@if (data.canRecord && session.can('sales.manage') && !pending() && !blocked()) {
-<section class="panel">
-  @if (data.nextPaymentMustSettle) {
-  <p>La deuxième tranche doit régler intégralement le solde.</p>
-  }
-  <button
-    type="button"
-    class="primary"
-    [disabled]="busy() || !!confirmation() || !!reversal()"
-    (click)="paymentFormOpen.set(true)"
-  >
-    <app-ui-icon name="plus" /> Nouveau règlement
-  </button>
-</section>
-} @if (paymentFormOpen()) {
-<app-modal label="Enregistrer un règlement" (closed)="paymentFormOpen.set(false)">
-  <section class="panel">
-    <h2>Enregistrer un règlement</h2>
-    @if (data.nextPaymentMustSettle) {
-    <p class="muted">La deuxième tranche doit régler intégralement le solde : le montant est fixé.</p>
+<dl class="facts facts--card">
+  <div>
+    <dt>Total TTC</dt>
+    <dd>{{ money(data.total) }}</dd>
+  </div>
+  <div>
+    <dt>Avoirs</dt>
+    <dd>{{ money(data.credited) }}</dd>
+  </div>
+  <div>
+    <dt>Total net</dt>
+    <dd>{{ money(data.netTotal) }}</dd>
+  </div>
+  <div>
+    <dt>Encaissé</dt>
+    <dd>{{ money(data.paid) }}</dd>
+  </div>
+  <div>
+    <dt>Tranches actives</dt>
+    <dd>{{ data.activeInstallments }} / 2</dd>
+  </div>
+</dl>
+<div class="record-split">
+  <aside class="panel record-pay">
+    <p class="record-pay__label">Reste à payer</p>
+    <p class="record-pay__amount">{{ money(data.remaining) }}</p>
+    @if (data.canRecord && session.can('sales.manage') && !pending() && !blocked()) { @if
+    (data.nextPaymentMustSettle) {
+    <p class="muted small">La deuxième tranche doit régler intégralement le solde : le montant est fixé.</p>
     }
     <form
-      class="ui-form-grid"
+      class="record-form"
       (submit)="$event.preventDefault(); askRecord(gross.value, mode.value, reference.value)"
     >
       <label class="ui-field"
@@ -92,7 +75,7 @@
           type="text"
           inputmode="decimal"
           maxlength="19"
-          [value]="data.nextPaymentMustSettle ? data.remaining : ''"
+          [value]="data.remaining"
           [readOnly]="data.nextPaymentMustSettle"
           required
       /></label>
@@ -106,72 +89,71 @@
       <label class="ui-field">Référence externe (facultative)<input #reference maxlength="200" /></label>
       <div class="ui-actions ui-form-span">
         <button type="submit" class="primary" [disabled]="busy() || !!confirmation() || !!reversal()">
-          Vérifier le règlement
-        </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="paymentFormOpen.set(false)">
-          Annuler
+          <app-ui-icon name="check" /> Encaisser
         </button>
       </div>
     </form>
-  </section>
-</app-modal>
-}
-<section class="panel">
-  <h2>Historique des règlements</h2>
-  <div class="ui-table" role="region" aria-label="Historique des règlements" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Tranche</th>
-          <th scope="col">Montant</th>
-          <th scope="col">Mode</th>
-          <th scope="col">Date</th>
-          <th scope="col">Statut</th>
-          <th scope="col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (payment of data.payments; track payment.id) {
-        <tr>
-          <td>{{ payment.installmentNumber }}</td>
-          <td>{{ money(payment.amount) }}</td>
-          <td>{{ labels[payment.method] }}</td>
-          <td>{{ payment.receivedAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
-          <td>
-            <app-status-badge
-              [status]="payment.status"
-              [label]="payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé'"
-            />
-          </td>
-          <td>
-            <div class="ui-actions">
-              <app-sales-document-button
-                [document]="{ kind: 'payment', id: payment.id, orderId: orderId() }"
-                label="Reçu PDF"
-                [compact]="true"
+    }
+  </aside>
+  <section class="panel">
+    <h2>Historique des règlements</h2>
+    <div class="ui-table" role="region" aria-label="Historique des règlements" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Tranche</th>
+            <th scope="col" class="num">Montant</th>
+            <th scope="col">Mode</th>
+            <th scope="col">Date</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (payment of data.payments; track payment.id) {
+          <tr>
+            <td>{{ payment.installmentNumber }}</td>
+            <td class="num">{{ money(payment.amount) }}</td>
+            <td>{{ labels[payment.method] }}</td>
+            <td>{{ payment.receivedAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>
+              <app-status-badge
+                [status]="payment.status"
+                [label]="payment.status === 'ACTIVE' ? 'Encaissé' : 'Contrepassé'"
               />
-              @if (session.can('users.manage') && canReverse(data, payment) && !pending()) {
-              <button
-                type="button"
-                class="secondary table-action table-action--danger"
-                [disabled]="busy() || !!confirmation() || !!reversal()"
-                (click)="openReversal(payment)"
-              >
-                <app-ui-icon name="refresh" /> Contrepasser
-              </button>
-              }
-            </div>
-          </td>
-        </tr>
-        } @empty {
-        <tr>
-          <td colspan="6">Aucun règlement enregistré.</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
+            </td>
+            <td>
+              <div class="ui-actions">
+                <app-sales-document-button
+                  [document]="{ kind: 'payment', id: payment.id, orderId: orderId() }"
+                  label="Reçu PDF"
+                  [compact]="true"
+                />
+                @if (session.can('users.manage') && canReverse(data, payment) && !pending()) {
+                <button
+                  type="button"
+                  class="secondary table-action table-action--danger table-action--icon"
+                  title="Contrepasser"
+                  aria-label="Contrepasser"
+                  [disabled]="busy() || !!confirmation() || !!reversal()"
+                  (click)="openReversal(payment)"
+                >
+                  <app-ui-icon name="refresh" /> Contrepasser
+                </button>
+                }
+              </div>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="6">Aucun règlement enregistré.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 } @if (confirmation(); as command) {
 <app-confirm
   heading="Confirmer le règlement reçu ?"

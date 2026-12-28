@@ -17,6 +17,16 @@ import { ToastService } from './toast.service';
       </p>
     }
   `,
+  // La bulle annonce déjà le succès : l’écrire aussi dans la page déplacerait les boutons.
+  // Dans une fenêtre, la bulle est masquée : le message y reste.
+  styles: `
+    :host:has(.ui-success) {
+      display: none;
+    }
+    :host-context(dialog):has(.ui-success) {
+      display: block;
+    }
+  `,
 })
 export class FeedbackComponent {
   readonly message = input.required<string>();

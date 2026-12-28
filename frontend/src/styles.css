@@ -544,9 +544,6 @@ h2 {
 .workspace-main .page:has(app-payment-allocations-page) .metrics {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
-.workspace-main .page:has(app-order-payments-page) section.panel:nth-of-type(2) {
-  border-top: 3px solid var(--accent);
-}
 .workspace-main .page:has(app-credit-notes-page) section.panel:has(.ui-table) {
   overflow: hidden;
 }
@@ -743,12 +740,6 @@ h2 {
 .workspace-main .page .record-editor > .dashboard-report-heading .muted {
   margin: 0;
 }
-.workspace-main .page .record-detail .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-}
-.workspace-main .page .record-detail .metrics > div {
-  background: color-mix(in srgb, var(--surface) 75%, var(--canvas));
-}
 .workspace-main .page .ui-form-grid,
 .workspace-main .page .supplier-form,
 .workspace-main .page .customer-form {
@@ -784,38 +775,6 @@ h2 {
   color: var(--ink);
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
-}
-.workspace-main .page .invoice-detail .page-heading {
-  align-items: flex-start;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-.workspace-main .page .invoice-detail .page-heading > div:first-child {
-  flex: 1 1 100%;
-}
-.workspace-main .page .invoice-detail .page-heading h2 {
-  margin-bottom: 4px;
-}
-.workspace-main .page .invoice-detail .page-heading .eyebrow {
-  margin: 0 0 7px;
-}
-.workspace-main .page .invoice-detail .metrics,
-.workspace-main .page .proforma-detail .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  margin-bottom: 20px;
-}
-.workspace-main .page .invoice-detail .metrics > div:last-child {
-  border-color: color-mix(in srgb, var(--accent) 32%, white);
-  background: var(--accent-soft);
-}
-.workspace-main .page .invoice-detail .ui-actions,
-.workspace-main .page .proforma-detail .ui-actions {
-  padding-top: 18px;
-  margin-top: 18px;
-  border-top: 1px solid var(--line);
 }
 .workspace-main .page .supplier-list-panel .ui-table,
 .workspace-main .page .customer-list-panel .ui-table,
@@ -3488,4 +3447,169 @@ app-global-search {
   .topbar .global-search-form {
     min-height: 44px;
   }
+}
+
+/* Pages de détail : retour, titre et statut, bandeau d’informations, montants alignés. */
+.workspace-main .page app-page-header .record-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.workspace-main .page app-page-header .record-back:hover {
+  color: var(--brand-teal-dark);
+}
+.workspace-main .page app-page-header .record-title,
+.workspace-main .page .record-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-main .page button.secondary.record-danger {
+  border-color: #fecdd3;
+  color: #be123c;
+}
+.workspace-main .page dl.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 48px;
+  margin: 0 0 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace-main .page dl.facts > div {
+  min-width: 0;
+}
+.workspace-main .page dl.facts dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.workspace-main .page dl.facts dd {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.workspace-main .page dl.facts--card {
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.workspace-main .page dl.doc-total {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 320px);
+  margin: 16px 0 0 auto;
+}
+.workspace-main .page dl.doc-total > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.workspace-main .page dl.doc-total dt {
+  color: var(--muted);
+}
+.workspace-main .page dl.doc-total dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.workspace-main .page dl.doc-total > div:last-child {
+  padding-top: 8px;
+  border-top: 2px solid var(--brand-teal);
+  font-size: 1.15rem;
+}
+.workspace-main .page dl.doc-total > div:last-child dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+.workspace-main .page app-page-header .muted:empty {
+  display: none;
+}
+.workspace-main .page .ui-table :is(th, td).num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-main .page .record-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+.workspace-main .page .record-split > .panel {
+  margin: 0;
+}
+.workspace-main .page .record-split > .record-pay {
+  grid-column: 2;
+  grid-row: 1;
+}
+.workspace-main .page .record-split > :not(.record-pay) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.workspace-main .page .record-pay__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.workspace-main .page .record-pay__amount {
+  margin: 2px 0 16px;
+  color: var(--brand-teal-dark);
+  font-size: 1.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-main .page .record-form {
+  display: grid;
+  gap: 14px;
+}
+.workspace-main .page .record-form .ui-actions button {
+  width: 100%;
+  justify-content: center;
+}
+@media (max-width: 1100px) {
+  .workspace-main .page .record-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-main .page .record-split > .record-pay {
+    grid-column: 1;
+  }
+  .workspace-main .page .record-split > :not(.record-pay) {
+    grid-row: 2;
+  }
+}
+
+/* La bulle d’alertes est fixe : on doit pouvoir faire défiler le bas de page au-dessus d’elle. */
+.workspace-main .page {
+  padding-bottom: 90px;
+}
+
+.workspace-main .page .record-detail > .ui-actions:empty {
+  display: none;
+}
+
+/* Toutes les fiches se terminent proprement, avec le même lien de retour. */
+.workspace-main .page button.secondary.supplier-back-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.workspace-main .page dl.facts:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
 }

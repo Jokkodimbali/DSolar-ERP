@@ -19,7 +19,7 @@ import { openTicketWindow, POPUP_BLOCKED, printCashTicket } from './cash-ticket-
     @if (session.can('sales.manage')) {
       <button
         type="button"
-        class="secondary"
+        class="secondary action-ticket"
         [class.table-action]="compact()"
         [class.table-action--view]="compact()"
         [class.table-action--icon]="compact()"

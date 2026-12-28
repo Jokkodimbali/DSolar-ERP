@@ -43,18 +43,19 @@
     <div>
       <p class="eyebrow">FACTURE</p>
       <h2>{{ invoice.number }}</h2>
-      <p class="muted small">Document de vente · {{ labels[invoice.status] }}</p>
     </div>
-    <app-sales-document-button
-      [document]="{ kind: 'invoice', id: invoice.id }"
-      label="Télécharger la facture PDF"
-      [disabled]="busy() || !!pending()"
-    />
-    <button type="button" class="secondary" [disabled]="busy() || !!pending()" (click)="detail.set(null)">
-      Fermer
-    </button>
+    <div class="ui-actions">
+      <app-sales-document-button
+        [document]="{ kind: 'invoice', id: invoice.id }"
+        label="Télécharger la facture PDF"
+        [disabled]="busy() || !!pending()"
+      />
+      <button type="button" class="secondary" [disabled]="busy() || !!pending()" (click)="detail.set(null)">
+        Fermer
+      </button>
+    </div>
   </div>
-  <dl class="metrics">
+  <dl class="facts">
     <div>
       <dt>Statut</dt>
       <dd>{{ labels[invoice.status] }}</dd>
@@ -67,6 +68,36 @@
       <dt>Émission</dt>
       <dd>{{ (invoice.issuedAt | appDate: 'dd/MM/yyyy HH:mm') || '—' }}</dd>
     </div>
+  </dl>
+  <div class="ui-table" role="region" aria-label="Lignes de facture" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Produit</th>
+          <th scope="col" class="num">Quantité</th>
+          <th scope="col" class="num">Prix HT</th>
+          <th scope="col" class="num">Remise</th>
+          <th scope="col" class="num">Taux TVA</th>
+          <th scope="col" class="num">Montant TVA</th>
+          <th scope="col" class="num">Total TTC</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of invoice.lines; track line.id) {
+        <tr>
+          <td>{{ productsNames()[line.productId] || line.productId }}</td>
+          <td class="num">{{ line.quantity | trimZeros }}</td>
+          <td class="num">{{ money(line.unitPrice) }}</td>
+          <td class="num">{{ money(line.discount) }}</td>
+          <td class="num">{{ line.taxRate | trimZeros }} %</td>
+          <td class="num">{{ money(line.tax) }}</td>
+          <td class="num">{{ money(line.total) }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <dl class="doc-total">
     <div>
       <dt>Total HT</dt>
       <dd>{{ money(invoice.totalHt) }}</dd>
@@ -80,34 +111,6 @@
       <dd>{{ money(invoice.totalTtc) }}</dd>
     </div>
   </dl>
-  <div class="ui-table" role="region" aria-label="Lignes de facture" tabindex="0">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Produit</th>
-          <th scope="col">Quantité</th>
-          <th scope="col">Prix HT</th>
-          <th scope="col">Remise</th>
-          <th scope="col">Taux TVA</th>
-          <th scope="col">Montant TVA</th>
-          <th scope="col">Total TTC</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (line of invoice.lines; track line.id) {
-        <tr>
-          <td>{{ productsNames()[line.productId] || line.productId }}</td>
-          <td>{{ line.quantity | trimZeros }}</td>
-          <td>{{ money(line.unitPrice) }}</td>
-          <td>{{ money(line.discount) }}</td>
-          <td>{{ line.taxRate | trimZeros }} %</td>
-          <td>{{ money(line.tax) }}</td>
-          <td>{{ money(line.total) }}</td>
-        </tr>
-        }
-      </tbody>
-    </table>
-  </div>
   <div class="ui-actions">
     <a class="secondary" [routerLink]="['/ventes/commandes', invoice.orderId]">Commande associée</a>
     <a class="secondary" [routerLink]="['/ventes/reglements/commande', invoice.orderId]"
@@ -191,7 +194,7 @@
           <th scope="col">Client</th>
           <th scope="col">Statut</th>
           <th scope="col">Créée par</th>
-          <th scope="col">Total TTC</th>
+          <th scope="col" class="num">Total TTC</th>
           <th scope="col">Actions</th>
         </tr>
       </thead>

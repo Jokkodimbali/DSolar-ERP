@@ -54,7 +54,6 @@ export class OrderPaymentsPage {
   readonly summary = signal<PaymentSummary | null>(null);
   readonly pending = signal<PaymentInput | null>(null);
   readonly confirmation = signal<PaymentInput | null>(null);
-  readonly paymentFormOpen = signal(false);
   readonly reversal = signal<{ payment: Payment; reason: string } | null>(null);
   readonly reversalFormPayment = signal<Payment | null>(null);
   readonly loading = signal(false);
@@ -142,7 +141,6 @@ export class OrderPaymentsPage {
       if (!this.storage) throw new Error('Session indisponible.');
       sessionStorage.setItem(this.storage, JSON.stringify(input));
       this.pending.set(input);
-      this.paymentFormOpen.set(false);
       this.confirmation.set(null);
       this.resume();
     } catch {

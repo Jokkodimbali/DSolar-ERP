@@ -208,13 +208,12 @@
       <div>
         <p class="eyebrow">DÉTAIL DU RETOUR</p>
         <h2>{{ item.receiptNumber }}</h2>
-        <p class="muted small">{{ storeName(item.storeId) }} · {{ labels[item.status] }}</p>
       </div>
       <button class="secondary" type="button" [disabled]="busy() || !!action()" (click)="detail.set(null)">
         Fermer
       </button>
     </div>
-    <dl class="metrics">
+    <dl class="facts">
       <div>
         <dt>Magasin</dt>
         <dd>{{ storeName(item.storeId) }}</dd>

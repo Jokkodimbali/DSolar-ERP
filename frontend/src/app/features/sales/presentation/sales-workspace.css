@@ -162,10 +162,6 @@
   border-left: 3px solid #dcece8;
 }
 
-.sales-page .record-detail {
-  border-top: 3px solid var(--sales-rose);
-}
-
 .sales-page .record-editor {
   border-color: #efc9d5;
   background: #fff;

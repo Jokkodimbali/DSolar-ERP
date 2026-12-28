@@ -152,11 +152,10 @@
       <div>
         <p class="eyebrow">BON DE RÉCEPTION</p>
         <h2>{{ receipt.number }}</h2>
-        <p class="muted small">{{ labels[receipt.status] }} · {{ storeName(receipt.storeId) }}</p>
       </div>
       <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-    <dl class="metrics">
+    <dl class="facts">
       <div>
         <dt>Magasin</dt>
         <dd>{{ storeName(receipt.storeId) }}</dd>

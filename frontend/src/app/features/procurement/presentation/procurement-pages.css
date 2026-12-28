@@ -176,7 +176,6 @@
 .procurement-view .record-detail,
 .procurement-view .supplier-detail {
   padding: clamp(18px, 2vw, 25px);
-  border-top: 3px solid var(--procurement-teal);
 }
 
 .procurement-view .record-detail > .page-heading,
@@ -316,10 +315,6 @@
   grid-column: 1 / -1;
   align-self: end;
   justify-content: flex-end;
-}
-
-.procurement-view .supplier-purchases {
-  border-top: 3px solid var(--procurement-teal);
 }
 
 @media (max-width: 850px) {

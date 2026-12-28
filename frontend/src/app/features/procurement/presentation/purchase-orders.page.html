@@ -177,11 +177,10 @@
       <div>
         <p class="eyebrow">COMMANDE FOURNISSEUR</p>
         <h2>{{ order.number }}</h2>
-        <p class="muted small">{{ order.supplier.name }} · {{ labels[order.status] }}</p>
       </div>
       <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
-    <dl class="metrics">
+    <dl class="facts">
       <div>
         <dt>Fournisseur</dt>
         <dd>{{ order.supplier.name }}</dd>
@@ -200,22 +199,22 @@
         <thead>
           <tr>
             <th scope="col">Produit</th>
-            <th scope="col">Commandé</th>
-            <th scope="col">Coût unitaire</th>
-            <th scope="col">Réceptionné</th>
-            <th scope="col">Restant</th>
+            <th scope="col" class="num">Commandé</th>
+            <th scope="col" class="num">Coût unitaire</th>
+            <th scope="col" class="num">Réceptionné</th>
+            <th scope="col" class="num">Restant</th>
           </tr>
         </thead>
         <tbody>
           @for (line of order.lines; track line.id) {
           <tr>
             <td>{{ productNames()[line.productId] || line.productId }}</td>
-            <td>{{ line.quantity | trimZeros }}</td>
-            <td>{{ money(line.unitCost) }}</td>
+            <td class="num">{{ line.quantity | trimZeros }}</td>
+            <td class="num">{{ money(line.unitCost) }}</td>
             @for (item of progress()?.lines ?? []; track item.productId) { @if (item.productId ===
             line.productId) {
-            <td>{{ item.received | trimZeros }}</td>
-            <td>{{ item.remaining | trimZeros }}</td>
+            <td class="num">{{ item.received | trimZeros }}</td>
+            <td class="num">{{ item.remaining | trimZeros }}</td>
             } }
           </tr>
           }

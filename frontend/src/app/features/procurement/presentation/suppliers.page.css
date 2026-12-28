@@ -16,7 +16,6 @@
   gap: 20px;
   padding: clamp(18px, 2.4vw, 26px);
   border: 1px solid var(--line, #e2eae8);
-  border-top: 3px solid var(--brand-teal, #0d766e);
   border-radius: 16px;
   background: var(--surface, #fff);
   box-shadow: 0 10px 26px rgb(22 55 57 / 5%);
@@ -88,10 +87,6 @@
 
 .supplier-workspace-pane[hidden] {
   display: none !important;
-}
-
-.supplier-workspace .supplier-detail {
-  border-top-color: var(--brand-teal, #0d766e);
 }
 
 .supplier-workspace .supplier-detail h3 {

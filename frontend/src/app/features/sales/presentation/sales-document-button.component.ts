@@ -17,6 +17,7 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
     <button
       type="button"
       class="secondary"
+      [class.action-print]="print()"
       [class.table-action]="compact()"
       [class.table-action--view]="compact()"
       [class.table-action--icon]="compact()"

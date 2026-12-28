@@ -2,11 +2,11 @@
 <app-page-header
   eyebrow="VENTES · DEVIS PROFORMA"
   [heading]="item.number"
-  [description]="(customerNames()[item.customerId] || item.customerName || item.customerId) + ' · ' + labels[item.status]"
+  description=""
+  backLink="/ventes/proformas"
+  backLabel="Tous les devis"
 >
-  <a class="secondary" routerLink="/ventes/proformas">
-    <app-ui-icon name="chevron-left" /> Retour à la liste des devis
-  </a>
+  <app-status-badge headingBadge [status]="item.status" [label]="labels[item.status]" />
   @if (item.status === 'ACCEPTED' && linkedOrder()) {
   <app-proforma-ticket-button [proformaId]="item.id" />
   }
@@ -33,23 +33,21 @@
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 <section class="panel record-detail proforma-detail">
-  <dl class="metrics">
+  <dl class="facts">
     <div>
       <dt>Client</dt>
       <dd>{{ customerNames()[item.customerId] || item.customerId }}</dd>
     </div>
     <div>
-      <dt>Statut</dt>
-      <dd><app-status-badge [status]="item.status" [label]="labels[item.status]" /></dd>
-    </div>
-    <div>
       <dt>Validité</dt>
       <dd>{{ (item.expiresAt | appDate: 'dd/MM/yyyy HH:mm') || 'Sans échéance' }}</dd>
     </div>
+    @if (item.status === 'ACCEPTED' && linkedOrder(); as order) {
     <div>
-      <dt>Total TTC</dt>
-      <dd>{{ money(item.total) }}</dd>
+      <dt>Commande associée</dt>
+      <dd><a [routerLink]="['/ventes/commandes', order.id]">{{ order.number }}</a></dd>
     </div>
+    }
   </dl>
   <div class="ui-table" role="region" aria-label="Lignes du devis" tabindex="0">
     <table>
@@ -57,11 +55,11 @@
         <tr>
           <th scope="col">Produit</th>
           <th scope="col">Magasin</th>
-          <th scope="col">Quantité</th>
-          <th scope="col">Prix HT</th>
-          <th scope="col">Remise</th>
-          <th scope="col">TVA</th>
-          <th scope="col">Total TTC</th>
+          <th scope="col" class="num">Quantité</th>
+          <th scope="col" class="num">Prix HT</th>
+          <th scope="col" class="num">Remise</th>
+          <th scope="col" class="num">TVA</th>
+          <th scope="col" class="num">Total TTC</th>
         </tr>
       </thead>
       <tbody>
@@ -69,19 +67,24 @@
         <tr>
           <td>{{ productNames()[line.productId] || line.productId }}</td>
           <td>{{ storeNames()[line.storeId] || line.storeId }}</td>
-          <td>{{ line.quantity | trimZeros }}</td>
-          <td>{{ money(line.unitPrice) }}</td>
-          <td>{{ money(line.discount) }}</td>
-          <td>{{ line.taxRate | trimZeros }} %</td>
-          <td>{{ money(line.lineTotal) }}</td>
+          <td class="num">{{ line.quantity | trimZeros }}</td>
+          <td class="num">{{ money(line.unitPrice) }}</td>
+          <td class="num">{{ money(line.discount) }}</td>
+          <td class="num">{{ line.taxRate | trimZeros }} %</td>
+          <td class="num">{{ money(line.lineTotal) }}</td>
         </tr>
         }
       </tbody>
     </table>
   </div>
-  @if (item.status === 'ACCEPTED' && linkedOrder(); as order) {
-  <p>Commande associée : <a [routerLink]="['/ventes/commandes', order.id]">{{ order.number }}</a></p>
-  } @else if (item.status === 'ACCEPTED' && linkLoading()) {
+  <dl class="doc-total">
+    <div>
+      <dt>Total TTC</dt>
+      <dd>{{ money(item.total) }}</dd>
+    </div>
+  </dl>
+  @if (item.status === 'ACCEPTED' && linkedOrder()) { } @else if (item.status === 'ACCEPTED' && linkLoading())
+  {
   <p role="status">Recherche de la commande associée…</p>
   } @else if (item.status === 'ACCEPTED' && !linkChecked()) {
   <button class="secondary" type="button" [disabled]="busy()" (click)="refreshLink()">

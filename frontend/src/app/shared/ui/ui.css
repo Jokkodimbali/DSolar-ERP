@@ -842,3 +842,30 @@ body:has(.settings-save-dock) .toast-outlet {
 .workspace-main .page .ui-table + :is(.ui-actions, .ui-table) {
   margin-top: 12px;
 }
+
+/* Deux impressions voisines : devis (A4) en bleu, ticket de caisse en ambre. */
+.workspace-main .page button.secondary.action-print {
+  color: #1d4ed8;
+}
+.workspace-main .page button.secondary.action-ticket {
+  color: #92400e;
+}
+.workspace-main .page .ui-table td button.table-action.action-print {
+  --table-action-bg: #eff6ff;
+  --table-action-border: #bfdbfe;
+  --table-action-color: #1d4ed8;
+  --table-action-hover: #dbeafe;
+  --table-action-border-hover: #93c5fd;
+  --table-action-color-hover: #1e40af;
+}
+.workspace-main .page .ui-table td button.table-action.action-ticket {
+  --table-action-bg: #fffbeb;
+  --table-action-border: #fcd34d;
+  --table-action-color: #92400e;
+  --table-action-hover: #fef3c7;
+  --table-action-border-hover: #f59e0b;
+  --table-action-color-hover: #78350f;
+}
+.workspace-main .page app-page-header button.secondary.whatsapp-share-button {
+  background: #fff;
+}

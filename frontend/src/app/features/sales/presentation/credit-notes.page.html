@@ -23,7 +23,7 @@
 } @if (invoice(); as source) {
 <section class="panel">
   <h2>Facture {{ source.number }}</h2>
-  <dl class="metrics">
+  <dl class="facts">
     <div>
       <dt>Total HT</dt>
       <dd>{{ money(source.totalHt) }}</dd>

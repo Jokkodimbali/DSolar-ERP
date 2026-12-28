@@ -18,11 +18,10 @@
     <div>
       <p class="eyebrow">FICHE CLIENT</p>
       <h2>{{ customer.name }}</h2>
-      <p class="muted small">Coordonnées et informations commerciales</p>
     </div>
     <button type="button" class="secondary" (click)="close()">Fermer</button>
   </div>
-  <dl class="metrics">
+  <dl class="facts">
     <div>
       <dt>NINEA</dt>
       <dd>{{ customer.taxId || 'Non renseigné' }}</dd>

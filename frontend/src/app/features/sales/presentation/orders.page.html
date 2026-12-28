@@ -1,46 +1,62 @@
+@if (detailMode) {
 <app-page-header
-  eyebrow="VENTES"
-  [heading]="detailMode ? 'Détail de la commande' : 'Commandes'"
-  description="Consultez les commandes, leurs statuts et les réservations de stock."
+  eyebrow="VENTES · COMMANDE"
+  [heading]="detail()?.number || 'Commande'"
+  description=""
+  backLink="/ventes/commandes"
+  backLabel="Toutes les commandes"
 >
-  @if (detailMode) {
-  <a class="secondary" routerLink="/ventes/commandes">
-    <app-ui-icon name="chevron-left" /> Retour à la liste des commandes
-  </a>
+  @if (detail(); as order) {
+  <span headingBadge class="record-badges" data-testid="sales-order-status">
+    <app-status-badge [status]="order.rawStatus" [label]="order.status" />
+    <app-status-badge [status]="order.paymentStatus" [label]="order.paymentStatus" />
+  </span>
+  }
   <button
     class="secondary"
     type="button"
+    title="Actualiser"
+    aria-label="Actualiser"
     [disabled]="busy() || loading() || !!pending()"
     (click)="refreshDetail()"
   >
-    Actualiser
+    <app-ui-icon name="refresh" />
   </button>
-  } @else if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
+  @if (detail(); as order) {
+  <a class="secondary" [routerLink]="['/ventes/factures/commande', order.id]">Factures</a>
+  <a class="secondary" [routerLink]="['/ventes/reglements/commande', order.id]">Règlements</a>
+  @if (session.can('sales.manage')) { @for (action of actions(order.rawStatus); track action) {
+  <button
+    type="button"
+    [class]="action === 'confirm' ? 'primary' : 'secondary record-danger'"
+    [disabled]="busy() || !!pending()"
+    (click)="ask(action)"
+  >
+    <app-ui-icon [name]="action === 'confirm' ? 'check' : 'trash'" />
+    {{ action === 'confirm' ? 'Confirmer la commande' : 'Annuler la commande' }}
+  </button>
+  } } }
+</app-page-header>
+} @else {
+<app-page-header
+  eyebrow="VENTES"
+  heading="Commandes"
+  description="Consultez les commandes, leurs statuts et les réservations de stock."
+>
+  @if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
   <a class="primary" routerLink="/ventes/nouvelle">+ Nouveau document</a>
   }
 </app-page-header>
+}
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 <app-feedback [message]="loading() ? 'Chargement…' : ''" />
 @if (detailMode) { @if (detail(); as order) {
-<section class="panel">
-  <h2>{{ order.number }}</h2>
-  <dl class="metrics">
+<section class="panel record-detail">
+  <dl class="facts">
     <div>
       <dt>Client</dt>
       <dd>{{ order.customerName }}</dd>
-    </div>
-    <div>
-      <dt>Total</dt>
-      <dd>{{ order.total }}</dd>
-    </div>
-    <div data-testid="sales-order-status">
-      <dt>Statut</dt>
-      <dd>{{ order.status }}</dd>
-    </div>
-    <div>
-      <dt>Paiement</dt>
-      <dd>{{ order.paymentStatus }}</dd>
     </div>
     <div>
       <dt>Date</dt>
@@ -53,11 +69,11 @@
         <tr>
           <th scope="col">Produit</th>
           <th scope="col">Magasin</th>
-          <th scope="col">Quantité</th>
-          <th scope="col">Prix unitaire HT</th>
-          <th scope="col">Remise</th>
-          <th scope="col">TVA</th>
-          <th scope="col">Total TTC</th>
+          <th scope="col" class="num">Quantité</th>
+          <th scope="col" class="num">Prix unitaire HT</th>
+          <th scope="col" class="num">Remise</th>
+          <th scope="col" class="num">TVA</th>
+          <th scope="col" class="num">Total TTC</th>
         </tr>
       </thead>
       <tbody>
@@ -65,37 +81,22 @@
         <tr>
           <td>{{ line.product }} · {{ line.sku }}</td>
           <td>{{ line.store }}</td>
-          <td>{{ line.quantity | trimZeros }}</td>
-          <td>{{ line.price }}</td>
-          <td>{{ line.discount }}</td>
-          <td>{{ line.taxRate | trimZeros }} %</td>
-          <td>{{ line.total }}</td>
+          <td class="num">{{ line.quantity | trimZeros }}</td>
+          <td class="num">{{ line.price }}</td>
+          <td class="num">{{ line.discount }}</td>
+          <td class="num">{{ line.taxRate | trimZeros }} %</td>
+          <td class="num">{{ line.total }}</td>
         </tr>
         }
       </tbody>
     </table>
   </div>
-  <div class="ui-actions">
-    <a class="secondary" [routerLink]="['/ventes/factures/commande', order.id]">Factures de la commande</a>
-    <a class="secondary" [routerLink]="['/ventes/reglements/commande', order.id]"
-      >Règlements de la commande</a
-    >
-  </div>
-  @if (session.can('sales.manage')) {
-  <div class="ui-actions">
-    @for (action of actions(order.rawStatus); track action) {
-    <button
-      type="button"
-      [class]="action === 'confirm' ? 'primary' : 'secondary'"
-      [disabled]="busy() || !!pending()"
-      (click)="ask(action)"
-    >
-      <app-ui-icon [name]="action === 'confirm' ? 'check' : 'trash'" />
-      {{ action === 'confirm' ? 'Confirmer la commande' : 'Annuler la commande' }}
-    </button>
-    }
-  </div>
-  }
+  <dl class="doc-total">
+    <div>
+      <dt>Total TTC</dt>
+      <dd>{{ order.total }}</dd>
+    </div>
+  </dl>
 </section>
 <app-order-deliveries [orderId]="order.id" (changed)="refreshDetail()" />
 @if (pending(); as action) {
