@@ -923,11 +923,21 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 650;
+  display: flex;
+  flex-direction: column;
 }
 
+/* La carte s'étire avec sa voisine : les barres doivent suivre l'échelle jusqu'au zéro. */
 .dashboard-primary .period-panel .revenue-track {
-  height: 168px;
+  flex: 1;
+  height: auto;
+  min-height: 168px;
   margin-bottom: 9px;
+}
+
+/* 9px de marge + 20px de libellé = le retrait bas de la grille. */
+.dashboard-primary .period-panel .revenue-column > span {
+  line-height: 20px;
 }
 
 .dashboard-primary .period-panel .revenue-bar {
@@ -955,6 +965,16 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
 
 .dashboard-orders-panel .ui-table {
   margin-top: 12px;
+}
+
+.workspace-main .page .dashboard-orders-panel .ui-table th,
+.workspace-main .page .dashboard-orders-panel .ui-table td {
+  padding-inline: 6px;
+}
+
+/* « Partiellement payée » passe sur deux lignes plutôt que d'être coupé. */
+.workspace-main .page .dashboard-orders-panel .ui-table td app-status-badge * {
+  white-space: normal;
 }
 
 .dashboard-orders-restricted > p {

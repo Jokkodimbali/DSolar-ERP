@@ -79,6 +79,9 @@
 <app-modal label="Enregistrer un règlement" (closed)="paymentFormOpen.set(false)">
   <section class="panel">
     <h2>Enregistrer un règlement</h2>
+    @if (data.nextPaymentMustSettle) {
+    <p class="muted">La deuxième tranche doit régler intégralement le solde : le montant est fixé.</p>
+    }
     <form
       class="ui-form-grid"
       (submit)="$event.preventDefault(); askRecord(gross.value, mode.value, reference.value)"

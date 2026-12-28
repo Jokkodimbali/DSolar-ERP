@@ -43,4 +43,50 @@ describe('export PDF des inventaires', () => {
     expect(pdf).toContain(' W n ');
     expect(pdf).toContain('/Logo ');
   });
+
+  it('écrit la référence, la source du coût et le coût unitaire en entier', () => {
+    const data = {
+      session: {
+        id: 'count-12345678',
+        storeName: 'Magasin principal',
+        status: 'VALIDATED',
+        startedAt: new Date('2026-12-04T09:00:00.000Z'),
+        validatedAt: new Date('2026-12-04T10:00:00.000Z'),
+      },
+      company: {
+        name: 'D-Solar and Agri',
+        legalName: 'D-Solar and Agri',
+        footer: '',
+        timeZone: 'Africa/Dakar',
+        logo: null,
+      },
+      totals: {
+        totalLines: 1,
+        countedLines: 1,
+        expectedValue: '17600.00',
+        countedValue: '15400.00',
+        unpricedLines: 0,
+      },
+      lines: [
+        {
+          sku: 'DSA-00000016',
+          name: 'Tuyau PVC 50',
+          unit: 'PIECE',
+          expected: '8.000',
+          counted: '7.000',
+          difference: '-1.000',
+          unitCost: '2200.000000',
+          costSource: 'CURRENT_CMP',
+          costEffectiveAt: new Date('2026-12-04T09:00:00.000Z'),
+          expectedValue: '17600.00',
+          countedValue: '15400.00',
+          reason: 'Manque constaté au comptage',
+        },
+      ],
+    } as unknown as InventoryCountExportData;
+    const pdf = new InventoryCountExportRenderer().pdf(data).toString('ascii');
+    const hex = (value: string) => Buffer.from(value, 'latin1').toString('hex');
+    for (const value of ['DSA-00000016', 'Coût moyen actualisé', '2 200,00', 'Manque constaté au comptage'])
+      expect(pdf).toContain('<' + hex(value) + '>');
+  });
 });

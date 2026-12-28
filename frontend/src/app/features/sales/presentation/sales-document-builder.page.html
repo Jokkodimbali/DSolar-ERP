@@ -34,7 +34,7 @@
         </p>
         <h2>
           {{ result.kind === 'proforma' ? 'Devis proforma' : result.kind === 'invoice' ? 'Facture' : 'Bon de
-          livraison' }} {{ result.number }}
+          livraison' }} {{ result.number | shortRef }}
         </h2>
         <p class="muted">
           {{ savedAction() === 'updated' ? 'Le brouillon a été mis à jour.' : 'Le document a été enregistré en
@@ -61,7 +61,11 @@
           [recipientName]="selectedCustomer()?.name || manualCustomerForm.controls.name.value"
           [recipientPhone]="selectedCustomer()?.phone || manualCustomerForm.controls.phone.value || null"
         />
-        } }
+        } } @if (!edit() && !prefilledFromCatalogue()) {
+        <button class="secondary" type="button" [disabled]="busy()" (click)="startAnotherDocument()">
+          Nouveau document
+        </button>
+        }
         <a
           class="primary"
           [routerLink]="result.kind === 'proforma' ? '/ventes/proformas' : result.kind === 'invoice' ? '/ventes/factures' : ['/ventes/commandes', order()?.id || '']"
@@ -133,7 +137,10 @@
         } @else if (kind() === 'proforma') { @if (pendingProforma(); as pending) {
         <section class="document-pending">
           <strong>Un devis est déjà en attente de confirmation</strong>
-          <span>Référence {{ pending.number }} · reprenez cette même demande pour éviter un doublon.</span>
+          <span
+            >Référence {{ pending.number | shortRef }} · reprenez cette même demande pour éviter un
+            doublon.</span
+          >
           <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
             {{ busy() ? 'Vérification…' : 'Reprendre le devis' }}
           </button>
@@ -441,8 +448,13 @@
                     >Téléphone<input formControlName="phone" type="tel" maxlength="50"
                   /></label>
                   <label class="ui-field"
-                    >Adresse e-mail<input formControlName="email" type="email" maxlength="254"
-                  /></label>
+                    >Adresse e-mail<input formControlName="email" type="email" maxlength="254" />
+                    @if (manualCustomerForm.controls.email.invalid) {
+                    <small class="field-error" role="alert"
+                      >Saisissez une adresse e-mail valide, par exemple nom@domaine.sn.</small
+                    >
+                    }
+                  </label>
                   <label class="ui-field"
                     >NINEA / identifiant fiscal<input formControlName="taxId" maxlength="100"
                   /></label>
@@ -471,7 +483,7 @@
         <section class="document-form-section">
           <div class="document-section-heading">
             <span>1</span>
-            <h3>Modifier le bon {{ note.number }}</h3>
+            <h3>Modifier le bon {{ note.number | shortRef }}</h3>
           </div>
           <p class="muted small">Aucune sortie de stock n’a lieu tant que le bon reste en brouillon.</p>
           @if (deliveryProgress(); as progress) {

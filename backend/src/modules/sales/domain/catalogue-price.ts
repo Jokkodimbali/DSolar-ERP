@@ -1,3 +1,5 @@
+import { francs } from '../../../shared/french-money';
+
 export interface CataloguePriceLine {
   productId: string;
   unitPrice: string;
@@ -16,10 +18,6 @@ function cents(value: string): bigint {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
 }
 
-function formatPrice(value: bigint): string {
-  return (value / 100n).toString() + '.' + String(value % 100n).padStart(2, '0');
-}
-
 /**
  * Le vendeur ne peut pas vendre sous le prix catalogue en vigueur.
  * Seule la remise, réservée aux centrales solaires, peut réduire le montant d'une ligne.
@@ -36,7 +34,7 @@ export function assertCataloguePrices(lines: CataloguePriceLine[], products: Cat
     const catalogue = cents(product.salePrice);
     if (cents(line.unitPrice) < catalogue)
       throw new Error(
-        `Le prix de « ${product.name} » ne peut pas être inférieur au prix catalogue (${formatPrice(catalogue)} F CFA HT). Rechargez le devis.`,
+        `Le prix de « ${product.name} » ne peut pas être inférieur au prix catalogue (${francs(product.salePrice)} HT). Rechargez le devis.`,
       );
   }
 }

@@ -837,3 +837,8 @@ body:has(.settings-save-dock) .toast-outlet {
     width: auto;
   }
 }
+
+/* Des actions ou un second tableau ne doivent pas coller au tableau qui les précède. */
+.workspace-main .page .ui-table + :is(.ui-actions, .ui-table) {
+  margin-top: 12px;
+}

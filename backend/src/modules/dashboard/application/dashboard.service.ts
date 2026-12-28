@@ -22,6 +22,10 @@ const csvCell = (value: string): string => {
 const csvDocument = (header: string, rows: string[][]): string =>
   '\uFEFF' + [header, ...rows.map((row) => row.map(csvCell).join(';'))].join('\n');
 
+/** Excel en français attend la virgule décimale. */
+const frAmount = (value: string) => value.replace('.', ',');
+const frQuantity = (value: string) => frAmount(value.replace(/\.0+$/, ''));
+
 @Injectable()
 export class DashboardService {
   constructor(@Inject(DASHBOARD_REPOSITORY) private readonly repository: DashboardRepository) {}
@@ -29,25 +33,25 @@ export class DashboardService {
   async exportReceivablesCsv(actorId: string): Promise<string> {
     const report = await this.receivables(actorId);
     return csvDocument('Indicateur;Valeur', [
-      ['Devise', report.currency],
+      ['Devise', 'FCFA'],
       ['Commandes', String(report.orders)],
-      ['Impayees', String(report.unpaidOrders)],
-      ['Partiellement payees', String(report.partiallyPaidOrders)],
-      ['Payees', String(report.paidOrders)],
-      ['Total brut', report.total],
-      ['Avoirs', report.credited],
-      ['Total net', report.netTotal],
-      ['Trop-perçus', report.overpaid],
-      ['Encaisse', report.paid],
-      ['Reste a encaisser', report.outstanding],
+      ['Commandes impayées', String(report.unpaidOrders)],
+      ['Commandes partiellement payées', String(report.partiallyPaidOrders)],
+      ['Commandes payées', String(report.paidOrders)],
+      ['Total brut (FCFA)', frAmount(report.total)],
+      ['Avoirs (FCFA)', frAmount(report.credited)],
+      ['Total net (FCFA)', frAmount(report.netTotal)],
+      ['Trop-perçus (FCFA)', frAmount(report.overpaid)],
+      ['Encaissé (FCFA)', frAmount(report.paid)],
+      ['Reste à encaisser (FCFA)', frAmount(report.outstanding)],
     ]);
   }
 
   async exportStoreSalesCsv(actorId: string): Promise<string> {
     const report = await this.storeSales(actorId);
     return csvDocument(
-      'Magasin ID;Magasin;Quantite vendue;Montant XOF',
-      report.stores.map((store) => [store.storeId, store.storeName, store.quantity, store.amount]),
+      'Magasin;Quantité vendue;Montant (FCFA)',
+      report.stores.map((store) => [store.storeName, frQuantity(store.quantity), frAmount(store.amount)]),
     );
   }
 
@@ -64,13 +68,8 @@ export class DashboardService {
   async exportStockValuationCsv(actorId: string): Promise<string> {
     const report = await this.stockValuation(actorId);
     return csvDocument(
-      'Magasin ID;Magasin;Valeur stock XOF;Produits sans cout',
-      report.stores.map((store) => [
-        store.storeId,
-        store.storeName,
-        store.valued,
-        String(store.unvaluedProducts),
-      ]),
+      'Magasin;Valeur du stock (FCFA);Produits sans coût',
+      report.stores.map((store) => [store.storeName, frAmount(store.valued), String(store.unvaluedProducts)]),
     );
   }
 

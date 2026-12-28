@@ -36,6 +36,8 @@ describe('Règlements de commande', () => {
     const summary = parsePaymentSummary(row, id);
     expect(paymentInput(summary, '1260,00', 'CASH', id, '').amount).toBe('1260.00');
     expect(() => paymentInput(summary, '1259.99', 'CASH', id, '')).toThrow();
+    for (const value of ['0', '', 'abc', '-5'])
+      expect(() => paymentInput(summary, value, 'CASH', id, '')).toThrow('montant supérieur à zéro');
     expect(() => parsePaymentSummary({ ...row, remaining: '1260.01' }, id)).toThrow();
     expect(() => parsePaymentSummary({ ...row, consistent: false }, id)).toThrow();
   });

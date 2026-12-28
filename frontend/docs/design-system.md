@@ -32,6 +32,9 @@ Aucun dégradé. Toute couleur de statut doit être accompagnée d'un libellé.
 - **Messages :** les confirmations et erreurs passagères s'affichent en bas à droite, au-dessus de la navigation mobile ; les informations liées à un formulaire restent dans la page.
 - **Textes :** tout est en français, sans code technique. Le logiciel s'appelle « DSolar ERP », l'entreprise « D-Solar and Agri ». On écrit « Devis proforma », « Adresse e-mail », « Administrateur » et « Approvisionnements ».
 - **Références de brouillon :** préfixe du document suivi de 12 caractères au plus (`CF-…`, `BR-…`, `TR-…`).
+- Une erreur en bulle disparaît dès que l'on change de page ; les autres bulles restent.
+- Un champ refusé affiche un message sous le champ ou en tête du formulaire, jamais un bouton grisé sans explication.
+- Les identifiants techniques sont raccourcis à l'écran avec le pipe `shortRef`.
 
 ## Maquette officielle
 

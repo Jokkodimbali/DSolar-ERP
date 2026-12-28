@@ -1,5 +1,6 @@
 import { preparePdfImage } from '../../../shared/pdf-image';
-import { drawPdfImage } from '../../../shared/pdf-drawing';
+import { drawPdfImage, PDF_LOGO_RADIUS, roundedPdfRect } from '../../../shared/pdf-drawing';
+import { fitText, textWidth, wrapText } from '../../../shared/pdf-text-width';
 import { clean, MUTED, NAVY, PALE, pdfHex, TEAL, type ReportCompany } from './report-format';
 
 interface PdfPage {
@@ -34,16 +35,13 @@ export function createPdfReport(company: ReportCompany, heading: string, subtitl
     pages.push(page);
     page.commands.push(`q 0.09 0.20 0.24 rg 0 742 595 100 re f Q`);
     if (logo) {
-      page.commands.push(
-        drawPdfImage('Logo', logo, {
-          area: { x: 34, y: 758, width: 150, height: 68 },
-          alignment: 'bottom-left',
-        }),
-      );
+      const logoBox = { x: 34, y: 758, width: 155, height: 68, radius: PDF_LOGO_RADIUS };
+      page.commands.push(roundedPdfRect(logoBox, '1 1 1'));
+      page.commands.push(drawPdfImage('Logo', logo, { area: logoBox, clip: logoBox }));
     }
     const companyTextX = logo ? 205 : 34;
     text(company.name, companyTextX, 808, 15, true, 'FFFFFF');
-    text(company.legalName, companyTextX, 787, 10, false, 'DCE9E7');
+    if (company.legalName !== company.name) text(company.legalName, companyTextX, 787, 10, false, 'DCE9E7');
     text(heading, companyTextX, 767, 12, true, 'FFFFFF');
     text(subtitle, companyTextX, 750, 8, false, 'DCE9E7');
     y = 714;
@@ -80,10 +78,13 @@ export function createPdfReport(company: ReportCompany, heading: string, subtitl
       let cellX = 40;
       columns.forEach((column, cellIndex) => {
         const value = row[cellIndex] ?? '';
-        const max = Math.max(5, Math.floor((column.width - 10) / 4.9));
-        const clipped = value.length > max ? `${value.slice(0, max - 1)}…` : value;
-        const textX = column.align === 'right' ? cellX + column.width - 8 - clipped.length * 4.5 : cellX;
-        text(clipped, textX, y - 11, 8, false, NAVY);
+        const room = column.width - 8;
+        // Un montant ne se tronque jamais : la police rétrécit si nécessaire.
+        const size =
+          column.align === 'right' ? Math.min(8, (8 * room) / Math.max(1, textWidth(value, 8))) : 8;
+        const clipped = column.align === 'right' ? value : fitText(value, room, 8);
+        const textX = column.align === 'right' ? cellX + column.width - 8 - textWidth(clipped, size) : cellX;
+        text(clipped, Number(textX.toFixed(2)), y - 11, Number(size.toFixed(2)), false, NAVY);
         cellX += column.width;
       });
       y -= 18;
@@ -98,9 +99,13 @@ export function createPdfReport(company: ReportCompany, heading: string, subtitl
     table,
     /** Ligne de texte discrète sous la précédente. */
     note(value: string, size = 8, gap = 13) {
-      ensure(gap);
-      text(value, 38, y, size, false, MUTED);
-      y -= gap;
+      const lines = wrapText(value, 519, size);
+      lines.forEach((line, index) => {
+        const height = index === lines.length - 1 ? gap : size + 3;
+        ensure(height);
+        text(line, 38, y, size, false, MUTED);
+        y -= height;
+      });
     },
     finish(note: string): Buffer {
       pages.forEach((item, index) => {

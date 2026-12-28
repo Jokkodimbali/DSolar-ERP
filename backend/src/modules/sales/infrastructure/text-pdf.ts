@@ -1,9 +1,6 @@
 // Small static PDF 1.4 writer: base fonts, encoded text, no scripts or attachments.
 import { PdfImage } from '../../../shared/pdf-image';
-import { drawPdfImage } from '../../../shared/pdf-drawing';
 
-const WIDTH = 90;
-const ROWS = 49;
 const A4_WIDTH = 595;
 const A4_HEIGHT = 842;
 
@@ -132,36 +129,4 @@ export function renderPdfPages(
     xref +
     '\n%%EOF\n';
   return pdf;
-}
-
-export function renderTextPdf(title: string, rows: string[], image?: PdfImage, reference?: string): string {
-  const rowsPerPage = image ? 44 : ROWS;
-  const lines = rows.flatMap((row) => {
-    const value = safeText(row);
-    return value.match(new RegExp('.{1,' + WIDTH + '}', 'g')) ?? [''];
-  });
-  const pages: string[][] = [];
-  for (let i = 0; i < lines.length || i === 0; i += rowsPerPage) pages.push(lines.slice(i, i + rowsPerPage));
-  const contents = pages.map(
-    (page, i) =>
-      [
-        ...(image
-          ? [
-              drawPdfImage('Logo', image, {
-                area: { x: 45, y: 720, width: 185, height: 105 },
-                alignment: 'bottom-left',
-              }),
-            ]
-          : []),
-        'q',
-        '0.05 0.46 0.43 rg ' + (image ? '240 752 355 90' : '0 752 595 90') + ' re f',
-        '1 1 1 rg',
-        pdfText(title, image ? 256 : 45, 805, title.length > 22 ? 13 : 16),
-        ...(reference ? [pdfText('Référence : ' + reference, image ? 256 : 45, 780, 11)] : []),
-        'Q',
-        ...page.map((row, index) => pdfText(row, 45, (image ? 690 : 730) - index * 14, 9)),
-        pdfText('Page ' + (i + 1) + ' / ' + pages.length, 45, 45, 9),
-      ].join('\n') + '\n',
-  );
-  return renderPdfPages(contents, image);
 }

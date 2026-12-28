@@ -133,11 +133,14 @@ export function vatPdf(company: ReportCompany, data: MonthlyVatStatement): Buffe
 export function vatXlsx(company: ReportCompany, data: MonthlyVatStatement): Buffer {
   const title = (value: string): Row => [{ value, style: 2 }];
   const summarySheet: Row[] = [
+    // La colonne A de ces quatre lignes est réservée au logo.
     [
-      { value: company.name, style: 1 },
+      { value: '', style: 1 },
       { value: `DÉCLARATION DE TVA · ${period(data)}`, style: 1 },
     ],
-    stringRow(`NINEA ${company.taxId}`, company.legalName),
+    stringRow('', company.name),
+    stringRow('', `NINEA ${company.taxId}`),
+    stringRow('', company.legalName === company.name ? '' : company.legalName),
     [],
     headerRow('Ligne', 'Montant (FCFA)'),
     ...summary(data).map(([label, value]) => [{ value: label }, amountCell(value)]),
@@ -161,7 +164,7 @@ export function vatXlsx(company: ReportCompany, data: MonthlyVatStatement): Buff
     ];
   });
   return createWorkbook(company, [
-    { name: 'Synthèse TVA', rows: summarySheet, widths: [48, 40] },
+    { name: 'Synthèse TVA', rows: summarySheet, widths: [48, 52] },
     { name: 'Détail', rows: detail, widths: [34, 18, 34, 18, 18, 18] },
   ]);
 }

@@ -36,4 +36,13 @@ describe('Notifications toast', () => {
     toasts.dismissStockAlerts();
     expect(toasts.items().map((item) => item.message)).toEqual(['Enregistré']);
   });
+
+  it('retire les erreurs quand on change de page, sans toucher aux autres bulles', () => {
+    vi.useFakeTimers();
+    const toasts = new ToastService();
+    toasts.show('success', 'Client créé.');
+    toasts.show('error', 'Vérifiez les coordonnées du client.');
+    toasts.dismissErrors();
+    expect(toasts.items().map((item) => item.message)).toEqual(['Client créé.']);
+  });
 });

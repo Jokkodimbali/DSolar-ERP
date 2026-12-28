@@ -108,7 +108,7 @@ export class AccountingExportRenderer {
         ['Écarts de clôture de caisse', data.statements.coverage.cashVarianceSessions],
         [
           'Solde non rapproché du compte 471000',
-          data.statements.coverage.unreconciledSuspenseBalance + ' FCFA',
+          amount(data.statements.coverage.unreconciledSuspenseBalance),
         ],
         ['Niveau de fiabilité', data.statements.provisional ? 'Provisoire' : 'Clôturé et contrôlé'],
       ],
@@ -250,15 +250,15 @@ export class AccountingExportRenderer {
       stringRow(
         'Intégrité',
         'Solde non rapproché du compte 471000',
-        data.statements.coverage.unreconciledSuspenseBalance + ' FCFA',
+        amount(data.statements.coverage.unreconciledSuspenseBalance),
       ),
       stringRow('Statut', 'États', data.statements.provisional ? 'Provisoires' : 'Clôturés et contrôlés'),
     );
 
     const balanceRows: Row[] = [
       [
-        { value: data.company.name, style: 1 },
-        { value: 'BALANCE GÉNÉRALE', style: 1 },
+        { value: `${data.company.name} · BALANCE GÉNÉRALE`, style: 1 },
+        { value: '', style: 1 },
         { value: '', style: 1 },
         { value: '', style: 1 },
         { value: '', style: 1 },
@@ -291,8 +291,8 @@ export class AccountingExportRenderer {
 
     const journalRows: Row[] = [
       [
-        { value: data.company.name, style: 1 },
-        { value: 'GRAND LIVRE', style: 1 },
+        { value: `${data.company.name} · GRAND LIVRE`, style: 1 },
+        { value: '', style: 1 },
         { value: '', style: 1 },
         { value: '', style: 1 },
         { value: '', style: 1 },
@@ -338,8 +338,8 @@ export class AccountingExportRenderer {
 
     const statementRows: Row[] = [
       [
-        { value: data.company.name, style: 1 },
-        { value: 'ÉTATS FINANCIERS SYSCOHADA', style: 1 },
+        { value: `${data.company.name} · ÉTATS FINANCIERS SYSCOHADA`, style: 1 },
+        { value: '', style: 1 },
         { value: '', style: 1 },
         { value: '', style: 1 },
       ],
@@ -366,7 +366,7 @@ export class AccountingExportRenderer {
       {
         name: 'Synthèse',
         rows: summary,
-        widths: [25, 26, 28, 18, 18, 18],
+        widths: [25, 40, 28, 28, 28, 28],
         merges: ['A1:B1', 'C1:F1', 'C2:F2', 'C3:F3', 'C4:F4', 'C5:F5', 'C6:F6'],
       },
       {
@@ -375,7 +375,7 @@ export class AccountingExportRenderer {
         widths: [18, 46, 20, 20, 22],
         freeze: 5,
         filter: `A5:E${Math.max(5, data.balance.rows.length + 5)}`,
-        merges: ['B1:E1', 'B2:E2', 'B3:E3'],
+        merges: ['A1:E1', 'B2:E2', 'B3:E3'],
       },
       {
         name: 'Grand livre',
@@ -383,9 +383,9 @@ export class AccountingExportRenderer {
         widths: [16, 24, 24, 42, 18, 34, 20, 20],
         freeze: 5,
         filter: `A5:H${Math.max(5, journalRows.length)}`,
-        merges: ['B1:H1', 'B2:H2', 'B3:H3'],
+        merges: ['A1:H1', 'B2:H2', 'B3:H3'],
       },
-      { name: 'États SYSCOHADA', rows: statementRows, widths: [8, 58, 22, 22], merges: ['B1:D1', 'B2:D2'] },
+      { name: 'États SYSCOHADA', rows: statementRows, widths: [8, 58, 22, 22], merges: ['A1:D1', 'B2:D2'] },
     ]);
   }
 }

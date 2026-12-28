@@ -9,7 +9,7 @@ import {
 } from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
 import { formatPdfDate as date, numberFr, quantityFr, renderCommercialPdf } from './commercial-pdf';
-import { renderTextPdf } from './text-pdf';
+import { renderRecordPdf } from './record-pdf';
 
 const APPLICATION_LOGO = preparePdfImage(
   readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.png')),
@@ -58,6 +58,17 @@ const STATUS: Record<string, string> = {
   RECEIVED: 'ENCAISSÉ',
   REVERSED: 'CONTREPASSÉ - NON VALIDE',
 };
+
+/** Les factures sont au féminin, les autres documents au masculin. */
+const INVOICE_STATUS: Record<string, string> = { ISSUED: 'ÉMISE', CANCELLED: 'ANNULÉE - NON VALIDE' };
+
+/** Un identifiant technique complet est illisible : on en garde les huit premiers caractères. */
+function shortReference(document: SalesDocument): string {
+  const uuid = /([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(document.number);
+  if (!uuid) return document.number;
+  const prefix = document.number.slice(0, uuid.index) || (document.kind === 'PAYMENT' ? 'REC-' : '');
+  return prefix + uuid[1].toUpperCase();
+}
 
 const METHODS: Record<string, string> = {
   CASH: 'Espèces',
@@ -137,15 +148,16 @@ function detail(document: Exclude<SalesDocument, { kind: 'INVOICE' | 'PROFORMA' 
 export class SalesPdfRenderer implements SalesPdfPort {
   render(document: SalesDocument): Buffer {
     const title = TITLES[document.kind];
-    const status = STATUS[document.status] ?? document.status;
+    const status =
+      (document.kind === 'INVOICE' ? INVOICE_STATUS[document.status] : undefined) ??
+      STATUS[document.status] ??
+      document.status;
     const company = companyIdentity(document);
     const invalid = ['DRAFT', 'CANCELLED', 'EXPIRED', 'REVERSED'].includes(document.status);
     const heading = invalid ? title + ' - NON VALIDE' : title;
     const logo = document.logo
       ? preparePdfImage(document.logo.data, document.logo.mimeType)
-      : isCommercialDocument(document)
-        ? APPLICATION_LOGO
-        : undefined;
+      : APPLICATION_LOGO;
     if (isCommercialDocument(document)) {
       const stamp = document.stamp
         ? preparePdfImage(document.stamp.data, document.stamp.mimeType)
@@ -159,29 +171,28 @@ export class SalesPdfRenderer implements SalesPdfPort {
       );
     }
     const rows = [
-      company.legalName,
-      company.tradeName !== company.legalName ? company.tradeName : '',
-      company.taxId ? 'NINEA : ' + company.taxId : '',
-      company.registrationNumber ? 'RCCM : ' + company.registrationNumber : '',
-      company.shareCapital ? 'Capital social : ' + numberFr(company.shareCapital) + ' FCFA' : '',
-      company.address,
-      company.phone,
-      ...(company.additionalPhones ?? []),
-      company.email,
-      'Statut : ' + status,
-      'Date : ' + date(document.issuedAt, document.company?.timeZone),
-      '',
       'CLIENT : ' + document.customer.name,
       ...(document.customer.address ? ['Adresse : ' + document.customer.address] : []),
-      ...(document.customer.taxId ? ['Identifiant fiscal : ' + document.customer.taxId] : []),
+      ...(document.customer.taxId ? ['NINEA : ' + document.customer.taxId] : []),
       ...(document.customer.phone ? ['Téléphone : ' + document.customer.phone] : []),
       '',
       ...detail(document),
-      ...(company.documentFooter ? [company.documentFooter] : []),
+      ...(company.documentFooter ? ['', company.documentFooter] : []),
       '',
       'Document interne généré depuis les données enregistrées.',
       'Libellés et coordonnées issus des fiches actuelles.',
     ];
-    return Buffer.from(renderTextPdf(heading, rows, logo, document.number), 'ascii');
+    return Buffer.from(
+      renderRecordPdf(
+        company,
+        heading,
+        status,
+        shortReference(document),
+        date(document.issuedAt, document.company?.timeZone),
+        rows,
+        logo,
+      ),
+      'ascii',
+    );
   }
 }

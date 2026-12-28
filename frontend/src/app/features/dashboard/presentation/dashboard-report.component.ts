@@ -19,6 +19,12 @@ import { DashboardReportsApi } from '../infrastructure/dashboard-reports.api';
 import { auditActionLabel, auditEntityLabel } from '../../audit/presentation/audit-labels';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
+const CSV_FILE_NAMES: Record<string, string> = {
+  'receivables.csv': 'creances.csv',
+  'store-sales.csv': 'ventes-par-magasin.csv',
+  'stock-valuation.csv': 'valorisation-du-stock.csv',
+};
+
 @Component({
   selector: 'app-dashboard-report',
   imports: [FeedbackComponent, EmptyStateComponent, UiIconComponent],
@@ -119,7 +125,7 @@ export class DashboardReportComponent implements OnInit {
           const url = URL.createObjectURL(blob);
           const anchor = document.createElement('a');
           anchor.href = url;
-          anchor.download = name;
+          anchor.download = CSV_FILE_NAMES[name] ?? name;
           anchor.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         },

@@ -376,7 +376,7 @@ describe('PrismaProformasRepository status transitions', () => {
 
     it('refuse de créer un devis sous le prix catalogue', async () => {
       await expect(repository.create(input, actorId)).rejects.toThrow(
-        'ne peut pas être inférieur au prix catalogue (100.00 F CFA HT)',
+        'ne peut pas être inférieur au prix catalogue (100 FCFA HT)',
       );
       expect(tx.proforma.create).not.toHaveBeenCalled();
     });
@@ -390,7 +390,7 @@ describe('PrismaProformasRepository status transitions', () => {
       tx.product.findMany.mockResolvedValue([
         { id: 'product', name: 'Onduleur', prices: [{ salePrice: new Prisma.Decimal(120) }] },
       ]);
-      await expect(repository.issue(id, actorId)).rejects.toThrow('prix catalogue (120.00 F CFA HT)');
+      await expect(repository.issue(id, actorId)).rejects.toThrow('prix catalogue (120 FCFA HT)');
       expect(tx.proforma.update).not.toHaveBeenCalled();
     });
 

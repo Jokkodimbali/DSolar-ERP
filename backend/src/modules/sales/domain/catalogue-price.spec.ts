@@ -15,7 +15,7 @@ describe('Prix catalogue minimal', () => {
 
   it('refuse un prix inférieur au catalogue, même d’un centime', () => {
     expect(() => assertCataloguePrices([{ productId: 'panel', unitPrice: '84999.99' }], products)).toThrow(
-      'ne peut pas être inférieur au prix catalogue (85000.00 F CFA HT)',
+      'ne peut pas être inférieur au prix catalogue (85 000 FCFA HT)',
     );
     expect(() => assertCataloguePrices([{ productId: 'panel', unitPrice: '0' }], products)).toThrow();
   });

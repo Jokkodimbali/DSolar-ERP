@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { ToastService } from './toast.service';
 
 @Component({
@@ -241,6 +244,15 @@ import { ToastService } from './toast.service';
 })
 export class ToastOutletComponent {
   readonly toasts = inject(ToastService);
+
+  constructor() {
+    inject(Router)
+      .events.pipe(
+        filter((event): event is NavigationStart => event instanceof NavigationStart),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.toasts.dismissErrors());
+  }
   readonly stockAlertsExpanded = signal(false);
   readonly stockAlerts = computed(() =>
     this.toasts.items().filter((item) => item.persistent && item.dedupeKey?.startsWith('stock-alert:')),

@@ -157,8 +157,11 @@ export function paymentInput(
   key: string,
   reference: string,
 ): PaymentInput {
+  const typed = value.replace(/\s/g, '').replace(',', '.');
+  if (!/^\d{1,16}(\.\d{1,2})?$/.test(typed) || Number(typed) <= 0)
+    throw new Error('Saisissez un montant supérieur à zéro, en chiffres (exemple : 150000).');
   const input = parsePaymentInput({
-    amount: value.trim().replace(',', '.'),
+    amount: typed,
     method: mode,
     idempotencyKey: key,
     ...(reference.trim() ? { externalReference: reference.trim() } : {}),

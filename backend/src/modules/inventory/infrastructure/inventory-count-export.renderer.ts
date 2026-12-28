@@ -4,6 +4,7 @@ import { preparePdfImage } from '../../../shared/pdf-image';
 import { drawPdfImage, PDF_LOGO_RADIUS, roundedPdfRect } from '../../../shared/pdf-drawing';
 import { createXlsxZip, type XlsxZipEntry } from '../../../shared/xlsx-zip';
 import type { InventoryCountExportData } from '../application/stock-count.port';
+import { fitText, textWidth } from '../../../shared/pdf-text-width';
 import { plural, unitLabel } from '../../../shared/french-units';
 
 const INK = '17343C';
@@ -130,7 +131,8 @@ export class InventoryCountExportRenderer {
       }
       const brandX = logo ? 190 : 30;
       text(data.company.name || 'DSolar ERP', brandX, 570, 15, true, 'FFFFFF');
-      text(data.company.legalName || 'Gestion intégrée des stocks', brandX, 550, 9, false, 'DCE9E7');
+      if (data.company.legalName !== data.company.name)
+        text(data.company.legalName || 'Gestion intégrée des stocks', brandX, 550, 9, false, 'DCE9E7');
       text('ÉTAT D’INVENTAIRE PHYSIQUE', 580, 570, 12, true, 'FFFFFF');
       text(`Référence ${data.session.id.slice(0, 8).toUpperCase()}`, 580, 550, 8, false, 'DCE9E7');
       y = 496;
@@ -165,18 +167,18 @@ export class InventoryCountExportRenderer {
     };
 
     const columns = [
-      { title: 'RÉFÉRENCE', width: 45 },
-      { title: 'PRODUIT', width: 105 },
+      { title: 'RÉFÉRENCE', width: 58 },
+      { title: 'PRODUIT', width: 112 },
       { title: 'UNITÉ', width: 30 },
-      { title: 'ATTENDU', width: 45, right: true },
-      { title: 'COMPTÉ', width: 45, right: true },
-      { title: 'ÉCART', width: 45, right: true },
-      { title: 'COÛT MOYEN FCFA', width: 60, right: true },
-      { title: 'SOURCE', width: 66 },
-      { title: 'DATE DU COÛT', width: 55 },
-      { title: 'VAL. THÉOR. FCFA', width: 75, right: true },
-      { title: 'VAL. COMPTÉE FCFA', width: 75, right: true },
-      { title: 'JUSTIFICATION', width: 118 },
+      { title: 'ATTENDU', width: 40, right: true },
+      { title: 'COMPTÉ', width: 40, right: true },
+      { title: 'ÉCART', width: 36, right: true },
+      { title: 'COÛT MOYEN FCFA', width: 64, right: true },
+      { title: 'SOURCE', width: 90 },
+      { title: 'DATE DU COÛT', width: 50 },
+      { title: 'VAL. THÉOR. FCFA', width: 72, right: true },
+      { title: 'VAL. COMPTÉE FCFA', width: 76, right: true },
+      { title: 'JUSTIFICATION', width: 116 },
     ];
     const drawHeader = () => {
       const width = columns.reduce((sum, column) => sum + column.width, 0);
@@ -200,7 +202,7 @@ export class InventoryCountExportRenderer {
         localQuantity(line.expected),
         localQuantity(line.counted),
         localQuantity(line.difference),
-        line.unitCost === null ? '—' : localMoney(line.unitCost),
+        line.unitCost === null ? '—' : localMoney(line.unitCost.replace(/(\.\d\d\d*?)0+$/, '$1')),
         costSource(line.costSource),
         localDate(line.costEffectiveAt, data.company.timeZone),
         localMoney(line.expectedValue),
@@ -212,9 +214,8 @@ export class InventoryCountExportRenderer {
       let x = 42;
       columns.forEach((column, cellIndex) => {
         const value = values[cellIndex] ?? '';
-        const max = Math.max(4, Math.floor((column.width - 6) / 3.8));
-        const clipped = value.length > max ? `${value.slice(0, max - 2)}..` : value;
-        const textX = column.right ? x + column.width - 4 - clipped.length * 3.5 : x;
+        const clipped = fitText(value, column.width - 4, 6.5);
+        const textX = column.right ? x + column.width - 4 - textWidth(clipped, 6.5) : x;
         text(clipped, textX, y - 11, 6.5, false, INK);
         x += column.width;
       });
@@ -349,7 +350,7 @@ export class InventoryCountExportRenderer {
       const merges = options.merges?.length
         ? `<mergeCells count="${options.merges.length}">${options.merges.map((range) => `<mergeCell ref="${range}"/>`).join('')}</mergeCells>`
         : '';
-      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:${lastCell}"/><sheetViews><sheetView workbookViewId="0">${options.freeze ? `<pane ySplit="${options.freeze}" topLeftCell="A${options.freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/>${widths(columnWidths)}<sheetData>${xmlRows}</sheetData>${options.filter ? `<autoFilter ref="${options.filter}"/>` : ''}${merges}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>${options.drawing ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${lastCell}"/><sheetViews><sheetView workbookViewId="0">${options.freeze ? `<pane ySplit="${options.freeze}" topLeftCell="A${options.freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/>${widths(columnWidths)}<sheetData>${xmlRows}</sheetData>${options.filter ? `<autoFilter ref="${options.filter}"/>` : ''}${merges}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${options.drawing ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
     };
 
     const sessionLabel = `Inventaire ${data.session.id.slice(0, 8).toUpperCase()} · ${data.session.storeName}`;
@@ -475,7 +476,7 @@ export class InventoryCountExportRenderer {
       {
         name: 'xl/styles.xml',
         data: Buffer.from(
-          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00 &quot;FCFA&quot;;[Red]-#,##0.00 &quot;FCFA&quot;"/><numFmt numFmtId="165" formatCode="#,##0.000"/><numFmt numFmtId="166" formatCode="#,##0.000000"/></numFmts><fonts count="4"><font><sz val="10"/><name val="Aptos"/><color rgb="FF17343C"/></font><font><b/><sz val="18"/><name val="Aptos Display"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="11"/><name val="Aptos"/><color rgb="FFC91850"/></font><font><b/><sz val="10"/><name val="Aptos"/><color rgb="FFFFFFFF"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17343C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE9EF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F7F6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9F0EF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/></border><border><bottom style="thin"><color rgb="FFDCE5E3"/></bottom><left/><right/><top/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="1"/><xf numFmtId="0" fontId="1" fillId="1" borderId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="2" borderId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="1" borderId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="165" fontId="2" fillId="2" borderId="1" applyFill="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="166" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00 &quot;FCFA&quot;;[Red]-#,##0.00 &quot;FCFA&quot;"/><numFmt numFmtId="165" formatCode="#,##0"/><numFmt numFmtId="166" formatCode="#,##0.00"/></numFmts><fonts count="4"><font><sz val="10"/><name val="Aptos"/><color rgb="FF17343C"/></font><font><b/><sz val="18"/><name val="Aptos Display"/><color rgb="FFFFFFFF"/></font><font><b/><sz val="11"/><name val="Aptos"/><color rgb="FFC91850"/></font><font><b/><sz val="10"/><name val="Aptos"/><color rgb="FFFFFFFF"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17343C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE9EF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F7F6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9F0EF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/></border><border><bottom style="thin"><color rgb="FFDCE5E3"/></bottom><left/><right/><top/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="1"/><xf numFmtId="0" fontId="1" fillId="1" borderId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="2" borderId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="1" borderId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="165" fontId="2" fillId="2" borderId="1" applyFill="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf><xf numFmtId="166" fontId="0" fillId="0" borderId="1" applyNumberFormat="1"><alignment horizontal="right"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
         ),
       },
       { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(sheet1) },

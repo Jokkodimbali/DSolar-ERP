@@ -1,3 +1,4 @@
+import { ShortRefPipe } from '../../../shared/ui/short-ref.pipe';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { apiPath } from '../../../core/api/api-contract';
@@ -19,7 +20,14 @@ interface ArchivedPdf {
 @Component({
   selector: 'app-sales-pdf-archive',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ApplicationDatePipe, EmptyStateComponent, FeedbackComponent, PageHeaderComponent, PluralPipe],
+  imports: [
+    ShortRefPipe,
+    ApplicationDatePipe,
+    EmptyStateComponent,
+    FeedbackComponent,
+    PageHeaderComponent,
+    PluralPipe,
+  ],
   template: `
     <app-page-header
       eyebrow="VENTES"
@@ -63,7 +71,7 @@ interface ArchivedPdf {
               @for (record of records(); track record.id) {
                 <tr>
                   <td>{{ record.kind === 'PROFORMA' ? 'Devis proforma' : 'Facture' }}</td>
-                  <td>{{ record.number }}</td>
+                  <td>{{ record.number | shortRef }}</td>
                   <td>{{ record.createdAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
                   <td>
                     <button

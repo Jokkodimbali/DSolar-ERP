@@ -71,6 +71,11 @@ export class ToastService {
     this.remove(id);
   }
 
+  /** Une erreur appartient à la page qui l’a produite : elle ne doit pas suivre l’utilisateur. */
+  dismissErrors(): void {
+    for (const item of this.items()) if (item.kind === 'error') this.remove(item.id);
+  }
+
   dismissStockAlerts(): void {
     for (const item of this.items()) {
       if (item.persistent && item.dedupeKey?.startsWith('stock-alert:')) this.remove(item.id);

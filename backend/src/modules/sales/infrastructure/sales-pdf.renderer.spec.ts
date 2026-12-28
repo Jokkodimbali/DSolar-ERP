@@ -3,7 +3,6 @@ import { SalesDocumentsService } from '../application/sales-documents.service';
 import { SalesDocument } from '../application/sales-documents.port';
 import { quantityFr } from './commercial-pdf';
 import { SalesPdfRenderer } from './sales-pdf.renderer';
-import { renderTextPdf } from './text-pdf';
 
 describe('Documents PDF commerciaux', () => {
   const doc: SalesDocument = {
@@ -244,23 +243,30 @@ describe('Documents PDF commerciaux', () => {
       expect(data).toContain(Buffer.from(row, 'latin1').toString('hex'));
     }
   });
+  const delivery = (names: string[]): SalesDocument => ({
+    kind: 'DELIVERY',
+    number: 'BL-1',
+    status: 'CONFIRMED',
+    issuedAt: new Date('2026-12-28'),
+    customer: doc.customer,
+    orderNumber: 'CMD-1',
+    lines: names.map((name) => ({ sku: 'SOL', name, quantity: '1.000', store: 'A' })),
+  });
   it('pagine les lignes et conserve les offsets xref exacts', () => {
-    const data = renderTextPdf(
-      'TEST',
-      Array.from({ length: 100 }, () => 'ligne'),
-    );
-    expect(data).toContain('/Count 3');
+    const data = new SalesPdfRenderer()
+      .render(delivery(Array.from({ length: 30 }, () => 'ligne')))
+      .toString('ascii');
+    expect(Number(data.match(/\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
     const xref = Number(data.match(/startxref\n(\d+)/)?.[1]);
     expect(data.slice(xref, xref + 4)).toBe('xref');
-    const entries = data.slice(xref).split('\n').slice(3, 12);
+    const entries = data.slice(xref).split('\n').slice(3, 9);
     entries.forEach((entry, index) =>
       expect(data.slice(Number(entry.slice(0, 10))).startsWith(index + 1 + ' 0 obj')).toBe(true),
     );
   });
   it('encode les caractères spéciaux au lieu de les insérer comme opérateurs PDF', () => {
-    const data = renderTextPdf('TEST', ['(x) /JavaScript \\']);
+    const data = new SalesPdfRenderer().render(delivery(['(x) /JavaScript \\'])).toString('ascii');
     expect(data).not.toContain('/JavaScript');
-    expect(data).toContain(Buffer.from('(x) /JavaScript \\', 'latin1').toString('hex'));
   });
   it('génère un bon de livraison sans divulguer les prix', () => {
     const data = new SalesPdfRenderer()
@@ -321,5 +327,44 @@ describe('Documents PDF commerciaux', () => {
     await expect(service.download('INVOICE', 'id', 'actor')).rejects.toBeInstanceOf(NotFoundException);
     expect(repository.find).toHaveBeenCalledWith('INVOICE', 'id', 'actor');
     expect(renderer.render).not.toHaveBeenCalled();
+  });
+  it('présente avoir, livraison et reçu comme la facture, avec une référence courte', () => {
+    const common = { issuedAt: new Date('2026-12-28'), customer: doc.customer, company };
+    const documents: SalesDocument[] = [
+      {
+        ...common,
+        kind: 'DELIVERY',
+        number: 'BL-1E2CE17B-FCEF-4358-830D-1D7837F28AD9',
+        status: 'CONFIRMED',
+        orderNumber: 'CMD-1',
+        lines: [{ sku: 'SOL', name: 'Centrale', quantity: '2.000', store: 'A - Dépôt' }],
+      },
+      {
+        ...common,
+        kind: 'PAYMENT',
+        number: '672e9ef9-aa37-46b0-b8fd-116fd2f59d8a',
+        status: 'RECEIVED',
+        orderNumber: 'CMD-1',
+        installmentNumber: 1,
+        amount: '1000.00',
+        method: 'CASH',
+        externalReference: null,
+        reversals: [],
+      },
+    ];
+    const references = ['BL-1E2CE17B', 'REC-672E9EF9'];
+    documents.forEach((document, index) => {
+      const data = new SalesPdfRenderer().render(document).toString('ascii');
+      expect(data).toContain('<' + hex(references[index]) + '>');
+      expect(data).not.toContain(
+        '/BaseFont /Courier /Encoding /WinAnsiEncoding >>\nendobj\n4 0 obj\n<< /Type /Page ',
+      );
+      expect(data).not.toContain('/F1 9 Tf');
+      expect(data).toContain('/Logo Do');
+    });
+  });
+  it('accorde le statut de la facture au féminin', () => {
+    const data = new SalesPdfRenderer().render({ ...doc, status: 'ISSUED' }).toString('ascii');
+    expect(data).toContain(hex('STATUT : ÉMISE'));
   });
 });

@@ -27,7 +27,7 @@ flowchart LR
  G --> H[Avoir fournisseur]
 ```
 
-Le stock est individualisé par couple magasin/produit. La quantité disponible est la quantité physique moins la quantité réservée. Les écritures de stock passent par des opérations métier et leur journal, jamais par une modification libre de la quantité depuis le frontend. Une réception doit respecter la commande et les quantités restant à réceptionner. Les retours vérifient la réception d'origine, les quantités cumulées et les éventuels numéros de série. L'avoir fournisseur est une opération distincte de la sortie de stock.
+Le stock est individualisé par couple magasin/produit. La quantité disponible est la quantité physique moins la quantité réservée. Les écritures de stock passent par des opérations métier et leur journal, jamais par une modification libre de la quantité depuis le frontend. Une réception doit respecter la commande et les quantités restant à réceptionner. Dès la création du brouillon, une quantité supérieure au reste à recevoir est refusée. Les retours vérifient la réception d'origine, les quantités cumulées et les éventuels numéros de série. L'avoir fournisseur est une opération distincte de la sortie de stock.
 
 Un transfert suit brouillon → approbation → expédition → réception. Les écarts à la réception sont enregistrés ; un transfert ne doit pas créer du stock par simple changement de statut. Les magasins doivent être actifs et le périmètre de l'utilisateur contrôlé. La visibilité de transfert peut concerner le magasin source ou destination ; cela ne donne pas automatiquement le droit de réaliser toutes ses transitions.
 
@@ -88,6 +88,8 @@ Sources : [calcul des prix](../src/modules/sales/domain/sales-pricing.ts), [rés
 ### Tickets de caisse et archives PDF
 
 La conversion d'un devis en commande, l'émission d'une facture et chaque règlement créent un ticket de caisse, numéroté par jour (`TC-AAAAMMJJ-0001`, heure de Dakar). L'émission d'un devis ou d'une facture conserve une copie du PDF. Voir [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).
+
+**Références affichées.** Lorsqu'un numéro ou un libellé contient un identifiant technique complet (bon de livraison, reçu, écriture comptable), l'écran et les documents n'en montrent que les huit premiers caractères ; la valeur enregistrée reste complète pour éviter les doublons.
 
 ## 4. Trésorerie et dépenses
 

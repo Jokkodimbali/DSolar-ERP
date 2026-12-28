@@ -55,7 +55,8 @@ type AutomationCandidate = {
  * - financial-statements-snapshot : états financiers et balances ;
  * - period-closing / ledger-periods : cycle de vie des périodes ;
  * - accounting-workspace : données d'écran et d'export.
- */
+ */ import { readableLabel } from '../domain/readable-label';
+
 @Injectable()
 export class AccountingRepository implements AccountingPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -108,7 +109,10 @@ export class AccountingRepository implements AccountingPort {
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       const page = entries.slice(0, 100);
-      return { entries: page, nextCursor: entries.length > 100 ? page[99].id : null };
+      return {
+        entries: page.map((entry) => ({ ...entry, description: readableLabel(entry.description) })),
+        nextCursor: entries.length > 100 ? page[99].id : null,
+      };
     });
   }
 

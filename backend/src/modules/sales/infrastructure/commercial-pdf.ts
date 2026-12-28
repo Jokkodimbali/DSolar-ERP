@@ -80,11 +80,11 @@ const rect = (x: number, y: number, width: number, height: number, color: string
   'q ' + color + ' rg ' + x + ' ' + y + ' ' + width + ' ' + height + ' re f Q';
 const stroke = (x: number, y: number, width: number, height: number, color: string) =>
   'q ' + color + ' RG 0.7 w ' + x + ' ' + y + ' ' + width + ' ' + height + ' re S Q';
-const rule = (x1: number, y: number, x2: number, color: string) =>
+export const rule = (x1: number, y: number, x2: number, color: string) =>
   'q ' + color + ' RG 0.7 w ' + x1 + ' ' + y + ' m ' + x2 + ' ' + y + ' l S Q';
-const label = (value: string, x: number, y: number, size = 8, color = COLORS.ink, bold = false) =>
+export const label = (value: string, x: number, y: number, size = 8, color = COLORS.ink, bold = false) =>
   'q ' + color + ' rg ' + pdfText(value, x, y, size, bold ? 'F3' : 'F2') + ' Q';
-const right = (value: string, edge: number, y: number, size = 8, color = COLORS.ink, bold = false) =>
+export const right = (value: string, edge: number, y: number, size = 8, color = COLORS.ink, bold = false) =>
   label(value, edge - value.length * size * 0.53, y, size, color, bold);
 const rightFit = (
   value: string,
@@ -149,7 +149,7 @@ function paginate(lines: PreparedLine[], tableTop = TABLE_TOP): PreparedLine[][]
   return pages.length ? pages : [[]];
 }
 
-function heading(
+export function heading(
   company: CompanyDocumentIdentity,
   title: string,
   status: string,

@@ -25,7 +25,7 @@ describe('DashboardService', () => {
     repository.receivables.mockResolvedValue([{ status: 'UNPAID', count: 2, total: '100.10', paid: '0.00' }]);
     const csv = await service.exportReceivablesCsv('admin');
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('"Reste a encaisser";"100.10"');
+    expect(csv).toContain('"Reste à encaisser (FCFA)";"100,10"');
   });
 
   it('protège les noms de magasins dans l’export des ventes CSV', async () => {
@@ -34,7 +34,7 @@ describe('DashboardService', () => {
     ]);
     const csv = await service.exportStoreSalesCsv('admin');
     expect(csv).toContain(String.fromCharCode(34, 39) + '=SUM(1+1)"');
-    expect(csv).toContain('"2.000";"500.00"');
+    expect(csv).toContain('"2";"500,00"');
   });
 
   it('refuse l’export des ventes aux magasiniers', async () => {
@@ -139,9 +139,9 @@ describe('DashboardService', () => {
     ]);
     const csv = await service.exportStockValuationCsv('admin');
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('Valeur stock XOF');
+    expect(csv).toContain('Valeur du stock (FCFA)');
     expect(csv).toContain('"\'=HYPERLINK(""https://example.test"");Test"');
-    expect(csv).toContain('"125.50";"1"');
+    expect(csv).toContain('"125,50";"1"');
   });
 
   it('préserve le signe des centimes négatifs lors des agrégations', async () => {

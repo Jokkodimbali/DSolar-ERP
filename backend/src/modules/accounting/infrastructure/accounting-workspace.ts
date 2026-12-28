@@ -5,6 +5,7 @@ import { loadCompanyDocumentBrand } from '../../../shared/company-document-brand
 import { statementsSnapshot } from './financial-statements-snapshot';
 import { companyToday } from './ledger-context';
 import { pendingSources } from './pending-sources';
+import { readableLabel } from '../domain/readable-label';
 
 type WorkspacePeriod = { id: string; name: string; startsAt: Date; endsAt: Date; closedAt: Date | null };
 
@@ -153,7 +154,7 @@ export async function loadAccountingExportData(
       date: entry.date,
       journalCode: entry.journal.code,
       journalName: entry.journal.name,
-      description: entry.description,
+      description: readableLabel(entry.description),
       sourceType: entry.sourceType,
       lines: entry.lines.map((line) => ({
         accountCode: line.account.code,

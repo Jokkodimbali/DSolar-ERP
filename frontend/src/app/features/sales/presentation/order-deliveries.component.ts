@@ -1,3 +1,4 @@
+import { ShortRefPipe, shortRef } from '../../../shared/ui/short-ref.pipe';
 import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -40,6 +41,7 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
 @Component({
   selector: 'app-order-deliveries',
   imports: [
+    ShortRefPipe,
     TrimZerosPipe,
     ApplicationDatePipe,
     RouterLink,
@@ -161,7 +163,7 @@ export class OrderDeliveriesComponent implements OnInit {
           try {
             this.clearPending();
             this.quantities.set({});
-            this.success.set('Bon enregistré : ' + note.number + '.');
+            this.success.set('Bon enregistré : ' + shortRef(note.number) + '.');
             this.load(1);
           } catch {
             this.error.set('Bon enregistré, mais la demande locale ne peut pas être effacée.');

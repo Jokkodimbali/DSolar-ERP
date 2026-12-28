@@ -122,7 +122,7 @@
         <tbody>
           @for (note of page.items; track note.id) {
             <tr>
-              <td>{{ note.number }}</td>
+              <td>{{ note.number | shortRef }}</td>
               <td><app-status-badge [status]="note.status" [label]="labels[note.status]" /></td>
               <td>{{ (note.deliveredAt | appDate: 'dd/MM/yyyy HH:mm') || '—' }}</td>
               <td>

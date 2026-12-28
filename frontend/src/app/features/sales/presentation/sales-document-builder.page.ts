@@ -1,3 +1,4 @@
+import { ShortRefPipe } from '../../../shared/ui/short-ref.pipe';
 import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -101,6 +102,7 @@ type DocumentKind = SalesDocumentKind;
   selector: 'app-sales-document-builder',
   host: { class: 'sales-page sales-page--builder' },
   imports: [
+    ShortRefPipe,
     PageHeaderComponent,
     PluralPipe,
     TrimZerosPipe,
@@ -925,6 +927,12 @@ export class SalesDocumentBuilderPage {
           if (line.controls.productId.value === productId) this.error.set(errorMessage(error));
         },
       });
+  }
+
+  /** Après un enregistrement : repartir d’un formulaire vide, sans quitter la page. */
+  startAnotherDocument(): void {
+    this.resetDocumentDraftControls();
+    this.selectKind(this.kind());
   }
 
   selectKind(value: string): void {
