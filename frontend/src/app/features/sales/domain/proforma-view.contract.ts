@@ -124,3 +124,10 @@ export function proformaActions(item: Proforma, now = Date.now()): ProformaActio
       return [];
   }
 }
+
+/** Un devis peut aller jusqu’à la commande tant qu’il n’est ni annulé ni périmé. */
+export function canValidateProforma(item: Proforma, now = Date.now()): boolean {
+  if (item.status === 'ACCEPTED') return true;
+  if (item.status !== 'DRAFT' && item.status !== 'ISSUED') return false;
+  return item.expiresAt === null || Date.parse(item.expiresAt) > now;
+}

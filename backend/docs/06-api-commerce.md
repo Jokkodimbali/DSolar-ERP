@@ -654,6 +654,7 @@ class ProformasCreateProformaDto {
 | POST    | `/api/v1/sales-orders/:id/cancel`        | sales.manage  | `cancel`  |
 | POST    | `/api/v1/sales-orders/:id/confirm`       | sales.manage  | `confirm` |
 | POST    | `/api/v1/sales-orders/from-proforma/:id` | sales.manage  | `convert` |
+| POST    | `/api/v1/sales-orders/validate-proforma/:id` | sales.manage  | `validate` |
 
 ```typescript
 list(@CurrentUserId() actorId: string)

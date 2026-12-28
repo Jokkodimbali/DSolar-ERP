@@ -2,7 +2,7 @@ import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, finalize, forkJoin, map, of } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
@@ -26,6 +26,7 @@ import type { ConvertedOrder } from '../domain/proforma-conversion.contract';
 import type { Customer } from '../domain/customer.contract';
 import {
   actionLabels,
+  canValidateProforma,
   expectedStatus,
   proformaActions,
   proformaLabels,
@@ -66,12 +67,15 @@ export class ProformasPage {
   private readonly stores = inject(StoresApi);
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly preferences = inject(ApplicationPreferencesService);
   readonly session = inject(SessionService);
   readonly labels = proformaLabels;
   readonly statuses = proformaStatuses;
-  readonly actionLabels = { ...actionLabels, convert: 'Convertir en commande' };
-  readonly actions = proformaActions;
+  readonly actionLabels = { ...actionLabels, validate: 'Valider le devis' };
+  readonly actions = (item: Proforma): ProformaAction[] =>
+    proformaActions(item).filter((action) => action === 'cancel' || action === 'expire');
+  readonly canValidate = canValidateProforma;
   readonly money = formatMoney;
   readonly result = signal<ReturnType<typeof parseProformaPage> | null>(null);
   readonly detail = signal<Proforma | null>(null);
@@ -86,7 +90,7 @@ export class ProformasPage {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');
-  readonly pending = signal<ProformaAction | 'convert' | null>(null);
+  readonly pending = signal<ProformaAction | 'validate' | null>(null);
   readonly linkedOrder = signal<ConvertedOrder | null>(null);
   readonly linkChecked = signal(false);
   readonly linkLoading = signal(false);
@@ -259,12 +263,10 @@ export class ProformasPage {
       });
   }
 
-  askConvert(): void {
-    const item = this.detail();
+  askValidate(item = this.detail()): void {
     if (
       !item ||
-      item.status !== 'ACCEPTED' ||
-      !this.linkChecked() ||
+      !this.canValidate(item) ||
       this.linkedOrder() ||
       this.linkLoading() ||
       this.loading() ||
@@ -275,27 +277,31 @@ export class ProformasPage {
       return;
     this.error.set('');
     this.success.set('');
-    this.pending.set('convert');
+    this.detail.set(item);
+    this.pending.set('validate');
   }
 
-  private convert(item: Proforma): void {
+  private validate(item: Proforma): void {
     this.busy.set(true);
     this.api
-      .convert(item)
+      .validate(item)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (order) => {
           this.busy.set(false);
           this.pending.set(null);
-          this.linkedOrder.set(order);
-          this.linkChecked.set(true);
-          this.success.set('Commande associée : ' + order.number + '.');
+          void this.router.navigate(['/ventes/commandes', order.id]);
         },
         error: (error: unknown) => {
           this.busy.set(false);
           this.pending.set(null);
-          this.linkChecked.set(false);
-          this.error.set(errorMessage(error) + ' Vérifiez la commande associée avant de réessayer.');
+          const message = errorMessage(error) + ' Vérifiez le devis avant de relancer la validation.';
+          if (this.routeDetail()) this.open(item.id);
+          else {
+            this.detail.set(null);
+            this.load(1);
+          }
+          this.error.set(message);
         },
       });
   }
@@ -339,15 +345,9 @@ export class ProformasPage {
   apply(): void {
     const item = this.detail();
     const action = this.pending();
-    if (action === 'convert') {
-      if (
-        item?.status === 'ACCEPTED' &&
-        !this.busy() &&
-        this.linkChecked() &&
-        !this.linkedOrder() &&
-        this.session.can('sales.manage')
-      )
-        this.convert(item);
+    if (action === 'validate') {
+      if (item && this.canValidate(item) && !this.busy() && this.session.can('sales.manage'))
+        this.validate(item);
       return;
     }
     if (

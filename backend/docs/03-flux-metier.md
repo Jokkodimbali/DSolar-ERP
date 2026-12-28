@@ -87,6 +87,8 @@ Sources : [calcul des prix](../src/modules/sales/domain/sales-pricing.ts), [rés
 
 Le NINEA est unique parmi les fournisseurs et parmi les clients, sans tenir compte des espaces ni de la casse (index unique, migration `20270110_unique_tax_id`). La migration refuse de s'appliquer tant que des doublons existent et les nomme.
 
+**Valider le devis.** À l’écran, un seul bouton (`POST /sales-orders/validate-proforma/:id`) émet et accepte le devis, crée la commande et la confirme en réservant le stock, dans une seule transaction : si le stock est insuffisant, rien n’est modifié. La commande validée crée son ticket de caisse.
+
 ### Tickets de caisse et archives PDF
 
 La conversion d'un devis en commande, l'émission d'une facture et chaque règlement créent un ticket de caisse, numéroté par jour (`TC-AAAAMMJJ-0001`, heure de Dakar). L'émission d'un devis ou d'une facture conserve une copie du PDF. Voir [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).

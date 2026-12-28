@@ -10,10 +10,15 @@ import { OrdersRepository } from '../application/orders.port';
 import { assertStoredSalesPricing } from './sales-pricing';
 import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
+import { PrismaProformasRepository } from './prisma-proformas.repository';
 
 @Injectable()
 export class PrismaOrdersRepository implements OrdersRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly proformas: PrismaProformasRepository;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.proformas = new PrismaProformasRepository(prisma);
+  }
 
   // prettier-ignore
   list(actorId: string) {
@@ -45,71 +50,72 @@ export class PrismaOrdersRepository implements OrdersRepository {
 
   // prettier-ignore
   async confirm(id: string, actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${id}::uuid FOR UPDATE`;
-        const order = await tx.salesOrder.findUnique({
-          where: { id },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!order) throw new NotFoundException('Commande introuvable.');
-        const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
-        await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
+    return this.prisma.$transaction((tx) => this.confirmWithin(tx, id, actorId), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+  }
 
-        if (order.status !== 'DRAFT')
-          throw new ConflictException('Seule une commande brouillon peut être confirmée.');
-        const totals = new Map<string, { storeId: string; productId: string; quantity: Prisma.Decimal }>();
-        for (const line of goodsLines(order.lines)) {
-          if (!line.quantity.isFinite() || !line.quantity.greaterThan(0))
-            throw new ConflictException('Quantité de commande invalide.');
-          const key = `${line.storeId}:${line.productId}`;
-          const current = totals.get(key);
-          if (current) current.quantity = current.quantity.plus(line.quantity);
-          else {
-            totals.set(key, {
-              storeId: line.storeId,
-              productId: line.productId,
-              quantity: line.quantity,
-            });
-          }
-        }
-        assertStoredSalesPricing(order.lines, order.total);
-        const sortedTotals = [...totals.values()].sort((a, b) => {
-          const left = `${a.storeId}:${a.productId}`;
-          const right = `${b.storeId}:${b.productId}`;
-          return left.localeCompare(right);
+  private async confirmWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
+    await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${id}::uuid FOR UPDATE`;
+    const order = await tx.salesOrder.findUnique({
+      where: { id },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    if (!order) throw new NotFoundException('Commande introuvable.');
+    const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
+    await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
+
+    if (order.status !== 'DRAFT')
+      throw new ConflictException('Seule une commande brouillon peut être confirmée.');
+    const totals = new Map<string, { storeId: string; productId: string; quantity: Prisma.Decimal }>();
+    for (const line of goodsLines(order.lines)) {
+      if (!line.quantity.isFinite() || !line.quantity.greaterThan(0))
+        throw new ConflictException('Quantité de commande invalide.');
+      const key = `${line.storeId}:${line.productId}`;
+      const current = totals.get(key);
+      if (current) current.quantity = current.quantity.plus(line.quantity);
+      else {
+        totals.set(key, {
+          storeId: line.storeId,
+          productId: line.productId,
+          quantity: line.quantity,
         });
-        for (const item of sortedTotals) {
-          if (!item.quantity.greaterThan(0)) throw new ConflictException('Quantité de commande invalide.');
-          const changed = await tx.$executeRaw`
+      }
+    }
+    assertStoredSalesPricing(order.lines, order.total);
+    const sortedTotals = [...totals.values()].sort((a, b) => {
+      const left = `${a.storeId}:${a.productId}`;
+      const right = `${b.storeId}:${b.productId}`;
+      return left.localeCompare(right);
+    });
+    for (const item of sortedTotals) {
+      if (!item.quantity.greaterThan(0)) throw new ConflictException('Quantité de commande invalide.');
+      const changed = await tx.$executeRaw`
             UPDATE "StoreStock"
             SET "reserved" = "reserved" + ${item.quantity}
             WHERE "storeId" = ${item.storeId}::uuid
               AND "productId" = ${item.productId}::uuid
               AND "quantity" - "reserved" >= ${item.quantity}
           `;
-          if (changed !== 1)
-            throw new ConflictException('Stock disponible insuffisant pour confirmer la commande.');
-        }
-        const updated = await tx.salesOrder.update({
-          where: { id },
-          data: { status: 'CONFIRMED' },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'SALES_ORDER_CONFIRMED',
-            entityType: 'SalesOrder',
-            entityId: id,
-            ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-            payload: { storeIds, reservedLines: totals.size },
-          },
-        });
-        return updated;
+      if (changed !== 1)
+        throw new ConflictException('Stock disponible insuffisant pour confirmer la commande.');
+    }
+    const updated = await tx.salesOrder.update({
+      where: { id },
+      data: { status: 'CONFIRMED' },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: 'SALES_ORDER_CONFIRMED',
+        entityType: 'SalesOrder',
+        entityId: id,
+        ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+        payload: { storeIds, reservedLines: totals.size },
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    });
+    return updated;
   }
 
   // prettier-ignore
@@ -180,52 +186,40 @@ export class PrismaOrdersRepository implements OrdersRepository {
   // prettier-ignore
   async convert(proformaId: string, actorId: string) {
     try {
+      return await this.prisma.$transaction((tx) => this.convertWithin(tx, proformaId, actorId), {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error: unknown) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Devis déjà converti ou numéro de commande déjà utilisé.');
+      throw error;
+    }
+  }
+
+  /**
+   * Accepte le devis, crée sa commande et réserve le stock en une seule transaction :
+   * si le stock manque, rien n’est modifié. Peut être relancé sans doublon.
+   */
+  async validate(proformaId: string, actorId: string) {
+    try {
       return await this.prisma.$transaction(
         async (tx) => {
-          await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${proformaId}::uuid FOR UPDATE`;
-          const proforma = await tx.proforma.findUnique({
-            where: { id: proformaId },
+          await this.proformas.approveWithin(tx, proformaId, actorId);
+          const existing = await tx.salesOrder.findFirst({
+            where: { proformaId },
             include: { lines: { orderBy: { id: 'asc' } } },
           });
-          if (!proforma) throw new NotFoundException('Devis proforma introuvable.');
-          const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
-          await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins du devis.');
-          if (proforma.status !== DocumentStatus.ACCEPTED)
-            throw new ConflictException('Seul un devis accepté peut être converti.');
-          const existing = await tx.salesOrder.findFirst({ where: { proformaId } });
-          if (existing) throw new ConflictException('Ce devis a déjà été converti.');
-          assertStoredSalesPricing(proforma.lines, proforma.total);
-          const order = await tx.salesOrder.create({
-            data: {
-              number: `CMD-${randomUUID().slice(0, 12).toUpperCase()}`,
-              customerId: proforma.customerId,
-              proformaId,
-              total: proforma.total,
-              lines: {
-                create: inEntryOrder(proforma.lines).map((line) => ({
-                  id: line.id,
-                  productId: line.productId,
-                  storeId: line.storeId,
-                  quantity: line.quantity,
-                  unitPrice: line.unitPrice,
-                  discount: line.discount,
-                  taxRate: line.taxRate,
-                  lineTotal: line.lineTotal,
-                })),
-              },
-            },
-            include: { lines: { orderBy: { id: 'asc' } } },
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              action: 'SALES_ORDER_CREATED',
-              entityType: 'SalesOrder',
-              entityId: order.id,
-              ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-              payload: { storeIds, proformaId, number: order.number },
-            },
-          });
+          const order = existing ?? (await this.convertWithin(tx, proformaId, actorId));
+          if (order.status === 'CANCELLED')
+            throw new ConflictException('La commande de ce devis a été annulée.');
+          if (order.status === 'DRAFT') return this.confirmWithin(tx, order.id, actorId);
+          const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
+          await assertActiveStoreAccess(
+            tx,
+            actorId,
+            storeIds,
+            'Accès insuffisant aux magasins de la commande.',
+          );
           return order;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -235,5 +229,53 @@ export class PrismaOrdersRepository implements OrdersRepository {
         throw new ConflictException('Devis déjà converti ou numéro de commande déjà utilisé.');
       throw error;
     }
+  }
+
+  private async convertWithin(tx: Prisma.TransactionClient, proformaId: string, actorId: string) {
+    await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${proformaId}::uuid FOR UPDATE`;
+    const proforma = await tx.proforma.findUnique({
+      where: { id: proformaId },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    if (!proforma) throw new NotFoundException('Devis proforma introuvable.');
+    const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
+    await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins du devis.');
+    if (proforma.status !== DocumentStatus.ACCEPTED)
+      throw new ConflictException('Seul un devis accepté peut être converti.');
+    const existing = await tx.salesOrder.findFirst({ where: { proformaId } });
+    if (existing) throw new ConflictException('Ce devis a déjà été converti.');
+    assertStoredSalesPricing(proforma.lines, proforma.total);
+    const order = await tx.salesOrder.create({
+      data: {
+        number: `CMD-${randomUUID().slice(0, 12).toUpperCase()}`,
+        customerId: proforma.customerId,
+        proformaId,
+        total: proforma.total,
+        lines: {
+          create: inEntryOrder(proforma.lines).map((line) => ({
+            id: line.id,
+            productId: line.productId,
+            storeId: line.storeId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            discount: line.discount,
+            taxRate: line.taxRate,
+            lineTotal: line.lineTotal,
+          })),
+        },
+      },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: 'SALES_ORDER_CREATED',
+        entityType: 'SalesOrder',
+        entityId: order.id,
+        ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+        payload: { storeIds, proformaId, number: order.number },
+      },
+    });
+    return order;
   }
 }

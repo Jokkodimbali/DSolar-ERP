@@ -38,6 +38,13 @@ export class OrdersController {
     return this.orders.confirm(id, actorId);
   }
 
+  @Post('validate-proforma/:id')
+  @RequirePermissions('sales.manage')
+  @SuccessMessage('Devis validé : commande confirmée et stock réservé.')
+  validate(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.orders.validate(id, actorId);
+  }
+
   @Post('from-proforma/:id')
   @RequirePermissions('sales.manage')
   @SuccessMessage('Commande créée à partir du devis proforma.')

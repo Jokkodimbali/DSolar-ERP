@@ -290,49 +290,49 @@ export class PrismaProformasRepository implements ProformasRepository {
     }
   }
   async issue(id: string, actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-        const proforma = await tx.proforma.findUnique({
-          where: { id },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!proforma) throw new NotFoundException('Devis introuvable.');
-        const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
-        await this.assertAccess(tx, storeIds, actorId);
-        if (proforma.status !== DocumentStatus.DRAFT) throw new ConflictException('Devis déjà traité.');
-        if (proforma.expiresAt && proforma.expiresAt <= new Date())
-          throw new ConflictException('Devis expiré.');
-        const discountedIds = discountedProductIds(
-          proforma.lines.map((line) => ({ productId: line.productId, discount: line.discount.toFixed(2) })),
-        );
-        if (discountedIds.length) {
-          const products = await tx.product.findMany({
-            where: { id: { in: discountedIds }, active: true },
-            select: { id: true, isSolarPlant: true },
-          });
-          this.validateDiscounts(proforma.lines, products);
-        }
-        await this.validateCataloguePrices(tx, goodsLines(proforma.lines));
-        const updated = await tx.proforma.update({
-          where: { id },
-          data: { status: DocumentStatus.ISSUED, issuedAt: new Date() },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'PROFORMA_ISSUED',
-            entityType: 'Proforma',
-            entityId: id,
-            ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-            payload: { storeIds, previousStatus: proforma.status },
-          },
-        });
-        return updated;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    return this.prisma.$transaction((tx) => this.issueWithin(tx, id, actorId), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+  }
+
+  private async issueWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
+    await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
+    const proforma = await tx.proforma.findUnique({
+      where: { id },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    if (!proforma) throw new NotFoundException('Devis introuvable.');
+    const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
+    await this.assertAccess(tx, storeIds, actorId);
+    if (proforma.status !== DocumentStatus.DRAFT) throw new ConflictException('Devis déjà traité.');
+    if (proforma.expiresAt && proforma.expiresAt <= new Date()) throw new ConflictException('Devis expiré.');
+    const discountedIds = discountedProductIds(
+      proforma.lines.map((line) => ({ productId: line.productId, discount: line.discount.toFixed(2) })),
     );
+    if (discountedIds.length) {
+      const products = await tx.product.findMany({
+        where: { id: { in: discountedIds }, active: true },
+        select: { id: true, isSolarPlant: true },
+      });
+      this.validateDiscounts(proforma.lines, products);
+    }
+    await this.validateCataloguePrices(tx, goodsLines(proforma.lines));
+    const updated = await tx.proforma.update({
+      where: { id },
+      data: { status: DocumentStatus.ISSUED, issuedAt: new Date() },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: 'PROFORMA_ISSUED',
+        entityType: 'Proforma',
+        entityId: id,
+        ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+        payload: { storeIds, previousStatus: proforma.status },
+      },
+    });
+    return updated;
   }
 
   async update(id: string, input: ProformaInput, actorId: string) {
@@ -441,50 +441,69 @@ export class PrismaProformasRepository implements ProformasRepository {
     }
   }
   async transition(id: string, from: string, to: 'ACCEPTED' | 'CANCELLED' | 'EXPIRED', actorId: string) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-        const proforma = await tx.proforma.findUnique({
-          where: { id },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!proforma) throw new NotFoundException('Devis introuvable.');
-        const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
-        await this.assertAccess(tx, storeIds, actorId);
-        if (proforma.status === DocumentStatus.EXPIRED && to === 'EXPIRED') return proforma;
-        if (proforma.status !== from)
-          throw new ConflictException('Le statut du devis proforma a changé. Rechargez le document.');
-        const overdue = proforma.expiresAt !== null && proforma.expiresAt <= new Date();
-        if (to === 'EXPIRED' && !overdue)
-          throw new ConflictException('Le devis proforma ne peut expirer qu’après sa date de validité.');
-        if (from === DocumentStatus.ISSUED && overdue && to !== 'EXPIRED')
-          throw new ConflictException(
-            'Le devis proforma a expiré. Enregistrez son expiration avant toute autre opération.',
-          );
-        const allowed =
-          (from === DocumentStatus.ISSUED && (to === 'ACCEPTED' || to === 'CANCELLED' || to === 'EXPIRED')) ||
-          (from === DocumentStatus.DRAFT && to === 'CANCELLED');
-        if (!allowed) throw new ConflictException('Transition de statut non autorisée.');
-        if (to === 'ACCEPTED' && proforma.expiresAt && proforma.expiresAt <= new Date())
-          throw new ConflictException('Devis expiré.');
-        const updated = await tx.proforma.update({
-          where: { id },
-          data: { status: to },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: `PROFORMA_${to}`,
-            entityType: 'Proforma',
-            entityId: id,
-            ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-            payload: { storeIds, previousStatus: from, newStatus: to },
-          },
-        });
-        return updated;
+    return this.prisma.$transaction((tx) => this.transitionWithin(tx, id, from, to, actorId), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+  }
+
+  private async transitionWithin(
+    tx: Prisma.TransactionClient,
+    id: string,
+    from: string,
+    to: 'ACCEPTED' | 'CANCELLED' | 'EXPIRED',
+    actorId: string,
+  ) {
+    await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
+    const proforma = await tx.proforma.findUnique({
+      where: { id },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    if (!proforma) throw new NotFoundException('Devis introuvable.');
+    const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
+    await this.assertAccess(tx, storeIds, actorId);
+    if (proforma.status === DocumentStatus.EXPIRED && to === 'EXPIRED') return proforma;
+    if (proforma.status !== from)
+      throw new ConflictException('Le statut du devis proforma a changé. Rechargez le document.');
+    const overdue = proforma.expiresAt !== null && proforma.expiresAt <= new Date();
+    if (to === 'EXPIRED' && !overdue)
+      throw new ConflictException('Le devis proforma ne peut expirer qu’après sa date de validité.');
+    if (from === DocumentStatus.ISSUED && overdue && to !== 'EXPIRED')
+      throw new ConflictException(
+        'Le devis proforma a expiré. Enregistrez son expiration avant toute autre opération.',
+      );
+    const allowed =
+      (from === DocumentStatus.ISSUED && (to === 'ACCEPTED' || to === 'CANCELLED' || to === 'EXPIRED')) ||
+      (from === DocumentStatus.DRAFT && to === 'CANCELLED');
+    if (!allowed) throw new ConflictException('Transition de statut non autorisée.');
+    if (to === 'ACCEPTED' && proforma.expiresAt && proforma.expiresAt <= new Date())
+      throw new ConflictException('Devis expiré.');
+    const updated = await tx.proforma.update({
+      where: { id },
+      data: { status: to },
+      include: { lines: { orderBy: { id: 'asc' } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: `PROFORMA_${to}`,
+        entityType: 'Proforma',
+        entityId: id,
+        ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+        payload: { storeIds, previousStatus: from, newStatus: to },
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    });
+    return updated;
+  }
+
+  /** Fait passer un devis jusqu’à « accepté » dans la transaction de sa validation. */
+  async approveWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
+    await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
+    const proforma = await tx.proforma.findUnique({ where: { id }, select: { status: true } });
+    if (!proforma) throw new NotFoundException('Devis introuvable.');
+    if (proforma.status === DocumentStatus.ACCEPTED) return;
+    if (proforma.status !== DocumentStatus.DRAFT && proforma.status !== DocumentStatus.ISSUED)
+      throw new ConflictException('Un devis annulé ou expiré ne peut pas être validé.');
+    if (proforma.status === DocumentStatus.DRAFT) await this.issueWithin(tx, id, actorId);
+    await this.transitionWithin(tx, id, DocumentStatus.ISSUED, 'ACCEPTED', actorId);
   }
 }

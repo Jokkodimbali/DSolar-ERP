@@ -239,3 +239,64 @@ integration('Parcours commercial réel PostgreSQL', () => {
     }
   }, 60000);
 });
+
+integration('Validation d’un devis en une seule opération', () => {
+  it('réserve le stock, ou ne change rien s’il manque', async () => {
+    assertLocalIntegrationDatabase(process.env);
+    const prisma = new PrismaService();
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
+    try {
+      const actor = await prisma.user.create({
+        data: { email: suffix + '-valid@example.test', fullName: 'Vendeur CI', passwordHash: 'test' },
+      });
+      const store = await prisma.store.create({ data: { code: 'VAL-' + suffix, name: 'Magasin CI' } });
+      await prisma.userStoreAccess.create({ data: { userId: actor.id, storeId: store.id } });
+      const product = await prisma.product.create({
+        data: { sku: 'VAL-' + suffix, name: 'Panneau CI', prices: { create: { salePrice: '100.00' } } },
+      });
+      const stock = { storeId_productId: { storeId: store.id, productId: product.id } };
+      await prisma.storeStock.create({ data: { storeId: store.id, productId: product.id, quantity: '3' } });
+      const customer = await prisma.customer.create({
+        data: { name: 'Client CI ' + suffix, phone: '+221771234568' },
+      });
+      const proformas = new ProformasService(new PrismaProformasRepository(prisma));
+      const orders = new PrismaOrdersRepository(prisma);
+      const quote = (quantity: number) =>
+        proformas.create(
+          {
+            customerId: customer.id,
+            lines: [
+              {
+                productId: product.id,
+                storeId: store.id,
+                quantity,
+                unitPrice: 100,
+                discount: 0,
+                taxRate: 18,
+              },
+            ],
+          },
+          actor.id,
+        ) as Promise<{ id: string }>;
+
+      const tooLarge = await quote(5);
+      await expect(orders.validate(tooLarge.id, actor.id)).rejects.toThrow('Stock disponible insuffisant');
+      expect((await prisma.proforma.findUniqueOrThrow({ where: { id: tooLarge.id } })).status).toBe('DRAFT');
+      expect(await prisma.salesOrder.count({ where: { proformaId: tooLarge.id } })).toBe(0);
+      expect((await prisma.storeStock.findUniqueOrThrow({ where: stock })).reserved.toFixed()).toBe('0');
+
+      const fitting = await quote(2);
+      const order = await orders.validate(fitting.id, actor.id);
+      expect(order.status).toBe('CONFIRMED');
+      expect((await prisma.proforma.findUniqueOrThrow({ where: { id: fitting.id } })).status).toBe(
+        'ACCEPTED',
+      );
+      expect((await prisma.storeStock.findUniqueOrThrow({ where: stock })).reserved.toFixed()).toBe('2');
+      // Relancer la validation ne crée ni deuxième commande ni deuxième réservation.
+      expect((await orders.validate(fitting.id, actor.id)).id).toBe(order.id);
+      expect((await prisma.storeStock.findUniqueOrThrow({ where: stock })).reserved.toFixed()).toBe('2');
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+});

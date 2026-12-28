@@ -178,6 +178,13 @@ export class ProformaApi {
     );
   }
 
+  /** Accepte le devis, crée la commande et réserve le stock : tout ou rien, côté serveur. */
+  validate(source: Proforma) {
+    return this.http
+      .post<unknown>(apiPath('/sales-orders/validate-proforma/' + storeId(source.id)), {})
+      .pipe(map((value) => parseConvertedOrder(value, { ...source, status: 'ACCEPTED' })));
+  }
+
   create(input: PendingProforma) {
     return this.search(1, input.number, '').pipe(
       switchMap((page) => {

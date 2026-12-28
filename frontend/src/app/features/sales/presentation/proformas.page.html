@@ -70,24 +70,24 @@
       </tbody>
     </table>
   </div>
-  @if (item.status === 'ACCEPTED') { @if (linkedOrder(); as order) {
+  @if (item.status === 'ACCEPTED' && linkedOrder(); as order) {
   <p>Commande associée : <a [routerLink]="['/ventes/commandes', order.id]">{{ order.number }}</a></p>
-  } @else if (linkLoading()) {
+  } @else if (item.status === 'ACCEPTED' && linkLoading()) {
   <p role="status">Recherche de la commande associée…</p>
-  } @else if (!linkChecked()) {
+  } @else if (item.status === 'ACCEPTED' && !linkChecked()) {
   <button class="secondary" type="button" [disabled]="busy()" (click)="refreshLink()">
     Vérifier la commande associée
   </button>
-  } @else if (session.can('sales.manage')) {
+  } @else if (canValidate(item) && session.can('sales.manage')) {
   <button
     class="primary"
     type="button"
     [disabled]="busy() || loading() || !!pending()"
-    (click)="askConvert()"
+    (click)="askValidate()"
   >
-    Convertir en commande
+    <app-ui-icon name="check" /> Valider le devis
   </button>
-  } } @if (session.can('sales.manage')) {
+  } @if (session.can('sales.manage')) {
   <div class="ui-actions">
     @if (item.status === 'DRAFT' && session.can('sales.read', 'products.read', 'stores.read')) {
     <a
@@ -100,7 +100,7 @@
     } @for (action of actions(item); track action) {
     <button
       type="button"
-      [class]="action === 'cancel' ? 'secondary' : 'primary'"
+      class="secondary"
       [disabled]="busy() || loading() || !!pending()"
       (click)="ask(action)"
     >
@@ -215,7 +215,18 @@
               >
                 <app-ui-icon name="edit" /> Modifier
               </a>
-              } @if (session.can('sales.manage')) { @for (action of actions(item); track action) {
+              } @if (session.can('sales.manage')) { @if (item.status !== 'ACCEPTED' && canValidate(item)) {
+              <button
+                type="button"
+                class="secondary table-action table-action--icon table-action--success"
+                title="Valider le devis"
+                aria-label="Valider le devis"
+                [disabled]="busy() || !!pending()"
+                (click)="askValidate(item)"
+              >
+                <app-ui-icon name="check" /> Valider le devis
+              </button>
+              } @for (action of actions(item); track action) {
               <button
                 type="button"
                 class="secondary table-action table-action--icon"
@@ -269,7 +280,7 @@
 } @if (pending(); as action) {
 <app-confirm
   [heading]="actionLabels[action] + ' ?'"
-  [description]="action === 'convert' ? 'Une seule commande brouillon sera associée à ce devis. Aucun stock ne sera réservé avant sa confirmation.' : 'Le statut du devis et vos droits seront vérifiés avant l’enregistrement.'"
+  [description]="action === 'validate' ? 'Le devis sera accepté, la commande confirmée et le stock réservé, avec son ticket de caisse. Si le stock est insuffisant, rien ne sera modifié.' : 'Le statut du devis et vos droits seront vérifiés avant l’enregistrement.'"
   [busy]="busy()"
   (confirmed)="apply()"
   (cancelled)="pending.set(null)"
