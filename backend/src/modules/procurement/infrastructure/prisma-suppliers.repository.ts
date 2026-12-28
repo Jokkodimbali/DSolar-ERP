@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { duplicateTaxId } from '../../../shared/unique-conflict';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SupplierCreationKey, SupplierInput, SuppliersRepository } from '../application/suppliers.repository';
 
@@ -33,6 +34,8 @@ export class PrismaSuppliersRepository implements SuppliersRepository {
         return created;
       });
     } catch (error: unknown) {
+      const taken = duplicateTaxId(error);
+      if (taken) throw taken;
       if (!operation || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002')
         throw error;
       const existing = await this.prisma.idempotencyKey.findUnique({ where: { key: operation.key } });
@@ -70,6 +73,8 @@ export class PrismaSuppliersRepository implements SuppliersRepository {
         return updated;
       });
     } catch (error: unknown) {
+      const taken = duplicateTaxId(error);
+      if (taken) throw taken;
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')
         throw new NotFoundException('Fournisseur introuvable.');
       throw error;

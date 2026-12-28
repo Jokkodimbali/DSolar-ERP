@@ -22,6 +22,9 @@ const receipt = {
 describe('Contrats des réceptions', () => {
   it('valide les quantités entières sans dépasser le reliquat', () => {
     expect(receiptInput('BR-CI', id, id, [line], progress).lines[0]?.quantity).toBe(2);
+    expect(() => receiptInput('BR-CI', id, id, [{ ...line, quantity: ' ' }], progress)).toThrow(
+      'Saisissez la quantité reçue d’au moins un produit.',
+    );
     expect(() => receiptInput('BR-CI', id, id, [{ ...line, quantity: '3' }], progress)).toThrow();
     expect(() => receiptInput('BR-CI', id, id, [{ ...line, quantity: '1,5' }], progress)).toThrow();
     expect(() => receiptInput('BR-CI', id, id, [line, line], progress)).toThrow();

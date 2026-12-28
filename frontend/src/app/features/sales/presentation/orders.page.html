@@ -12,6 +12,8 @@
   >
     Actualiser
   </button>
+  } @else if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
+  <a class="primary" routerLink="/ventes/nouvelle">+ Nouveau document</a>
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />

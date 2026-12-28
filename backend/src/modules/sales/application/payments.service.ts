@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PAYMENTS_REPOSITORY, PaymentsRepository, RecordPaymentInput } from './payments.port';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
+import { bestEffort } from './best-effort';
 import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
@@ -24,7 +25,10 @@ export class PaymentsService {
 
   async record(orderId: string, actorId: string, input: RecordPaymentInput) {
     const payment = (await this.payments.record(orderId, actorId, input)) as { id: string };
-    await this.records?.createTicket('PAYMENT', payment.id, actorId);
+    await bestEffort(
+      this.records?.createTicket('PAYMENT', payment.id, actorId),
+      `Ticket du règlement ${payment.id}`,
+    );
     return payment;
   }
   reverse(orderId: string, paymentId: string, actorId: string, reason: string) {

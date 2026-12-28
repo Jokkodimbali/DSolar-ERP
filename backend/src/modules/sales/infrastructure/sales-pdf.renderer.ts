@@ -9,7 +9,7 @@ import {
 } from '../application/sales-documents.port';
 import { preparePdfImage } from '../../../shared/pdf-image';
 import { formatPdfDate as date, numberFr, quantityFr, renderCommercialPdf } from './commercial-pdf';
-import { renderRecordPdf } from './record-pdf';
+import { RecordContent, renderRecordPdf } from './record-pdf';
 
 const APPLICATION_LOGO = preparePdfImage(
   readFileSync(join(__dirname, 'assets', 'd-solar-and-agri.png')),
@@ -85,62 +85,124 @@ function isCommercialDocument(document: SalesDocument): document is CommercialDo
   return document.kind === 'INVOICE' || document.kind === 'PROFORMA';
 }
 
-function detail(document: Exclude<SalesDocument, { kind: 'INVOICE' | 'PROFORMA' }>): string[] {
+type RecordDocument = Exclude<SalesDocument, { kind: 'INVOICE' | 'PROFORMA' }>;
+
+const money = (value: string) => numberFr(value) + ' FCFA';
+const sum = (values: string[]) =>
+  values.reduce((total, value) => total + Math.round(Number(value) * 1000), 0) / 1000;
+
+function recordContent(document: RecordDocument, footerNote: string): RecordContent {
+  const { customer } = document;
+  const base = {
+    customer: {
+      name: customer.name,
+      details: [
+        customer.address ? 'Adresse : ' + customer.address : '',
+        customer.phone ? 'Téléphone : ' + customer.phone : '',
+        customer.taxId ? 'NINEA : ' + customer.taxId : '',
+      ].filter(Boolean),
+    },
+  };
+  const notes = footerNote ? [footerNote] : [];
   switch (document.kind) {
     case 'DELIVERY':
-      return [
-        'Commande : ' + document.orderNumber,
-        '',
-        'DÉTAIL DES PRODUITS',
-        ...document.lines.flatMap((line, index) => [
-          '',
-          index + 1 + '. ' + line.sku + ' | ' + line.name,
-          'Magasin : ' + line.store,
-          'Quantité : ' + quantityFr(line.quantity),
-        ]),
-        '',
-        'Réceptionnaire : __________________________',
-        'Date et signature : ________________________',
-      ];
+      return {
+        ...base,
+        references: [['Commande', document.orderNumber]],
+        columns: [
+          { title: 'DÉSIGNATION', width: 283 },
+          { title: 'MAGASIN', width: 165 },
+          { title: 'QUANTITÉ', width: 75, align: 'right' },
+        ],
+        rows: document.lines.map((line) => ({
+          cells: [line.name, line.store, quantityFr(line.quantity)],
+          detail: 'Réf. ' + line.sku,
+        })),
+        totals: [
+          ['Total des quantités', quantityFr(sum(document.lines.map((line) => line.quantity)).toFixed(3))],
+        ],
+        notes: ['Marchandise à vérifier à la réception. Les prix figurent sur la facture.', ...notes],
+        signatures: 'delivery',
+      };
     case 'PAYMENT':
-      return [
-        'Commande : ' + document.orderNumber,
-        'N° historique du versement : ' + document.installmentNumber,
-        'Mode de règlement : ' + (METHODS[document.method] ?? document.method),
-        ...(document.externalReference ? ['Référence externe : ' + document.externalReference] : []),
-        '',
-        'MONTANT ENREGISTRÉ : ' + numberFr(document.amount) + ' FCFA',
-        ...document.reversals.map(
-          (row) =>
-            'Contrepassation du ' +
-            date(row.createdAt, document.company?.timeZone) +
-            ' : ' +
-            numberFr(row.amount) +
-            ' FCFA',
-        ),
-        ...(document.reversals.length ? ['Ce justificatif ne prouve plus un encaissement actif.'] : []),
-        '',
-        'Justificatif interne du règlement enregistré ; ne remplace pas la facture.',
-      ];
+      return {
+        ...base,
+        references: [
+          ['Commande', document.orderNumber],
+          ['Versement n°', String(document.installmentNumber)],
+          ...(document.externalReference
+            ? ([['Référence externe', document.externalReference]] as [string, string][])
+            : []),
+        ],
+        columns: [
+          { title: 'OPÉRATION', width: 253 },
+          { title: 'MODE DE RÈGLEMENT', width: 150 },
+          { title: 'MONTANT', width: 120, align: 'right' },
+        ],
+        rows: [
+          {
+            cells: [
+              'Règlement de la commande ' + document.orderNumber,
+              METHODS[document.method] ?? document.method,
+              money(document.amount),
+            ],
+          },
+          ...document.reversals.map((row) => ({
+            cells: [
+              'Contrepassation du ' + date(row.createdAt, document.company?.timeZone),
+              '',
+              '-' + money(row.amount),
+            ],
+          })),
+        ],
+        totals: [['MONTANT ENREGISTRÉ', money(document.amount)]],
+        notes: [
+          ...(document.reversals.length ? ['Ce justificatif ne prouve plus un encaissement actif.'] : []),
+          'Justificatif interne du règlement enregistré ; ne remplace pas la facture.',
+          ...notes,
+        ],
+        signatures: 'company',
+      };
     case 'CREDIT_NOTE':
-      return [
-        'Facture d’origine : ' + document.invoiceNumber,
-        'Motif : ' + document.reason,
-        '',
-        ...document.lines.flatMap((line) => [
-          line.sku + ' | ' + line.name,
-          'HT crédité : ' + numberFr(line.netAmount) + ' | TVA créditée : ' + numberFr(line.taxAmount),
-        ]),
-        '',
-        ...(document.netAmount === null
-          ? ['Ventilation HT historique non renseignée.']
-          : ['TOTAL HT : ' + numberFr(document.netAmount) + ' FCFA']),
-        ...(document.taxAmount === null
-          ? ['Ventilation TVA historique non renseignée.']
-          : ['TOTAL TVA : ' + numberFr(document.taxAmount) + ' FCFA']),
-        'TOTAL TTC : ' + numberFr(document.amount) + ' FCFA',
-        'Avoir financier ; aucun mouvement de stock implicite.',
-      ];
+      return {
+        ...base,
+        references: [
+          ['Facture d’origine', document.invoiceNumber],
+          ['Motif', document.reason],
+        ],
+        columns: [
+          { title: 'DÉSIGNATION', width: 253 },
+          { title: 'MONTANT HT', width: 90, align: 'right' },
+          { title: 'TVA', width: 80, align: 'right' },
+          { title: 'MONTANT TTC', width: 100, align: 'right' },
+        ],
+        rows: document.lines.map((line) => ({
+          cells: [
+            line.name,
+            numberFr(line.netAmount),
+            numberFr(line.taxAmount),
+            numberFr(sum([line.netAmount, line.taxAmount]).toFixed(2)),
+          ],
+          detail: 'Réf. ' + line.sku,
+        })),
+        totals: [
+          ...(document.netAmount === null
+            ? []
+            : ([['TOTAL HT', money(document.netAmount)]] as [string, string][])),
+          ...(document.taxAmount === null
+            ? []
+            : ([['TOTAL TVA', money(document.taxAmount)]] as [string, string][])),
+          ['TOTAL TTC', money(document.amount)],
+        ],
+        notes: [
+          ...(document.netAmount === null || document.taxAmount === null
+            ? ['Ventilation historique non renseignée.']
+            : []),
+          'Avoir financier ; aucun mouvement de stock implicite.',
+          ...notes,
+        ],
+        signatures: 'company',
+      };
   }
 }
 
@@ -158,30 +220,16 @@ export class SalesPdfRenderer implements SalesPdfPort {
     const logo = document.logo
       ? preparePdfImage(document.logo.data, document.logo.mimeType)
       : APPLICATION_LOGO;
+    const stamp = document.stamp ? preparePdfImage(document.stamp.data, document.stamp.mimeType) : undefined;
+    const signature = document.signature
+      ? preparePdfImage(document.signature.data, document.signature.mimeType)
+      : undefined;
     if (isCommercialDocument(document)) {
-      const stamp = document.stamp
-        ? preparePdfImage(document.stamp.data, document.stamp.mimeType)
-        : undefined;
-      const signature = document.signature
-        ? preparePdfImage(document.signature.data, document.signature.mimeType)
-        : undefined;
       return Buffer.from(
         renderCommercialPdf(document, company, title, status, logo, stamp, signature),
         'ascii',
       );
     }
-    const rows = [
-      'CLIENT : ' + document.customer.name,
-      ...(document.customer.address ? ['Adresse : ' + document.customer.address] : []),
-      ...(document.customer.taxId ? ['NINEA : ' + document.customer.taxId] : []),
-      ...(document.customer.phone ? ['Téléphone : ' + document.customer.phone] : []),
-      '',
-      ...detail(document),
-      ...(company.documentFooter ? ['', company.documentFooter] : []),
-      '',
-      'Document interne généré depuis les données enregistrées.',
-      'Libellés et coordonnées issus des fiches actuelles.',
-    ];
     return Buffer.from(
       renderRecordPdf(
         company,
@@ -189,8 +237,10 @@ export class SalesPdfRenderer implements SalesPdfPort {
         status,
         shortReference(document),
         date(document.issuedAt, document.company?.timeZone),
-        rows,
+        recordContent(document, company.documentFooter),
         logo,
+        document.kind === 'DELIVERY' ? undefined : stamp,
+        document.kind === 'DELIVERY' ? undefined : signature,
       ),
       'ascii',
     );

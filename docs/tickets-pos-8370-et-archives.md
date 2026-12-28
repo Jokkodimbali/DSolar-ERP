@@ -10,9 +10,14 @@
 
 ## Fonctionnement
 
+- Format : rouleau thermique de **80 mm** (zone imprimée de 72 mm, hauteur libre). Le ticket présente l'entreprise (adresse, téléphone, NINEA, RCCM), le numéro, la date, l'opération, le client, le caissier, les articles (quantité × prix unitaire TTC), le montant, la TVA et, pour un règlement, le reste à payer.
+- **Aucun ticket ne s'imprime automatiquement.** Le ticket est enregistré au moment de l'opération ; il ne sort de l'imprimante que lorsqu'on clique sur **Imprimer** dans **Ventes → Tickets de caisse** et qu'on valide la boîte de dialogue.
+- Un ticket dont le règlement est contrepassé, ou dont la commande ou la facture est annulée, est marqué **Annulé** à l'écran et à l'impression.
+- Le ticket de commande porte la mention « Ne vaut pas reçu de paiement » ; le ticket de règlement indique le montant encaissé et le total de la commande.
+- Un échec de création du ticket ou de l'archive n'annule pas la vente enregistrée : utiliser le bouton de récupération.
 - La conversion d'un devis en commande, l'émission d'une facture et l'enregistrement de chaque règlement créent chacun un ticket distinct. La clé du document source évite de créer un second ticket en cas de répétition de la requête.
 - Le compteur commun repart de `0001` à chaque nouvelle journée selon le fuseau `Africa/Dakar`. Les tickets anciens ne sont jamais renumérotés. Il n'y a aucune tâche planifiée à lancer à minuit.
-- Les tickets conservent un instantané du nom du client, des lignes, du montant, de l'entreprise et du caissier. Une modification ultérieure de ces données ne réécrit pas les tickets.
+- Les tickets conservent un instantané du nom du client, des lignes, du montant, de l'entreprise et du caissier (pour un règlement : la personne qui a encaissé ; pour un ticket récupéré de commande ou de facture : la personne qui le récupère). Une modification ultérieure de ces données ne réécrit pas les tickets.
 - L'émission d'un devis ou d'une facture enregistre une copie binaire du PDF dans la base. Le bouton de synchronisation peut archiver les documents historiques depuis leur état actuel ; il ne peut pas retrouver une ancienne version qui n'a jamais été conservée.
 - L'accès aux tickets et aux PDF reste limité aux magasins autorisés pour l'utilisateur connecté. Les PDF de l'archive sont servis avec `Cache-Control: private, no-store`.
 

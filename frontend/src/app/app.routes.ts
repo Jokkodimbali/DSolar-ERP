@@ -385,7 +385,10 @@ export const routes: Routes = [
         path: 'acces-refuse',
         loadComponent: () => import('./layout/forbidden.page').then((m) => m.ForbiddenPage),
       },
-      { path: '**', redirectTo: '' },
+      {
+        path: '**',
+        loadComponent: () => import('./layout/not-found.page').then((m) => m.NotFoundPage),
+      },
     ],
   },
 ];

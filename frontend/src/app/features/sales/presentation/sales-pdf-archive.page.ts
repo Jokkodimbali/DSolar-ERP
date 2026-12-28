@@ -1,6 +1,7 @@
 import { ShortRefPipe } from '../../../shared/ui/short-ref.pipe';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { apiPath } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -27,6 +28,7 @@ interface ArchivedPdf {
     FeedbackComponent,
     PageHeaderComponent,
     PluralPipe,
+    RouterLink,
   ],
   template: `
     <app-page-header
@@ -34,6 +36,7 @@ interface ArchivedPdf {
       heading="Archives PDF"
       description="Copies conservées des devis et des factures émis."
     >
+      <a class="secondary" routerLink="/ventes/factures">Retour aux factures</a>
       @if (session.can('sales.manage')) {
         <button type="button" class="secondary" (click)="sync()" [disabled]="loading()">
           Archiver les anciens documents

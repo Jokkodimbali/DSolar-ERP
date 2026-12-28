@@ -19,15 +19,10 @@ export class SalesSection {
   readonly tabs = computed<SectionTab[]>(() =>
     this.session.can('sales.read')
       ? [
-          ...(this.session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')
-            ? [{ label: 'Nouveau document', path: '/ventes/nouvelle' }]
-            : []),
-          { label: 'Commandes', path: '/ventes/commandes' },
           { label: 'Devis proforma', path: '/ventes/proformas' },
+          { label: 'Commandes', path: '/ventes/commandes' },
           { label: 'Factures', path: '/ventes/factures' },
           { label: 'Tickets de caisse', path: '/ventes/tickets' },
-          { label: 'Archives PDF', path: '/ventes/archives-pdf' },
-          { label: 'Avoirs', path: '/ventes/avoirs' },
           { label: 'Clients', path: '/ventes/clients' },
         ]
       : [],

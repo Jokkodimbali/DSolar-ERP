@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 const DUPLICATES: Record<string, string> = {
@@ -14,4 +15,13 @@ export function conflictMessage(error: Prisma.PrismaClientKnownRequestError): st
   const { modelName, target } = (error.meta ?? {}) as { modelName?: string; target?: string | string[] };
   const fields = Array.isArray(target) ? target.join(',') : (target ?? '');
   return DUPLICATES[(modelName ?? '') + '.' + fields] ?? 'Cette opération est déjà enregistrée.';
+}
+
+/** NINEA refusé par l'index unique des fournisseurs ou des clients. */
+export function duplicateTaxId(error: unknown): ConflictException | null {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return null;
+  const { modelName, target } = (error.meta ?? {}) as { modelName?: string; target?: string | string[] };
+  if (!String(target).includes('taxId')) return null;
+  const who = modelName === 'Customer' ? 'client' : 'fournisseur';
+  return new ConflictException(`Un autre ${who} utilise déjà ce NINEA.`);
 }

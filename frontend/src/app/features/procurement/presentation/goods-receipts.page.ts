@@ -274,7 +274,7 @@ export class GoodsReceiptsPage {
           const receipt = page.items.find((item) => item.number === input.number);
           this.busy.set(false);
           if (receipt) {
-            this.creationSucceeded(receipt);
+            this.creationSucceeded(receipt, 'Bon de réception retrouvé.');
           } else if (page.pages > 1) {
             this.error.set('Recherche ambiguë. Vérifiez la référence avant de réessayer.');
           } else {
@@ -306,7 +306,7 @@ export class GoodsReceiptsPage {
       .create(input)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (receipt) => this.creationSucceeded(receipt),
+        next: (receipt) => this.creationSucceeded(receipt, 'Bon de réception créé.'),
         error: (error: unknown) => {
           this.busy.set(false);
           if (error instanceof HttpErrorResponse && error.status === 400) this.clearCreation();
@@ -315,7 +315,7 @@ export class GoodsReceiptsPage {
       });
   }
 
-  private creationSucceeded(receipt: GoodsReceipt): void {
+  private creationSucceeded(receipt: GoodsReceipt, outcome: string): void {
     this.busy.set(false);
     const input = this.pendingCreation();
     if (!input || !matchesReceipt(receipt, input)) {
@@ -323,7 +323,7 @@ export class GoodsReceiptsPage {
       return;
     }
     this.clearCreation();
-    this.success.set('Bon de réception retrouvé. Vérifiez son statut avant toute confirmation.');
+    this.success.set(outcome + ' Vérifiez son statut avant toute confirmation.');
     this.load(1);
     this.open(receipt.id);
   }

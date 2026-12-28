@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { INVOICES_REPOSITORY, InvoicesRepository } from './invoices.port';
+import { bestEffort } from './best-effort';
 import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
@@ -25,8 +26,8 @@ export class InvoicesService {
 
   async issue(id: string, actorId: string) {
     const invoice = await this.invoices.issue(id, actorId);
-    await this.records?.createTicket('INVOICE', id, actorId);
-    await this.records?.archive('INVOICE', id, actorId);
+    await bestEffort(this.records?.createTicket('INVOICE', id, actorId), `Ticket de la facture ${id}`);
+    await bestEffort(this.records?.archive('INVOICE', id, actorId), `Archive de la facture ${id}`);
     return invoice;
   }
 

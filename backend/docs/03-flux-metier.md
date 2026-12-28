@@ -85,6 +85,8 @@ L'avoir est ventilé en lignes de facture et contrôlé par rapport au solde non
 
 Sources : [calcul des prix](../src/modules/sales/domain/sales-pricing.ts), [résumé des paiements](../src/modules/sales/domain/order-payment-summary.ts), [repositories commerciaux](../src/modules/sales/infrastructure).
 
+Le NINEA est unique parmi les fournisseurs et parmi les clients, sans tenir compte des espaces ni de la casse (index unique, migration `20270110_unique_tax_id`). La migration refuse de s'appliquer tant que des doublons existent et les nomme.
+
 ### Tickets de caisse et archives PDF
 
 La conversion d'un devis en commande, l'émission d'une facture et chaque règlement créent un ticket de caisse, numéroté par jour (`TC-AAAAMMJJ-0001`, heure de Dakar). L'émission d'un devis ou d'une facture conserve une copie du PDF. Voir [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).

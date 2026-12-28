@@ -8,49 +8,16 @@ import { SessionService } from '../../auth/application/session.service';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
-import { paymentMethods } from '../domain/payment.contract';
+import { cashTicketHtml, ticketTypeLabel, type PrintableTicket } from '../domain/cash-ticket-receipt';
 import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
-interface TicketSnapshot {
-  type: 'ORDER' | 'INVOICE' | 'PAYMENT';
-  reference: string;
-  customer: string;
-  amount: string;
-  orderTotal: string | null;
-  method: string | null;
-  issuedAt: string;
-  cashier: string;
-  company: { tradeName: string; legalName: string; address: string; phone: string; taxId: string } | null;
-  lines: { name: string; quantity: string; total: string }[];
-}
-interface Ticket {
+interface Ticket extends PrintableTicket {
   id: string;
-  number: string;
   sequence: number;
   businessDate: string;
-  snapshot: TicketSnapshot;
 }
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (char) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[char] ?? char,
-  );
-const ticketDate = (value: string) =>
-  new Intl.DateTimeFormat('fr-SN', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Africa/Dakar',
-  }).format(new Date(value));
-const methodLabel = (method: string) =>
-  method in paymentMethods ? paymentMethods[method as keyof typeof paymentMethods] : 'Autre';
 const todayDakar = () => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Africa/Dakar',
@@ -114,7 +81,12 @@ const todayDakar = () => {
                 <tr>
                   <td>{{ ticket.number }}</td>
                   <td>{{ ticket.snapshot.issuedAt | appDate: 'HH:mm' }}</td>
-                  <td>{{ label(ticket.snapshot.type) }}</td>
+                  <td>
+                    {{ label(ticket.snapshot.type) }}
+                    @if (ticket.cancelled) {
+                      <app-status-badge label="Annulé" />
+                    }
+                  </td>
                   <td>{{ ticket.snapshot.reference }}</td>
                   <td>{{ ticket.snapshot.customer }}</td>
                   <td>{{ format(ticket.snapshot.amount) }}</td>
@@ -135,7 +107,14 @@ const todayDakar = () => {
       }
     </section>
   `,
-  imports: [ApplicationDatePipe, EmptyStateComponent, FeedbackComponent, PageHeaderComponent, PluralPipe],
+  imports: [
+    ApplicationDatePipe,
+    EmptyStateComponent,
+    FeedbackComponent,
+    PageHeaderComponent,
+    PluralPipe,
+    StatusBadgeComponent,
+  ],
 })
 export class CashTicketsPage {
   private readonly http = inject(HttpClient);
@@ -144,8 +123,7 @@ export class CashTicketsPage {
   readonly tickets = signal<Ticket[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
-  readonly label = (type: TicketSnapshot['type']) =>
-    ({ ORDER: 'Commande', INVOICE: 'Facture', PAYMENT: 'Règlement' })[type];
+  readonly label = ticketTypeLabel;
   readonly format = formatMoney;
 
   constructor() {
@@ -188,31 +166,17 @@ export class CashTicketsPage {
   }
 
   print(ticket: Ticket) {
-    const data = ticket.snapshot;
     const popup = window.open('', '_blank', 'width=380,height=700');
     if (!popup) {
       this.error.set('Autorisez les fenêtres surgissantes pour imprimer le ticket.');
       return;
     }
-    const rows = data.lines
-      .map(
-        (line) =>
-          `<tr><td>${escapeHtml(line.name)}<br><small>${escapeHtml(line.quantity)}</small></td><td>${escapeHtml(formatMoney(line.total))}</td></tr>`,
-      )
-      .join('');
-    popup.document
-      .write(`<!doctype html><html lang="fr"><head><meta charset="UTF-8"><title>${escapeHtml(ticket.number)}</title><style>
-      @page { size: 80mm auto; margin: 0; } * { box-sizing: border-box; } body { width: 72mm; margin: 0 auto; padding: 4mm 0; color: #000; font: 11px Arial, sans-serif; }
-      h1 { font-size: 16px; margin: 0 0 4mm; text-align: center; } p { margin: 2mm 0; } .center { text-align: center; } .divider { border-top: 1px dashed #000; margin: 3mm 0; }
-      table { width: 100%; border-collapse: collapse; } td { padding: 2mm 0; vertical-align: top; } td:last-child { text-align: right; white-space: nowrap; } strong { font-size: 13px; }
-    </style></head><body>
-      <h1>${escapeHtml(data.company?.tradeName || data.company?.legalName || 'D-Solar and Agri')}</h1>
-      <p class="center">${escapeHtml(data.company?.address)}<br>${escapeHtml(data.company?.phone)}<br>NINEA : ${escapeHtml(data.company?.taxId)}</p>
-      <div class="divider"></div><p>Ticket ${escapeHtml(ticket.number)}<br>${escapeHtml(ticketDate(data.issuedAt))}<br>${escapeHtml(this.label(data.type))} : ${escapeHtml(data.reference)}<br>Client : ${escapeHtml(data.customer)}<br>Caissier : ${escapeHtml(data.cashier)}</p>
-      <div class="divider"></div><table>${rows}</table><div class="divider"></div>
-      <p><strong>Montant : ${escapeHtml(formatMoney(data.amount))}</strong></p>${data.method ? `<p>Mode de paiement : ${escapeHtml(methodLabel(data.method))}</p>` : ''}
-      <div class="divider"></div><p class="center">Merci de votre confiance</p>
-      <script>window.onload=()=>setTimeout(()=>window.print(),150);<\/script></body></html>`);
+    popup.document.write(cashTicketHtml(ticket));
     popup.document.close();
+    // Lancée depuis l'application : la politique de sécurité interdit tout script dans le ticket.
+    setTimeout(() => {
+      popup.focus();
+      popup.print();
+    }, 150);
   }
 }

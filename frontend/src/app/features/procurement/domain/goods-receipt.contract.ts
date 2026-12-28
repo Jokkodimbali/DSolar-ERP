@@ -106,6 +106,7 @@ export function receiptInput(
   if (progress.orderId !== purchaseOrderId || !['CONFIRMED', 'PARTIALLY_DELIVERED'].includes(progress.status))
     return invalid();
   const included = lines.filter((line) => line.quantity.trim() !== '');
+  if (!included.length) throw new Error('Saisissez la quantité reçue d’au moins un produit.');
   const input = purchaseOrderInput(number, purchaseOrderId, included);
   for (const line of included) {
     const available = progress.lines.find((item) => item.productId === line.productId);

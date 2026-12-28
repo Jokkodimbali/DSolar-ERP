@@ -1939,3 +1939,4 @@ Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne
 - [20270107_installation_service](../prisma/migrations/20270107_installation_service/migration.sql)
 - [20270108_product_families](../prisma/migrations/20270108_product_families/migration.sql)
 - [20270109_product_technical_attributes](../prisma/migrations/20270109_product_technical_attributes/migration.sql)
+- [20270110_unique_tax_id](../prisma/migrations/20270110_unique_tax_id/migration.sql)

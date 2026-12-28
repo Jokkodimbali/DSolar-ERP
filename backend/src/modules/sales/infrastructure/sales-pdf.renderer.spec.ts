@@ -280,7 +280,7 @@ describe('Documents PDF commerciaux', () => {
         lines: [{ sku: 'SOL', name: 'Centrale', quantity: '2.000', store: 'M1 - Dakar' }],
       })
       .toString('ascii');
-    expect(data).toContain(Buffer.from('Quantité : 2', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('Total des quantités : 2', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('2,000', 'latin1').toString('hex'));
     expect(data).not.toContain(Buffer.from('Prix unitaire', 'latin1').toString('hex'));
   });
@@ -302,9 +302,8 @@ describe('Documents PDF commerciaux', () => {
       .toString('ascii');
     expect(data).toContain(Buffer.from('JUSTIFICATIF DE PAIEMENT - NON VALIDE', 'latin1').toString('hex'));
     expect(data).toContain(Buffer.from('MONTANT ENREGISTRÉ : 15 000,00 FCFA', 'latin1').toString('hex'));
-    expect(data).toContain(
-      Buffer.from('Contrepassation du 02/11/2026 : 15 000,00 FCFA', 'latin1').toString('hex'),
-    );
+    expect(data).toContain(Buffer.from('Contrepassation du 02/11/2026', 'latin1').toString('hex'));
+    expect(data).toContain(Buffer.from('-15 000,00 FCFA', 'latin1').toString('hex'));
   });
   it('refuse un document rattaché à une commande sans identifiant de commande', async () => {
     const repository = { find: jest.fn() };
@@ -366,5 +365,50 @@ describe('Documents PDF commerciaux', () => {
   it('accorde le statut de la facture au féminin', () => {
     const data = new SalesPdfRenderer().render({ ...doc, status: 'ISSUED' }).toString('ascii');
     expect(data).toContain(hex('STATUT : ÉMISE'));
+  });
+  it('dessine l’avoir et le bon de livraison en tableaux avec leurs signatures', () => {
+    const common = { issuedAt: new Date('2026-12-28'), customer: doc.customer, company };
+    const delivery = new SalesPdfRenderer()
+      .render({
+        ...common,
+        kind: 'DELIVERY',
+        number: 'BL-1',
+        status: 'CONFIRMED',
+        orderNumber: 'CMD-1',
+        lines: [{ sku: 'SOL', name: 'Centrale', quantity: '2.000', store: 'A - Dépôt' }],
+      })
+      .toString('ascii');
+    for (const text of [
+      'DÉSIGNATION',
+      'MAGASIN',
+      'QUANTITÉ',
+      'LIVRÉ PAR',
+      'REÇU PAR',
+      'Total des quantités : 2',
+    ])
+      expect(delivery).toContain(hex(text));
+    const credit = new SalesPdfRenderer()
+      .render({
+        ...common,
+        kind: 'CREDIT_NOTE',
+        number: 'AV-1',
+        status: 'ISSUED',
+        invoiceNumber: 'FAC-1',
+        reason: 'Retour',
+        amount: '59.00',
+        netAmount: '50.00',
+        taxAmount: '9.00',
+        lines: [{ sku: 'SOL', name: 'Centrale', netAmount: '50.00', taxAmount: '9.00' }],
+      })
+      .toString('ascii');
+    for (const text of [
+      'DÉSIGNATION',
+      'MONTANT HT',
+      'TVA',
+      'MONTANT TTC',
+      '59,00',
+      "CACHET ET SIGNATURE DE L'ENTREPRISE",
+    ])
+      expect(credit).toContain(hex(text));
   });
 });

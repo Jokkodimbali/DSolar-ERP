@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ORDERS_REPOSITORY, OrdersRepository } from './orders.port';
+import { bestEffort } from './best-effort';
 import { SalesRecordsService } from './sales-records.service';
 
 @Injectable()
@@ -29,7 +30,10 @@ export class OrdersService {
 
   async convert(proformaId: string, actorId: string) {
     const order = (await this.orders.convert(proformaId, actorId)) as { id: string };
-    await this.records?.createTicket('ORDER', order.id, actorId);
+    await bestEffort(
+      this.records?.createTicket('ORDER', order.id, actorId),
+      `Ticket de la commande ${order.id}`,
+    );
     return order;
   }
 }

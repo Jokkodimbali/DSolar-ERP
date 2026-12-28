@@ -9,7 +9,7 @@ const TABLE_TOP = 574;
 const LAST_ROW_BOTTOM = 314;
 const REGULAR_ROW_BOTTOM = 70;
 const SIGNATURE_ZONE = { x: 36, y: 90, width: 523, height: 80 };
-const COLORS = {
+export const COLORS = {
   header: '0.10 0.23 0.21',
   table: '0.12 0.30 0.25',
   accent: '0.05 0.46 0.43',
@@ -54,7 +54,7 @@ export function formatPdfDate(value: Date | null, timeZone = 'Africa/Dakar'): st
     : 'Non émis';
 }
 
-function wrap(value: string, width: number): string[] {
+export function wrap(value: string, width: number): string[] {
   const words = value.replace(/\s+/g, ' ').trim().split(' ');
   const lines: string[] = [];
   let current = '';
@@ -76,9 +76,9 @@ function readableSize(size: number, enabled: boolean): number {
   return enabled ? Number((size * 1.2).toFixed(1)) : size;
 }
 
-const rect = (x: number, y: number, width: number, height: number, color: string) =>
+export const rect = (x: number, y: number, width: number, height: number, color: string) =>
   'q ' + color + ' rg ' + x + ' ' + y + ' ' + width + ' ' + height + ' re f Q';
-const stroke = (x: number, y: number, width: number, height: number, color: string) =>
+export const stroke = (x: number, y: number, width: number, height: number, color: string) =>
   'q ' + color + ' RG 0.7 w ' + x + ' ' + y + ' ' + width + ' ' + height + ' re S Q';
 export const rule = (x1: number, y: number, x2: number, color: string) =>
   'q ' + color + ' RG 0.7 w ' + x1 + ' ' + y + ' m ' + x2 + ' ' + y + ' l S Q';
@@ -377,6 +377,13 @@ function finalSection(
       ),
     );
   }
+  result.push(...signatureZone(stamp, signature, largeText));
+  return result;
+}
+
+export function signatureZone(stamp?: PdfImage, signature?: PdfImage, largeText = false): string[] {
+  const size = (value: number) => readableSize(value, largeText);
+  const result: string[] = [];
   result.push(
     rect(SIGNATURE_ZONE.x, SIGNATURE_ZONE.y, SIGNATURE_ZONE.width, SIGNATURE_ZONE.height, COLORS.pale),
   );
@@ -425,7 +432,7 @@ function finalSection(
   return result;
 }
 
-function footer(
+export function footer(
   company: CompanyDocumentIdentity,
   reference: string,
   page: number,

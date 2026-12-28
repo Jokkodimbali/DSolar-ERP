@@ -479,7 +479,6 @@ h2 {
     app-credit-directory-page,
     app-invoices-page,
     app-proformas-page,
-    app-new-sale-page,
     app-treasury-page,
     app-products-page,
     app-customers-page,
@@ -527,20 +526,7 @@ h2 {
 .workspace-main .page:has(app-users-page) .user-editor h2 {
   padding-bottom: 12px;
 }
-.workspace-main .page:has(app-new-sale-page) .sale-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-field,
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-toolbar,
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-table,
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
-  grid-column: 1 / -1;
-}
-.workspace-main .page:has(app-new-sale-page) section.panel:first-of-type {
-  border-left: 3px solid var(--accent);
-}
+
 .workspace-main .page:has(app-purchase-orders-page) section.panel:has(.ui-table) h3,
 .workspace-main .page:has(app-goods-receipts-page) section.panel:has(.ui-table) h3,
 .workspace-main .page:has(app-supplier-returns-page) section.panel:has(.ui-table) h3 {
@@ -670,33 +656,7 @@ h2 {
 .workspace-main .page .workflow-success .metrics > div:last-child {
   border-color: color-mix(in srgb, var(--success) 22%, white);
 }
-.workspace-main .page:has(app-new-sale-page) .sale-form > div[formArrayName='lines'],
-.workspace-main .page:has(app-new-sale-page) .sale-form > p {
-  grid-column: 1 / -1;
-}
-.workspace-main .page:has(app-new-sale-page) .sale-form .sale-line {
-  padding: 18px;
-  border-color: #e7e8ea;
-  border-left: 3px solid color-mix(in srgb, var(--accent) 62%, white);
-  border-radius: 12px;
-  background: #faf9f7;
-}
-.workspace-main .page:has(app-new-sale-page) .sale-form .sale-line legend {
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-toolbar {
-  padding: 12px;
-}
-.workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
-  justify-content: space-between;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
+
 .workspace-main .page .record-detail > .page-heading {
   align-items: flex-start;
   padding-bottom: 15px;
@@ -754,15 +714,10 @@ h2 {
   border-left: 2px solid color-mix(in srgb, var(--accent) 35%, white);
 }
 @media (max-width: 760px) {
-  .workspace-main .page:has(app-stores-page) .store-form,
-  .workspace-main .page:has(app-new-sale-page) .sale-form {
+  .workspace-main .page:has(app-stores-page) .store-form {
     grid-template-columns: 1fr;
   }
-  .workspace-main .page:has(app-stores-page) .store-form .ui-actions,
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-field,
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-toolbar,
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-table,
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
+  .workspace-main .page:has(app-stores-page) .store-form .ui-actions {
     grid-column: auto;
   }
 }
@@ -2832,12 +2787,7 @@ app-global-search {
   .workspace-main .page .workflow-editor > .page-heading > button {
     align-self: flex-start;
   }
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
-    align-items: stretch;
-  }
-  .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions button {
-    flex: 1 1 100%;
-  }
+
   .workspace {
     display: block;
   }

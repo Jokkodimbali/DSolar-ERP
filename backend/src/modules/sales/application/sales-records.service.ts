@@ -18,6 +18,39 @@ function dakarDate(date: Date): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+/** TVA d'une ligne : enregistrée sur la facture, déduite du total pour une commande. */
+function lineTax(line: {
+  quantity: Prisma.Decimal;
+  lineTotal: Prisma.Decimal;
+  unitPrice?: Prisma.Decimal;
+  discount?: Prisma.Decimal;
+  taxAmount?: Prisma.Decimal;
+}): Prisma.Decimal {
+  if (line.taxAmount) return line.taxAmount;
+  if (!line.unitPrice) return new Prisma.Decimal(0);
+  const net = line.quantity.times(line.unitPrice).minus(line.discount ?? 0);
+  return line.lineTotal.minus(net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
+}
+
+/** Reste dû sur la commande juste après ce règlement, sans les versements suivants. */
+function remainingAfter(payment: {
+  installmentNumber: number;
+  receivedAt: Date;
+  order: {
+    total: Prisma.Decimal;
+    payments?: { installmentNumber: number; amount: Prisma.Decimal; reversals: { createdAt: Date }[] }[];
+  };
+}): Prisma.Decimal {
+  const paid = (payment.order.payments ?? [])
+    .filter(
+      (item) =>
+        item.installmentNumber <= payment.installmentNumber &&
+        !item.reversals.some((reversal) => reversal.createdAt <= payment.receivedAt),
+    )
+    .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
+  return Prisma.Decimal.max(payment.order.total.minus(paid), 0);
+}
+
 @Injectable()
 export class SalesRecordsService {
   constructor(
@@ -61,7 +94,22 @@ export class SalesRecordsService {
       sourceType === 'PAYMENT'
         ? await this.prisma.payment.findUnique({
             where: { id: sourceId },
-            include: { order: { include: { customer: true, lines: { include: { product: true } } } } },
+            include: {
+              receivedBy: { select: { fullName: true } },
+              order: {
+                include: {
+                  customer: true,
+                  lines: { include: { product: true } },
+                  payments: {
+                    select: {
+                      installmentNumber: true,
+                      amount: true,
+                      reversals: { select: { createdAt: true } },
+                    },
+                  },
+                },
+              },
+            },
           })
         : null;
     if (!order && !invoice && !payment) throw new NotFoundException('Opération introuvable.');
@@ -80,7 +128,14 @@ export class SalesRecordsService {
     const [company, cashier] = await Promise.all([
       this.prisma.companySettings.findFirst({
         orderBy: { revision: 'desc' },
-        select: { tradeName: true, legalName: true, address: true, phone: true, taxId: true },
+        select: {
+          tradeName: true,
+          legalName: true,
+          address: true,
+          phone: true,
+          taxId: true,
+          registrationNumber: true,
+        },
       }),
       this.prisma.user.findUnique({ where: { id: actorId }, select: { fullName: true } }),
     ]);
@@ -91,8 +146,12 @@ export class SalesRecordsService {
       amount: (order?.total ?? invoice?.totalTtc ?? payment?.amount)?.toFixed(2) ?? '0.00',
       orderTotal: payment?.order.total.toFixed(2) ?? null,
       method: payment?.method ?? null,
+      totalTax: (order?.lines ?? invoice?.lines ?? payment?.order.lines ?? [])
+        .reduce((sum, line) => sum.plus(lineTax(line)), new Prisma.Decimal(0))
+        .toFixed(2),
+      remaining: payment ? remainingAfter(payment).toFixed(2) : null,
       company: company ?? null,
-      cashier: cashier?.fullName ?? '',
+      cashier: payment?.receivedBy?.fullName ?? cashier?.fullName ?? '',
       issuedAt: date.toISOString(),
       lines: lines.map((line) => ({
         name: line.product.name,
@@ -136,9 +195,35 @@ export class SalesRecordsService {
       where: { businessDate: day },
       orderBy: { sequence: 'asc' },
     });
-    return records.filter(
+    const visible = records.filter(
       (record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id)),
     );
+    const cancelled = await this.cancelledSources(visible);
+    return visible.map((record) => ({ ...record, cancelled: cancelled.has(record.sourceId) }));
+  }
+
+  /** Sources annulées ou contrepassées après l'émission de leur ticket. */
+  private async cancelledSources(records: { sourceType: string; sourceId: string }[]): Promise<Set<string>> {
+    const ids = (type: TicketSource) =>
+      records.filter((record) => record.sourceType === type).map((record) => record.sourceId);
+    const [reversals, orders, invoices] = await Promise.all([
+      this.prisma.paymentReversal.findMany({
+        where: { paymentId: { in: ids('PAYMENT') } },
+        select: { paymentId: true },
+      }),
+      this.prisma.salesOrder.findMany({
+        where: { id: { in: ids('ORDER') }, status: 'CANCELLED' },
+        select: { id: true },
+      }),
+      this.prisma.invoice.findMany({
+        where: { id: { in: ids('INVOICE') }, status: 'CANCELLED' },
+        select: { id: true },
+      }),
+    ]);
+    return new Set([
+      ...reversals.map((row) => row.paymentId),
+      ...orders.concat(invoices).map((row) => row.id),
+    ]);
   }
 
   async syncTickets(actorId: string) {
