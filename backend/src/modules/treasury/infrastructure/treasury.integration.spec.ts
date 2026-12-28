@@ -115,7 +115,9 @@ integration('Trésorerie sur PostgreSQL réel', () => {
         method: 'CASH',
         idempotencyKey: randomUUID(),
       });
-      const received = await repo.reconcile(target.id, payment.id, randomUUID(), admin.id);
+      const received = await prisma.cashMovement.findUniqueOrThrow({ where: { paymentId: payment.id } });
+      expect(received.sessionId).toBe(target.id);
+      expect(received.amount.toString()).toBe('30');
       expect((await repo.summary(target.id, admin.id)).expected.toString()).toBe('70');
       await expect(repo.reconcile(target.id, payment.id, randomUUID(), admin.id)).rejects.toBeInstanceOf(
         ConflictException,
