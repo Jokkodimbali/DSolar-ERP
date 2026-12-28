@@ -1,6 +1,6 @@
 # Documentation technique DSolar-ERP
 
-Documentation du backend NestJS (80 modèles Prisma, 247 routes HTTP), alignée sur le code de la branche principale. Les fichiers Markdown sont maintenus dans le dépôt afin que l'équipe puisse les lire et les mettre à jour avec le code.
+Documentation du backend NestJS (80 modèles Prisma, 248 routes HTTP), alignée sur le code de la branche principale. Les fichiers Markdown sont maintenus dans le dépôt afin que l'équipe puisse les lire et les mettre à jour avec le code.
 
 ## Parcours de lecture
 

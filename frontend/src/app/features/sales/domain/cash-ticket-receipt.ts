@@ -13,6 +13,7 @@ export interface TicketSnapshot {
   /** Absents des tickets enregistrés avant leur ajout. */
   totalTax?: string;
   remaining?: string | null;
+  credited?: string | null;
   company: {
     tradeName: string;
     legalName: string;
@@ -65,13 +66,15 @@ const pair = (name: string, value: string, strong = false) =>
 
 const STYLE = `
   @page { margin: 0; } * { box-sizing: border-box; }
-  body { width: 72mm; margin: 0 auto; padding: 3mm 0 6mm; color: #000; font: 12px/1.35 Arial, sans-serif; }
+  /* Aligné à gauche et plus étroit que les 72 mm imprimables : un bloc centré est coupé à droite. */
+  body { max-width: 66mm; margin: 0; padding: 3mm 1mm 10mm; color: #000; font: 12px/1.35 Arial, sans-serif; overflow-wrap: break-word; }
   h1 { font-size: 17px; margin: 0 0 1mm; } h2 { font-size: 13px; letter-spacing: 1px; margin: 0; }
   header, footer { text-align: center; } p { margin: 0; }
   .rule { border-top: 1px dashed #000; margin: 2.5mm 0; }
   .banner { border: 2px solid #000; text-align: center; font-weight: 700; padding: 1.5mm; margin-top: 2.5mm; }
   table { width: 100%; border-collapse: collapse; } td { padding: 0.6mm 0; vertical-align: top; }
   td + td { text-align: right; padding-left: 2mm; white-space: nowrap; }
+  .info td:first-child { white-space: nowrap; }
   .info td + td { white-space: normal; overflow-wrap: anywhere; }
   .items td { padding: 1.2mm 0; } .items small { display: block; font-size: 11px; }
   .items th { font-size: 10px; text-align: left; border-bottom: 1px solid #000; padding-bottom: 1mm; }
@@ -107,6 +110,7 @@ export function cashTicketHtml({ number, cancelled, snapshot: data }: PrintableT
     Number(data.totalTax ?? 0) > 0 && data.type === 'PAYMENT'
       ? pair('Dont TVA sur la commande', formatMoney(data.totalTax ?? '0'))
       : '',
+    data.credited ? pair('Avoirs déduits', formatMoney(data.credited)) : '',
     data.remaining != null ? pair('Reste à payer', formatMoney(data.remaining)) : '',
     data.method ? pair('Mode de paiement', methodLabel(data.method)) : '',
   ].join('');

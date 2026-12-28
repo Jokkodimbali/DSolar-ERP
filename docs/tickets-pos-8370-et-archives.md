@@ -10,7 +10,9 @@
 
 ## Fonctionnement
 
-- Format : rouleau thermique de **80 mm** (zone imprimée de 72 mm, hauteur libre). Le ticket présente l'entreprise (adresse, téléphone, NINEA, RCCM), le numéro, la date, l'opération, le client, le caissier, les articles (quantité × prix unitaire TTC), le montant, la TVA et, pour un règlement, le reste à payer.
+- Format : rouleau thermique de **80 mm** (texte limité à 66 mm et aligné à gauche, hauteur libre). Le ticket présente l'entreprise (adresse, téléphone, NINEA, RCCM), le numéro, la date, l'opération, le client, le caissier, les articles (quantité × prix unitaire TTC), le montant, la TVA et, pour un règlement, le reste à payer.
+- Sur un devis validé, le bouton **Imprimer le ticket** (liste et détail des devis) imprime le ticket de la commande, sans passer par la page des tickets.
+- Les devis s'impriment avec le bouton **Imprimer** de la page des devis (format A4 : choisir une imprimante de bureau, pas la POS-8370).
 - **Aucun ticket ne s'imprime automatiquement.** Le ticket est enregistré au moment de l'opération ; il ne sort de l'imprimante que lorsqu'on clique sur **Imprimer** dans **Ventes → Tickets de caisse** et qu'on valide la boîte de dialogue.
 - Un ticket dont le règlement est contrepassé, ou dont la commande ou la facture est annulée, est marqué **Annulé** à l'écran et à l'impression.
 - Le ticket de commande porte la mention « Ne vaut pas reçu de paiement » ; le ticket de règlement indique le montant encaissé et le total de la commande.

@@ -20,12 +20,12 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
       [class.table-action]="compact()"
       [class.table-action--view]="compact()"
       [class.table-action--icon]="compact()"
-      [attr.title]="compact() ? (busy() ? 'Téléchargement du document' : label()) : null"
-      [attr.aria-label]="compact() ? (busy() ? 'Téléchargement du document' : label()) : null"
+      [attr.title]="compact() ? (busy() ? 'Préparation du document' : label()) : null"
+      [attr.aria-label]="compact() ? (busy() ? 'Préparation du document' : label()) : null"
       [disabled]="busy() || disabled() || !session.can('sales.read')"
-      (click)="download()"
+      (click)="run()"
     >
-      <app-ui-icon name="download" /> {{ busy() ? 'Téléchargement…' : label() }}
+      <app-ui-icon [name]="print() ? 'print' : 'download'" /> {{ busy() ? 'Préparation…' : label() }}
     </button>
     <app-feedback [message]="error()" kind="error" />
   `,
@@ -34,6 +34,8 @@ export class SalesDocumentButtonComponent {
   readonly document = input.required<SalesDocument>();
   readonly label = input('Télécharger le PDF');
   readonly compact = input(false);
+  /** Ouvre la boîte d’impression au lieu d’enregistrer le fichier. */
+  readonly print = input(false);
   readonly disabled = input(false);
   readonly session = inject(SessionService);
   readonly busy = signal(false);
@@ -42,7 +44,7 @@ export class SalesDocumentButtonComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly dom = inject(DOCUMENT);
 
-  download(): void {
+  run(): void {
     if (this.disabled() || this.busy() || !this.session.can('sales.read')) return;
     const document = this.document();
     const version = this.session.sessionVersion();
@@ -57,6 +59,10 @@ export class SalesDocumentButtonComponent {
       .subscribe({
         next: (blob) => {
           if (this.session.sessionVersion() !== version || !this.session.can('sales.read')) return;
+          if (this.print()) {
+            this.printBlob(blob);
+            return;
+          }
           try {
             const url = URL.createObjectURL(blob);
             const anchor = this.dom.createElement('a');
@@ -75,5 +81,27 @@ export class SalesDocumentButtonComponent {
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
+  }
+
+  /** Le PDF est chargé dans un cadre invisible : seule la boîte d’impression apparaît. */
+  private printBlob(blob: Blob): void {
+    this.dom.getElementById('impression-document')?.remove();
+    const frame = this.dom.createElement('iframe');
+    frame.id = 'impression-document';
+    frame.title = 'Impression du document';
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    const url = URL.createObjectURL(blob);
+    frame.onload = () => {
+      // L’URL reste valide tant que la boîte d’impression peut la relire.
+      setTimeout(() => URL.revokeObjectURL(url), 300_000);
+      try {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      } catch {
+        this.error.set('Impression impossible ici : téléchargez le PDF puis imprimez-le.');
+      }
+    };
+    frame.src = url;
+    this.dom.body.appendChild(frame);
   }
 }

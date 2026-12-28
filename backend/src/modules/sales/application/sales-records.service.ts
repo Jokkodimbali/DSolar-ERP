@@ -32,12 +32,24 @@ function lineTax(line: {
   return line.lineTotal.minus(net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
 }
 
+/** Avoirs émis sur la commande avant ce règlement. */
+function creditedBefore(payment: {
+  receivedAt: Date;
+  order: { invoices?: { creditNotes: { amount: Prisma.Decimal; issuedAt: Date | null }[] }[] };
+}): Prisma.Decimal {
+  return (payment.order.invoices ?? [])
+    .flatMap((invoice) => invoice.creditNotes)
+    .filter((note) => note.issuedAt && note.issuedAt <= payment.receivedAt)
+    .reduce((sum, note) => sum.plus(note.amount), new Prisma.Decimal(0));
+}
+
 /** Reste dû sur la commande juste après ce règlement, sans les versements suivants. */
 function remainingAfter(payment: {
   installmentNumber: number;
   receivedAt: Date;
   order: {
     total: Prisma.Decimal;
+    invoices?: { creditNotes: { amount: Prisma.Decimal; issuedAt: Date | null }[] }[];
     payments?: { installmentNumber: number; amount: Prisma.Decimal; reversals: { createdAt: Date }[] }[];
   };
 }): Prisma.Decimal {
@@ -48,7 +60,7 @@ function remainingAfter(payment: {
         !item.reversals.some((reversal) => reversal.createdAt <= payment.receivedAt),
     )
     .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
-  return Prisma.Decimal.max(payment.order.total.minus(paid), 0);
+  return Prisma.Decimal.max(payment.order.total.minus(creditedBefore(payment)).minus(paid), 0);
 }
 
 @Injectable()
@@ -107,6 +119,10 @@ export class SalesRecordsService {
                       reversals: { select: { createdAt: true } },
                     },
                   },
+                  invoices: {
+                    where: { status: 'ISSUED' },
+                    select: { creditNotes: { select: { amount: true, issuedAt: true } } },
+                  },
                 },
               },
             },
@@ -150,6 +166,7 @@ export class SalesRecordsService {
         .reduce((sum, line) => sum.plus(lineTax(line)), new Prisma.Decimal(0))
         .toFixed(2),
       remaining: payment ? remainingAfter(payment).toFixed(2) : null,
+      credited: payment && creditedBefore(payment).gt(0) ? creditedBefore(payment).toFixed(2) : null,
       company: company ?? null,
       cashier: payment?.receivedBy?.fullName ?? cashier?.fullName ?? '',
       issuedAt: date.toISOString(),
@@ -172,7 +189,7 @@ export class SalesRecordsService {
           select: { sequence: true },
         });
         const sequence = (last?.sequence ?? 0) + 1;
-        return tx.cashTicket.create({
+        const ticket = await tx.cashTicket.create({
           data: {
             sourceType,
             sourceId,
@@ -183,9 +200,38 @@ export class SalesRecordsService {
             snapshot,
           },
         });
+        await tx.auditLog.create({
+          data: {
+            actorId,
+            action: 'CASH_TICKET_CREATED',
+            entityType: 'CashTicket',
+            entityId: ticket.id,
+            ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+            payload: {
+              number: ticket.number,
+              sourceType,
+              sourceId,
+              reference: snapshot.reference,
+              amount: snapshot.amount,
+              storeIds,
+            },
+          },
+        });
+        return ticket;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+  }
+
+  /** Ticket de la commande issue d’un devis, créé s’il manque. */
+  async proformaTicket(proformaId: string, actorId: string) {
+    const order = await this.prisma.salesOrder.findFirst({
+      where: { proformaId },
+      select: { id: true, status: true },
+    });
+    if (!order) throw new NotFoundException('Ce devis n’a pas encore de commande : validez-le d’abord.');
+    const ticket = await this.createTicket('ORDER', order.id, actorId);
+    return { ...ticket, cancelled: order.status === 'CANCELLED' };
   }
 
   async tickets(day: string, actorId: string) {

@@ -8,7 +8,8 @@ import { SessionService } from '../../auth/application/session.service';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
-import { cashTicketHtml, ticketTypeLabel, type PrintableTicket } from '../domain/cash-ticket-receipt';
+import { ticketTypeLabel, type PrintableTicket } from '../domain/cash-ticket-receipt';
+import { openTicketWindow, POPUP_BLOCKED, printCashTicket } from './cash-ticket-printer';
 import { PluralPipe } from '../../../shared/ui/plural.pipe';
 import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component';
 
@@ -166,17 +167,11 @@ export class CashTicketsPage {
   }
 
   print(ticket: Ticket) {
-    const popup = window.open('', '_blank', 'width=380,height=700');
+    const popup = openTicketWindow();
     if (!popup) {
-      this.error.set('Autorisez les fenêtres surgissantes pour imprimer le ticket.');
+      this.error.set(POPUP_BLOCKED);
       return;
     }
-    popup.document.write(cashTicketHtml(ticket));
-    popup.document.close();
-    // Lancée depuis l'application : la politique de sécurité interdit tout script dans le ticket.
-    setTimeout(() => {
-      popup.focus();
-      popup.print();
-    }, 150);
+    printCashTicket(popup, ticket);
   }
 }

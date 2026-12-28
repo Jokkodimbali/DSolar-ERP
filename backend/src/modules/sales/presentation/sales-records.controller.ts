@@ -38,6 +38,12 @@ export class SalesRecordsController {
     return this.records.syncTickets(actorId);
   }
 
+  @Post('tickets/proforma/:id')
+  @RequirePermissions('sales.manage')
+  proformaTicket(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.records.proformaTicket(id, actorId);
+  }
+
   @Get('archives')
   archives(@CurrentUserId() actorId: string) {
     return this.records.archives(actorId);

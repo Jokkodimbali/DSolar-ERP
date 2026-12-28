@@ -3,6 +3,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
+import { enterCashPayment } from '../../treasury/infrastructure/cash-payment-entry';
 import { reverseReconciledCashPayment } from '../../treasury/infrastructure/cash-payment-reversal';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
 import { PaymentsRepository, RecordPaymentInput } from '../application/payments.port';
@@ -231,6 +232,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
             payload: { orderId, storeIds: stores, amount: amount.toString(), method: input.method },
           },
         });
+        await enterCashPayment(tx, payment, stores, actorId);
         return payment;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

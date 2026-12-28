@@ -800,6 +800,7 @@ summary(@CurrentUserId() actorId: string)
 | ------- | ---------------------------------------- | ------------- | -------------- |
 | GET     | `/api/v1/sales-records/tickets`          | sales.read    | `tickets`      |
 | GET     | `/api/v1/sales-records/tickets/:id`      | sales.read    | `ticket`       |
+| POST    | `/api/v1/sales-records/tickets/proforma/:id` | sales.manage  | `proformaTicket` |
 | POST    | `/api/v1/sales-records/tickets/sync`     | sales.manage  | `syncTickets`  |
 | GET     | `/api/v1/sales-records/archives`         | sales.read    | `archives`     |
 | POST    | `/api/v1/sales-records/archives/sync`    | sales.manage  | `syncArchives` |

@@ -62,6 +62,7 @@ describe('Tickets de caisse', () => {
       },
       store: { findMany: jest.fn(async () => [{ id: storeId }]) },
       companySettings: { findFirst: jest.fn(async () => null) },
+      auditLog: { create: jest.fn(async () => ({})) },
       $executeRaw: jest.fn(async () => 1),
       $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
     };
@@ -75,6 +76,17 @@ describe('Tickets de caisse', () => {
     expect(second.number).toBe('TC-20261225-0001');
     expect(repeated.number).toBe(first.number);
     expect(saved).toHaveLength(2);
+    // Une seule ligne au journal par ticket : la réutilisation n'en ajoute pas.
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(2);
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorId: 'actor',
+        action: 'CASH_TICKET_CREATED',
+        entityType: 'CashTicket',
+        storeId,
+        payload: expect.objectContaining({ number: first.number, sourceType: 'ORDER' }),
+      }),
+    });
   });
 
   it('signale les tickets d’opérations annulées ou contrepassées', async () => {
@@ -134,6 +146,7 @@ describe('Tickets de caisse', () => {
       },
       store: { findMany: jest.fn(async () => [{ id: storeId }]) },
       companySettings: { findFirst: jest.fn(async () => null) },
+      auditLog: { create: jest.fn(async () => ({})) },
       $executeRaw: jest.fn(async () => 1),
       $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
     };
@@ -187,6 +200,7 @@ describe('Tickets de caisse', () => {
       },
       store: { findMany: jest.fn(async () => [{ id: storeId }]) },
       companySettings: { findFirst: jest.fn(async () => null) },
+      auditLog: { create: jest.fn(async () => ({})) },
       $executeRaw: jest.fn(async () => 1),
       $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
     };
@@ -195,5 +209,95 @@ describe('Tickets de caisse', () => {
     const ticket = await service.createTicket('PAYMENT', 'payment', 'actor');
 
     expect(ticket.snapshot).toMatchObject({ totalTax: '360.00', remaining: '1360.00' });
+  });
+
+  it('déduit du reste à payer les avoirs émis avant le règlement', async () => {
+    const storeId = '11111111-1111-4111-8111-111111111111';
+    const money = (value: number) => new Prisma.Decimal(value);
+    const receivedAt = new Date('2026-12-28T10:00:00Z');
+    const prisma = {
+      cashTicket: {
+        findUnique: jest.fn(async () => null),
+        findFirst: jest.fn(async () => null),
+        create: jest.fn(async ({ data }: { data: unknown }) => data),
+      },
+      payment: {
+        findUnique: jest.fn(async () => ({
+          installmentNumber: 1,
+          amount: money(1000),
+          method: 'CASH',
+          receivedAt,
+          order: {
+            number: 'CMD-1',
+            total: money(2360),
+            invoices: [
+              {
+                creditNotes: [
+                  { amount: money(360), issuedAt: new Date('2026-12-28T09:00:00Z') },
+                  // Émis après ce ticket : n'entre pas dans son reste à payer.
+                  { amount: money(100), issuedAt: new Date('2026-12-28T11:00:00Z') },
+                ],
+              },
+            ],
+            customer: { name: 'Client' },
+            payments: [
+              { installmentNumber: 1, amount: money(1000), reversals: [] },
+              // Encaissé après ce ticket : n'entre pas dans son reste à payer.
+              { installmentNumber: 2, amount: money(1360), reversals: [] },
+            ],
+            lines: [
+              {
+                storeId,
+                product: { name: 'Article' },
+                quantity: money(2),
+                unitPrice: money(1000),
+                discount: money(0),
+                lineTotal: money(2360),
+              },
+            ],
+          },
+        })),
+      },
+      user: {
+        findUnique: jest.fn(async () => ({ status: 'ACTIVE', roles: [{ roleId: 'r' }], fullName: 'Awa' })),
+      },
+      store: { findMany: jest.fn(async () => [{ id: storeId }]) },
+      companySettings: { findFirst: jest.fn(async () => null) },
+      auditLog: { create: jest.fn(async () => ({})) },
+      $executeRaw: jest.fn(async () => 1),
+      $transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma),
+    };
+    const service = new SalesRecordsService(prisma as unknown as PrismaService, {} as SalesDocumentsService);
+
+    const ticket = await service.createTicket('PAYMENT', 'payment', 'actor');
+
+    expect(ticket.snapshot).toMatchObject({ credited: '360.00', remaining: '1000.00' });
+  });
+});
+
+describe('Ticket imprimé depuis un devis validé', () => {
+  const ticket = { id: 'ticket', storeIds: ['magasin'], number: 'TC-1' };
+  const serviceFor = (order: { id: string; status: string } | null) => {
+    const prisma = { salesOrder: { findFirst: jest.fn(async () => order) } };
+    const service = new SalesRecordsService(prisma as unknown as PrismaService, {} as SalesDocumentsService);
+    const createTicket = jest.spyOn(service, 'createTicket').mockResolvedValue(ticket as never);
+    return { service, createTicket };
+  };
+
+  it('rend le ticket de la commande du devis', async () => {
+    const { service, createTicket } = serviceFor({ id: 'commande', status: 'CONFIRMED' });
+    await expect(service.proformaTicket('devis', 'actor')).resolves.toEqual({ ...ticket, cancelled: false });
+    expect(createTicket).toHaveBeenCalledWith('ORDER', 'commande', 'actor');
+  });
+
+  it('signale une commande annulée', async () => {
+    const { service } = serviceFor({ id: 'commande', status: 'CANCELLED' });
+    await expect(service.proformaTicket('devis', 'actor')).resolves.toMatchObject({ cancelled: true });
+  });
+
+  it('explique qu’un devis sans commande n’a pas encore de ticket', async () => {
+    const { service, createTicket } = serviceFor(null);
+    await expect(service.proformaTicket('devis', 'actor')).rejects.toThrow('pas encore de commande');
+    expect(createTicket).not.toHaveBeenCalled();
   });
 });

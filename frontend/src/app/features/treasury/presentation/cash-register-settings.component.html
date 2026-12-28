@@ -14,6 +14,9 @@
       <span class="cash-register-count"
         >{{ registers().length }} {{ registers().length | plural: 'caisse' }}</span
       >
+      <a class="secondary" routerLink="/comptabilite/tresorerie">
+        <app-ui-icon name="wallet" /> Ouvrir une session de caisse
+      </a>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         <app-ui-icon name="refresh" /> Actualiser
       </button>

@@ -99,6 +99,8 @@ La conversion d'un devis en commande, l'émission d'une facture et chaque règle
 
 Une caisse appartient à un magasin. Une session ouverte enregistre son solde initial, les mouvements et le solde de clôture. Les transferts de trésorerie comportent des mouvements opposés. Les opérations de rapprochement associent les règlements aux mouvements admissibles ; elles ne constituent pas un nouvel encaissement client.
 
+Un règlement en espèces entre automatiquement dans la session ouverte du magasin de la commande, dans la même transaction que l'encaissement. S'il n'y a aucune session ouverte, si plusieurs caisses du magasin sont ouvertes ou si la commande couvre plusieurs magasins, le règlement est enregistré et reste dans « Encaissements à rapprocher ». L'écriture comptable vient du règlement : le mouvement de caisse n'est pas comptabilisé une seconde fois.
+
 Une dépense passe par les transitions de création, approbation, paiement, annulation ou remboursement selon son état. Le remboursement est tracé séparément. La caisse et les dépenses ne remplacent pas les écritures de comptabilité.
 
 Sources : [Treasury](../src/modules/treasury), [Expenses](../src/modules/expenses).

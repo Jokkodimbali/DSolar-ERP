@@ -36,6 +36,13 @@ describe('ticket de caisse imprimé', () => {
     expect(html).toContain('TICKET ANNULÉ');
   });
 
+  it('reste dans la largeur imprimable, sans centrage qui la décalerait', () => {
+    const html = cashTicketHtml({ number: 'TC-4', cancelled: false, snapshot });
+    expect(html).toContain('max-width: 66mm; margin: 0;');
+    expect(html).not.toContain('width: 72mm');
+    expect(html).not.toContain('0 auto');
+  });
+
   it('détaille la TVA et le reste à payer lorsqu’ils sont connus', () => {
     const html = cashTicketHtml({
       number: 'TC-3',
@@ -45,5 +52,15 @@ describe('ticket de caisse imprimé', () => {
     expect(html).toContain('TICKET DE CAISSE');
     expect(html).toContain('Dont TVA');
     expect(html).toContain('Reste à payer');
+  });
+
+  it('montre les avoirs déduits, sinon le reste à payer serait inexplicable', () => {
+    const html = cashTicketHtml({
+      number: 'TC-5',
+      cancelled: false,
+      snapshot: { ...snapshot, credited: '360.00', remaining: '640.00' },
+    });
+    expect(html).toContain('Avoirs déduits');
+    expect(cashTicketHtml({ number: 'TC-6', cancelled: false, snapshot })).not.toContain('Avoirs');
   });
 });

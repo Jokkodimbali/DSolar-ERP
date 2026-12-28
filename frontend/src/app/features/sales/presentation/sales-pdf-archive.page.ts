@@ -1,7 +1,6 @@
 import { ShortRefPipe } from '../../../shared/ui/short-ref.pipe';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { apiPath } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -28,7 +27,6 @@ interface ArchivedPdf {
     FeedbackComponent,
     PageHeaderComponent,
     PluralPipe,
-    RouterLink,
   ],
   template: `
     <app-page-header
@@ -36,7 +34,6 @@ interface ArchivedPdf {
       heading="Archives PDF"
       description="Copies conservées des devis et des factures émis."
     >
-      <a class="secondary" routerLink="/ventes/factures">Retour aux factures</a>
       @if (session.can('sales.manage')) {
         <button type="button" class="secondary" (click)="sync()" [disabled]="loading()">
           Archiver les anciens documents
@@ -46,19 +43,37 @@ interface ArchivedPdf {
     <app-feedback [message]="error()" kind="error" />
     <section class="panel" aria-label="Documents archivés">
       <div class="ui-toolbar">
+        <label class="ui-field"
+          >Recherche
+          <input
+            type="search"
+            maxlength="120"
+            placeholder="Numéro du document"
+            [value]="query()"
+            (input)="query.set($any($event.target).value)"
+          />
+        </label>
+        <label class="ui-field"
+          >Type
+          <select [value]="kind()" (change)="kind.set($any($event.target).value)">
+            <option value="">Tous</option>
+            <option value="INVOICE">Factures</option>
+            <option value="PROFORMA">Devis proforma</option>
+          </select>
+        </label>
         <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
       </div>
       @if (loading()) {
         <p role="status">Chargement des archives…</p>
-      } @else if (!records().length) {
+      } @else if (!shown().length) {
         <app-empty-state
           heading="Aucune archive disponible"
-          description="Les devis et les factures émis seront conservés ici."
+          description="Les devis et les factures émis sont conservés ici. Vérifiez la recherche."
         />
       } @else {
         <p class="list-summary">
-          <strong>{{ records().length }}</strong>
-          {{ records().length | plural: 'document conservé' : 'documents conservés' }}
+          <strong>{{ shown().length }}</strong>
+          {{ shown().length | plural: 'document conservé' : 'documents conservés' }}
         </p>
         <div class="ui-table" role="region" aria-label="Liste des archives" tabindex="0">
           <table>
@@ -71,7 +86,7 @@ interface ArchivedPdf {
               </tr>
             </thead>
             <tbody>
-              @for (record of records(); track record.id) {
+              @for (record of shown(); track record.id) {
                 <tr>
                   <td>{{ record.kind === 'PROFORMA' ? 'Devis proforma' : 'Facture' }}</td>
                   <td>{{ record.number | shortRef }}</td>
@@ -99,6 +114,15 @@ export class SalesPdfArchivePage {
   private readonly http = inject(HttpClient);
   readonly session = inject(SessionService);
   readonly records = signal<ArchivedPdf[]>([]);
+  readonly query = signal('');
+  readonly kind = signal('');
+  readonly shown = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return this.records().filter(
+      (record) =>
+        (!this.kind() || record.kind === this.kind()) && record.number.toLowerCase().includes(query),
+    );
+  });
   readonly loading = signal(false);
   readonly busy = signal('');
   readonly error = signal('');

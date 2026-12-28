@@ -2,7 +2,7 @@ import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, finalize, forkJoin, map, of } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { errorMessage } from '../../../core/api/http-error';
@@ -20,6 +20,7 @@ import { ProductsApi } from '../../products/infrastructure/products.api';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import { CustomersApi } from '../infrastructure/customers.api';
 import { ProformaApi } from '../infrastructure/proforma.api';
+import { ProformaTicketButtonComponent } from './proforma-ticket-button.component';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
 import { SalesWhatsAppShareButtonComponent } from './sales-whatsapp-share-button.component';
 import type { ConvertedOrder } from '../domain/proforma-conversion.contract';
@@ -54,6 +55,7 @@ import { PluralPipe } from '../../../shared/ui/plural.pipe';
     PaginationComponent,
     StatusBadgeComponent,
     UiIconComponent,
+    ProformaTicketButtonComponent,
     SalesDocumentButtonComponent,
     SalesWhatsAppShareButtonComponent,
   ],
@@ -67,7 +69,6 @@ export class ProformasPage {
   private readonly stores = inject(StoresApi);
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   readonly preferences = inject(ApplicationPreferencesService);
   readonly session = inject(SessionService);
   readonly labels = proformaLabels;
@@ -290,7 +291,13 @@ export class ProformasPage {
         next: (order) => {
           this.busy.set(false);
           this.pending.set(null);
-          void this.router.navigate(['/ventes/commandes', order.id]);
+          // Rester sur le devis : son statut se met à jour et le ticket est imprimable aussitôt.
+          this.success.set('Devis validé. Commande ' + order.number + ' confirmée.');
+          if (this.routeDetail()) this.open(item.id);
+          else {
+            this.detail.set(null);
+            this.load(1);
+          }
         },
         error: (error: unknown) => {
           this.busy.set(false);

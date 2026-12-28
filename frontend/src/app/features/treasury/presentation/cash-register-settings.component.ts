@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize, forkJoin, type Observable } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
@@ -15,7 +16,7 @@ import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-cash-register-settings',
-  imports: [PluralPipe, ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [PluralPipe, ReactiveFormsModule, RouterLink, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './cash-register-settings.component.html',
   styleUrl: './cash-register-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

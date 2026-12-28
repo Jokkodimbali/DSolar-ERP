@@ -19,6 +19,7 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   CASH_REGISTER_UPDATED: ['Caisse modifiée', 'a modifié une caisse'],
   CASH_SESSION_CLOSED: ['Session de caisse clôturée', 'a clôturé une session de caisse'],
   CASH_SESSION_OPENED: ['Session de caisse ouverte', 'a ouvert une session de caisse'],
+  CASH_TICKET_CREATED: ['Ticket de caisse créé', 'a créé un ticket de caisse'],
   CASH_TRANSFER_CREDIT: ['Transfert de caisse crédité', 'a crédité une caisse par transfert'],
   CASH_TRANSFER_DEBIT: ['Transfert de caisse débité', 'a débité une caisse par transfert'],
   COMPANY_LOGO_UPLOADED: ['Logo de l’entreprise téléversé', 'a téléversé le logo de l’entreprise'],
@@ -156,6 +157,7 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
 };
 
 const entityLabels: Readonly<Record<string, string>> = {
+  CASH_TICKET: 'Ticket de caisse',
   CATALOG_SYNC: 'Synchronisation du catalogue',
   ACCOUNTING: 'Comptabilité',
   COMPANY_SETTINGS: 'Paramètres de l’entreprise',
