@@ -25,10 +25,7 @@ export class PaymentsService {
 
   async record(orderId: string, actorId: string, input: RecordPaymentInput) {
     const payment = (await this.payments.record(orderId, actorId, input)) as { id: string };
-    await bestEffort(
-      this.records?.createTicket('PAYMENT', payment.id, actorId),
-      `Ticket du règlement ${payment.id}`,
-    );
+    await bestEffort(this.records?.ticketIfPaid(orderId, actorId), `Ticket de la commande ${orderId}`);
     return payment;
   }
   reverse(orderId: string, paymentId: string, actorId: string, reason: string) {

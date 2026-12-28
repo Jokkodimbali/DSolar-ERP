@@ -223,8 +223,8 @@ adjust(@Body() dto: AdjustStockDto, @CurrentUserId() actorId: string)
 | POST    | `/api/v1/inventory/counts/stores/:storeId`        | inventory.manage | `start`      |
 | GET     | `/api/v1/inventory/counts/stores/:storeId/search` | inventory.read   | `list`       |
 | GET     | `/api/v1/inventory/counts/:id`                    | inventory.read   | `get`        |
-| GET     | `/api/v1/inventory/counts/:id/export/pdf`         | inventory.read   | `exportPdf`  |
-| GET     | `/api/v1/inventory/counts/:id/export/xlsx`        | inventory.read   | `exportXlsx` |
+| GET     | `/api/v1/inventory/counts/:id/export/pdf`         | inventory.manage | `exportPdf`  |
+| GET     | `/api/v1/inventory/counts/:id/export/xlsx`        | inventory.manage | `exportXlsx` |
 | POST    | `/api/v1/inventory/counts/:id/lines`              | inventory.manage | `record`     |
 | POST    | `/api/v1/inventory/counts/:id/cancel`             | inventory.manage | `cancel`     |
 | POST    | `/api/v1/inventory/counts/:id/validate`           | inventory.manage | `validate`   |

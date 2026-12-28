@@ -997,7 +997,9 @@
           <thead>
             <tr>
               <th scope="col">Prix de vente</th>
+              @if (session.can('inventory.manage')) {
               <th scope="col">Prix d’achat</th>
+              }
               <th scope="col">Valide depuis</th>
               <th scope="col">Valide jusqu’au</th>
             </tr>
@@ -1006,7 +1008,9 @@
             @for (price of prices(); track price.id) {
             <tr>
               <td><strong>{{ money(price.salePrice) }}</strong></td>
+              @if (session.can('inventory.manage')) {
               <td>{{ price.purchasePrice === null ? '—' : money(price.purchasePrice) }}</td>
+              }
               <td>{{ price.validFrom | appDate: 'dd/MM/yyyy' }}</td>
               <td>
                 @if (price.validTo) { {{ price.validTo | appDate: 'dd/MM/yyyy' }} } @else {

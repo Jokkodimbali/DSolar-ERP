@@ -119,4 +119,33 @@ describe('Contrats des opérations de stock', () => {
       }),
     ).toThrow();
   });
+
+  it('accepte un comptage sans coûts (compte sans gestion du stock)', () => {
+    const detail = parseCountDetail({
+      id,
+      storeId: id,
+      status: 'DRAFT',
+      startedAt: '2026-11-25T00:00:00Z',
+      validatedAt: null,
+      totalLines: 1,
+      countedLines: 0,
+      valuation: null,
+      pagination: { page: 1, limit: 20, total: 1, pages: 1 },
+      lines: [
+        {
+          productId: id,
+          expected: '2.000',
+          unitCost: null,
+          costSource: null,
+          costEffectiveAt: null,
+          expectedValue: null,
+          counted: null,
+          countedValue: null,
+          reason: null,
+          product: { name: 'Panneau', sku: 'PV', unit: 'PIECE' },
+        },
+      ],
+    });
+    expect(detail).toMatchObject({ expectedValue: null, countedValue: null, unpricedLines: null });
+  });
 });

@@ -85,7 +85,11 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       const [items, total] = await Promise.all([
         db.proforma.findMany({
           where,
-          include: { lines: { orderBy: { id: 'asc' } }, customer: { select: { name: true, phone: true } } },
+          include: {
+            lines: { orderBy: { id: 'asc' } },
+            customer: { select: { name: true, phone: true } },
+            salesOrders: { select: { paymentStatus: true } },
+          },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
           take: limit,

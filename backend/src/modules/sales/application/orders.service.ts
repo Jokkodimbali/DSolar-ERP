@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { ORDERS_REPOSITORY, OrdersRepository } from './orders.port';
+import { ORDERS_REPOSITORY, OrdersRepository, ValidationPayment } from './orders.port';
 import { bestEffort } from './best-effort';
 import { SalesRecordsService } from './sales-records.service';
 
@@ -28,25 +28,17 @@ export class OrdersService {
     return this.orders.confirm(id, actorId);
   }
 
-  async convert(proformaId: string, actorId: string) {
-    const order = (await this.orders.convert(proformaId, actorId)) as { id: string };
-    await bestEffort(
-      this.records?.createTicket('ORDER', order.id, actorId),
-      `Ticket de la commande ${order.id}`,
-    );
-    return order;
+  convert(proformaId: string, actorId: string) {
+    return this.orders.convert(proformaId, actorId);
   }
 
-  async validate(proformaId: string, actorId: string) {
-    const order = (await this.orders.validate(proformaId, actorId)) as { id: string };
+  async validate(proformaId: string, actorId: string, payment?: ValidationPayment) {
+    const order = (await this.orders.validate(proformaId, actorId, payment)) as { id: string };
     await bestEffort(
       this.records?.archive('PROFORMA', proformaId, actorId),
       `Archive PDF du devis ${proformaId}`,
     );
-    await bestEffort(
-      this.records?.createTicket('ORDER', order.id, actorId),
-      `Ticket de la commande ${order.id}`,
-    );
+    await bestEffort(this.records?.ticketIfPaid(order.id, actorId), `Ticket de la commande ${order.id}`);
     return order;
   }
 }

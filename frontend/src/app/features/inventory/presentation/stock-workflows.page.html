@@ -173,6 +173,7 @@
                 >
                   <app-ui-icon name="eye" /> Détails
                 </button>
+                @if (manageable()) {
                 <button
                   class="secondary"
                   type="button"
@@ -185,6 +186,7 @@
                   {{ exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation…' :
                   'PDF' }}
                 </button>
+                } @if (manageable()) {
                 <button
                   class="secondary"
                   type="button"
@@ -197,6 +199,7 @@
                   {{ exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation…' :
                   'Excel' }}
                 </button>
+                }
               </div>
             </td>
           </tr>
@@ -655,6 +658,7 @@
           <h2>Inventaire · {{ target.id.slice(0, 8) }}</h2>
           <p>{{ date(target.startedAt) }} · <strong>{{ labels[target.status] }}</strong></p>
         </div>
+        @if (manageable()) {
         <div class="stock-export-actions" role="group" aria-label="Télécharger l’inventaire">
           <button
             class="secondary"
@@ -677,6 +681,7 @@
             'Télécharger Excel' }}
           </button>
         </div>
+        }
       </header>
       <app-feedback [message]="error()" kind="error" />
       <app-feedback [message]="success()" kind="success" />
@@ -688,6 +693,7 @@
       <p class="muted small stock-count-progress">
         Articles comptés : {{ target.countedLines }} / {{ target.totalLines }}
       </p>
+      @if (manageable()) {
       <section class="stock-count-valuation" aria-label="Valorisation de l’inventaire">
         <article>
           <span>Valeur théorique estimée</span>
@@ -706,15 +712,20 @@
           quantités physiques ; la valorisation comptable reste traitée à la clôture périodique.
         </p>
       </section>
+      }
       <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
         <table>
           <thead>
             <tr>
               <th scope="col">Produit</th>
               <th scope="col">Stock théorique</th>
+              @if (manageable()) {
               <th scope="col">Coût unitaire</th>
+              }
               <th scope="col">Compté enregistré</th>
+              @if (manageable()) {
               <th scope="col">Valeur comptée</th>
+              }
               <th scope="col">Quantité comptée</th>
               <th scope="col">Justification</th>
               <th scope="col">Actions</th>
@@ -726,8 +737,11 @@
               <td>{{ line.name }} · {{ line.sku }}</td>
               <td>
                 <strong>{{ line.expected | trimZeros }} {{ line.unit | unitLabel:line.expected }}</strong>
+                @if (manageable()) {
                 <small class="stock-count-line-value">{{ money(line.expectedValue) }}</small>
+                }
               </td>
+              @if (manageable()) {
               <td>
                 @if (line.unitCost !== null) {
                 <strong>{{ money(line.unitCost, 6) }} / {{ line.unit | unitLabel }}</strong>
@@ -738,8 +752,11 @@
                 <span class="stock-count-unpriced">Non valorisé</span>
                 }
               </td>
+              }
               <td>{{ line.counted ?? 'Non compté' }}</td>
+              @if (manageable()) {
               <td>{{ money(line.countedValue) }}</td>
+              }
               <td>
                 <input
                   #actual

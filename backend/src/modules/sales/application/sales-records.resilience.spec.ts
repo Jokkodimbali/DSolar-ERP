@@ -9,7 +9,7 @@ import { SalesRecordsService } from './sales-records.service';
 
 describe('Une panne de ticket ou d’archive n’annule pas l’opération enregistrée', () => {
   const failing = {
-    createTicket: jest.fn().mockRejectedValue(new Error('panne')),
+    ticketIfPaid: jest.fn().mockRejectedValue(new Error('panne')),
     archive: jest.fn().mockRejectedValue(new Error('panne')),
   } as unknown as SalesRecordsService;
   beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined));
@@ -21,9 +21,9 @@ describe('Une panne de ticket ou d’archive n’annule pas l’opération enreg
     });
   });
 
-  it('rend la commande créée', async () => {
-    const repository = { convert: jest.fn().mockResolvedValue({ id: 'o' }) } as unknown as OrdersRepository;
-    await expect(new OrdersService(repository, failing).convert('d', 'a')).resolves.toEqual({ id: 'o' });
+  it('rend la commande validée', async () => {
+    const repository = { validate: jest.fn().mockResolvedValue({ id: 'o' }) } as unknown as OrdersRepository;
+    await expect(new OrdersService(repository, failing).validate('d', 'a')).resolves.toEqual({ id: 'o' });
   });
 
   it('rend la facture émise', async () => {

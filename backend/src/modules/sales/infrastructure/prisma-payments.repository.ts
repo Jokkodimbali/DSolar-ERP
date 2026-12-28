@@ -130,113 +130,119 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
   }
 
   async record(orderId: string, actorId: string, input: RecordPaymentInput) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
-        const order = await tx.salesOrder.findUnique({
-          where: { id: orderId },
-          include: {
-            lines: { orderBy: { id: 'asc' } },
-            payments: { include: { reversals: true }, orderBy: { installmentNumber: 'asc' } },
-          },
-        });
-        if (!order) throw new NotFoundException('Commande introuvable.');
-        const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        await this.assertStoreAccess(tx, stores, actorId);
-        if (!['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(order.status)) {
-          throw new ConflictException('La commande doit être confirmée.');
-        }
-        const amount = new Prisma.Decimal(input.amount);
-        if (!amount.isFinite() || !amount.greaterThan(0) || amount.decimalPlaces() > 2) {
-          throw new ConflictException('Montant invalide.');
-        }
-        const previous = await tx.payment.findUnique({
-          where: { idempotencyKey: input.idempotencyKey },
-        });
-        if (previous) {
-          const reversalCount = await tx.paymentReversal.count({ where: { paymentId: previous.id } });
-          if (reversalCount)
-            throw new ConflictException('Encaissement contrepassé : nouvelle saisie requise.');
-          if (
-            previous.orderId !== orderId ||
-            previous.receivedById !== actorId ||
-            previous.method !== input.method ||
-            previous.externalReference !== (input.externalReference ?? null) ||
-            !previous.amount.equals(amount)
-          ) {
-            throw new ConflictException('Ce paiement a déjà été enregistré avec un contenu différent.');
-          }
-          return previous;
-        }
-        // Reversed installments retain their unique installment number: do not reuse slots silently.
-        const activePayments = order.payments.filter((payment) => !payment.reversals?.length);
-        if (activePayments.length >= 2) {
-          throw new ConflictException('Deux encaissements actifs maximum par commande.');
-        }
-        const credited = await this.credited(tx, orderId);
-        const snapshot = summarizeOrderPayments({
-          orderId,
-          orderStatus: order.status,
-          paymentStatus: order.paymentStatus,
-          total: order.total.toFixed(2),
-          amountPaid: order.amountPaid.toFixed(2),
-          creditTotal: credited.toFixed(2),
-          payments: order.payments.map((payment) => ({
-            ...payment,
-            amount: payment.amount.toFixed(2),
-            reversals: payment.reversals.map((reversal) => ({
-              ...reversal,
-              amount: reversal.amount.toFixed(2),
-            })),
-          })),
-        });
-        if (!snapshot.consistent)
-          throw new ConflictException(
-            'Les règlements ou avoirs historiques sont incohérents. Régularisez la commande avant tout encaissement.',
-          );
-        const remaining = order.total.minus(credited).minus(order.amountPaid);
-        if (amount.greaterThan(remaining)) {
-          throw new ConflictException('Montant supérieur au solde après avoirs : ' + francs(remaining) + '.');
-        }
-        if (activePayments.length === 1 && !amount.equals(remaining)) {
-          throw new ConflictException(
-            'La deuxième tranche doit être égale au solde de ' + francs(remaining) + '.',
-          );
-        }
-        const nextPaid = order.amountPaid.plus(amount);
-        const payment = await tx.payment.create({
-          data: {
-            orderId,
-            receivedById: actorId,
-            installmentNumber: order.payments.length + 1,
-            amount,
-            method: input.method,
-            externalReference: input.externalReference,
-            idempotencyKey: input.idempotencyKey,
-          },
-        });
-        await tx.salesOrder.update({
-          where: { id: orderId },
-          data: {
-            amountPaid: nextPaid,
-            paymentStatus: nextPaid.equals(order.total) ? 'PAID' : 'PARTIALLY_PAID',
-          },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'PAYMENT_RECEIVED',
-            entityType: 'Payment',
-            entityId: payment.id,
-            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-            payload: { orderId, storeIds: stores, amount: amount.toString(), method: input.method },
-          },
-        });
-        await enterCashPayment(tx, payment, stores, actorId);
-        return payment;
+    return this.prisma.$transaction((tx) => this.recordWithin(tx, orderId, actorId, input), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+  }
+
+  /** Encaissement dans la transaction de l’appelant, par exemple la validation d’un devis. */
+  async recordWithin(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    actorId: string,
+    input: RecordPaymentInput,
+  ) {
+    await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
+    const order = await tx.salesOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        lines: { orderBy: { id: 'asc' } },
+        payments: { include: { reversals: true }, orderBy: { installmentNumber: 'asc' } },
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    });
+    if (!order) throw new NotFoundException('Commande introuvable.');
+    const stores = [...new Set(order.lines.map((line) => line.storeId))];
+    await this.assertStoreAccess(tx, stores, actorId);
+    if (!['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(order.status)) {
+      throw new ConflictException('La commande doit être confirmée.');
+    }
+    const amount = new Prisma.Decimal(input.amount);
+    if (!amount.isFinite() || !amount.greaterThan(0) || amount.decimalPlaces() > 2) {
+      throw new ConflictException('Montant invalide.');
+    }
+    const previous = await tx.payment.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+    });
+    if (previous) {
+      const reversalCount = await tx.paymentReversal.count({ where: { paymentId: previous.id } });
+      if (reversalCount) throw new ConflictException('Encaissement contrepassé : nouvelle saisie requise.');
+      if (
+        previous.orderId !== orderId ||
+        previous.receivedById !== actorId ||
+        previous.method !== input.method ||
+        previous.externalReference !== (input.externalReference ?? null) ||
+        !previous.amount.equals(amount)
+      ) {
+        throw new ConflictException('Ce paiement a déjà été enregistré avec un contenu différent.');
+      }
+      return previous;
+    }
+    // Reversed installments retain their unique installment number: do not reuse slots silently.
+    const activePayments = order.payments.filter((payment) => !payment.reversals?.length);
+    if (activePayments.length >= 2) {
+      throw new ConflictException('Deux encaissements actifs maximum par commande.');
+    }
+    const credited = await this.credited(tx, orderId);
+    const snapshot = summarizeOrderPayments({
+      orderId,
+      orderStatus: order.status,
+      paymentStatus: order.paymentStatus,
+      total: order.total.toFixed(2),
+      amountPaid: order.amountPaid.toFixed(2),
+      creditTotal: credited.toFixed(2),
+      payments: order.payments.map((payment) => ({
+        ...payment,
+        amount: payment.amount.toFixed(2),
+        reversals: payment.reversals.map((reversal) => ({
+          ...reversal,
+          amount: reversal.amount.toFixed(2),
+        })),
+      })),
+    });
+    if (!snapshot.consistent)
+      throw new ConflictException(
+        'Les règlements ou avoirs historiques sont incohérents. Régularisez la commande avant tout encaissement.',
+      );
+    const remaining = order.total.minus(credited).minus(order.amountPaid);
+    if (amount.greaterThan(remaining)) {
+      throw new ConflictException('Montant supérieur au solde après avoirs : ' + francs(remaining) + '.');
+    }
+    if (activePayments.length === 1 && !amount.equals(remaining)) {
+      throw new ConflictException(
+        'La deuxième tranche doit être égale au solde de ' + francs(remaining) + '.',
+      );
+    }
+    const nextPaid = order.amountPaid.plus(amount);
+    const payment = await tx.payment.create({
+      data: {
+        orderId,
+        receivedById: actorId,
+        installmentNumber: order.payments.length + 1,
+        amount,
+        method: input.method,
+        externalReference: input.externalReference,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+    await tx.salesOrder.update({
+      where: { id: orderId },
+      data: {
+        amountPaid: nextPaid,
+        paymentStatus: nextPaid.equals(order.total) ? 'PAID' : 'PARTIALLY_PAID',
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        action: 'PAYMENT_RECEIVED',
+        entityType: 'Payment',
+        entityId: payment.id,
+        ...(stores.length === 1 ? { storeId: stores[0] } : {}),
+        payload: { orderId, storeIds: stores, amount: amount.toString(), method: input.method },
+      },
+    });
+    await enterCashPayment(tx, payment, stores, actorId);
+    return payment;
   }
 
   async reverse(orderId: string, paymentId: string, actorId: string, reason: string) {

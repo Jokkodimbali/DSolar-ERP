@@ -1,3 +1,7 @@
+import { HttpClient } from '@angular/common/http';
+import type { ValidationPayment } from '../domain/validation-payment';
+import { openTicketWindow, printCashTicket, requestTicket } from './cash-ticket-printer';
+import { ProformaValidationDialogComponent } from './proforma-validation-dialog.component';
 import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
@@ -56,6 +60,7 @@ import { PluralPipe } from '../../../shared/ui/plural.pipe';
     StatusBadgeComponent,
     UiIconComponent,
     ProformaTicketButtonComponent,
+    ProformaValidationDialogComponent,
     SalesDocumentButtonComponent,
     SalesWhatsAppShareButtonComponent,
   ],
@@ -68,6 +73,7 @@ export class ProformasPage {
   private readonly products = inject(ProductsApi);
   private readonly stores = inject(StoresApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   readonly preferences = inject(ApplicationPreferencesService);
   readonly session = inject(SessionService);
@@ -282,10 +288,12 @@ export class ProformasPage {
     this.pending.set('validate');
   }
 
-  private validate(item: Proforma): void {
+  private validate(item: Proforma, payment: ValidationPayment): void {
     this.busy.set(true);
+    // Ouverte pendant le clic : après la réponse du serveur, le navigateur la bloquerait.
+    const popup = payment.mode === 'FULL' ? openTicketWindow() : null;
     this.api
-      .validate(item)
+      .validate(item, payment)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (order) => {
@@ -293,6 +301,7 @@ export class ProformasPage {
           this.pending.set(null);
           // Rester sur le devis : son statut se met à jour et le ticket est imprimable aussitôt.
           this.success.set('Devis validé. Commande ' + order.number + ' confirmée.');
+          if (popup) this.printTicket(popup, item.id);
           if (this.routeDetail()) this.open(item.id);
           else {
             this.detail.set(null);
@@ -300,6 +309,7 @@ export class ProformasPage {
           }
         },
         error: (error: unknown) => {
+          popup?.close();
           this.busy.set(false);
           this.pending.set(null);
           const message = errorMessage(error) + ' Vérifiez le devis avant de relancer la validation.';
@@ -309,6 +319,18 @@ export class ProformasPage {
             this.load(1);
           }
           this.error.set(message);
+        },
+      });
+  }
+
+  private printTicket(popup: Window, proformaId: string): void {
+    requestTicket(this.http, 'proforma', proformaId)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (ticket) => printCashTicket(popup, ticket),
+        error: (error: unknown) => {
+          popup.close();
+          this.error.set(errorMessage(error));
         },
       });
   }
@@ -349,12 +371,12 @@ export class ProformasPage {
     this.pending.set(action);
   }
 
-  apply(): void {
+  apply(payment?: ValidationPayment): void {
     const item = this.detail();
     const action = this.pending();
     if (action === 'validate') {
-      if (item && this.canValidate(item) && !this.busy() && this.session.can('sales.manage'))
-        this.validate(item);
+      if (payment && item && this.canValidate(item) && !this.busy() && this.session.can('sales.manage'))
+        this.validate(item, payment);
       return;
     }
     if (

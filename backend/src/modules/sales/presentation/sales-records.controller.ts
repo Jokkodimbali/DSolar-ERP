@@ -44,6 +44,12 @@ export class SalesRecordsController {
     return this.records.proformaTicket(id, actorId);
   }
 
+  @Post('tickets/order/:id')
+  @RequirePermissions('sales.manage')
+  orderTicket(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.records.orderTicket(id, actorId);
+  }
+
   @Get('archives')
   archives(@CurrentUserId() actorId: string) {
     return this.records.archives(actorId);

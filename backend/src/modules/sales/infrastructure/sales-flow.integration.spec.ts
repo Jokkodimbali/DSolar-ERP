@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { assertLocalIntegrationDatabase } from '../../../infrastructure/prisma/local-integration-database';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { OrdersService } from '../application/orders.service';
 import { PaymentsService } from '../application/payments.service';
+import { SalesRecordsService } from '../application/sales-records.service';
 import { ProformasService } from '../application/proformas.service';
 import { SalesDocumentsService } from '../application/sales-documents.service';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
@@ -55,6 +57,23 @@ integration('Parcours commercial réel PostgreSQL', () => {
         new PrismaSalesDocumentsRepository(prisma),
         new SalesPdfRenderer(),
       );
+      const admin = await prisma.user.create({
+        data: {
+          email: suffix + '-admin@example.test',
+          fullName: 'Admin CI',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'ADMIN' },
+                  create: { code: 'ADMIN', name: 'Administrateur' },
+                },
+              },
+            },
+          },
+        },
+      });
       await proformas.create(
         {
           number: 'PF-' + suffix,
@@ -70,7 +89,7 @@ integration('Parcours commercial réel PostgreSQL', () => {
             },
           ],
         },
-        actor.id,
+        admin.id,
       );
       // Le vendeur ne peut pas vendre sous le prix catalogue.
       await expect(
@@ -295,6 +314,42 @@ integration('Validation d’un devis en une seule opération', () => {
       // Relancer la validation ne crée ni deuxième commande ni deuxième réservation.
       expect((await orders.validate(fitting.id, actor.id)).id).toBe(order.id);
       expect((await prisma.storeStock.findUniqueOrThrow({ where: stock })).reserved.toFixed()).toBe('2');
+
+      // Paiement total à la validation : la commande est soldée et a son ticket.
+      const records = new SalesRecordsService(prisma, {} as SalesDocumentsService);
+      const service = new OrdersService(orders, records);
+      await prisma.storeStock.update({ where: stock, data: { quantity: '20' } });
+      const paidQuote = await quote(1);
+      const paid = (await service.validate(paidQuote.id, actor.id, {
+        mode: 'FULL',
+        method: 'CASH',
+      })) as { id: string; paymentStatus: string };
+      expect(paid.paymentStatus).toBe('PAID');
+      expect(await prisma.cashTicket.count({ where: { sourceId: paid.id } })).toBe(1);
+
+      // Deux tranches : aucun ticket avant le solde.
+      const payments = new PaymentsService(new PrismaPaymentsRepository(prisma), records);
+      const partQuote = await quote(1);
+      const part = (await service.validate(partQuote.id, actor.id, {
+        mode: 'PARTIAL',
+        method: 'CASH',
+        amount: '50.00',
+      })) as { id: string; paymentStatus: string };
+      expect(part.paymentStatus).toBe('PARTIALLY_PAID');
+      expect(await prisma.cashTicket.count({ where: { sourceId: part.id } })).toBe(0);
+      await payments.record(part.id, actor.id, {
+        amount: '68.00',
+        method: 'CASH',
+        idempotencyKey: randomUUID(),
+      });
+      expect(await prisma.cashTicket.count({ where: { sourceId: part.id } })).toBe(1);
+
+      // Une tranche égale au total est refusée et rien n'est validé.
+      const wrong = await quote(1);
+      await expect(
+        service.validate(wrong.id, actor.id, { mode: 'PARTIAL', method: 'CASH', amount: '118.00' }),
+      ).rejects.toThrow('inférieure au total');
+      expect((await prisma.proforma.findUniqueOrThrow({ where: { id: wrong.id } })).status).toBe('DRAFT');
     } finally {
       await prisma.$disconnect();
     }

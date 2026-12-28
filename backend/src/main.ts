@@ -6,6 +6,7 @@ import { configureSwagger } from './infrastructure/http/swagger';
 import { AppModule } from './app.module';
 import { configuredOrigins, securityHeaders, trustedProxyHops } from './infrastructure/http/http-security';
 import { frenchValidationErrors } from './infrastructure/http/french-validation';
+import { CostVisibilityInterceptor } from './infrastructure/http/cost-visibility.interceptor';
 import { SuccessMessageInterceptor } from './infrastructure/http/success-message.interceptor';
 import { clientPositionMiddleware } from './infrastructure/http/client-position';
 import { SafeExceptionFilter } from './infrastructure/http/safe-exception.filter';
@@ -19,7 +20,10 @@ async function bootstrap(): Promise<void> {
   app.use(securityHeaders);
   app.use(clientPositionMiddleware);
   app.useGlobalFilters(new SafeExceptionFilter(app.get(HttpAdapterHost)));
-  app.useGlobalInterceptors(new SuccessMessageInterceptor(app.get(Reflector)));
+  app.useGlobalInterceptors(
+    new CostVisibilityInterceptor(),
+    new SuccessMessageInterceptor(app.get(Reflector)),
+  );
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(

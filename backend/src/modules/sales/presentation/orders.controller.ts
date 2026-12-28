@@ -1,5 +1,6 @@
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { ValidateProformaDto } from './validate-proforma.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
@@ -41,8 +42,13 @@ export class OrdersController {
   @Post('validate-proforma/:id')
   @RequirePermissions('sales.manage')
   @SuccessMessage('Devis validé : commande confirmée et stock réservé.')
-  validate(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
-    return this.orders.validate(id, actorId);
+  validate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUserId() actorId: string,
+    @Body() input: ValidateProformaDto,
+  ) {
+    const { mode, method, amount } = input;
+    return this.orders.validate(id, actorId, mode && method ? { mode, method, amount } : undefined);
   }
 
   @Post('from-proforma/:id')

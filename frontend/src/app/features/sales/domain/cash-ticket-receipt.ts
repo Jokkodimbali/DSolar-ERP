@@ -12,6 +12,7 @@ export interface TicketSnapshot {
   cashier: string;
   /** Absents des tickets enregistrés avant leur ajout. */
   totalTax?: string;
+  discount?: string | null;
   remaining?: string | null;
   credited?: string | null;
   company: {
@@ -52,8 +53,13 @@ const ticketDate = (value: string) =>
     timeZone: 'Africa/Dakar',
   }).format(new Date(value));
 const quantity = (value: string) => new Intl.NumberFormat('fr-FR').format(Number(value));
-const methodLabel = (method: string) =>
-  method in paymentMethods ? paymentMethods[method as keyof typeof paymentMethods] : 'Autre';
+const methodLabel = (methods: string) =>
+  methods
+    .split(' + ')
+    .map((method) =>
+      method in paymentMethods ? paymentMethods[method as keyof typeof paymentMethods] : 'Autre',
+    )
+    .join(' + ');
 
 /** Montant sans la devise : elle est annoncée une fois en tête des articles. */
 const figure = (value: number) =>
@@ -101,7 +107,9 @@ export function cashTicketHtml({ number, cancelled, snapshot: data }: PrintableT
     .filter(Boolean)
     .map((line) => `<p>${escapeHtml(line)}</p>`)
     .join('');
+  const paid = data.type === 'ORDER' && !!data.method;
   const totals = [
+    data.discount ? pair('Remise accordée (HT)', formatMoney(data.discount)) : '',
     pair(AMOUNT_LABEL[data.type], formatMoney(data.amount), true),
     Number(data.totalTax ?? 0) > 0 && data.type !== 'PAYMENT'
       ? pair('Dont TVA', formatMoney(data.totalTax ?? '0'))
@@ -122,5 +130,5 @@ export function cashTicketHtml({ number, cancelled, snapshot: data }: PrintableT
     <div class="rule"></div>
     <table class="items"><thead><tr><th>ARTICLE</th><th>MONTANT FCFA</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="rule"></div><table>${totals}</table><div class="rule"></div>
-    <footer>${data.type === 'ORDER' ? '<p><strong>Ne vaut pas reçu de paiement</strong></p>' : ''}<p>Merci de votre confiance</p></footer></body></html>`;
+    <footer>${data.type === 'ORDER' && !paid ? '<p><strong>Ne vaut pas reçu de paiement</strong></p>' : ''}${paid ? '<p><strong>PAYÉ</strong></p>' : ''}<p>Merci de votre confiance</p></footer></body></html>`;
 }

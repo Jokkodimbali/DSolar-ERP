@@ -18,6 +18,8 @@ import { SessionService } from '../features/auth/application/session.service';
 import { ApplicationPreferencesService } from '../features/settings/application/application-preferences.service';
 import { PwaInstallService } from '../shared/application/pwa-install.service';
 import { TableLabelsDirective } from '../shared/ui/table-labels.directive';
+import { showsOperations } from './navigation';
+
 @Component({
   selector: 'app-shell',
   imports: [
@@ -94,10 +96,7 @@ import { TableLabelsDirective } from '../shared/ui/table-labels.directive';
             >
           }
         </div>
-        @if (
-          session.can('sales.read', 'products.read', 'stores.read', 'inventory.read') ||
-          session.can('users.manage')
-        ) {
+        @if (showsOperations(session)) {
           <div class="sidebar-group">
             <span class="sidebar-group-title">Opérations</span>
             @if (session.can('sales.read')) {
@@ -372,6 +371,7 @@ import { TableLabelsDirective } from '../shared/ui/table-labels.directive';
   </div>`,
 })
 export class Shell {
+  protected readonly showsOperations = showsOperations;
   roleLabel(): string {
     if (this.session.can('users.manage')) return 'Administrateur';
     return this.session.can('sales.manage') ? 'Commercial' : 'Magasinier';

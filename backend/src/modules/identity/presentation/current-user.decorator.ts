@@ -2,6 +2,8 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { Request } from 'express';
 export interface AuthenticatedRequest extends Request {
   identity?: { id: string; sessionId: string };
+  /** Lu par `CostVisibilityInterceptor`. */
+  seesCosts?: boolean;
 }
 export const CurrentUserId = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {
   const request = ctx.switchToHttp().getRequest<AuthenticatedRequest>();

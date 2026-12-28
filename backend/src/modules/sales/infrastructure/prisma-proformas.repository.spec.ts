@@ -256,19 +256,22 @@ describe('PrismaProformasRepository status transitions', () => {
     lines: [{ productId: 'product', storeId, quantity: 2, unitPrice: 100, discount: 10, taxRate: 18 }],
   };
 
-  it('refuse une remise sur un produit ordinaire lors de la création', async () => {
-    await expect(repository.create(input, actorId)).rejects.toThrow(ConflictException);
+  it('refuse une remise accordée par un vendeur', async () => {
+    await expect(repository.create(input, actorId)).rejects.toThrow(
+      'Seul l’administrateur accorde une remise.',
+    );
     expect(tx.proforma.create).not.toHaveBeenCalled();
     expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 
-  it('autorise une remise sur une centrale solaire et conserve la trace du montant', async () => {
+  it('autorise l’administrateur à remiser un article et conserve la trace du montant', async () => {
+    tx.user.findFirst.mockResolvedValue({ id: actorId });
     tx.product.findMany.mockResolvedValue([
       {
         id: 'product',
         name: 'Onduleur',
         prices: [{ salePrice: new Prisma.Decimal(100) }],
-        isSolarPlant: true,
+        isSolarPlant: false,
         taxRegimeId: 'regime',
         taxRegime: { rate: new Prisma.Decimal(18), validFrom: null, validTo: null },
       },
@@ -345,26 +348,10 @@ describe('PrismaProformasRepository status transitions', () => {
   });
 
   it('empêche le contournement par modification du brouillon', async () => {
-    await expect(repository.update(id, input, actorId)).rejects.toThrow(ConflictException);
+    await expect(repository.update(id, input, actorId)).rejects.toThrow(
+      'Seul l’administrateur accorde une remise.',
+    );
     expect(tx.proformaLine.deleteMany).not.toHaveBeenCalled();
-    expect(tx.proforma.update).not.toHaveBeenCalled();
-  });
-
-  it('contrôle à nouveau l’éligibilité du brouillon avant émission', async () => {
-    tx.proforma.findUnique.mockResolvedValue({
-      id,
-      status: DocumentStatus.DRAFT,
-      expiresAt: null,
-      lines: [
-        {
-          storeId,
-          productId: 'product',
-          unitPrice: new Prisma.Decimal(100),
-          discount: new Prisma.Decimal(10),
-        },
-      ],
-    });
-    await expect(repository.issue(id, actorId)).rejects.toThrow(ConflictException);
     expect(tx.proforma.update).not.toHaveBeenCalled();
   });
 

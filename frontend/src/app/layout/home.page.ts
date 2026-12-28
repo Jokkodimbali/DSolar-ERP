@@ -54,6 +54,20 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
           ><span class="shortcut-arrow">→</span>
         </a>
       }
+      @if (session.can('products.read')) {
+        <a class="panel ui-shortcut" routerLink="/produits">
+          <span class="ui-kpi-icon" data-tone="blue"><app-ui-icon name="layers" /></span>
+          <span><strong>Catalogue produits</strong><small>Matériel et caractéristiques</small></span
+          ><span class="shortcut-arrow">→</span>
+        </a>
+      }
+      @if (session.can('inventory.manage')) {
+        <a class="panel ui-shortcut" routerLink="/approvisionnements">
+          <span class="ui-kpi-icon" data-tone="green"><app-ui-icon name="store" /></span>
+          <span><strong>Approvisionnements</strong><small>Fournisseurs, commandes et réceptions</small></span
+          ><span class="shortcut-arrow">→</span>
+        </a>
+      }
       @if (session.can('stores.manage')) {
         <a class="panel ui-shortcut" routerLink="/parametres?section=stores">
           <span class="ui-kpi-icon" data-tone="green"><app-ui-icon name="store" /></span>

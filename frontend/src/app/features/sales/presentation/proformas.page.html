@@ -7,8 +7,8 @@
   backLabel="Tous les devis"
 >
   <app-status-badge headingBadge [status]="item.status" [label]="labels[item.status]" />
-  @if (item.status === 'ACCEPTED' && linkedOrder()) {
-  <app-proforma-ticket-button [proformaId]="item.id" />
+  @if (item.ticketReady) {
+  <app-proforma-ticket-button [sourceId]="item.id" />
   }
   <app-sales-document-button
     [document]="{ kind: 'proforma', id: item.id }"
@@ -251,8 +251,8 @@
               >
                 <app-ui-icon [name]="action === 'cancel' ? 'trash' : 'check'" /> {{ actionLabels[action] }}
               </button>
-              } } @if (item.status === 'ACCEPTED') {
-              <app-proforma-ticket-button [compact]="true" [proformaId]="item.id" />
+              } } @if (item.ticketReady) {
+              <app-proforma-ticket-button [compact]="true" [sourceId]="item.id" />
               }
               <app-sales-whatsapp-share-button
                 [compact]="true"
@@ -297,12 +297,19 @@
   <p class="sales-refresh-status" role="status">Chargement initial des devis…</p>
   }
 </section>
-} @if (pending(); as action) {
+} @if (pending(); as action) { @if (action === 'validate') { @if (detail(); as item) {
+<app-proforma-validation-dialog
+  [total]="item.total"
+  [busy]="busy()"
+  (confirmed)="apply($event)"
+  (cancelled)="pending.set(null)"
+/>
+} } @else {
 <app-confirm
   [heading]="actionLabels[action] + ' ?'"
-  [description]="action === 'validate' ? 'Le devis sera accepté, la commande confirmée et le stock réservé, avec son ticket de caisse. Si le stock est insuffisant, rien ne sera modifié.' : 'Le statut du devis et vos droits seront vérifiés avant l’enregistrement.'"
+  description="Le statut du devis et vos droits seront vérifiés avant l’enregistrement."
   [busy]="busy()"
   (confirmed)="apply()"
   (cancelled)="pending.set(null)"
 />
-}
+} }

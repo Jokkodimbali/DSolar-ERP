@@ -1283,6 +1283,11 @@ export class SalesDocumentBuilderPage {
     return this.session.can('users.manage');
   }
 
+  /** Les remises, comme l’installation, sont réservées à l’administrateur. */
+  canDiscount(): boolean {
+    return this.session.can('users.manage');
+  }
+
   /** Seul l’administrateur envoie le montant ; sinon le serveur conserve celui du devis. */
   private installationToSend(): string | undefined {
     return this.canEditInstallation() ? this.form.controls.installation.value : undefined;

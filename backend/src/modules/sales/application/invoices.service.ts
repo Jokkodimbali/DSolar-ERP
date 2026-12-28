@@ -26,7 +26,6 @@ export class InvoicesService {
 
   async issue(id: string, actorId: string) {
     const invoice = await this.invoices.issue(id, actorId);
-    await bestEffort(this.records?.createTicket('INVOICE', id, actorId), `Ticket de la facture ${id}`);
     await bestEffort(this.records?.archive('INVOICE', id, actorId), `Archive de la facture ${id}`);
     return invoice;
   }

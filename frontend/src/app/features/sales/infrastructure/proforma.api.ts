@@ -1,3 +1,4 @@
+import type { ValidationPayment } from '../domain/validation-payment';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -179,9 +180,9 @@ export class ProformaApi {
   }
 
   /** Accepte le devis, crée la commande et réserve le stock : tout ou rien, côté serveur. */
-  validate(source: Proforma) {
+  validate(source: Proforma, payment?: ValidationPayment) {
     return this.http
-      .post<unknown>(apiPath('/sales-orders/validate-proforma/' + storeId(source.id)), {})
+      .post<unknown>(apiPath('/sales-orders/validate-proforma/' + storeId(source.id)), payment ?? {})
       .pipe(map((value) => parseConvertedOrder(value, { ...source, status: 'ACCEPTED' })));
   }
 

@@ -48,6 +48,7 @@ const labels: Record<string, string> = {
   reason: 'motif',
   unitCost: 'coût unitaire',
   method: 'mode de paiement',
+  mode: 'type de paiement',
   externalReference: 'référence externe',
   idempotencyKey: 'identifiant de l’opération',
   operationKey: 'identifiant de l’opération',

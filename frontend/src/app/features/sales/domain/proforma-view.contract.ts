@@ -97,6 +97,10 @@ export function parseProforma(value: unknown) {
     expiresAt: row['expiresAt'] === null ? null : date(row['expiresAt']),
     total,
     lines,
+    /** Le ticket existe seulement pour une vente entièrement payée. */
+    ticketReady:
+      Array.isArray(row['salesOrders']) &&
+      row['salesOrders'].some((order: unknown) => record(order)['paymentStatus'] === 'PAID'),
   };
 }
 

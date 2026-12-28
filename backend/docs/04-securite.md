@@ -4,6 +4,8 @@
 
 API interne, aucun accès public aux données de gestion. Neuf permissions existent. Le bootstrap attribue à ADMIN toutes les permissions ; MAGASINIER reçoit stores.read, products.read, inventory.read et inventory.manage. Le rôle COMMERCIAL est créé par la migration `20270102` avec sales.read, sales.manage, stores.read, products.read et inventory.read. Les attributions de magasins sont indépendantes des rôles, sauf pour ADMIN et COMMERCIAL (`ALL_STORE_ROLES`) qui voient tous les magasins actifs. Les codes sont définis dans [internal-permissions.ts](../src/modules/identity/domain/internal-permissions.ts).
 
+Les coûts d’achat et les valorisations (`purchasePrice`, `unitCost`, valeur d’inventaire) sont réservés à `inventory.manage` : `CostVisibilityInterceptor` les met à `null` pour les autres comptes, et les exports d’inventaire leur sont refusés.
+
 | Permission                        | Famille                                                           |
 | --------------------------------- | ----------------------------------------------------------------- |
 | users.manage                      | Gestion des utilisateurs et fonctions administratives/financières |

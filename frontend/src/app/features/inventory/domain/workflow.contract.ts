@@ -153,10 +153,11 @@ export function parseCountDetail(value: unknown) {
   const linePage = count(pagination['page']);
   const linePages = count(pagination['pages']);
   const lineLimit = count(pagination['limit']);
-  const valuation = record(row['valuation']);
-  const expectedValue = amount(valuation['expectedValue'], 2);
-  const countedValue = amount(valuation['countedValue'], 2);
-  const unpricedLines = count(valuation['unpricedLines']);
+  // `null` : le serveur masque les coûts aux comptes qui ne gèrent pas le stock.
+  const valuation = row['valuation'] === null ? null : record(row['valuation']);
+  const expectedValue = valuation && amount(valuation['expectedValue'], 2);
+  const countedValue = valuation && amount(valuation['countedValue'], 2);
+  const unpricedLines = valuation && count(valuation['unpricedLines']);
   if (
     linePage < 1 ||
     lineLimit < 1 ||
@@ -165,7 +166,7 @@ export function parseCountDetail(value: unknown) {
     linePages !== Math.ceil(totalLines / lineLimit) ||
     lines.length > lineLimit ||
     countedLines > totalLines ||
-    unpricedLines > totalLines
+    (unpricedLines ?? 0) > totalLines
   )
     return invalid();
   return {

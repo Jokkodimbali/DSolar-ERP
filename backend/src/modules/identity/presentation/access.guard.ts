@@ -77,6 +77,7 @@ export class AccessGuard implements CanActivate {
       throw new ForbiddenException('Accès non autorisé.');
     }
     request.identity = { id: user.id, sessionId: session.id };
+    request.seesCosts = user.isAdmin || user.permissions.includes('inventory.manage');
     return true;
   }
 }

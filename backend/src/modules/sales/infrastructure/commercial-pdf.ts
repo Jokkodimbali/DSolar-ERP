@@ -110,6 +110,8 @@ function prepareLines(document: CommercialDocument, largeText: boolean): Prepare
   const nameLeading = 9;
   return document.lines.map((row) => {
     const name = wrap(row.name, nameWidth);
+    // La remise figure sous l’article : le client voit d’où vient le montant.
+    if (Number(row.discount) > 0) name.push('Remise : ' + numberFr(row.discount) + ' FCFA');
     const padding = largeText ? 16 : 17;
     return {
       row,

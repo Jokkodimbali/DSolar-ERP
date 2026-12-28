@@ -1,4 +1,10 @@
+import type { HttpClient } from '@angular/common/http';
+import { apiPath } from '../../../core/api/api-contract';
 import { cashTicketHtml, type PrintableTicket } from '../domain/cash-ticket-receipt';
+
+/** Ticket d’une vente entièrement payée, désignée par sa commande ou son devis. */
+export const requestTicket = (http: HttpClient, source: 'order' | 'proforma', id: string) =>
+  http.post<PrintableTicket>(apiPath(`/sales-records/tickets/${source}/${id}`), {});
 
 export const POPUP_BLOCKED = 'Autorisez les fenêtres surgissantes pour imprimer le ticket.';
 

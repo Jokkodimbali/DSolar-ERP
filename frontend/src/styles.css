@@ -3613,3 +3613,45 @@ app-global-search {
   margin-bottom: 0;
   border-bottom: 0;
 }
+
+/* Validation d’un devis : deux choix de paiement lisibles d’un coup d’œil. */
+.validation-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0 0 14px;
+  border: 0;
+}
+.validation-mode label {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.validation-mode label:has(:checked) {
+  border-color: var(--brand-teal);
+  background: #f0fdfa;
+}
+.validation-mode input {
+  width: auto;
+  min-height: 0;
+  margin: 3px 0 0;
+}
+.validation-mode span {
+  display: grid;
+  gap: 2px;
+}
+.validation-mode small {
+  color: var(--muted);
+}
+.validation-dialog .ui-field {
+  margin-bottom: 14px;
+}
+@media (max-width: 560px) {
+  .validation-mode {
+    grid-template-columns: 1fr;
+  }
+}

@@ -2,15 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-import { apiPath } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
-import type { PrintableTicket } from '../domain/cash-ticket-receipt';
-import { openTicketWindow, POPUP_BLOCKED, printCashTicket } from './cash-ticket-printer';
+import { openTicketWindow, POPUP_BLOCKED, printCashTicket, requestTicket } from './cash-ticket-printer';
 
-/** Imprime le ticket de caisse de la commande issue d’un devis validé. */
+/** Imprime le ticket de caisse d’une vente entièrement payée. */
 @Component({
   selector: 'app-proforma-ticket-button',
   imports: [FeedbackComponent, UiIconComponent],
@@ -35,7 +33,8 @@ import { openTicketWindow, POPUP_BLOCKED, printCashTicket } from './cash-ticket-
   `,
 })
 export class ProformaTicketButtonComponent {
-  readonly proformaId = input.required<string>();
+  readonly sourceId = input.required<string>();
+  readonly source = input<'order' | 'proforma'>('proforma');
   readonly compact = input(false);
   readonly session = inject(SessionService);
   readonly busy = signal(false);
@@ -52,8 +51,7 @@ export class ProformaTicketButtonComponent {
       return;
     }
     this.busy.set(true);
-    this.http
-      .post<PrintableTicket>(apiPath('/sales-records/tickets/proforma/' + this.proformaId()), {})
+    requestTicket(this.http, this.source(), this.sourceId())
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.busy.set(false)),

@@ -9,7 +9,7 @@ describe('formulaire des documents de vente', () => {
     const list = template.slice(start, template.indexOf('</section>', start));
     const names = [...list.matchAll(/formControlName="(\w+)"/g)].map((match) => match[1]);
 
-    expect(names).toEqual(['quantity']);
+    expect(names).toEqual(['quantity', 'discount']);
   });
 });
 

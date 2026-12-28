@@ -6,18 +6,21 @@ import {
   accessibleActiveStoreIds,
   assertActiveStoreAccess,
 } from '../../../infrastructure/prisma/store-access';
-import { OrdersRepository } from '../application/orders.port';
+import { OrdersRepository, ValidationPayment } from '../application/orders.port';
 import { assertStoredSalesPricing } from './sales-pricing';
 import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
+import { PrismaPaymentsRepository } from './prisma-payments.repository';
 
 @Injectable()
 export class PrismaOrdersRepository implements OrdersRepository {
   private readonly proformas: PrismaProformasRepository;
+  private readonly payments: PrismaPaymentsRepository;
 
   constructor(private readonly prisma: PrismaService) {
     this.proformas = new PrismaProformasRepository(prisma);
+    this.payments = new PrismaPaymentsRepository(prisma);
   }
 
   // prettier-ignore
@@ -200,7 +203,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
    * Accepte le devis, crée sa commande et réserve le stock en une seule transaction :
    * si le stock manque, rien n’est modifié. Peut être relancé sans doublon.
    */
-  async validate(proformaId: string, actorId: string) {
+  async validate(proformaId: string, actorId: string, payment?: ValidationPayment) {
     try {
       return await this.prisma.$transaction(
         async (tx) => {
@@ -212,7 +215,15 @@ export class PrismaOrdersRepository implements OrdersRepository {
           const order = existing ?? (await this.convertWithin(tx, proformaId, actorId));
           if (order.status === 'CANCELLED')
             throw new ConflictException('La commande de ce devis a été annulée.');
-          if (order.status === 'DRAFT') return this.confirmWithin(tx, order.id, actorId);
+          if (order.status === 'DRAFT') {
+            const confirmed = await this.confirmWithin(tx, order.id, actorId);
+            if (!payment) return confirmed;
+            await this.collectWithin(tx, confirmed, actorId, payment);
+            return tx.salesOrder.findUniqueOrThrow({
+              where: { id: order.id },
+              include: { lines: { orderBy: { id: 'asc' } } },
+            });
+          }
           const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
           await assertActiveStoreAccess(
             tx,
@@ -229,6 +240,22 @@ export class PrismaOrdersRepository implements OrdersRepository {
         throw new ConflictException('Devis déjà converti ou numéro de commande déjà utilisé.');
       throw error;
     }
+  }
+
+  private async collectWithin(
+    tx: Prisma.TransactionClient,
+    order: { id: string; total: Prisma.Decimal },
+    actorId: string,
+    payment: ValidationPayment,
+  ): Promise<void> {
+    const amount = payment.mode === 'FULL' ? order.total : new Prisma.Decimal(payment.amount ?? 0);
+    if (payment.mode === 'PARTIAL' && !(amount.greaterThan(0) && amount.lessThan(order.total)))
+      throw new ConflictException('La première tranche doit être inférieure au total.');
+    await this.payments.recordWithin(tx, order.id, actorId, {
+      amount: amount.toFixed(2),
+      method: payment.method,
+      idempotencyKey: `validation-${order.id}`,
+    });
   }
 
   private async convertWithin(tx: Prisma.TransactionClient, proformaId: string, actorId: string) {

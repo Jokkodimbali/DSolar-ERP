@@ -647,13 +647,13 @@ class ProformasCreateProformaDto {
 
 [Controller source](../src/modules/sales/presentation/orders.controller.ts).
 
-| Méthode | Route                                    | Accès déclaré | Handler   |
-| ------- | ---------------------------------------- | ------------- | --------- |
-| GET     | `/api/v1/sales-orders`                   | sales.read    | `list`    |
-| GET     | `/api/v1/sales-orders/:id`               | sales.read    | `get`     |
-| POST    | `/api/v1/sales-orders/:id/cancel`        | sales.manage  | `cancel`  |
-| POST    | `/api/v1/sales-orders/:id/confirm`       | sales.manage  | `confirm` |
-| POST    | `/api/v1/sales-orders/from-proforma/:id` | sales.manage  | `convert` |
+| Méthode | Route                                        | Accès déclaré | Handler    |
+| ------- | -------------------------------------------- | ------------- | ---------- |
+| GET     | `/api/v1/sales-orders`                       | sales.read    | `list`     |
+| GET     | `/api/v1/sales-orders/:id`                   | sales.read    | `get`      |
+| POST    | `/api/v1/sales-orders/:id/cancel`            | sales.manage  | `cancel`   |
+| POST    | `/api/v1/sales-orders/:id/confirm`           | sales.manage  | `confirm`  |
+| POST    | `/api/v1/sales-orders/from-proforma/:id`     | sales.manage  | `convert`  |
 | POST    | `/api/v1/sales-orders/validate-proforma/:id` | sales.manage  | `validate` |
 
 ```typescript
@@ -796,15 +796,16 @@ summary(@CurrentUserId() actorId: string)
 
 [Controller source](../src/modules/sales/presentation/sales-records.controller.ts).
 
-| Méthode | Route                                    | Accès déclaré | Handler        |
-| ------- | ---------------------------------------- | ------------- | -------------- |
-| GET     | `/api/v1/sales-records/tickets`          | sales.read    | `tickets`      |
-| GET     | `/api/v1/sales-records/tickets/:id`      | sales.read    | `ticket`       |
+| Méthode | Route                                        | Accès déclaré | Handler          |
+| ------- | -------------------------------------------- | ------------- | ---------------- |
+| GET     | `/api/v1/sales-records/tickets`              | sales.read    | `tickets`        |
+| GET     | `/api/v1/sales-records/tickets/:id`          | sales.read    | `ticket`         |
 | POST    | `/api/v1/sales-records/tickets/proforma/:id` | sales.manage  | `proformaTicket` |
-| POST    | `/api/v1/sales-records/tickets/sync`     | sales.manage  | `syncTickets`  |
-| GET     | `/api/v1/sales-records/archives`         | sales.read    | `archives`     |
-| POST    | `/api/v1/sales-records/archives/sync`    | sales.manage  | `syncArchives` |
-| GET     | `/api/v1/sales-records/archives/:id/pdf` | sales.read    | `pdf`          |
+| POST    | `/api/v1/sales-records/tickets/order/:id`    | sales.manage  | `orderTicket`    |
+| POST    | `/api/v1/sales-records/tickets/sync`         | sales.manage  | `syncTickets`    |
+| GET     | `/api/v1/sales-records/archives`             | sales.read    | `archives`       |
+| POST    | `/api/v1/sales-records/archives/sync`        | sales.manage  | `syncArchives`   |
+| GET     | `/api/v1/sales-records/archives/:id/pdf`     | sales.read    | `pdf`            |
 
 ```typescript
 tickets(@Query('day') day: string, @CurrentUserId() actorId: string)

@@ -78,6 +78,7 @@ export interface ProformaPreviewLine {
   tax: string;
   total: string;
   priced: boolean;
+  discount: string | null;
 }
 
 export interface ProformaPreviewTotals {
@@ -102,6 +103,7 @@ export function buildProformaPreview(
     return {
       name: productName(line.productId) || 'Article à sélectionner',
       quantity: line.quantity,
+      discount: Number(line.discount) > 0 ? line.discount : null,
       unitPrice: priced.unitPrice !== null ? centsToAmount(priced.unitPrice) : null,
       taxRate: priced.taxRate !== null ? formatTaxRate(line.taxRate) : null,
       ht: centsToAmount(priced.htCents),

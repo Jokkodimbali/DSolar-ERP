@@ -1,5 +1,7 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { openTicketWindow, printCashTicket, requestTicket } from './cash-ticket-printer';
+import { ProformaTicketButtonComponent } from './proforma-ticket-button.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -41,12 +43,14 @@ import { SalesDocumentButtonComponent } from './sales-document-button.component'
     ModalComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
+    ProformaTicketButtonComponent,
   ],
   templateUrl: './order-payments.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrderPaymentsPage {
   private readonly api = inject(PaymentsApi);
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   readonly session = inject(SessionService);
@@ -142,16 +146,20 @@ export class OrderPaymentsPage {
       sessionStorage.setItem(this.storage, JSON.stringify(input));
       this.pending.set(input);
       this.confirmation.set(null);
-      this.resume();
+      // Le règlement du solde imprime le ticket ; la fenêtre doit s’ouvrir pendant le clic.
+      const settles = Number(input.amount) === Number(this.summary()?.remaining);
+      this.resume(settles ? openTicketWindow() : null);
     } catch {
       this.error.set('Impossible de conserver la demande. Aucun règlement envoyé.');
     }
   }
 
-  resume(): void {
+  resume(popup: Window | null = null): void {
     const input = this.pending();
-    if (!input || this.busy() || this.loading() || this.blocked() || !this.session.can('sales.manage'))
+    if (!input || this.busy() || this.loading() || this.blocked() || !this.session.can('sales.manage')) {
+      popup?.close();
       return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.api
@@ -161,6 +169,7 @@ export class OrderPaymentsPage {
         next: (summary) => {
           this.busy.set(false);
           this.summary.set(summary);
+          if (popup) this.printTicket(popup);
           try {
             if (this.storage) sessionStorage.removeItem(this.storage);
             this.pending.set(null);
@@ -170,6 +179,7 @@ export class OrderPaymentsPage {
           }
         },
         error: (error: unknown) => {
+          popup?.close();
           this.busy.set(false);
           if (error instanceof HttpErrorResponse && error.status === 400) {
             try {
@@ -181,6 +191,18 @@ export class OrderPaymentsPage {
           }
           this.error.set(errorMessage(error) + ' En cas de résultat incertain, reprenez le même règlement.');
           this.load();
+        },
+      });
+  }
+
+  private printTicket(popup: Window): void {
+    requestTicket(this.http, 'order', this.orderId())
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (ticket) => printCashTicket(popup, ticket),
+        error: (error: unknown) => {
+          popup.close();
+          this.error.set(errorMessage(error));
         },
       });
   }

@@ -291,6 +291,19 @@
                   <small class="field-error">Saisissez une quantité entière supérieure à zéro.</small>
                   }
                 </label>
+                @if (canDiscount()) {
+                <label class="ui-field document-discount-field">
+                  Remise (FCFA)
+                  <input
+                    formControlName="discount"
+                    inputmode="numeric"
+                    [appNumericInput]="0"
+                    (blur)="line.controls.discount.value || line.controls.discount.setValue('0')"
+                  />
+                </label>
+                } @else if (+line.controls.discount.value) {
+                <p class="muted small">Remise : {{ previewMoney(line.controls.discount.value) }}</p>
+                }
                 <button
                   class="document-remove-line"
                   type="button"
@@ -714,7 +727,12 @@
             </div>
             @for (line of proformaPreview().lines; track $index) {
             <div class="paper-table-row">
-              <span><strong>{{ line.name }}</strong></span>
+              <span
+                ><strong>{{ line.name }}</strong>
+                @if (line.discount) {
+                <small>Remise : {{ previewMoney(line.discount) }}</small>
+                }
+              </span>
               <span class="paper-number">{{ (line.quantity | trimZeros) || '—' }}</span>
               <span class="paper-number"
                 >{{ line.unitPrice !== null ? previewAmount(line.unitPrice) : '—' }}</span
@@ -765,7 +783,12 @@
             </div>
             } } @else { @for (line of selected.lines; track line.id) {
             <div class="paper-table-row">
-              <span><strong>{{ line.product }}</strong><small>{{ line.sku }}</small></span>
+              <span
+                ><strong>{{ line.product }}</strong><small>{{ line.sku }}</small>
+                @if (+line.rawDiscount) {
+                <small>Remise : {{ line.discount }}</small>
+                }
+              </span>
               <span>{{ line.quantity | trimZeros }}</span><strong>{{ line.total }}</strong>
             </div>
             } }

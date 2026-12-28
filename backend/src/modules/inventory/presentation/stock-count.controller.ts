@@ -56,7 +56,7 @@ export class StockCountController {
   }
 
   @Get(':id/export/pdf')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   @ApiProduces('application/pdf')
   async exportPdf(
     @Param('id', ParseUUIDPipe) id: string,
@@ -70,7 +70,7 @@ export class StockCountController {
   }
 
   @Get(':id/export/xlsx')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.manage')
   @ApiProduces('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   async exportXlsx(
     @Param('id', ParseUUIDPipe) id: string,
