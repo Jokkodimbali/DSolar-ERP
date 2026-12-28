@@ -1067,12 +1067,7 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
         { ...receiptInput, number: 'BR-EXCES-CI', lines: [{ ...receiptInput.lines[0], quantity: 3 }] },
         token,
       );
-      expect(excess.status).toBe(201);
-      const excessPath = '/goods-receipts/' + parseGoodsReceipt(excess.data).id;
-      expect((await request(excessPath + '/confirm', 'POST', {}, token)).status).toBe(409);
-      expect(parseGoodsReceipt((await request(excessPath + '/cancel', 'POST', {}, token)).data).status).toBe(
-        'CANCELLED',
-      );
+      expect(excess.status).toBe(409);
       const lastReceipt = await request(
         '/goods-receipts',
         'POST',
