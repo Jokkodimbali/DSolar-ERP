@@ -229,6 +229,42 @@ describe('PrismaGoodsReceiptsRepository.confirm', () => {
     expect(tx.goodsReceipt.create).not.toHaveBeenCalled();
   });
 
+  it('refuse dès la création une quantité supérieure au reste à recevoir', async () => {
+    const tx = {
+      store: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
+      userStoreAccess: { findUnique: jest.fn().mockResolvedValue({ userId: 'actor-id' }) },
+      purchaseOrder: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'order-id',
+          status: 'PARTIALLY_DELIVERED',
+          lines: [{ productId: 'product-id', quantity: new Prisma.Decimal(10) }],
+        }),
+      },
+      goodsReceipt: {
+        create: jest.fn(),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ lines: [{ productId: 'product-id', quantity: new Prisma.Decimal(6) }] }]),
+      },
+    };
+    const repository = new PrismaGoodsReceiptsRepository({
+      $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    } as unknown as PrismaService);
+    await expect(
+      repository.create(
+        {
+          number: 'REC-02',
+          storeId: 'store-id',
+          purchaseOrderId: 'order-id',
+          lines: [{ productId: 'product-id', quantity: 5, unitCost: 10 }],
+        },
+        'actor-id',
+      ),
+    ).rejects.toThrow('Quantité supérieure au reste à recevoir de la commande.');
+    expect(tx.goodsReceipt.create).not.toHaveBeenCalled();
+  });
+
   it('refuse un produit absent de la commande fournisseur', async () => {
     const tx = {
       store: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },

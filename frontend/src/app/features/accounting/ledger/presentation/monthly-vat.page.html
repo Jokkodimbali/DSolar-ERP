@@ -1,9 +1,9 @@
+<app-page-header
+  eyebrow="COMPTABILITÉ"
+  heading="TVA mensuelle"
+  description="Ventes, avoirs, achats et dépenses du mois. Vérifiez les montants avant la déclaration officielle."
+/>
 <section class="panel monthly-vat-page">
-  <header>
-    <p class="eyebrow">FISCALITÉ</p>
-    <h2>Tableau mensuel de TVA</h2>
-    <p>Ventes, avoirs, achats et dépenses du mois. Vérifiez les montants avant la déclaration officielle.</p>
-  </header>
   <div class="monthly-vat-toolbar">
     <label class="ui-field monthly-vat-period"
       >Période <input type="month" [value]="month()" (change)="selectMonth($event)"

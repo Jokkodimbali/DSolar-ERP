@@ -1,4 +1,4 @@
-import { TrimZerosPipe } from '../../../shared/ui/trim-zeros.pipe';
+import { TrimZerosPipe, trimZeros } from '../../../shared/ui/trim-zeros.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -42,10 +42,17 @@ import {
   type parseTransfer,
   type parseCount,
 } from '../domain/workflow.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
+import { unitLabel } from '../../../shared/ui/unit-label.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-stock-workflows-page',
   imports: [
+    PageHeaderComponent,
+    UnitLabelPipe,
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     FeedbackComponent,
@@ -141,8 +148,8 @@ export class StockWorkflowsPage {
   };
   readonly costSourceLabel = (source: string | null) =>
     ({
-      PERIOD_CMP: 'CMP périodique',
-      CURRENT_CMP: 'CMP actualisé',
+      PERIOD_CMP: 'Coût moyen de la période',
+      CURRENT_CMP: 'Coût moyen actualisé',
       OPENING_IMPORT: 'Import initial',
     })[source ?? ''] ?? 'Non valorisé';
   readonly countReady = computed(() => {
@@ -360,7 +367,7 @@ export class StockWorkflowsPage {
       this.confirmation.set('start');
       return;
     }
-    this.number.set('TR-' + crypto.randomUUID().toUpperCase());
+    this.number.set('TR-' + crypto.randomUUID().slice(0, 12).toUpperCase());
     this.origin.set(this.store());
     this.destination.set('');
     this.destinationError.set('');
@@ -500,7 +507,7 @@ export class StockWorkflowsPage {
             const quantity = wholeQuantityInput(line.quantity, true);
             if (quantityExceedsAvailable(quantity, line.available)) {
               errors[line.productId] =
-                `La quantité dépasse le stock disponible (${line.available} ${line.unit}).`;
+                `La quantité dépasse le stock disponible (${trimZeros(line.available)} ${unitLabel(line.unit, line.available)}).`;
               return [];
             }
             return [{ productId: line.productId, quantity }];
@@ -575,7 +582,9 @@ export class StockWorkflowsPage {
           ]),
         ),
       );
-      this.success.set('Une réception précédente est à vérifier. Réessayez avec la même clé.');
+      this.success.set(
+        'Une réception précédente est à vérifier. Réessayez : elle ne sera pas enregistrée deux fois.',
+      );
     } catch {
       this.error.set('Réception conservée illisible. Vérifiez l’historique avant une nouvelle saisie.');
     }

@@ -35,7 +35,7 @@ describe('Valorisation périodique au coût moyen pondéré', () => {
     });
     expect(result).toEqual({
       ok: false,
-      error: 'Stock positif sans quantité disponible pour calculer le CMP.',
+      error: 'Stock positif sans quantité disponible pour calculer le coût moyen.',
     });
   });
 

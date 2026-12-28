@@ -9,7 +9,7 @@
 @if (created(); as result) {
 <section class="panel workflow-success">
   <app-feedback
-    [message]="'Proforma ' + result.number + (editId ? ' modifiée.' : ' créée.')"
+    [message]="'Devis proforma ' + result.number + (editId ? ' modifié.' : ' créé.')"
     kind="success"
   />
   <dl class="metrics">
@@ -22,7 +22,7 @@
       <dd>{{ labels[result.status] }}</dd>
     </div>
     <div>
-      <dt>Total TTC calculé par le serveur</dt>
+      <dt>Total TTC</dt>
       <dd>{{ money(result.total) }}</dd>
     </div>
   </dl>
@@ -180,7 +180,7 @@
     </div>
     <p class="muted small">
       Le prix et le taux fiscal sont saisis explicitement. Les calculs, arrondis et règles de remise sont
-      vérifiés par le serveur.
+      vérifiés à l’enregistrement.
     </p>
     <div class="ui-actions">
       <button

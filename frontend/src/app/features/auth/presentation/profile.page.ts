@@ -8,10 +8,11 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../application/session.service';
 import { ProfileApi } from '../infrastructure/profile.api';
 import type { PublicIdentity } from '../domain/auth.contract';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-profile-page',
-  imports: [ReactiveFormsModule, FeedbackComponent, UiIconComponent],
+  imports: [PageHeaderComponent, ReactiveFormsModule, FeedbackComponent, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile.page.html',
   styleUrl: './profile.page.css',

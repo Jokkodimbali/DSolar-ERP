@@ -36,8 +36,10 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(240);
+    expect(operations).toHaveLength(246);
     expect(doc.paths['/api/v1/accounting/vat/monthly']?.get).toBeDefined();
+    expect(doc.paths['/api/v1/sales-records/tickets']?.get).toBeDefined();
+    expect(doc.paths['/api/v1/sales-records/archives/{id}/pdf']?.get).toBeDefined();
     // Une facture reprend toujours les prix de sa commande : aucune route ne la modifie.
     expect(doc.paths['/api/v1/invoices/{id}']?.put).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/setup']).toBeUndefined();

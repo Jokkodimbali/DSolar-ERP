@@ -41,10 +41,14 @@ import {
   parsePendingReceipt,
   receiptStorageKey,
 } from '../infrastructure/pending-goods-receipt';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-goods-receipts-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -160,7 +164,7 @@ export class GoodsReceiptsPage {
     this.error.set('');
     this.success.set('');
     this.creating.set(true);
-    this.reference.set('BR-' + crypto.randomUUID().toUpperCase());
+    this.reference.set('BR-' + crypto.randomUUID().slice(0, 12).toUpperCase());
     this.destination.set('');
     this.lookup('', 1);
   }

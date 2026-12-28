@@ -15,10 +15,12 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-stores-page',
   imports: [
+    PluralPipe,
     ReactiveFormsModule,
     PageHeaderComponent,
     FeedbackComponent,

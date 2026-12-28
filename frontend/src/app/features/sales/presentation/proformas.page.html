@@ -149,7 +149,7 @@
     (submit)="$event.preventDefault(); filter(queryInput.value, statusInput.value)"
   >
     <label class="ui-field">
-      Rechercher
+      Recherche
       <input #queryInput type="search" maxlength="120" placeholder="Référence ou client" [value]="query()" />
     </label>
     <label class="ui-field">
@@ -161,7 +161,9 @@
         }
       </select>
     </label>
-    <button type="submit" class="primary" [disabled]="loading() || busy() || !!pending()">Filtrer</button>
+    <button type="submit" class="secondary" [disabled]="loading() || busy() || !!pending()">
+      Rechercher
+    </button>
     <button type="button" class="secondary" [disabled]="loading() || busy() || !!pending()" (click)="load()">
       Actualiser
     </button>
@@ -169,7 +171,9 @@
   @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des devis…</p>
   }
-  <div class="list-summary"><strong>{{ data.total }}</strong><span>devis trouvé(s)</span></div>
+  <div class="list-summary">
+    <strong>{{ data.total }}</strong><span>devis {{ data.total | plural:'trouvé' }}</span>
+  </div>
   <div class="ui-table" role="region" aria-label="Liste des devis proforma" tabindex="0">
     <table>
       <thead>
@@ -265,7 +269,7 @@
 } @if (pending(); as action) {
 <app-confirm
   [heading]="actionLabels[action] + ' ?'"
-  [description]="action === 'convert' ? 'Une seule commande brouillon sera associée à ce devis. Aucun stock ne sera réservé avant sa confirmation.' : 'Le serveur vérifiera à nouveau le statut, les droits d’accès et les règles commerciales avant d’enregistrer cette opération.'"
+  [description]="action === 'convert' ? 'Une seule commande brouillon sera associée à ce devis. Aucun stock ne sera réservé avant sa confirmation.' : 'Le statut du devis et vos droits seront vérifiés avant l’enregistrement.'"
   [busy]="busy()"
   (confirmed)="apply()"
   (cancelled)="pending.set(null)"

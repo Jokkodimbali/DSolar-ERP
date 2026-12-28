@@ -29,7 +29,7 @@ export class ProformasService {
     const number = input.number?.trim().toUpperCase() || newProformaReference();
     if (!isProformaReference(number))
       throw new BadRequestException(
-        'La référence proforma doit contenir cinq caractères alphanumériques après PF-.',
+        'La référence du devis proforma doit contenir cinq caractères alphanumériques après PF-.',
       );
     this.validateLines(input);
     this.validateExpiry(input.expiresAt);
@@ -50,7 +50,7 @@ export class ProformasService {
     const number = input.number?.trim().toUpperCase();
     if (number && !isProformaReference(number))
       throw new BadRequestException(
-        'La référence proforma doit contenir cinq caractères alphanumériques après PF-.',
+        'La référence du devis proforma doit contenir cinq caractères alphanumériques après PF-.',
       );
     this.validateLines(input);
     this.validateExpiry(input.expiresAt);

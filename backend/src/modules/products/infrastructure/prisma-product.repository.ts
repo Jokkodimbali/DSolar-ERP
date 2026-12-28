@@ -282,7 +282,7 @@ export class PrismaProductRepository implements ProductRepository {
   }
   private mapError(e: unknown) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      if (e.code === 'P2002') throw new ConflictException('Ce SKU existe déjà.');
+      if (e.code === 'P2002') throw new ConflictException('Cette référence de produit existe déjà.');
       if (e.code === 'P2003') throw new BadReferenceException();
       if (e.code === 'P2025') throw new NotFoundException('Produit introuvable.');
     }

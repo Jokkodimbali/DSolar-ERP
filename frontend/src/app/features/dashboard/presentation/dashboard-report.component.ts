@@ -16,6 +16,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { errorMessage } from '../../../core/api/http-error';
 import type { ReportDefinition, ReportView } from '../domain/dashboard-reports.contract';
 import { DashboardReportsApi } from '../infrastructure/dashboard-reports.api';
+import { auditActionLabel, auditEntityLabel } from '../../audit/presentation/audit-labels';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
 
 @Component({
@@ -27,6 +28,8 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
 export class DashboardReportComponent implements OnInit {
   readonly definition = input.required<ReportDefinition>();
   readonly compact = input(false);
+  readonly actionLabel = auditActionLabel;
+  readonly entityLabel = auditEntityLabel;
   private readonly api = inject(DashboardReportsApi);
   private readonly destroy = inject(DestroyRef);
   private readonly preferences = inject(ApplicationPreferencesService);

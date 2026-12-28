@@ -16,6 +16,13 @@ describe('validateSupplierInvoiceFile', () => {
     expect(result.sizeBytes).toBe(result.data.length);
   });
 
+  it('rétablit les accents d’un nom de fichier transmis en UTF-8', () => {
+    const received = Buffer.from('facture été n°3.pdf', 'utf8').toString('latin1');
+    expect(validateSupplierInvoiceFile({ originalname: received, buffer: pdf() }).fileName).toBe(
+      'facture été n°3.pdf',
+    );
+  });
+
   it('rejects non-PDF content even when the file name says PDF', () => {
     expect(() =>
       validateSupplierInvoiceFile({ originalname: 'facture.pdf', buffer: Buffer.from('not a PDF') }),

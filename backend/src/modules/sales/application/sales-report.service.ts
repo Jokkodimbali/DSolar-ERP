@@ -17,7 +17,7 @@ export class SalesReportService {
 
   async summary(actorId: string) {
     if (!(await this.reports.isActiveAdmin(actorId)))
-      throw new ForbiddenException('Rapport financier réservé au super administrateur.');
+      throw new ForbiddenException('Rapport financier réservé au administrateur.');
     const snapshot = await this.reports.snapshot(actorId);
     const total = snapshot.orders.reduce((sum, group) => sum + cents(group.total), 0n);
     const collected = snapshot.orders.reduce((sum, group) => sum + cents(group.amountPaid), 0n);

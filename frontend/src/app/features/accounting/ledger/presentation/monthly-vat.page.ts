@@ -11,10 +11,17 @@ import type { DocumentFormat } from '../infrastructure/document-type';
 import { MonthlyVatApi } from '../infrastructure/monthly-vat.api';
 import { VatDocumentsComponent } from './vat-documents.component';
 import { VatPaymentsComponent } from './vat-payments.component';
+import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-monthly-vat-page',
-  imports: [FeedbackComponent, UiIconComponent, VatDocumentsComponent, VatPaymentsComponent],
+  imports: [
+    PageHeaderComponent,
+    FeedbackComponent,
+    UiIconComponent,
+    VatDocumentsComponent,
+    VatPaymentsComponent,
+  ],
   templateUrl: './monthly-vat.page.html',
   styleUrl: './monthly-vat.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

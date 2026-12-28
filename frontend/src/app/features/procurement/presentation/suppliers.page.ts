@@ -22,12 +22,16 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type SupplierDetailTab = 'profile' | 'purchases' | 'invoices';
 
 @Component({
   selector: 'app-suppliers-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     AutoFilterSubmitDirective,
     ReactiveFormsModule,
     ConfirmComponent,

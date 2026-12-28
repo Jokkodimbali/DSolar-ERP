@@ -9,12 +9,13 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import type { parseCategories } from '../domain/expense.contract';
 import { ExpensesApi } from '../infrastructure/expenses.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 type ExpenseCategory = ReturnType<typeof parseCategories>[number];
 
 @Component({
   selector: 'app-expense-category-settings',
-  imports: [ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [PluralPipe, ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './expense-category-settings.component.html',
   styleUrl: './expense-category-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -136,7 +136,7 @@ export class SalesWhatsAppShareButtonComponent {
     const name = this.recipientName().trim();
     const greeting = name ? 'Bonjour ' + name + ',' : 'Bonjour,';
     const reference = this.reference().trim();
-    const subject = reference ? 'notre devis pro forma ' + reference : 'notre devis pro forma';
+    const subject = reference ? 'notre devis proforma ' + reference : 'notre devis proforma';
     const total = this.total().trim();
     const amount = /^\d{1,16}(?:\.\d{1,2})?$/.test(total) ? formatMoney(total) : '';
     const company = this.companyName().trim() || 'L’équipe commerciale';

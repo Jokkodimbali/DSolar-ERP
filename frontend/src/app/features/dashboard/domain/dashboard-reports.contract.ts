@@ -135,7 +135,7 @@ export interface ReportView {
 }
 
 function invalid(): never {
-  throw new Error('Rapport serveur invalide.');
+  throw new Error('Rapport reçu invalide. Rechargez la page.');
 }
 
 function cell(value: unknown, kind: Kind, timeZone: string): string {
@@ -237,7 +237,7 @@ export function revenueAxis(amounts: readonly string[]): string[] {
     const magnitude = abs(tick);
     const sign = tick < 0n ? '-' : '';
     const fraction = String(magnitude % 100n).padStart(2, '0');
-    const whole = String(magnitude / 100n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '\\u202f');
+    const whole = String(magnitude / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
     return sign + whole + (fraction === '00' ? '' : ',' + fraction);
   });
 }

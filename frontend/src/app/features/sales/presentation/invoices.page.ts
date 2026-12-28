@@ -29,11 +29,13 @@ import { CustomersApi } from '../infrastructure/customers.api';
 import { InvoicesApi } from '../infrastructure/invoices.api';
 import { OrderViewApi } from '../infrastructure/order-view.api';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-invoices-page',
   host: { class: 'sales-page sales-page--invoices' },
   imports: [
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,

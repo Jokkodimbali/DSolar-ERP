@@ -36,7 +36,7 @@ export function documentFilename(document: SalesDocument): string {
 
 export async function validatePdf(blob: Blob): Promise<Blob> {
   if (blob.type.split(';')[0]?.trim().toLowerCase() !== 'application/pdf' || blob.size < 8)
-    throw new Error('Le serveur n’a pas renvoyé un document PDF valide.');
+    throw new Error('Le document PDF reçu n’est pas valide. Réessayez.');
   const signature = await blob.slice(0, 8).text();
   if (!/^%PDF-[12]\.\d$/.test(signature)) throw new Error('Signature PDF invalide.');
   return blob;

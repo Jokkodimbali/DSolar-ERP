@@ -5,7 +5,7 @@ const labels: Record<string, string> = {
   legalName: 'raison sociale',
   tradeName: 'nom commercial',
   sku: 'référence produit',
-  email: 'adresse électronique',
+  email: 'adresse e-mail',
   password: 'mot de passe',
   phone: 'téléphone',
   quantity: 'quantité',
@@ -49,8 +49,8 @@ const labels: Record<string, string> = {
   unitCost: 'coût unitaire',
   method: 'mode de paiement',
   externalReference: 'référence externe',
-  idempotencyKey: 'clé de déduplication',
-  operationKey: 'clé d’opération',
+  idempotencyKey: 'identifiant de l’opération',
+  operationKey: 'identifiant de l’opération',
   expiresAt: 'date d’expiration',
   from: 'date de début',
   to: 'date de fin',
@@ -61,15 +61,64 @@ const labels: Record<string, string> = {
   missing: 'quantité manquante',
   registerId: 'caisse',
   sessionId: 'session de caisse',
+  active: 'actif',
+  additionalPhones: 'autres téléphones',
+  amountHt: 'montant hors taxes',
+  attributes: 'caractéristiques',
+  availability: 'disponibilité',
+  confirmNewPassword: 'confirmation du nouveau mot de passe',
+  counted: 'quantité comptée',
+  currentPassword: 'mot de passe actuel',
+  defaultTaxRate: 'taux de TVA par défaut',
+  direction: 'sens du mouvement',
+  effectiveAt: 'date d’effet',
+  family: 'section de produits',
+  finalize: 'clôture de la réception',
+  initialPurchasePrice: 'prix d’achat',
+  initialSalePrice: 'prix de vente',
+  invoiceLineId: 'ligne de facture',
+  isSolarPlant: 'centrale solaire',
+  issuedAt: 'date de la facture',
+  legalBasis: 'base légale',
+  lineId: 'ligne du transfert',
+  netAmount: 'montant hors taxes',
+  newPassword: 'nouveau mot de passe',
+  number: 'numéro',
+  outstanding: 'reste à recevoir',
+  parentId: 'catégorie parente',
+  paymentId: 'paiement',
+  productIds: 'produits',
+  productSku: 'référence produit',
+  proformaId: 'devis',
+  purchaseOrderId: 'commande d’achat',
+  purchasePrice: 'prix d’achat',
+  rate: 'taux',
+  receiptId: 'réception',
+  receiptLineId: 'ligne de réception',
+  reference: 'référence',
+  refreshToken: 'session',
+  roleCodes: 'rôles',
+  salePrice: 'prix de vente',
+  serialIds: 'numéros de série',
+  serials: 'numéros de série',
+  shareCapital: 'capital social',
+  signatureUrl: 'signature',
+  stampUrl: 'cachet',
+  storeCode: 'code du magasin',
+  storeIds: 'magasins',
+  taxAmount: 'montant de TVA',
+  taxDeductible: 'TVA déductible',
+  unit: 'unité',
+  value: 'valeur',
 };
 
 const messages: Record<string, string> = {
   isString: 'doit être un texte.',
   isNotEmpty: 'est obligatoire.',
   isDefined: 'est obligatoire.',
-  isEmail: 'doit être une adresse électronique valide.',
-  isUUID: 'doit être un identifiant UUID valide.',
-  isBoolean: 'doit être un booléen (true ou false).',
+  isEmail: 'doit être une adresse e-mail valide.',
+  isUuid: 'n’est pas un identifiant valide.',
+  isBoolean: 'doit être « oui » ou « non ».',
   isInt: 'doit être un nombre entier.',
   isNumber: 'doit être un nombre valide avec la précision autorisée.',
   isNumberString: 'doit être un nombre décimal valide.',
@@ -80,22 +129,21 @@ const messages: Record<string, string> = {
   isNegative: 'doit être strictement négatif.',
   isObject: 'doit être un objet valide.',
   isDate: 'doit être une date valide.',
-  isISO8601: 'doit respecter le format de date ISO 8601.',
+  isIso8601: 'doit être une date valide.',
   isNotEmptyObject: 'ne doit pas être vide.',
   isMilitaryTime: 'doit respecter le format horaire HH:mm.',
   arrayNotEmpty: 'doit contenir au moins un élément.',
-  isDateString: 'doit être une date ISO valide.',
+  isDateString: 'doit être une date valide.',
   isEnum: 'contient une valeur non autorisée.',
   isIn: 'contient une valeur non autorisée.',
   matches: 'ne respecte pas le format attendu.',
   whitelistValidation: 'n’est pas un champ autorisé.',
   nestedValidation: 'doit contenir un objet ou une liste valide.',
-  isUrl: 'doit être une URL valide.',
+  isUrl: 'doit être une adresse web valide.',
 };
 
 function constraintMessage(key: string, raw: string): string {
-  if (key === 'isIn' && /following values: true, false$/.test(raw))
-    return 'doit valoir true (oui) ou false (non).';
+  if (key === 'isIn' && /following values: true, false$/.test(raw)) return 'doit être « oui » ou « non ».';
   const number = raw.match(
     /(?:at most|at least|less than|greater than|equal to|than|to|longer than|shorter than|more than)\s+(-?\d+(?:\.\d+)?)/i,
   )?.[1];
@@ -104,6 +152,12 @@ function constraintMessage(key: string, raw: string): string {
       return number ? 'ne doit pas dépasser ' + number + ' caractères.' : 'est trop long.';
     case 'minLength':
       return number ? 'doit contenir au moins ' + number + ' caractères.' : 'est trop court.';
+    case 'isLength': {
+      const [least, most] = raw.match(/\d+/g) ?? [];
+      return least && most
+        ? 'doit contenir entre ' + least + ' et ' + most + ' caractères.'
+        : 'n’a pas la longueur attendue.';
+    }
     case 'min':
       return number ? 'doit être supérieur ou égal à ' + number + '.' : 'est inférieur au minimum autorisé.';
     case 'max':
@@ -117,14 +171,15 @@ function constraintMessage(key: string, raw: string): string {
   }
 }
 
-export function frenchValidationErrors(errors: ValidationError[], parent = ''): string[] {
+export function frenchValidationErrors(errors: ValidationError[], line?: number): string[] {
   return errors.flatMap((error) => {
-    const field = parent
-      ? parent + '.' + (labels[error.property] ?? error.property)
-      : (labels[error.property] ?? error.property);
+    const isLine = /^\d+$/.test(error.property);
+    const current = isLine ? Number(error.property) + 1 : line;
+    const field = isLine ? 'ligne' : (labels[error.property] ?? error.property);
+    const start = current === undefined ? 'Le champ' : 'Ligne ' + current + ' : le champ';
     const own = Object.entries(error.constraints ?? {}).map(
-      ([key, raw]) => 'Le champ « ' + field + ' » ' + constraintMessage(key, raw),
+      ([key, raw]) => start + ' « ' + field + ' » ' + constraintMessage(key, raw),
     );
-    return [...own, ...frenchValidationErrors(error.children ?? [], field)];
+    return [...own, ...frenchValidationErrors(error.children ?? [], current)];
   });
 }

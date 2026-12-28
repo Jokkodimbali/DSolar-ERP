@@ -23,11 +23,13 @@ import {
   type parseCustomerPage,
 } from '../domain/customer.contract';
 import { CustomersApi } from '../infrastructure/customers.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-customers-page',
   host: { class: 'sales-page sales-page--customers' },
   imports: [
+    PluralPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,

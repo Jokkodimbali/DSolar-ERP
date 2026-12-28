@@ -1,4 +1,6 @@
 import { isRecord } from '../../../core/api/api-contract';
+import { plural } from '../../../shared/ui/plural.pipe';
+import { unitLabel } from '../../../shared/ui/unit-label.pipe';
 import type { Permission } from '../../auth/domain/auth.contract';
 
 export interface NotificationItem {
@@ -10,6 +12,15 @@ export interface NotificationItem {
   readonly storeId: string | null;
   readonly orderId: string | null;
 }
+/** Les alertes déjà enregistrées contiennent « 4 PIECE disponible(s) » : on les affiche en français courant. */
+export function notificationTitle(title: string): string {
+  return title.replace(
+    /(\d+(?:[.,]\d+)?) (\S+) disponible\(s\)/g,
+    (_, quantity: string, unit: string) =>
+      `${quantity} ${unitLabel(unit, quantity.replace(',', '.'))} ${plural(Number(quantity.replace(',', '.')), 'disponible')}`,
+  );
+}
+
 export interface PageLink {
   readonly path: readonly string[];
   readonly query?: Record<string, string>;
@@ -21,7 +32,7 @@ export interface NotificationFeed {
 }
 
 function invalid(): never {
-  throw new Error('Notifications serveur invalides.');
+  throw new Error('Notifications reçues invalides. Rechargez la page.');
 }
 
 export function notificationId(value: unknown): string {
@@ -55,7 +66,7 @@ export function parseFeed(value: unknown): NotificationFeed {
       return invalid();
     return {
       id: notificationId(item['id']),
-      title: item['title'],
+      title: notificationTitle(item['title']),
       action: item['action'],
       createdAt: item['createdAt'],
       read: item['read'],

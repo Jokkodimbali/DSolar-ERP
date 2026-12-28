@@ -31,17 +31,17 @@ export function calculateWeightedAverageStock(input: StockCmpInput): StockCmpRes
     ) ||
     input.closingQuantity.lt(0)
   )
-    return { ok: false, error: 'Quantités ou coûts CMP incohérents pour un produit.' };
+    return { ok: false, error: 'Quantités ou coûts moyens incohérents pour un produit.' };
   if (openingQuantity.isZero() && openingValue.gt(0))
     return { ok: false, error: 'Une valeur initiale existe sans quantité de stock correspondante.' };
   if (returnQuantity.gt(openingQuantity.plus(purchaseQuantity)))
     return { ok: false, error: 'Les retours fournisseurs dépassent les quantités valorisables.' };
   if (availableValue.lt(0))
-    return { ok: false, error: 'Quantités ou coûts CMP incohérents pour un produit.' };
+    return { ok: false, error: 'Quantités ou coûts moyens incohérents pour un produit.' };
   if (input.closingQuantity.gt(0) && availableQuantity.isZero())
-    return { ok: false, error: 'Stock positif sans quantité disponible pour calculer le CMP.' };
+    return { ok: false, error: 'Stock positif sans quantité disponible pour calculer le coût moyen.' };
   if (availableQuantity.gt(0) && availableValue.isZero())
-    return { ok: false, error: 'Valeur d’achat absente pour calculer le CMP.' };
+    return { ok: false, error: 'Valeur d’achat absente pour calculer le coût moyen.' };
 
   const averageCost = availableQuantity.gt(0)
     ? availableValue.div(availableQuantity).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP)

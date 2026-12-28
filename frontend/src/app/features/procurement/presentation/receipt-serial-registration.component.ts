@@ -7,6 +7,7 @@ import { SessionService } from '../../auth/application/session.service';
 import type { GoodsReceipt } from '../domain/goods-receipt.contract';
 import { serialRegistration } from '../domain/serial-registration.contract';
 import { SupplierReturnsApi } from '../infrastructure/supplier-returns.api';
+import { plural } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-receipt-serial-registration',
@@ -100,7 +101,10 @@ export class ReceiptSerialRegistrationComponent {
         )
         .subscribe({
           next: (items) => {
-            this.success.set(items.length + ' numéro(s) de série enregistré(s).');
+            this.success.set(
+              items.length +
+                plural(items.length, ' numéro de série enregistré.', ' numéros de série enregistrés.'),
+            );
             this.value.set('');
           },
           error: (error: unknown) =>

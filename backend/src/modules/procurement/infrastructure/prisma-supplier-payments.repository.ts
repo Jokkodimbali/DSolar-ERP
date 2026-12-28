@@ -4,6 +4,8 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { recordDrawerMovement } from '../../treasury/infrastructure/cash-drawer-movement';
 import { NewSupplierPayment, SupplierPaymentsPort } from '../application/supplier-payments.port';
 import { loadSupplierSettlement } from './supplier-settlement-query';
+import { francs } from '../../../shared/french-money';
+import { conflictMessage } from '../../../shared/unique-conflict';
 
 @Injectable()
 export class PrismaSupplierPaymentsRepository implements SupplierPaymentsPort {
@@ -16,7 +18,7 @@ export class PrismaSupplierPaymentsRepository implements SupplierPaymentsPort {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))
-        throw new ConflictException('Opération concurrente ou déjà enregistrée.');
+        throw new ConflictException(conflictMessage(error));
       throw error;
     }
   }
@@ -46,9 +48,7 @@ export class PrismaSupplierPaymentsRepository implements SupplierPaymentsPort {
       const state = settlement.invoices.get(invoiceId);
       if (!invoice || !state) throw new NotFoundException('Facture fournisseur introuvable.');
       if (amount.gt(state.remaining))
-        throw new ConflictException(
-          `Le paiement dépasse le reste à payer (${state.remaining.toFixed(2)} FCFA).`,
-        );
+        throw new ConflictException(`Le paiement dépasse le reste à payer (${francs(state.remaining)}).`);
 
       const cash =
         input.method === 'CASH' && input.sessionId

@@ -87,7 +87,7 @@ describe('AccessGuard', () => {
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 
-  it('autorise le super administrateur même si ses permissions explicites sont vides', async () => {
+  it('autorise le administrateur même si ses permissions explicites sont vides', async () => {
     Reflect.defineMetadata(
       REQUIRED_PERMISSIONS,
       [

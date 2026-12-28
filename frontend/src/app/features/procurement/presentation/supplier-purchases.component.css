@@ -11,7 +11,7 @@
 
 .supplier-purchases-kicker {
   margin: 0 0 5px;
-  color: var(--brand-teal, #0d766e);
+  color: var(--accent);
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.12em;

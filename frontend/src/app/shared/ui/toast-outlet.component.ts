@@ -5,7 +5,7 @@ import { ToastService } from './toast.service';
   selector: 'app-toast-outlet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="toast-outlet" aria-label="Notifications de l’application">
+    <div class="toast-outlet" role="region" aria-label="Notifications de l’application">
       @if (stockAlerts().length) {
         <section class="stock-toast-stack" aria-label="Alertes de stock">
           <div class="stock-toast-stack__heading">
@@ -71,17 +71,22 @@ import { ToastService } from './toast.service';
     .toast-outlet {
       position: fixed;
       z-index: 2500;
-      top: calc(12px + env(safe-area-inset-top));
       right: 16px;
-      max-height: calc(100vh - 24px - env(safe-area-inset-top));
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      justify-items: end;
+      max-height: calc(100vh - 96px);
       overflow-y: auto;
       display: grid;
       gap: 10px;
       width: min(420px, calc(100vw - 32px));
       pointer-events: none;
     }
+    .app-toast {
+      width: 100%;
+    }
     .stock-toast-stack {
       position: relative;
+      max-width: 100%;
       min-width: 0;
       border: 1px solid #c9ded4;
       border-left: 4px solid #ba7e29;
@@ -227,6 +232,8 @@ import { ToastService } from './toast.service';
     @media (max-width: 600px) {
       .toast-outlet {
         right: 8px;
+        /* Au-dessus de la barre de navigation du téléphone. */
+        bottom: calc(76px + env(safe-area-inset-bottom));
         width: calc(100vw - 16px);
       }
     }

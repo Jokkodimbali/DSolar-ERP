@@ -12,11 +12,11 @@ export interface SectionTab {
   imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="section-tabs" [attr.aria-label]="label()">
+    <nav class="ui-tabs" [attr.aria-label]="label()">
       @for (tab of tabs(); track tab.path) {
         <a
           [routerLink]="tab.path"
-          routerLinkActive="active"
+          routerLinkActive="is-active"
           [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
           >{{ tab.label }}</a
         >
@@ -26,29 +26,6 @@ export interface SectionTab {
   styles: `
     :host {
       display: block;
-    }
-    .section-tabs {
-      display: flex;
-      gap: 0.35rem;
-      overflow-x: auto;
-      margin-bottom: 1rem;
-      border-bottom: 1px solid var(--ui-panel-border, #dedbd7);
-      scrollbar-width: thin;
-    }
-    .section-tabs a {
-      flex: 0 0 auto;
-      padding: 0.7rem 1rem;
-      border-bottom: 3px solid transparent;
-      color: var(--muted);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .section-tabs a:hover,
-    .section-tabs a.active {
-      color: var(--accent);
-    }
-    .section-tabs a.active {
-      border-bottom-color: var(--accent);
     }
   `,
 })

@@ -36,19 +36,19 @@
           <table>
             <thead>
               <tr>
-                <th>Nom</th>
-                <th>Code</th>
+                <th scope="col">Nom</th>
+                <th scope="col">Code</th>
                 @if (group.kind === 'tax-regimes') {
-                  <th>Taux</th>
+                  <th scope="col">Taux</th>
                 }
-                <th>Actions</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (reference of referencesFor(group.kind); track reference.id) {
                 <tr>
                   <td>{{ reference.name }}</td>
-                  <td>{{ reference.code ?? '—' }}</td>
+                  <td>{{ referenceCode(reference.code) }}</td>
                   @if (group.kind === 'tax-regimes') {
                     <td>{{ reference.rate ?? '—' }} %</td>
                   }

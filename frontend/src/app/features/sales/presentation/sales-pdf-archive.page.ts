@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { apiPath } from '../../../core/api/api-contract';
@@ -6,6 +5,9 @@ import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { SessionService } from '../../auth/application/session.service';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 interface ArchivedPdf {
   id: string;
@@ -17,51 +19,60 @@ interface ArchivedPdf {
 @Component({
   selector: 'app-sales-pdf-archive',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, PageHeaderComponent, FeedbackComponent],
+  imports: [ApplicationDatePipe, EmptyStateComponent, FeedbackComponent, PageHeaderComponent, PluralPipe],
   template: `
-    <section class="sales-page" aria-label="Archives PDF">
-      <app-page-header
-        eyebrow="DOCUMENTS"
-        heading="Archives PDF"
-        description="Copies conservées des devis et factures émis."
-      />
-      <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+    <app-page-header
+      eyebrow="VENTES"
+      heading="Archives PDF"
+      description="Copies conservées des devis et des factures émis."
+    >
       @if (session.can('sales.manage')) {
         <button type="button" class="secondary" (click)="sync()" [disabled]="loading()">
           Archiver les anciens documents
         </button>
       }
-      <app-feedback [message]="error()" kind="error" />
+    </app-page-header>
+    <app-feedback [message]="error()" kind="error" />
+    <section class="panel" aria-label="Documents archivés">
+      <div class="ui-toolbar">
+        <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+      </div>
       @if (loading()) {
-        <p>Chargement des archives…</p>
+        <p role="status">Chargement des archives…</p>
       } @else if (!records().length) {
-        <p>Aucune archive disponible.</p>
+        <app-empty-state
+          heading="Aucune archive disponible"
+          description="Les devis et les factures émis seront conservés ici."
+        />
       } @else {
-        <p>{{ records().length }} document(s) conservé(s)</p>
-        <div class="ui-table" role="region" aria-label="Devis et factures archivés" tabindex="0">
+        <p class="list-summary">
+          <strong>{{ records().length }}</strong>
+          {{ records().length | plural: 'document conservé' : 'documents conservés' }}
+        </p>
+        <div class="ui-table" role="region" aria-label="Liste des archives" tabindex="0">
           <table>
             <thead>
               <tr>
-                <th>Type</th>
-                <th>Numéro</th>
-                <th>Archivé le</th>
-                <th></th>
+                <th scope="col">Type</th>
+                <th scope="col">Numéro</th>
+                <th scope="col">Archivé le</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (record of records(); track record.id) {
                 <tr>
-                  <td>{{ record.kind === 'PROFORMA' ? 'Devis' : 'Facture' }}</td>
+                  <td>{{ record.kind === 'PROFORMA' ? 'Devis proforma' : 'Facture' }}</td>
                   <td>{{ record.number }}</td>
-                  <td>{{ record.createdAt | date: 'dd/MM/yyyy HH:mm' : 'Africa/Dakar' }}</td>
+                  <td>{{ record.createdAt | appDate: 'dd/MM/yyyy HH:mm' }}</td>
                   <td>
                     <button
                       type="button"
-                      class="secondary"
+                      class="secondary table-action table-action--view"
                       (click)="download(record)"
                       [disabled]="busy() === record.id"
                     >
-                      Télécharger PDF
+                      Télécharger le PDF
                     </button>
                   </td>
                 </tr>

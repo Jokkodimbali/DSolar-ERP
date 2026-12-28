@@ -17,9 +17,11 @@ import { DismissOutsideDirective } from '../shared/ui/dismiss-outside.directive'
 import { SessionService } from '../features/auth/application/session.service';
 import { ApplicationPreferencesService } from '../features/settings/application/application-preferences.service';
 import { PwaInstallService } from '../shared/application/pwa-install.service';
+import { TableLabelsDirective } from '../shared/ui/table-labels.directive';
 @Component({
   selector: 'app-shell',
   imports: [
+    TableLabelsDirective,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -161,18 +163,18 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
                 routerLink="/approvisionnements"
                 routerLinkActive="active"
                 (click)="menuOpen.set(false)"
-                aria-label="Fournisseurs"
-                title="Fournisseurs"
-                ><app-ui-icon name="store" /><span class="nav-text">Fournisseurs</span></a
+                aria-label="Approvisionnements"
+                title="Approvisionnements"
+                ><app-ui-icon name="store" /><span class="nav-text">Approvisionnements</span></a
               >
             } @else if (session.can('users.manage')) {
               <a
                 routerLink="/approvisionnements/retours"
                 routerLinkActive="active"
                 (click)="menuOpen.set(false)"
-                aria-label="Fournisseurs"
-                title="Fournisseurs"
-                ><app-ui-icon name="store" /><span class="nav-text">Fournisseurs</span></a
+                aria-label="Approvisionnements"
+                title="Approvisionnements"
+                ><app-ui-icon name="store" /><span class="nav-text">Approvisionnements</span></a
               >
             }
           </div>
@@ -259,7 +261,7 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
             width="245"
             height="160"
             alt="D-Solar and Agri"
-          /><span class="desktop-brand">DSolar<span class="brand-accent">-ERP</span></span></span
+          /><span class="desktop-brand">DSolar <span class="brand-accent">ERP</span></span></span
         >
         <app-global-search />
         <div class="user-actions">
@@ -288,12 +290,13 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
             (toggle)="accountOpen.set(account.open)"
             (dismissed)="dismissAccount($event, account)"
           >
-            <summary class="account-chip" aria-label="Menu du compte">
+            <summary class="account-chip">
               <span class="account-avatar"><app-ui-icon name="user" /></span>
               <span class="account-label">
                 <strong>{{ session.user()?.nomComplet }}</strong>
                 <small>{{ roleLabel() }}</small>
               </span>
+              <span class="sr-only">, menu du compte</span>
               <span class="account-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="account-dropdown panel" aria-label="Menu du compte">
@@ -311,7 +314,7 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
               >
                 <app-ui-icon name="user" />
                 <span>
-                  <strong>Mon profil</strong>
+                  <strong>Mon compte</strong>
                   <small>Identité et sécurité du compte</small>
                 </span>
               </a>
@@ -328,7 +331,7 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
           </details>
         </div>
       </header>
-      <main class="page"><router-outlet /></main>
+      <main class="page" appTableLabels><router-outlet /></main>
       <nav class="mobile-nav" aria-label="Navigation rapide">
         <a
           routerLink="/"
@@ -361,8 +364,8 @@ import { PwaInstallService } from '../shared/application/pwa-install.service';
           routerLink="/utilisateurs/mon-compte"
           routerLinkActive="active"
           (click)="menuOpen.set(false)"
-          aria-label="Compte"
-          ><app-ui-icon name="user" /><span class="nav-text">Compte</span></a
+          aria-label="Mon compte"
+          ><app-ui-icon name="user" /><span class="nav-text">Mon compte</span></a
         >
       </nav>
     </div>

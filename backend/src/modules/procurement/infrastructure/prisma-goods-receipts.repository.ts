@@ -76,6 +76,23 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
+  private async remainingQuantities(
+    tx: Prisma.TransactionClient,
+    order: { id: string; lines: { productId: string; quantity: Prisma.Decimal }[] },
+  ) {
+    const confirmed = await tx.goodsReceipt.findMany({
+      where: { purchaseOrderId: order.id, status: ReceiptStatus.CONFIRMED },
+      include: { lines: true },
+    });
+    const remaining = new Map<string, Prisma.Decimal>();
+    const add = (productId: string, quantity: Prisma.Decimal) =>
+      remaining.set(productId, (remaining.get(productId) ?? new Prisma.Decimal(0)).plus(quantity));
+    for (const line of order.lines) add(line.productId, line.quantity);
+    for (const line of confirmed.flatMap((receipt) => receipt.lines))
+      add(line.productId, line.quantity.negated());
+    return remaining;
+  }
+
   async create(input: CreateReceiptInput, actorId: string) {
     try {
       return await this.prisma.$transaction(
@@ -108,6 +125,9 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
           const products = new Set(order.lines.map((line) => line.productId));
           if (input.lines.some((line) => !products.has(line.productId)))
             throw new ConflictException('Produit absent de la commande.');
+          const remaining = await this.remainingQuantities(tx, order);
+          if (input.lines.some((line) => remaining.get(line.productId)?.lt(line.quantity) ?? true))
+            throw new ConflictException('Quantité supérieure au reste à recevoir de la commande.');
           const created = await tx.goodsReceipt.create({
             data: {
               number: input.number,

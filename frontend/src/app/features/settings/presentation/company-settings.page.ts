@@ -24,6 +24,7 @@ import {
   type CompanySettings,
 } from '../domain/company.contract';
 import { CompanySettingsApi } from '../infrastructure/company-settings.api';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type CompanyAssetKey = 'logo' | 'stamp' | 'signature';
 type CompanyAssetField = 'logoUrl' | 'stampUrl' | 'signatureUrl';
@@ -33,6 +34,7 @@ type SettingsSection = 'company' | 'catalogue' | 'users' | 'stores' | 'expenses'
 @Component({
   selector: 'app-company-settings',
   imports: [
+    PageHeaderComponent,
     ConfirmComponent,
     FeedbackComponent,
     ProductReferenceSettingsComponent,

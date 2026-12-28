@@ -30,6 +30,8 @@ import {
   type parseSessionPage,
 } from '../domain/treasury.contract';
 import { TreasuryApi } from '../infrastructure/treasury.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type Action =
   | CashCommand
@@ -40,6 +42,8 @@ type SessionSection = 'situation' | 'movements' | 'reconciliation';
 @Component({
   selector: 'app-treasury-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,
@@ -168,7 +172,12 @@ export class TreasuryPage {
   }
 
   backToSessions(): void {
-    if (!this.register() || this.loading() || this.busy() || this.confirmation()) return;
+    const register = this.register();
+    if (!register || this.loading() || this.busy() || this.confirmation()) return;
+    if (!this.sessions()) {
+      this.select(register);
+      return;
+    }
     this.clearSession();
   }
 
@@ -190,9 +199,10 @@ export class TreasuryPage {
       });
   }
 
-  inspect(session: CashSession): void {
+  inspect(session: CashSession, register = this.register()): void {
     if (this.loading() || this.busy() || this.confirmation()) return;
     this.clearSession();
+    this.register.set(register);
     this.session.set(session);
     this.sessionSection.set('situation');
     this.details();

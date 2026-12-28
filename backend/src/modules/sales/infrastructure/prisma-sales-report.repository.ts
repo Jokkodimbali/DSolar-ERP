@@ -26,7 +26,7 @@ export class PrismaSalesReportRepository implements SalesReportRepository {
           where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
           select: { id: true },
         });
-        if (!admin) throw new ForbiddenException('Rapport financier réservé au super administrateur actif.');
+        if (!admin) throw new ForbiddenException('Rapport financier réservé au administrateur actif.');
         const orders = await readReceivableGroups(tx);
         const invoices = await tx.invoice.aggregate({
           where: { status: 'ISSUED' },

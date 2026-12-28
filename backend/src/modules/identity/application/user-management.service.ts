@@ -81,9 +81,7 @@ export class UserManagementService {
   private async validateAccess(roles: string[], stores: string[]): Promise<void> {
     const permittedRoles = new Set<string>(INTERNAL_ROLES);
     if (roles.some((role) => !permittedRoles.has(role)) || new Set(roles).size !== 1) {
-      throw new BadRequestException(
-        'Choisissez un seul rôle : super administrateur, magasinier ou commercial.',
-      );
+      throw new BadRequestException('Choisissez un seul rôle : administrateur, magasinier ou commercial.');
     }
     if (roles.length === 0 || !(await this.users.rolesExist([...new Set(roles)])))
       throw new BadRequestException('Un ou plusieurs rôles sont invalides.');

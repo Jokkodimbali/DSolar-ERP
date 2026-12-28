@@ -20,10 +20,12 @@ import { UsersApi } from '../../users/infrastructure/users.api';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
 import type { ManagedUser } from '../../users/domain/users.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-audit-page',
-  imports: [ApplicationDatePipe, FeedbackComponent, UiIconComponent],
+  imports: [PageHeaderComponent, PluralPipe, ApplicationDatePipe, FeedbackComponent, UiIconComponent],
   templateUrl: './audit.page.html',
   styleUrl: './audit.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

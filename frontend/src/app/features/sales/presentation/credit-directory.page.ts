@@ -13,11 +13,13 @@ import { formatMoney } from '../../dashboard/domain/dashboard.contract';
 import type { parseCreditPage } from '../domain/credit-note.contract';
 import { CreditNotesApi } from '../infrastructure/credit-notes.api';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-credit-directory-page',
   host: { class: 'sales-page sales-page--credits' },
   imports: [
+    PluralPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     RouterLink,

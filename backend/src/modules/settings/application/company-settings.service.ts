@@ -57,12 +57,12 @@ export class CompanySettingsService {
     )
       throw new BadRequestException('Saisissez au plus cinq numéros supplémentaires valides et distincts.');
     if (normalized.email && !isEmail(normalized.email))
-      throw new BadRequestException('L’adresse électronique de l’entreprise est invalide.');
+      throw new BadRequestException('L’adresse e-mail de l’entreprise est invalide.');
     try {
       new Intl.DateTimeFormat('fr-SN', { timeZone: normalized.timeZone });
     } catch {
       throw new BadRequestException(
-        'Fuseau horaire invalide. Utilisez un identifiant IANA, par exemple Africa/Dakar.',
+        'Fuseau horaire invalide. Utilisez un fuseau horaire connu, par exemple Africa/Dakar.',
       );
     }
     for (const [label, path] of [

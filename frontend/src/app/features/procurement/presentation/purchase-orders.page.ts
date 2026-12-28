@@ -36,12 +36,16 @@ import {
   parsePendingPurchase,
   purchaseStorageKey,
 } from '../infrastructure/pending-purchase-order';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type DraftLine = PurchaseDraftLine & { label: string };
 
 @Component({
   selector: 'app-purchase-orders-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -150,7 +154,7 @@ export class PurchaseOrdersPage {
     this.error.set('');
     this.success.set('');
     this.creating.set(true);
-    this.number.set('CF-' + crypto.randomUUID().toUpperCase());
+    this.number.set('CF-' + crypto.randomUUID().slice(0, 12).toUpperCase());
     this.supplier.set(null);
     this.draft.set([]);
     this.supplierTerm.set('');

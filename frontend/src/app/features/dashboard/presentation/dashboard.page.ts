@@ -25,9 +25,11 @@ import { KpiCardComponent } from '../../../shared/ui/kpi-card.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { errorMessage } from '../../../core/api/http-error';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 @Component({
   selector: 'app-dashboard-page',
   imports: [
+    PageHeaderComponent,
     RouterLink,
     DashboardReportComponent,
     DashboardOperationsComponent,
@@ -38,50 +40,29 @@ import { ApplicationPreferencesService } from '../../settings/application/applic
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <div class="dashboard-workspace" [attr.aria-busy]="loading() || periodLoading()">
-    <header class="dashboard-hero">
-      <div class="dashboard-hero-copy">
-        <p class="dashboard-hero-kicker">Espace de pilotage</p>
-        <h1>Tableau de bord</h1>
-        <p class="dashboard-hero-description">
-          Bonjour {{ session.user()?.nomComplet ?? '' }}. Retrouvez les repères essentiels de votre activité.
-        </p>
-        <div class="dashboard-hero-meta">
-          <span><i aria-hidden="true"></i> Synthèse opérationnelle</span>
-          <span class="dashboard-hero-period">Période analysée : {{ selectedMonthLabel() }}</span>
-        </div>
-      </div>
-      <div class="dashboard-hero-tools">
-        <div class="dashboard-date-card">
-          <span class="dashboard-date-icon"><app-ui-icon name="calendar" /></span>
-          <span
-            ><small>Aujourd’hui</small><strong>{{ todayLabel }}</strong></span
-          >
-        </div>
-        <label class="dashboard-period">
-          <span>Période des indicateurs</span>
-          <span class="dashboard-period-control">
-            <app-ui-icon name="calendar" />
-            <input
-              #monthInput
-              type="month"
-              [value]="month()"
-              [disabled]="periodLoading()"
-              min="2000-01"
-              [max]="currentMonth"
-              (change)="changeMonth(monthInput.value)"
-            />
-          </span>
-        </label>
-        <button
-          type="button"
-          class="dashboard-refresh"
-          [disabled]="loading() || periodLoading()"
-          (click)="load()"
-        >
-          <app-ui-icon name="refresh" /> <span>Actualiser les données</span>
-        </button>
-      </div>
-    </header>
+    <app-page-header
+      eyebrow="PILOTAGE"
+      heading="Tableau de bord"
+      [description]="'Bonjour ' + (session.user()?.nomComplet ?? '') + '. Nous sommes le ' + todayLabel + '.'"
+    >
+      <label class="ui-field dashboard-period">
+        <span>Période des indicateurs</span>
+        <span class="dashboard-period-control">
+          <app-ui-icon name="calendar" />
+          <input
+            #monthInput
+            type="month"
+            [value]="month()"
+            [disabled]="periodLoading()"
+            min="2000-01"
+            [max]="currentMonth"
+            (change)="changeMonth(monthInput.value)"
+          />
+        </span> </label
+      ><button type="button" class="secondary" [disabled]="loading() || periodLoading()" (click)="load()">
+        <app-ui-icon name="refresh" /> Actualiser
+      </button>
+    </app-page-header>
 
     <div class="dashboard-feedback" aria-live="polite">
       <app-feedback [message]="loading() || periodLoading() ? 'Mise à jour des indicateurs…' : ''" />

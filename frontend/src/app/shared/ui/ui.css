@@ -54,7 +54,7 @@
 .ui-table td {
   padding: 12px;
   border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   vertical-align: middle;
 }
 .ui-table th {
@@ -222,20 +222,31 @@
   margin: 0;
 }
 .workspace-main .page app-page-header .eyebrow {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 550;
-  letter-spacing: normal;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   margin: 0 0 5px;
 }
 .workspace-main .page app-page-header h1 {
+  color: var(--ink);
   font-size: clamp(1.5rem, 2.1vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   margin: 0 0 5px;
 }
 .workspace-main .page app-page-header .muted {
   font-size: 0.9rem;
   margin: 0;
+}
+.workspace-main .page app-page-header .page-heading > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.workspace-main .page app-page-header .ui-actions {
+  align-items: end;
+  justify-content: flex-end;
 }
 .workspace-main .page .panel {
   border-color: var(--ui-panel-border);
@@ -477,14 +488,6 @@
 .workspace-main .page .metrics dd {
   font-size: 1rem;
 }
-.workspace-main .page .ui-text-action {
-  color: var(--accent);
-  font-size: 0.82rem;
-  font-weight: 650;
-}
-.workspace-main .page .ui-text-action:hover {
-  text-decoration: underline;
-}
 .ui-shortcut-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -513,6 +516,11 @@
 @media (max-width: 760px) {
   .workspace-main .page app-page-header .page-heading {
     align-items: flex-start;
+  }
+  .workspace-main .page app-page-header .page-heading > div:first-child,
+  .workspace-main .page app-page-header .ui-actions:not(:empty) {
+    flex: 1 1 100%;
+    justify-content: flex-start;
   }
   .workspace-main .page .ui-toolbar > .ui-field {
     flex: 1 1 140px;
@@ -557,16 +565,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-.catalogue-product {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 150px;
-}
-.catalogue-product p {
-  margin: 4px 0 0;
-}
 .ui-field textarea {
   border: 1px solid var(--line);
   border-radius: var(--ui-control-radius);
@@ -575,18 +573,6 @@
   background: var(--surface);
   color: var(--ink);
   resize: vertical;
-}
-
-.inventory-confirm {
-  margin-top: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-control-radius);
-  background: var(--canvas);
-}
-.stock-number {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .workflow-input {
@@ -600,4 +586,254 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+}
+
+/* Téléphone : chaque ligne devient une fiche, rien n’est coupé (libellés posés par appTableLabels). */
+@media (max-width: 760px) {
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) {
+    overflow-x: visible;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) table {
+    display: block;
+    /* Les tableaux gardent une largeur minimale sur ordinateur seulement. */
+    min-width: 0 !important;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(tbody, tfoot) {
+    display: block;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(tbody, tfoot) tr {
+    display: block;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) tr:last-child {
+    border-bottom: 0;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(tbody, tfoot) tr > :is(td, th) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: auto;
+    min-width: 0;
+    padding: 5px 0;
+    border: 0;
+    background: transparent;
+    text-align: right;
+    white-space: normal;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(td, th)[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-align: left;
+  }
+  .workspace-main
+    .page
+    :is(.ui-table, .stock-table-scroll)
+    :is(tbody, tfoot)
+    tr
+    > :is(:first-child, [data-label=''], [data-label^='Action']) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) tbody tr > :first-child {
+    font-weight: 700;
+  }
+  .workspace-main
+    .page
+    :is(.ui-table, .stock-table-scroll)
+    tr
+    > :is(:first-child, [data-label=''], [data-label^='Action'])::before {
+    display: none;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) .ui-actions {
+    flex-wrap: wrap;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* Onglets : même style pour les liens de rubrique et les boutons de vue. */
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+app-section-tabs .ui-tabs {
+  margin-bottom: 18px;
+}
+.ui-tabs :is(a, button) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ui-tabs :is(a, button):hover,
+.ui-tabs :is(a, button).is-active {
+  color: var(--accent);
+}
+.ui-tabs :is(a, button).is-active {
+  border-bottom-color: var(--accent);
+}
+.ui-tabs button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.ui-tabs app-ui-icon,
+.ui-tabs app-ui-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Un message vide ne doit pas ajouter d’espace sous le titre. */
+app-feedback:empty {
+  display: none;
+}
+
+/* Barre de filtres placée dans un cadre qui en a déjà un. */
+.workspace-main .page .stock-operation-filters > .ui-toolbar,
+.workspace-main .page .dashboard-report-heading .ui-toolbar {
+  flex-wrap: nowrap;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-main .page .dashboard-report-heading .ui-toolbar > button {
+  min-width: 0;
+}
+.workspace-main .page .ui-table td .table-action.table-action--icon {
+  gap: 0;
+}
+.workspace-main .page .ui-pagination {
+  font-size: 0.85rem;
+}
+
+/* La bulle d’alertes ne cache ni la fin de la page, ni la barre d’enregistrement. */
+.workspace-main .page {
+  padding-bottom: 92px;
+}
+body:has(.settings-save-dock) .toast-outlet {
+  bottom: 88px;
+}
+@media (max-width: 760px) {
+  .ui-tabs {
+    gap: 0;
+  }
+  .ui-tabs :is(a, button) {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+  .workspace-main .page {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom));
+  }
+  .workspace-main .page .settings-save-dock {
+    position: static;
+  }
+  body:has(.settings-save-dock) .toast-outlet {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .workspace-main .page .products-catalogue-tools {
+    flex-wrap: wrap;
+  }
+}
+
+/* Même distance entre les onglets, le titre et le contenu dans toutes les rubriques. */
+:is(.sales-workspace, .accounting-workspace) > app-section-tabs .ui-tabs {
+  margin-bottom: 0;
+}
+.workspace-main .page:has(.document-page-layout) app-section-tabs,
+.workspace-main .page .document-page-layout > app-page-header {
+  padding: 18px clamp(14px, 2.5vw, 36px) 0;
+}
+.workspace-main .page:has(.document-page-layout) .document-page-layout > app-page-header {
+  margin-bottom: 0;
+}
+/* Les filtres tiennent sur une ligne ; un bouton renvoyé à la ligne garde sa taille. */
+@media (min-width: 761px) {
+  .workspace-main .page .ui-toolbar > .ui-field {
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
+  .workspace-main .page .ui-toolbar > button {
+    flex: 0 0 auto;
+    width: auto;
+  }
+  .workspace-main .page .dashboard-orders-panel .ui-table :is(th, td) {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(tbody, tfoot) tr > :is(td, th)::before {
+    margin-right: auto;
+  }
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) :is(tbody, tfoot) tr > :is(td, th) {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  /* Le nom puis son complément (adresse e-mail, référence…), l’un sous l’autre. */
+  .workspace-main .page :is(.ui-table, .stock-table-scroll) tbody tr > :first-child:not(:has(input)) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+.dashboard-order-date {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* Toutes les fenêtres terminent par la même rangée : action principale, puis Annuler, à droite. */
+.workspace-main .page .ui-modal-shell :is(form, section, footer, div) > .ui-actions:last-child,
+.workspace-main .page .ui-modal-shell .ui-confirm > .ui-actions {
+  justify-content: flex-end;
+}
+/* Le badge d’en-tête laisse la place au bouton de fermeture. */
+.workspace-main .page .ui-modal-shell .stock-modal-heading {
+  padding-right: 48px;
+}
+.workspace-main .page .supplier-invoice-check {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.workspace-main .page .supplier-invoice-check input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--brand-teal);
+}
+@media (max-width: 760px) {
+  .workspace-main .page .ui-toolbar > button {
+    flex: 1 1 calc(50% - 12px);
+    width: auto;
+  }
 }

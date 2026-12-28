@@ -3,20 +3,8 @@
   min-width: 0;
 }
 
-app-page-header {
-  display: block;
-  margin-bottom: 14px;
-  padding: 16px 18px;
-  border: 1px solid #d6e9e3;
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 96% 0, color-mix(in srgb, var(--brand-mint) 95%, white), transparent 38%), #fff;
-  box-shadow: 0 8px 22px #17343c08;
-}
-
 .store-list-panel,
-.store-detail,
-.store-assignment-panel {
+.store-detail {
   padding: clamp(13px, 1.8vw, 20px);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -25,8 +13,6 @@ app-page-header {
 }
 
 .store-list-panel > .ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(130px, 190px) auto auto;
   align-items: end;
   gap: 9px;
   padding: 11px;
@@ -110,12 +96,6 @@ app-page-header {
 .store-form > :nth-child(3),
 .store-form > .ui-actions {
   grid-column: 1 / -1;
-}
-
-@media (max-width: 900px) {
-  .store-list-panel > .ui-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 600px) {

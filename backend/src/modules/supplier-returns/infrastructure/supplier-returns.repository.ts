@@ -8,6 +8,7 @@ import {
   SupplierReturnsPort,
 } from '../application/supplier-returns.port';
 import { validReturnQuantity } from '../domain/return-policy';
+import { conflictMessage } from '../../../shared/unique-conflict';
 
 @Injectable()
 export class SupplierReturnsRepository implements SupplierReturnsPort {
@@ -27,7 +28,7 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))
-        throw new ConflictException('Opération concurrente ou déjà enregistrée.');
+        throw new ConflictException(conflictMessage(error));
       throw error;
     }
   }

@@ -5,6 +5,7 @@ import { pageBounds, pageResult } from '../../../shared/pagination';
 import { ExpenseCriteria, ExpensePayment, ExpensesPort, NewExpense } from '../application/expenses.port';
 import { validCashAmount } from '../../treasury/domain/cash-amount';
 import { recordDrawerMovement } from '../../treasury/infrastructure/cash-drawer-movement';
+import { conflictMessage } from '../../../shared/unique-conflict';
 
 @Injectable()
 export class ExpensesRepository implements ExpensesPort {
@@ -24,7 +25,7 @@ export class ExpensesRepository implements ExpensesPort {
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))
-        throw new ConflictException('Opération concurrente ou déjà enregistrée.');
+        throw new ConflictException(conflictMessage(error));
       throw error;
     }
   }

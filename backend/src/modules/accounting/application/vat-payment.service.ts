@@ -1,3 +1,4 @@
+import { francs } from '../../../shared/french-money';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma, type PaymentMethod } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -37,7 +38,7 @@ export class VatPaymentService {
         const outstanding = vatDueBefore(history, today.toISOString().slice(0, 7)) - paid;
         if (aggregateCents(input.amount) > outstanding)
           throw new ConflictException(
-            `Le versement dépasse la TVA restant due (${moneyText(outstanding > 0n ? outstanding : 0n)} FCFA).`,
+            `Le versement dépasse la TVA restant due (${francs(moneyText(outstanding > 0n ? outstanding : 0n))}).`,
           );
         const payment = await tx.vatPayment.create({
           data: {

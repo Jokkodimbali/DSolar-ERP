@@ -40,7 +40,7 @@ export class OrdersController {
 
   @Post('from-proforma/:id')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Commande créée à partir de la proforma.')
+  @SuccessMessage('Commande créée à partir du devis proforma.')
   convert(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.orders.convert(id, actorId);
   }

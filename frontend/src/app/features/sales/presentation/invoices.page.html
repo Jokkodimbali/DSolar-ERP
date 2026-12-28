@@ -153,7 +153,7 @@
     (submit)="$event.preventDefault(); filter(term.value, state.value)"
   >
     <label class="ui-field"
-      >Rechercher<input
+      >Recherche<input
         #term
         type="search"
         maxlength="120"
@@ -168,7 +168,9 @@
         }
       </select></label
     >
-    <button type="submit" class="primary" [disabled]="busy() || loading() || !!pending()">Filtrer</button>
+    <button type="submit" class="secondary" [disabled]="busy() || loading() || !!pending()">
+      Rechercher
+    </button>
     <button type="button" class="secondary" [disabled]="busy() || loading() || !!pending()" (click)="load()">
       Actualiser
     </button>
@@ -176,7 +178,10 @@
   @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des factures…</p>
   }
-  <div class="list-summary"><strong>{{ data.total }}</strong><span>facture(s) trouvée(s)</span></div>
+  <div class="list-summary">
+    <strong>{{ data.total }}</strong
+    ><span>{{ data.total | plural:'facture trouvée':'factures trouvées' }}</span>
+  </div>
   <div class="ui-table" role="region" aria-label="Liste des factures" tabindex="0">
     <table>
       <thead>

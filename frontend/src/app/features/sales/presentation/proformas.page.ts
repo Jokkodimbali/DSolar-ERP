@@ -35,11 +35,13 @@ import {
   type ProformaStatus,
   type parseProformaPage,
 } from '../domain/proforma-view.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-proformas-page',
   host: { class: 'sales-page sales-page--proformas' },
   imports: [
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,

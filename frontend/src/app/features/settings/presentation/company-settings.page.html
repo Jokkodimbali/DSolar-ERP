@@ -1,43 +1,8 @@
 <div class="settings-page">
-  <header class="settings-header">
-    <div class="settings-intro">
-      <p class="settings-kicker"><span aria-hidden="true"></span> CONFIGURATION DE L’APPLICATION</p>
-      <h1>Paramètres de l’application</h1>
-      <p>Tous les réglages modifiables de l’application sont réunis dans cet espace central.</p>
-    </div>
-    <div class="settings-header-tools">
-      @if (activeSection() === 'company' && saved(); as current) {
-      <div class="settings-revision-card" role="status" aria-live="polite">
-        <span class="settings-revision-label">Version enregistrée</span>
-        <strong>Révision {{ current.revision }}</strong>
-        <span class="settings-save-indicator" [class.is-dirty]="dirty()">
-          {{ dirty() ? 'Modifications en attente' : 'À jour' }}
-        </span>
-      </div>
-      } @if (activeSection() === 'company') {
-      <button
-        type="button"
-        class="settings-refresh-button"
-        [disabled]="busy() || !!pending() || (!!saved() && dirty() && !reloadRequired())"
-        (click)="load()"
-      >
-        <app-ui-icon name="refresh" />
-        {{ reloadRequired() ? 'Recharger la version serveur' : 'Actualiser' }}
-      </button>
-      }
-    </div>
-  </header>
-
-  @if (activeSection() === 'company') {
-  <app-feedback [message]="error()" kind="error" />
-  <app-feedback [message]="success()" kind="success" />
-  }
-
-  <nav class="settings-area-nav" aria-label="Configurations de l’application">
+  <nav class="ui-tabs" aria-label="Configurations de l’application">
     @for (section of sections; track section.id) { @if (canViewSection(section.permission)) {
     <button
       type="button"
-      class="settings-area-tab"
       [class.is-active]="activeSection() === section.id"
       [attr.aria-pressed]="activeSection() === section.id"
       [disabled]="busy() || !!pending()"
@@ -48,7 +13,29 @@
     } }
   </nav>
 
-  @if (activeSection() === 'company' && busy() && !saved()) {
+  <!-- Utilisateurs et Magasins affichent leur propre titre. -->
+  @if (activeSection() !== 'users' && activeSection() !== 'stores') {
+  <app-page-header
+    eyebrow="ADMINISTRATION"
+    heading="Paramètres"
+    description="Tous les réglages de l’application, réunis au même endroit."
+  >
+    @if (activeSection() === 'company') {
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy() || !!pending() || (!!saved() && dirty() && !reloadRequired())"
+      (click)="load()"
+    >
+      <app-ui-icon name="refresh" />
+      {{ reloadRequired() ? 'Recharger les paramètres' : 'Actualiser' }}
+    </button>
+    }
+  </app-page-header>
+  } @if (activeSection() === 'company') {
+  <app-feedback [message]="error()" kind="error" />
+  <app-feedback [message]="success()" kind="success" />
+  } @if (activeSection() === 'company' && busy() && !saved()) {
   <div class="settings-loading" role="status">
     <span class="settings-loading-mark" aria-hidden="true"></span>
     <span>Chargement de la configuration…</span>
@@ -82,7 +69,7 @@
           </div>
         </nav>
 
-        <main class="settings-sections">
+        <div class="settings-sections">
           @for (group of groups; track group.id; let index = $index) {
           <section
             class="settings-section"
@@ -246,7 +233,7 @@
             }
           </section>
           }
-        </main>
+        </div>
       </div>
     </fieldset>
 
@@ -259,19 +246,10 @@
         <span class="settings-dock-revision">Révision {{ current.revision }}</span>
       </div>
       <div class="settings-dock-actions">
-        <button
-          type="button"
-          class="settings-discard-button"
-          [disabled]="!dirty() || busy()"
-          (click)="reset()"
-        >
+        <button type="button" class="secondary" [disabled]="!dirty() || busy()" (click)="reset()">
           Annuler
         </button>
-        <button
-          class="primary settings-save-button"
-          type="submit"
-          [disabled]="!dirty() || reloadRequired() || busy()"
-        >
+        <button class="primary" type="submit" [disabled]="!dirty() || reloadRequired() || busy()">
           {{ busy() ? 'Enregistrement…' : 'Enregistrer les paramètres' }}
         </button>
       </div>

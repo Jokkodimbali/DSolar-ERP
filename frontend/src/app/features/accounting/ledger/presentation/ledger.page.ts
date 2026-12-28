@@ -11,10 +11,14 @@ import { formatMoney } from '../../../dashboard/domain/dashboard.contract';
 import { sourceLabel, type parseEntries, type parseWorkspace } from '../domain/ledger.contract';
 import { LedgerApi } from '../infrastructure/ledger.api';
 import { SyscohadaStatementsComponent } from './syscohada-statements.component';
+import { PluralPipe } from '../../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-ledger-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     ApplicationDatePipe,
     FeedbackComponent,
     ModalComponent,

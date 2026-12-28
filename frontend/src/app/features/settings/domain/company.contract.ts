@@ -10,12 +10,12 @@ export const companyFields = [
   { key: 'registrationNumber', label: 'Registre du commerce', max: 100, group: 'identity' },
   { key: 'address', label: 'Adresse', max: 500, group: 'contact' },
   { key: 'phone', label: 'Téléphone', max: 60, group: 'contact' },
-  { key: 'email', label: 'Adresse électronique', max: 254, group: 'contact' },
+  { key: 'email', label: 'Adresse e-mail', max: 254, group: 'contact' },
   { key: 'website', label: 'Site internet (HTTPS)', max: 300, group: 'contact' },
   { key: 'bankName', label: 'Banque', max: 180, group: 'documents' },
   { key: 'bankAccount', label: 'Compte bancaire', max: 180, group: 'documents' },
   { key: 'documentFooter', label: 'Pied de page des documents', max: 500, group: 'documents' },
-  { key: 'timeZone', label: 'Fuseau horaire IANA', max: 80, group: 'preferences' },
+  { key: 'timeZone', label: 'Fuseau horaire', max: 80, group: 'preferences' },
 ] as const;
 export type CompanyField = (typeof companyFields)[number]['key'];
 export const phoneDigits = (phone: string): string => phone.replace(/\D/g, '');
@@ -169,7 +169,7 @@ export function companyInput(value: unknown, requireName = true): CompanyInput {
   if (new Set(phones.map(phoneDigits)).size !== phones.length)
     throw new Error('Les numéros de téléphone doivent être distincts.');
   if (result.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email))
-    throw new Error('L’adresse électronique est invalide.');
+    throw new Error('L’adresse e-mail est invalide.');
   if (result.website) {
     try {
       const url = new URL(result.website);

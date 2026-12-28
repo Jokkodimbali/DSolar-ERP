@@ -222,7 +222,7 @@ describe('PrismaTransfersRepository transfer stock validation', () => {
   it('refuse la création si le stock libre est inférieur à la quantité demandée', async () => {
     const { tx, repository } = fixture('2.500');
     await expect(repository.create(input)).rejects.toThrow(
-      'Stock insuffisant pour PV-01 (Panneau) : 2.000 PIECE disponible(s).',
+      'Stock insuffisant pour PV-01 (Panneau) : 2 pièces disponibles.',
     );
     expect(tx.stockTransfer.create).not.toHaveBeenCalled();
   });

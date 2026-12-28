@@ -16,82 +16,15 @@
   color: var(--notification-ink);
 }
 
-.notification-center-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-width: 0;
-  padding: clamp(22px, 3vw, 32px);
-  border: 1px solid #075e58;
-  border-radius: 20px;
-  background: var(--notification-teal-dark);
-  color: #fff;
-  box-shadow: 0 12px 28px #075e5817;
-}
-
-.notification-center-identity {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: 0;
-}
-
-.notification-center-mark {
-  display: grid;
-  width: 58px;
-  height: 58px;
-  flex: 0 0 58px;
-  place-items: center;
-  border: 1px solid #b9d8ce;
-  border-radius: 17px;
-  background: var(--notification-mint);
-  color: var(--notification-teal-dark);
-}
-
-.notification-center-mark app-ui-icon {
-  width: 27px;
-  height: 27px;
-}
-
-.notification-center-eyebrow,
 .notification-section-eyebrow {
   margin: 0 0 6px;
-  color: #b9d8ce;
+  color: var(--accent);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.14em;
 }
 
-.notification-center-hero h1 {
-  margin: 0;
-  color: #fff;
-  font-size: clamp(1.45rem, 2.5vw, 2rem);
-  font-weight: 780;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-}
-
-.notification-center-description {
-  margin: 7px 0 0;
-  color: #d5e8e2;
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.notification-center-actions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 9px;
-}
-
-.notification-center-actions button,
-.notification-page-button,
-.notification-record-action,
-.notification-reset,
-.notification-empty-action {
+.notification-record-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -106,37 +39,12 @@
   cursor: pointer;
 }
 
-.notification-center-actions app-ui-icon,
-.notification-page-button app-ui-icon,
 .notification-record-action app-ui-icon {
   display: inline-flex;
   width: 17px;
   height: 17px;
 }
 
-.notification-center-actions .notification-refresh {
-  border-color: #ffffff5c;
-  background: #ffffff0c;
-  color: #fff;
-}
-
-.notification-center-actions .notification-refresh:hover:not(:disabled) {
-  background: #ffffff1e;
-}
-
-.notification-center-actions .notification-mark-all {
-  border-color: var(--notification-mint);
-  background: var(--notification-mint);
-  color: var(--notification-teal-dark);
-}
-
-.notification-center-actions .notification-mark-all:hover:not(:disabled) {
-  border-color: #fff;
-  background: #fff;
-}
-
-.notification-center-actions button:disabled,
-.notification-page-button:disabled,
 .notification-record-action:disabled {
   cursor: not-allowed;
   opacity: 0.52;
@@ -252,7 +160,7 @@
 }
 
 .notification-section-eyebrow {
-  color: var(--notification-teal);
+  color: var(--accent);
   font-size: 0.64rem;
 }
 
@@ -319,7 +227,7 @@
   display: inline-flex;
   width: 18px;
   height: 18px;
-  color: #718780;
+  color: var(--muted);
   pointer-events: none;
 }
 
@@ -349,20 +257,6 @@
 .notification-status-field select:focus {
   border-color: var(--notification-teal);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--notification-teal) 14%, transparent);
-}
-
-.notification-reset {
-  min-height: 43px;
-  border-color: #cbdcd5;
-  background: #fff;
-  color: var(--notification-teal-dark);
-  white-space: nowrap;
-}
-
-.notification-reset:hover,
-.notification-empty-action:hover {
-  border-color: var(--notification-teal);
-  background: var(--notification-mint);
 }
 
 .notification-filter-hint {
@@ -408,7 +302,7 @@
 .notification-record-icon.is-read {
   border-color: #e2e9e6;
   background: #f2f5f3;
-  color: #74847f;
+  color: var(--muted);
 }
 
 .notification-record-icon app-ui-icon {
@@ -509,54 +403,6 @@
   line-height: 1.5;
 }
 
-.notification-empty-action {
-  min-height: 36px;
-  margin-top: 6px;
-  border-color: #cbdcd5;
-  background: #fff;
-  color: var(--notification-teal-dark);
-}
-
-.notification-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 13px 22px;
-  border-top: 1px solid var(--notification-line);
-  background: #fbfcfb;
-  color: var(--notification-muted);
-  font-size: 0.78rem;
-}
-
-.notification-pagination strong {
-  color: var(--notification-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.notification-pagination > div {
-  display: flex;
-  gap: 8px;
-}
-
-.notification-page-button {
-  min-height: 36px;
-  border-color: #d4e1dc;
-  background: #fff;
-  color: var(--notification-ink);
-  font-size: 0.76rem;
-}
-
-.notification-page-button:not(:disabled):hover {
-  border-color: var(--notification-teal);
-  background: var(--notification-mint);
-  color: var(--notification-teal-dark);
-}
-
-.notification-page-button .notification-next-icon {
-  transform: rotate(180deg);
-}
-
 .notification-disabled {
   display: flex;
   align-items: center;
@@ -588,18 +434,6 @@
 .notification-center button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--notification-teal) 42%, white);
   outline-offset: 2px;
-}
-
-@media (max-width: 900px) {
-  .notification-center-hero {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .notification-center-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
 }
 
 @media (max-width: 700px) {
@@ -656,10 +490,6 @@
   .notification-record-action {
     grid-column: 2;
     justify-self: start;
-  }
-
-  .notification-pagination {
-    padding: 12px 14px;
   }
 }
 

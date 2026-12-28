@@ -1,6 +1,6 @@
 # Base de données — dictionnaire Prisma
 
-Référence : [schema.prisma](../prisma/schema.prisma). 78 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
+Référence : [schema.prisma](../prisma/schema.prisma). 80 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
 
 Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque famille de produits (solaire, agricole, plomberie, électricité) ; ajouter une clé n'exige pas de migration.
 
@@ -64,24 +64,26 @@ Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque f
 
 ### Ventes
 
-| Modèle              | Responsabilité                |
-| ------------------- | ----------------------------- |
-| `Customer`          | Client                        |
-| `Proforma`          | Devis proforma                |
-| `ProformaLine`      | Ligne de devis                |
-| `SalesOrder`        | Commande client               |
-| `SalesOrderLine`    | Ligne de commande             |
-| `DeliveryNote`      | Bon de livraison              |
-| `DeliveryLine`      | Ligne livrée                  |
-| `Invoice`           | Facture                       |
-| `InvoiceLine`       | Ligne de facture              |
-| `CreditNote`        | Avoir client                  |
-| `CreditNoteLine`    | Ventilation de l'avoir        |
-| `Payment`           | Encaissement                  |
-| `PaymentAllocation` | Affectation à une facture     |
-| `PaymentReversal`   | Contrepassation d'un paiement |
-| `DiscountApproval`  | Trace d'approbation de remise |
-| `DocumentSequence`  | Séquence de documents         |
+| Modèle              | Responsabilité                             |
+| ------------------- | ------------------------------------------ |
+| `Customer`          | Client                                     |
+| `Proforma`          | Devis proforma                             |
+| `ProformaLine`      | Ligne de devis                             |
+| `SalesOrder`        | Commande client                            |
+| `SalesOrderLine`    | Ligne de commande                          |
+| `DeliveryNote`      | Bon de livraison                           |
+| `DeliveryLine`      | Ligne livrée                               |
+| `Invoice`           | Facture                                    |
+| `InvoiceLine`       | Ligne de facture                           |
+| `CreditNote`        | Avoir client                               |
+| `CreditNoteLine`    | Ventilation de l'avoir                     |
+| `Payment`           | Encaissement                               |
+| `PaymentAllocation` | Affectation à une facture                  |
+| `PaymentReversal`   | Contrepassation d'un paiement              |
+| `DiscountApproval`  | Trace d'approbation de remise              |
+| `DocumentSequence`  | Séquence de documents                      |
+| `CashTicket`        | Ticket de caisse conservé (instantané)     |
+| `ArchivedSalesPdf`  | Copie PDF d'un devis ou d'une facture émis |
 
 ### Finance
 
@@ -1699,6 +1701,45 @@ model VatPayment {
 }
 ```
 
+### CashTicket
+
+Ticket de caisse d'une commande, d'une facture ou d'un règlement : numéro du jour et instantané des données.
+
+```prisma
+model CashTicket {
+  id String @id @default(uuid()) @db.Uuid
+  sourceType String
+  sourceId String @db.Uuid
+  businessDate String @db.VarChar(10)
+  sequence Int
+  number String @unique
+  storeIds String[] @db.Uuid
+  snapshot Json
+  createdAt DateTime @default(now())
+  @@unique([sourceType, sourceId])
+  @@unique([businessDate, sequence])
+  @@index([businessDate, createdAt])
+}
+```
+
+### ArchivedSalesPdf
+
+Copie PDF conservée à l'émission d'un devis ou d'une facture.
+
+```prisma
+model ArchivedSalesPdf {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  sourceId String @db.Uuid
+  number String
+  storeIds String[] @db.Uuid
+  content Bytes
+  createdAt DateTime @default(now())
+  @@unique([kind, sourceId])
+  @@index([createdAt])
+}
+```
+
 ## Énumérations
 
 ```prisma
@@ -1881,6 +1922,7 @@ Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne
 - [20261221_inventory_cost_snapshot](../prisma/migrations/20261221_inventory_cost_snapshot/migration.sql)
 - [20261222_company_document_marks](../prisma/migrations/20261222_company_document_marks/migration.sql)
 - [20261223_company_additional_phones](../prisma/migrations/20261223_company_additional_phones/migration.sql)
+- [20261224000100_cash_tickets_and_sales_pdf_archive](../prisma/migrations/20261224000100_cash_tickets_and_sales_pdf_archive/migration.sql)
 - [20261224_automatic_product_sku](../prisma/migrations/20261224_automatic_product_sku/migration.sql)
 - [20261225_seed_senegal_standard_vat](../prisma/migrations/20261225_seed_senegal_standard_vat/migration.sql)
 - [20261226_company_default_vat](../prisma/migrations/20261226_company_default_vat/migration.sql)

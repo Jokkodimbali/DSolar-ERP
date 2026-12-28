@@ -3,16 +3,6 @@
   min-width: 0;
 }
 
-app-page-header {
-  display: block;
-  margin-bottom: 15px;
-  padding: 18px 20px;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line));
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 8px 22px #17343c08;
-}
-
 .user-list-panel {
   display: grid;
   gap: 14px;
@@ -24,8 +14,6 @@ app-page-header {
 }
 
 .user-list-panel > .ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(210px, 1fr) minmax(145px, 220px) auto;
   align-items: end;
   gap: 10px;
   padding: 12px;
@@ -73,7 +61,6 @@ app-page-header {
 
 .user-list-panel .ui-table th {
   padding: 11px 12px;
-  background: color-mix(in srgb, var(--accent-soft) 36%, white);
   color: var(--muted);
   font-size: 0.7rem;
   letter-spacing: 0.045em;
@@ -120,20 +107,12 @@ app-page-header {
 }
 
 @media (max-width: 720px) {
-  .user-list-panel > .ui-toolbar {
-    grid-template-columns: minmax(0, 1fr) minmax(125px, 0.7fr);
-  }
-
   .user-list-panel > .ui-toolbar button {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 480px) {
-  .user-list-panel > .ui-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .user-list-panel > .ui-toolbar button {
     grid-column: auto;
     width: 100%;

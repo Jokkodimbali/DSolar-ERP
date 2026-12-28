@@ -1,14 +1,9 @@
 <section class="profile-page" aria-labelledby="profile-title">
-  <header class="profile-hero">
-    <div class="profile-hero-copy">
-      <span class="profile-hero-icon" aria-hidden="true"><app-ui-icon name="user" /></span>
-      <div>
-        <p class="profile-eyebrow">ESPACE PERSONNEL</p>
-        <h1 id="profile-title">Mon compte</h1>
-        <p class="profile-intro">Gérez vos informations personnelles et la sécurité de votre compte.</p>
-      </div>
-    </div>
-
+  <app-page-header
+    eyebrow="ESPACE PERSONNEL"
+    heading="Mon compte"
+    description="Gérez vos informations personnelles et la sécurité de votre compte."
+  >
     @if (identity(); as user) {
     <div class="profile-identity" aria-label="Identité du compte">
       <span class="profile-identity-avatar" aria-hidden="true"><app-ui-icon name="user" /></span>
@@ -18,7 +13,7 @@
       </span>
     </div>
     }
-  </header>
+  </app-page-header>
 
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
@@ -56,7 +51,7 @@
         </label>
 
         <label class="ui-field">
-          Adresse électronique
+          Adresse e-mail
           <input
             formControlName="email"
             type="email"
@@ -66,9 +61,9 @@
             [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
           />
           @if (form.controls.email.touched && form.controls.email.hasError('required')) {
-          <small class="field-error">L’adresse électronique est obligatoire.</small>
+          <small class="field-error">L’adresse e-mail est obligatoire.</small>
           } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
-          <small class="field-error">Saisissez une adresse électronique valide.</small>
+          <small class="field-error">Saisissez une adresse e-mail valide.</small>
           }
         </label>
       </div>
@@ -141,7 +136,7 @@
 
     <footer class="profile-form-footer">
       <p>Le mot de passe actuel est requis pour enregistrer vos modifications.</p>
-      <button class="primary profile-save" type="submit" [disabled]="loading() || saving()">
+      <button class="primary" type="submit" [disabled]="loading() || saving()">
         <app-ui-icon name="check" />
         {{ saving() ? 'Enregistrement…' : 'Enregistrer les modifications' }}
       </button>

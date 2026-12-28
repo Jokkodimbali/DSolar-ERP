@@ -4,6 +4,7 @@ import { preparePdfImage } from '../../../shared/pdf-image';
 import { drawPdfImage, PDF_LOGO_RADIUS, roundedPdfRect } from '../../../shared/pdf-drawing';
 import { createXlsxZip, type XlsxZipEntry } from '../../../shared/xlsx-zip';
 import type { InventoryCountExportData } from '../application/stock-count.port';
+import { plural, unitLabel } from '../../../shared/french-units';
 
 const INK = '17343C';
 const ROSE = 'C91850';
@@ -64,8 +65,8 @@ function localMoney(value: string | null): string {
 function costSource(value: string | null): string {
   return (
     {
-      PERIOD_CMP: 'CMP périodique',
-      CURRENT_CMP: 'CMP actualisé',
+      PERIOD_CMP: 'Coût moyen de la période',
+      CURRENT_CMP: 'Coût moyen actualisé',
       OPENING_IMPORT: 'Import initial',
     }[value ?? ''] ?? 'Non valorisé'
   );
@@ -149,7 +150,7 @@ export class InventoryCountExportRenderer {
         });
         if (data.totals.unpricedLines) {
           text(
-            `Attention : ${data.totals.unpricedLines} article(s) sans coût moyen pondéré ne sont pas valorisés.`,
+            `Attention : ${data.totals.unpricedLines} ${plural(data.totals.unpricedLines, 'article sans coût moyen pondéré n’est pas valorisé', 'articles sans coût moyen pondéré ne sont pas valorisés')}.`,
             28,
             417,
             7,
@@ -164,15 +165,15 @@ export class InventoryCountExportRenderer {
     };
 
     const columns = [
-      { title: 'SKU', width: 45 },
+      { title: 'RÉFÉRENCE', width: 45 },
       { title: 'PRODUIT', width: 105 },
       { title: 'UNITÉ', width: 30 },
       { title: 'ATTENDU', width: 45, right: true },
       { title: 'COMPTÉ', width: 45, right: true },
       { title: 'ÉCART', width: 45, right: true },
-      { title: 'CMP UNIT FCFA', width: 60, right: true },
+      { title: 'COÛT MOYEN FCFA', width: 60, right: true },
       { title: 'SOURCE', width: 66 },
-      { title: 'DATE CMP', width: 55 },
+      { title: 'DATE DU COÛT', width: 55 },
       { title: 'VAL. THÉOR. FCFA', width: 75, right: true },
       { title: 'VAL. COMPTÉE FCFA', width: 75, right: true },
       { title: 'JUSTIFICATION', width: 118 },
@@ -195,7 +196,7 @@ export class InventoryCountExportRenderer {
       const values = [
         line.sku,
         line.name,
-        line.unit,
+        unitLabel(line.unit),
         localQuantity(line.expected),
         localQuantity(line.counted),
         localQuantity(line.difference),
@@ -398,13 +399,13 @@ export class InventoryCountExportRenderer {
       [{ value: '' }, { value: '' }, { value: data.company.footer }, { value: '' }],
     ];
     const detailHeader = [
-      'SKU',
+      'Référence',
       'Désignation',
       'Unité',
       'Stock théorique',
       'Quantité comptée',
       'Écart',
-      'CMP unitaire',
+      'Coût moyen unitaire',
       'Origine du coût',
       'Date du coût',
       'Valeur théorique (FCFA)',
@@ -423,7 +424,7 @@ export class InventoryCountExportRenderer {
         return [
           { value: line.sku, style: rowStyle },
           { value: line.name, style: rowStyle },
-          { value: line.unit, style: rowStyle },
+          { value: unitLabel(line.unit), style: rowStyle },
           numeric(line.expected, 7),
           numeric(line.counted, 7),
           numeric(line.difference, 7),

@@ -1,18 +1,12 @@
-<main class="stock-workflow-page" [class.stock-workflow-page--counts]="mode === 'counts'">
-  <header class="stock-workflow-heading">
-    <div class="stock-workflow-title">
-      <span class="stock-workflow-kicker"
-        >{{ mode === 'counts' ? 'CONTRÔLE PHYSIQUE' : 'FLUX INTER-MAGASINS' }}</span
-      >
-      <h1>{{ title }}</h1>
-      <p>
-        {{ mode === 'counts' ? 'Organisez les comptages, justifiez les écarts et validez la régularisation.' :
-        'Suivez chaque transfert depuis sa préparation jusqu’à la réception.' }}
-      </p>
-    </div>
+<div class="stock-workflow-page" [class.stock-workflow-page--counts]="mode === 'counts'">
+  <app-page-header
+    eyebrow="STOCKS"
+    [heading]="title"
+    [description]="mode === 'counts' ? 'Organisez les comptages, justifiez les écarts et validez la régularisation.' : 'Suivez chaque transfert depuis sa préparation jusqu’à la réception.'"
+  >
     @if (manageable()) {
     <button
-      class="stock-workflow-primary"
+      class="primary"
       type="button"
       [disabled]="busy() || loading() || !selectedActive() || (mode === 'transfers' && activeStores().length < 2)"
       (click)="create()"
@@ -20,7 +14,7 @@
       <app-ui-icon name="plus" /> {{ mode === 'counts' ? 'Nouvel inventaire' : 'Nouveau transfert' }}
     </button>
     }
-  </header>
+  </app-page-header>
   <section class="stock-workflow-stats" aria-label="Résumé des opérations">
     <article>
       <span class="stock-workflow-stat-icon"
@@ -96,19 +90,21 @@
         <span class="stock-workflow-kicker">HISTORIQUE</span>
         <h2>{{ mode === 'counts' ? 'Inventaires enregistrés' : 'Transferts enregistrés' }}</h2>
       </div>
-      <span class="stock-workflow-total"><strong>{{ total() }}</strong> opération(s)</span>
+      <span class="stock-workflow-total"
+        ><strong>{{ total() }}</strong> {{ total() | plural:'opération' }}</span
+      >
     </div>
     <div class="ui-table" role="region" [attr.aria-label]="title" tabindex="0">
       @if (mode === 'transfers') {
       <table>
         <thead>
           <tr>
-            <th>Référence</th>
-            <th>Source</th>
-            <th>Destination</th>
-            <th>Date</th>
-            <th>Statut</th>
-            <th>Action</th>
+            <th scope="col">Référence</th>
+            <th scope="col">Source</th>
+            <th scope="col">Destination</th>
+            <th scope="col">Date</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -145,11 +141,11 @@
       <table>
         <thead>
           <tr>
-            <th>Référence</th>
-            <th>Ouverture</th>
-            <th>Validation</th>
-            <th>Statut</th>
-            <th>Action</th>
+            <th scope="col">Référence</th>
+            <th scope="col">Ouverture</th>
+            <th scope="col">Validation</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -178,7 +174,7 @@
                   <app-ui-icon name="eye" /> Détails
                 </button>
                 <button
-                  class="stock-history-download stock-history-download--pdf"
+                  class="secondary"
                   type="button"
                   [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'pdf' ? 'Préparation du PDF…' : 'Télécharger en PDF'"
                   [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en PDF'"
@@ -190,7 +186,7 @@
                   'PDF' }}
                 </button>
                 <button
-                  class="stock-history-download stock-history-download--xlsx"
+                  class="secondary"
                   type="button"
                   [title]="exportingCount()?.id === row.id && exportingCount()?.format === 'xlsx' ? 'Préparation du fichier Excel…' : 'Télécharger en Excel'"
                   [attr.aria-label]="'Télécharger l’inventaire ' + row.id.slice(0, 8) + ' en Excel'"
@@ -293,12 +289,17 @@
             <h3 id="transfer-products-heading">Produits et quantités</h3>
             <p>Sélectionnez les références à transférer depuis le magasin source.</p>
           </div>
-          <span class="transfer-line-count">{{ lines().length }} sélectionné(s) / 100</span>
+          <span class="transfer-line-count"
+            >{{ lines().length }} {{ lines().length | plural:'sélectionné' }} / 100</span
+          >
         </header>
         <div class="transfer-product-list-heading">
           <div>
             <strong>Catalogue disponible</strong>
-            <small>{{ availableProductTotal() }} référence(s) dans {{ originStoreName() }}</small>
+            <small
+              >{{ availableProductTotal() }} {{ availableProductTotal() | plural:'référence' }} dans {{
+              originStoreName() }}</small
+            >
           </div>
           <span>{{ availableProductPage() }} / {{ availableProductPages() }}</span>
         </div>
@@ -319,7 +320,7 @@
             />
             <span class="transfer-product-option-name">
               <strong>{{ item.name }}</strong>
-              <small>{{ item.sku }} · {{ item.unit }}</small>
+              <small>{{ item.sku }} · {{ item.unit | unitLabel }}</small>
             </span>
             <span class="transfer-product-available">
               <small>Disponible</small>
@@ -343,7 +344,7 @@
         } }
         <div class="transfer-selected-heading">
           <h4>À transférer</h4>
-          <small>{{ lines().length }} produit(s)</small>
+          <small>{{ lines().length }} {{ lines().length | plural:'produit' }}</small>
         </div>
         <div class="transfer-line-list" aria-label="Produits sélectionnés">
           @for (line of lines(); track line.productId; let i = $index) {
@@ -351,7 +352,10 @@
             <span class="transfer-line-index">{{ i + 1 }}</span>
             <div class="transfer-line-product">
               <strong>{{ line.name }}</strong>
-              <small>{{ line.sku }} · Disponible : {{ line.available | trimZeros }} {{ line.unit }}</small>
+              <small
+                >{{ line.sku }} · Disponible : {{ line.available | trimZeros }} {{ line.unit |
+                unitLabel:line.available }}</small
+              >
             </div>
             <label class="ui-field transfer-quantity-field">
               <span>Quantité <span aria-hidden="true">*</span></span>
@@ -366,7 +370,7 @@
                   [attr.aria-describedby]="lineErrors()[line.productId] ? 'transfer-quantity-error-' + line.productId : null"
                   [disabled]="!!draft() || busy()"
                   (input)="changeLine(i, amount.value)"
-                /><small>{{ line.unit }}</small>
+                /><small>{{ line.unit | unitLabel }}</small>
               </div>
               @if (lineErrors()[line.productId]) {
               <small [id]="'transfer-quantity-error-' + line.productId" class="stock-field-error" role="alert"
@@ -375,7 +379,7 @@
               }
             </label>
             <button
-              class="stock-icon-button transfer-remove-button"
+              class="secondary transfer-remove-button"
               type="button"
               [attr.aria-label]="'Retirer ' + line.name"
               title="Retirer le produit"
@@ -399,10 +403,9 @@
           La même tentative sera réutilisée. Vérifiez son état dans l’historique avant une nouvelle création.
         </p>
         } @else {
-        <p>Les quantités sont vérifiées avant validation, puis revérifiées côté serveur.</p>
+        <p>Les quantités disponibles sont vérifiées de nouveau à la validation.</p>
         }
         <div class="transfer-editor-actions">
-          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
           <button
             class="primary"
             type="button"
@@ -411,6 +414,7 @@
           >
             {{ draft() ? 'Réessayer la même création' : 'Créer le transfert' }}
           </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
         </div>
       </footer>
     </section>
@@ -434,7 +438,7 @@
       @if (busy()) {
       <p class="stock-inline-loading" role="status">Mise à jour du transfert…</p>
       }
-      <nav class="stock-detail-tabs" aria-label="Informations du transfert">
+      <nav class="ui-tabs" aria-label="Informations du transfert">
         <button
           type="button"
           [class.is-active]="transferDetailTab() === 'products'"
@@ -457,18 +461,18 @@
         <table>
           <thead>
             <tr>
-              <th>Produit</th>
-              <th>Prévu</th>
-              <th>Reçu</th>
-              <th>Endommagé</th>
-              <th>Manquant</th>
+              <th scope="col">Produit</th>
+              <th scope="col">Prévu</th>
+              <th scope="col">Reçu</th>
+              <th scope="col">Endommagé</th>
+              <th scope="col">Manquant</th>
             </tr>
           </thead>
           <tbody>
             @for (line of visibleTransferLines(); track line.id) {
             <tr>
               <td>{{ line.name }} · {{ line.sku }}</td>
-              <td>{{ line.quantity | trimZeros }} {{ line.unit }}</td>
+              <td>{{ line.quantity | trimZeros }} {{ line.unit | unitLabel:line.quantity }}</td>
               <td>{{ line.received | trimZeros }}</td>
               <td>{{ line.damaged }}</td>
               <td>{{ line.missing }}</td>
@@ -493,8 +497,8 @@
         <table>
           <thead>
             <tr>
-              <th>Action</th>
-              <th>Date</th>
+              <th scope="col">Actions</th>
+              <th scope="col">Date</th>
             </tr>
           </thead>
           <tbody>
@@ -556,8 +560,8 @@
           <span class="stock-workflow-kicker">RÉCEPTION DU TRANSFERT</span>
           <h2>{{ receipt() ? 'Reprendre la réception' : 'Saisir les quantités reçues' }}</h2>
           <p>
-            Indiquez uniquement les quantités de cette réception. Le serveur contrôle les restants et les
-            écarts.
+            Indiquez uniquement les quantités de cette réception. Le reste à recevoir et les écarts sont
+            contrôlés à l’enregistrement.
           </p>
         </div>
       </header>
@@ -569,10 +573,10 @@
         <table>
           <thead>
             <tr>
-              <th>Produit</th>
-              <th>Reçu conforme</th>
-              <th>Endommagé</th>
-              <th>Manquant</th>
+              <th scope="col">Produit</th>
+              <th scope="col">Reçu conforme</th>
+              <th scope="col">Endommagé</th>
+              <th scope="col">Manquant</th>
             </tr>
           </thead>
           <tbody>
@@ -653,7 +657,7 @@
         </div>
         <div class="stock-export-actions" role="group" aria-label="Télécharger l’inventaire">
           <button
-            class="stock-export-button stock-export-button--pdf"
+            class="secondary"
             type="button"
             [disabled]="busy() || exportingCount() !== null"
             (click)="downloadCount('pdf', target.id)"
@@ -663,7 +667,7 @@
             'Télécharger PDF' }}
           </button>
           <button
-            class="stock-export-button stock-export-button--xlsx"
+            class="secondary"
             type="button"
             [disabled]="busy() || exportingCount() !== null"
             (click)="downloadCount('xlsx', target.id)"
@@ -694,26 +698,26 @@
           <strong>{{ money(target.countedValue) }}</strong>
         </article>
         <article class="stock-count-valuation-warning">
-          <span>Lignes sans coût CMP</span>
+          <span>Lignes sans coût moyen</span>
           <strong>{{ target.unpricedLines }} / {{ target.totalLines }}</strong>
         </article>
         <p>
-          Les coûts sont figés à l’ouverture selon le CMP disponible. La validation corrige les quantités
-          physiques ; la valorisation comptable reste traitée à la clôture périodique.
+          Les coûts sont figés à l’ouverture selon le coût moyen disponible. La validation corrige les
+          quantités physiques ; la valorisation comptable reste traitée à la clôture périodique.
         </p>
       </section>
       <div class="ui-table" role="region" aria-label="Comptage physique" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th>Produit</th>
-              <th>Stock théorique</th>
-              <th>Coût unitaire</th>
-              <th>Compté enregistré</th>
-              <th>Valeur comptée</th>
-              <th>Quantité comptée</th>
-              <th>Justification</th>
-              <th>Action</th>
+              <th scope="col">Produit</th>
+              <th scope="col">Stock théorique</th>
+              <th scope="col">Coût unitaire</th>
+              <th scope="col">Compté enregistré</th>
+              <th scope="col">Valeur comptée</th>
+              <th scope="col">Quantité comptée</th>
+              <th scope="col">Justification</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -721,12 +725,12 @@
             <tr>
               <td>{{ line.name }} · {{ line.sku }}</td>
               <td>
-                <strong>{{ line.expected }} {{ line.unit }}</strong>
+                <strong>{{ line.expected | trimZeros }} {{ line.unit | unitLabel:line.expected }}</strong>
                 <small class="stock-count-line-value">{{ money(line.expectedValue) }}</small>
               </td>
               <td>
                 @if (line.unitCost !== null) {
-                <strong>{{ money(line.unitCost, 6) }} / {{ line.unit }}</strong>
+                <strong>{{ money(line.unitCost, 6) }} / {{ line.unit | unitLabel }}</strong>
                 <small class="stock-count-line-value">
                   {{ costSourceLabel(line.costSource) }} · {{ costDate(line.costEffectiveAt!) }}
                 </small>
@@ -783,8 +787,7 @@
       />
       @if (manageable() && target.status === 'DRAFT') {
       <p class="muted small">
-        Enregistrez chaque ligne avant de valider. La validation régularise le stock en transaction côté
-        serveur.
+        Enregistrez chaque ligne avant de valider. La validation corrige le stock en une seule fois.
       </p>
       <div class="ui-actions">
         <button
@@ -804,11 +807,11 @@
   } @if (confirmation(); as action) {
   <app-confirm
     [heading]="action === 'start' ? 'Ouvrir un inventaire ?' : 'Confirmer cette opération ?'"
-    description="Le serveur contrôle les permissions, l’état et les quantités avant toute écriture."
+    description="Vos droits, l’état du document et les quantités seront vérifiés avant l’enregistrement."
     [confirmLabel]="action === 'start' ? 'Ouvrir l’inventaire' : 'Confirmer'"
     [busy]="busy()"
     (confirmed)="confirm()"
     (cancelled)="confirmation.set(null)"
   />
   }
-</main>
+</div>

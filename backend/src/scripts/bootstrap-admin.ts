@@ -5,7 +5,7 @@ import { BootstrapService } from '../modules/identity/application/bootstrap.serv
 // Identifiants de test uniquement : ne jamais les utiliser en production.
 const developmentAdmin = {
   email: 'admin@dsolar.sn',
-  name: 'Super Administrateur',
+  name: 'Administrateur',
 };
 
 function isDevelopmentDatabase(): boolean {

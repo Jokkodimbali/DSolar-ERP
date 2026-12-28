@@ -34,7 +34,7 @@
 
 .supplier-invoice-kicker {
   margin: 0 0 6px;
-  color: var(--supplier-invoice-accent);
+  color: var(--accent);
   font-size: 0.66rem;
   font-weight: 820;
   letter-spacing: 0.12em;
@@ -120,7 +120,7 @@
   font-weight: 720;
 }
 
-.supplier-invoice-upload input:not([type='file']) {
+.supplier-invoice-upload input:not([type='file'], [type='checkbox']) {
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;

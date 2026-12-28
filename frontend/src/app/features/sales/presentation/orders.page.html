@@ -46,13 +46,13 @@
     <table>
       <thead>
         <tr>
-          <th>Produit</th>
-          <th>Magasin</th>
-          <th>Quantité</th>
-          <th>Prix unitaire HT</th>
-          <th>Remise</th>
-          <th>TVA</th>
-          <th>Total TTC</th>
+          <th scope="col">Produit</th>
+          <th scope="col">Magasin</th>
+          <th scope="col">Quantité</th>
+          <th scope="col">Prix unitaire HT</th>
+          <th scope="col">Remise</th>
+          <th scope="col">TVA</th>
+          <th scope="col">Total TTC</th>
         </tr>
       </thead>
       <tbody>
@@ -70,9 +70,13 @@
       </tbody>
     </table>
   </div>
-  <a class="secondary" [routerLink]="['/ventes/factures/commande', order.id]">Factures de la commande</a>
-  <a class="secondary" [routerLink]="['/ventes/reglements/commande', order.id]">Règlements de la commande</a>
-  @if (order.proformaId) { } @if (session.can('sales.manage')) {
+  <div class="ui-actions">
+    <a class="secondary" [routerLink]="['/ventes/factures/commande', order.id]">Factures de la commande</a>
+    <a class="secondary" [routerLink]="['/ventes/reglements/commande', order.id]"
+      >Règlements de la commande</a
+    >
+  </div>
+  @if (session.can('sales.manage')) {
   <div class="ui-actions">
     @for (action of actions(order.rawStatus); track action) {
     <button
@@ -92,7 +96,7 @@
 @if (pending(); as action) {
 <app-confirm
   [heading]="action === 'confirm' ? 'Confirmer la commande ?' : 'Annuler la commande ?'"
-  [description]="action === 'confirm' ? 'Le serveur réservera le stock disponible dans chaque magasin. Aucun paiement ne sera enregistré.' : 'Le serveur vérifiera les livraisons, les paiements et les factures avant de libérer les réservations éventuelles.'"
+  [description]="action === 'confirm' ? 'Le stock disponible sera réservé dans chaque magasin. Aucun paiement ne sera enregistré.' : 'Les livraisons, les paiements et les factures seront vérifiés avant de libérer le stock réservé.'"
   [busy]="busy()"
   (confirmed)="apply()"
   (cancelled)="pending.set(null)"
@@ -126,19 +130,25 @@
       </select>
     </label>
     <button class="secondary" type="submit" [disabled]="busy()">Rechercher</button>
+    <button class="secondary" type="button" [disabled]="busy() || loading()" (click)="load(1)">
+      Actualiser
+    </button>
   </form>
   @if (result(); as data) {
+  <p class="list-summary">
+    <strong>{{ data.total }}</strong> {{ data.total | plural:'commande trouvée':'commandes trouvées' }}
+  </p>
   <div class="ui-table" tabindex="0" role="region" aria-label="Commandes">
     <table>
       <thead>
         <tr>
-          <th>Référence</th>
-          <th>Client</th>
-          <th>Montant</th>
-          <th>Statut</th>
-          <th>Paiement</th>
-          <th>Date</th>
-          <th>Détail</th>
+          <th scope="col">Référence</th>
+          <th scope="col">Client</th>
+          <th scope="col">Montant</th>
+          <th scope="col">Statut</th>
+          <th scope="col">Paiement</th>
+          <th scope="col">Date</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -170,7 +180,6 @@
       </tbody>
     </table>
   </div>
-  <p class="muted small">{{ data.total }} commande(s)</p>
   <app-pagination
     [page]="data.page"
     [pages]="data.pages || 1"

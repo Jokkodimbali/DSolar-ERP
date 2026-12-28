@@ -11,7 +11,9 @@
       </div>
     </div>
     <div class="expense-settings-actions">
-      <span class="expense-category-count">{{ categories().length }} catégorie(s)</span>
+      <span class="expense-category-count"
+        >{{ categories().length }} {{ categories().length | plural: 'catégorie' }}</span
+      >
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         <app-ui-icon name="refresh" /> Actualiser
       </button>

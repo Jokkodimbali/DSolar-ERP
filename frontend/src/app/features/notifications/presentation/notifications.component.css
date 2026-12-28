@@ -85,7 +85,7 @@
 
 .notification-panel-eyebrow {
   margin: 0 0 3px;
-  color: var(--brand-teal, #0d766e);
+  color: var(--accent);
   font-size: 0.6rem;
   font-weight: 820;
   letter-spacing: 0.12em;
@@ -168,7 +168,7 @@
 
 .notification-popover-icon.is-read {
   background: #f1f4f2;
-  color: #758680;
+  color: var(--muted);
 }
 
 .notification-popover-icon app-ui-icon {

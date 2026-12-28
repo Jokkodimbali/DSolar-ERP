@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { assertAnyActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
 import { CreateTransferInput, ReceiveTransferInput, TransferRepository } from '../application/transfers.port';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
+import { frenchQuantity, plural, unitLabel } from '../../../shared/french-units';
 
 const canonicalJson = (value: unknown): string => {
   if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
@@ -145,9 +146,9 @@ export class PrismaTransfersRepository implements TransferRepository {
         if (quantity.gt(available)) {
           const product = productById.get(line.productId);
           const label = product ? `${product.sku} (${product.name})` : line.productId;
-          const unit = product?.unit ? ` ${product.unit}` : '';
+          const unit = product?.unit ? ` ${unitLabel(product.unit, available.toFixed(3))}` : '';
           throw new ConflictException(
-            `Stock insuffisant pour ${label} : ${available.toFixed(3)}${unit} disponible(s).`,
+            `Stock insuffisant pour ${label} : ${frenchQuantity(available.toFixed(3))}${unit} ${plural(available.toFixed(3), 'disponible')}.`,
           );
         }
       }
@@ -342,7 +343,7 @@ export class PrismaTransfersRepository implements TransferRepository {
           prior.actorId !== actorId ||
           canonicalJson(prior.payload) !== canonicalJson(JSON.parse(payload))
         )
-          throw new ConflictException('Clé d’idempotence réutilisée avec un contenu différent.');
+          throw new ConflictException('Cette opération a déjà été enregistrée avec un contenu différent.');
         return transfer;
       }
       if (transfer.status !== TransferStatus.SHIPPED)

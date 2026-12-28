@@ -1126,7 +1126,7 @@ export const PRODUCT_FAMILIES: Record<ProductFamilyKey, ProductFamilyPresentatio
   },
   plumbing: {
     key: 'plumbing',
-    title: 'Matériel plomberie',
+    title: 'Matériel de plomberie',
     description: 'Gérez les équipements, raccords et fournitures de plomberie.',
     addActionLabel: 'Ajouter un matériel de plomberie',
     createFormTitle: 'Ajouter un matériel de plomberie',
@@ -1140,7 +1140,7 @@ export const PRODUCT_FAMILIES: Record<ProductFamilyKey, ProductFamilyPresentatio
   },
   electricity: {
     key: 'electricity',
-    title: 'Électricité',
+    title: 'Matériel électrique',
     description: 'Gérez les équipements et fournitures électriques de votre catalogue.',
     addActionLabel: 'Ajouter un matériel électrique',
     createFormTitle: 'Ajouter un matériel électrique',

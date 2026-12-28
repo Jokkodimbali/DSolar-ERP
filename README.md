@@ -43,7 +43,7 @@ DSolar-ERP/
 ```
 
 - [Backend](backend/README.md) : installation, architecture, tests et déploiement.
-- [Documentation technique du backend](backend/docs/README.md) : architecture, modules, flux métier, sécurité, API (240 routes), données, exploitation.
+- [Documentation technique du backend](backend/docs/README.md) : architecture, modules, flux métier, sécurité, API (246 routes), données, exploitation.
 - [Frontend](frontend/README.md) : interface Angular, routes, session et conventions.
 - [Synchronisation du catalogue public](backend/docs/dsolar-site-sync.md) : contrat API, familles, publication et reprise après erreur.
 - [CI/CD](.github/README.md) : validations, livrables et déploiement protégé.

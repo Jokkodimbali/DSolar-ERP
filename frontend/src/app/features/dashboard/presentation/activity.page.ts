@@ -11,7 +11,7 @@ import { reports } from '../domain/dashboard-reports.contract';
     <app-page-header
       eyebrow="TABLEAU DE BORD"
       heading="Activité récente"
-      description="Journal des opérations accessibles au super administrateur."
+      description="Les dernières opérations enregistrées dans l’application."
     />
     @if (report; as definition) {
       <app-dashboard-report [definition]="definition" />

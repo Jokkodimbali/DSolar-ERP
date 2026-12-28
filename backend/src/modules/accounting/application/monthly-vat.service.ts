@@ -4,6 +4,7 @@ import { aggregateCents, moneyText } from '../domain/ledger-policy';
 import { vatDueBefore, vatPosition } from '../domain/vat-position';
 import { companyToday } from '../infrastructure/ledger-context';
 import { loadVatHistory } from '../infrastructure/vat-history';
+import { plural } from '../../../shared/french-units';
 
 const cents = (value: { toFixed(digits: number): string } | null) =>
   value ? aggregateCents(value.toFixed(2)) : 0n;
@@ -147,25 +148,27 @@ export class MonthlyVatService {
       warnings: [
         ...(rates.unsupported
           ? [
-              `${rates.unsupported} ligne(s) de facture avec un taux autre que 0 % ou 18 % : vérification requise.`,
+              `${rates.unsupported} ${plural(rates.unsupported, 'ligne')} de facture avec un taux autre que 0 % ou 18 % : vérification requise.`,
             ]
           : []),
         ...(missingSupplierTax
           ? [
-              `${missingSupplierTax} facture(s) fournisseur sans détail de TVA : non incluses dans la déduction.`,
+              `${missingSupplierTax} ${plural(missingSupplierTax, 'facture')} fournisseur sans détail de TVA : montant non compris dans la déduction.`,
             ]
           : []),
         ...(missingSupplierTaxId
           ? [
-              `${missingSupplierTaxId} facture(s) fournisseur avec NINEA absent : vérifier les données du fournisseur.`,
+              `${missingSupplierTaxId} ${plural(missingSupplierTaxId, 'facture')} fournisseur avec NINEA absent : vérifier les données du fournisseur.`,
             ]
           : []),
         ...(missingCreditTax
-          ? [`${missingCreditTax} avoir(s) sans détail de TVA : vérifier les écritures avant déclaration.`]
+          ? [
+              `${missingCreditTax} ${plural(missingCreditTax, 'avoir')} sans détail de TVA : vérifier les écritures avant déclaration.`,
+            ]
           : []),
         ...(returnsWithoutCredit
           ? [
-              `${returnsWithoutCredit} retour(s) fournisseur sans avoir : la TVA sera régularisée à la saisie de l’avoir.`,
+              `${returnsWithoutCredit} ${plural(returnsWithoutCredit, 'retour')} fournisseur sans avoir : la TVA sera régularisée à la saisie de l’avoir.`,
             ]
           : []),
       ],

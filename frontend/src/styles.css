@@ -142,13 +142,6 @@ h2 {
   color: var(--muted);
   font-size: 0.72rem;
 }
-.nav-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.1em;
-  padding: 0 10px;
-}
 .sidebar nav {
   display: grid;
   gap: 4px;
@@ -231,20 +224,6 @@ h2 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.kpi span,
-.kpi small {
-  color: var(--muted);
-}
-.kpi strong {
-  font-size: clamp(1.1rem, 2vw, 1.6rem);
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -301,43 +280,6 @@ h2 {
   width: 100%;
   padding: clamp(20px, 3vw, 42px);
 }
-.workspace-main .page > app-page-header {
-  margin-bottom: 24px;
-}
-.workspace-main .page app-page-header .page-heading {
-  align-items: end;
-  gap: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-.workspace-main .page app-page-header .page-heading > div:first-child {
-  min-width: min(100%, 320px);
-}
-.workspace-main .page app-page-header .eyebrow {
-  width: fit-content;
-  padding: 5px 9px;
-  margin-bottom: 10px;
-  border-radius: 6px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  font-size: 0.69rem;
-  font-weight: 750;
-  letter-spacing: 0.075em;
-}
-.workspace-main .page app-page-header h1 {
-  font-size: clamp(1.65rem, 2.5vw, 2.15rem);
-  letter-spacing: -0.045em;
-  margin-bottom: 7px;
-}
-.workspace-main .page app-page-header .muted {
-  max-width: 66ch;
-  font-size: 0.94rem;
-  line-height: 1.55;
-}
-.workspace-main .page app-page-header .ui-actions {
-  justify-content: flex-end;
-  flex: 0 0 auto;
-}
 .workspace-main .page .panel {
   padding: clamp(18px, 2vw, 26px);
   margin-bottom: 20px;
@@ -388,8 +330,8 @@ h2 {
   padding: 13px 14px;
 }
 .workspace-main .page .ui-table th {
-  background: #f7f6f4;
-  color: #526079;
+  background: #f4f8f6;
+  color: var(--muted);
   font-size: 0.73rem;
   letter-spacing: 0.035em;
   text-transform: uppercase;
@@ -447,17 +389,6 @@ h2 {
 @media (max-width: 760px) {
   .workspace-main .page {
     padding: 22px 16px calc(92px + env(safe-area-inset-bottom));
-  }
-  .workspace-main .page app-page-header {
-    margin-bottom: 18px;
-  }
-  .workspace-main .page app-page-header .page-heading {
-    align-items: flex-start;
-    padding-bottom: 16px;
-  }
-  .workspace-main .page app-page-header .ui-actions {
-    width: 100%;
-    justify-content: flex-start;
   }
   .workspace-main .page .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -593,30 +524,8 @@ h2 {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
-.workspace-main .page:has(app-stores-page) .assignment {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-}
-.workspace-main .page:has(app-stores-page) .assignment:last-child {
-  border-bottom: 0;
-}
-.workspace-main .page:has(app-stores-page) .assignment p {
-  margin: 4px 0 0;
-}
-.workspace-main .page:has(app-stores-page) .store-list-panel .ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) minmax(130px, 0.8fr) auto auto;
-}
 .workspace-main .page:has(app-users-page) .user-editor h2 {
   padding-bottom: 12px;
-}
-.workspace-main .page:has(app-users-page) .user-list-panel .ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.8fr) auto;
 }
 .workspace-main .page:has(app-new-sale-page) .sale-form {
   display: grid;
@@ -841,34 +750,8 @@ h2 {
 .workspace-main .page:has(app-supplier-returns-page) section.panel:has(.ui-table) {
   min-width: 0;
 }
-.workspace-main .page:has(app-goods-receipts-page) section.panel > .ui-toolbar,
-.workspace-main .page:has(app-purchase-orders-page) section.panel > .ui-toolbar,
-.workspace-main .page:has(app-supplier-returns-page) section.panel > .ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.8fr) auto auto;
-}
 .workspace-main .page:has(app-payment-allocations-page) section.panel:has(.ui-table) {
   border-left: 2px solid color-mix(in srgb, var(--accent) 35%, white);
-}
-.workspace-main
-  .page:has(app-credit-directory-page)
-  > app-credit-directory-page
-  > section.panel
-  > form.ui-toolbar,
-.workspace-main .page:has(app-credit-notes-page) > app-credit-notes-page > section.panel > form.ui-toolbar,
-.workspace-main
-  .page:has(app-invoices-page)
-  > app-invoices-page
-  > section.invoice-list-panel
-  > form.ui-toolbar,
-.workspace-main
-  .page:has(app-proformas-page)
-  > app-proformas-page
-  > section.proforma-list-panel
-  > form.ui-toolbar,
-.workspace-main .page:has(app-orders-page) > app-orders-page > section.panel > form.ui-toolbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) minmax(140px, 0.8fr) auto auto;
 }
 @media (max-width: 760px) {
   .workspace-main .page:has(app-stores-page) .store-form,
@@ -881,34 +764,6 @@ h2 {
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-table,
   .workspace-main .page:has(app-new-sale-page) .sale-form > .ui-actions {
     grid-column: auto;
-  }
-  .workspace-main .page:has(app-stores-page) .store-list-panel .ui-toolbar,
-  .workspace-main .page:has(app-users-page) .user-list-panel .ui-toolbar,
-  .workspace-main .page:has(app-goods-receipts-page) section.panel > .ui-toolbar,
-  .workspace-main .page:has(app-purchase-orders-page) section.panel > .ui-toolbar,
-  .workspace-main .page:has(app-supplier-returns-page) section.panel > .ui-toolbar,
-  .workspace-main
-    .page:has(app-credit-directory-page)
-    > app-credit-directory-page
-    > section.panel
-    > form.ui-toolbar,
-  .workspace-main .page:has(app-credit-notes-page) > app-credit-notes-page > section.panel > form.ui-toolbar,
-  .workspace-main
-    .page:has(app-invoices-page)
-    > app-invoices-page
-    > section.invoice-list-panel
-    > form.ui-toolbar,
-  .workspace-main
-    .page:has(app-proformas-page)
-    > app-proformas-page
-    > section.proforma-list-panel
-    > form.ui-toolbar,
-  .workspace-main .page:has(app-orders-page) > app-orders-page > section.panel > form.ui-toolbar {
-    grid-template-columns: 1fr;
-  }
-  .workspace-main .page:has(app-stores-page) .assignment {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 
@@ -975,63 +830,6 @@ h2 {
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
 }
-.workspace-main .page .product-overview {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1.5fr) repeat(2, minmax(120px, 0.7fr));
-  gap: 18px;
-  align-items: center;
-  padding: 18px;
-  margin-bottom: 24px;
-  border: 1px solid #e9ebef;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 78%, var(--canvas));
-}
-.workspace-main .page .product-overview p {
-  margin: 5px 0 0;
-  line-height: 1.5;
-}
-.workspace-main .page .product-overview > div {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.workspace-main .page .product-detail-label {
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.workspace-main .page .product-subheading {
-  padding-top: 18px;
-  margin: 20px 0 12px;
-  border-top: 1px solid var(--line);
-  font-size: 1rem;
-}
-.workspace-main .page .product-catalogue > .dashboard-report-heading {
-  align-items: center;
-}
-.workspace-main .page .product-catalogue > .dashboard-report-heading h2 {
-  margin: 0 0 4px;
-}
-.workspace-main .page .product-catalogue > .dashboard-report-heading p {
-  margin: 0;
-}
-.workspace-main .page .product-filters {
-  display: grid;
-  grid-template-columns: minmax(210px, 1.6fr) repeat(3, minmax(130px, 1fr));
-  align-items: end;
-}
-.workspace-main .page .product-filters > .ui-field:first-child {
-  grid-column: span 2;
-}
-.workspace-main .page .product-filters > button {
-  grid-column: 4;
-  justify-self: end;
-}
-.workspace-main .page .catalogue-product {
-  min-width: 180px;
-}
 .workspace-main .page .invoice-detail .page-heading {
   align-items: flex-start;
   justify-content: flex-start;
@@ -1066,7 +864,6 @@ h2 {
 }
 .workspace-main .page .supplier-list-panel .ui-table,
 .workspace-main .page .customer-list-panel .ui-table,
-.workspace-main .page .product-catalogue .ui-table,
 .workspace-main .page .invoice-list-panel .ui-table,
 .workspace-main .page .proforma-list-panel .ui-table {
   margin-top: 12px;
@@ -1161,7 +958,7 @@ h2 {
 }
 .workspace-main .page .ui-shortcut .shortcut-arrow {
   margin-left: auto;
-  color: #9ba7b8;
+  color: var(--muted);
   font-size: 1.15rem;
   transition:
     color 150ms ease,
@@ -1178,24 +975,6 @@ h2 {
     grid-template-columns: 1fr;
     gap: 13px;
   }
-  .workspace-main .page .product-overview {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 12px 16px;
-    padding: 14px;
-  }
-  .workspace-main .page .product-overview > div:nth-of-type(1) {
-    grid-column: 2;
-  }
-  .workspace-main .page .product-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .workspace-main .page .product-filters > .ui-field:first-child {
-    grid-column: 1 / -1;
-  }
-  .workspace-main .page .product-filters > button {
-    grid-column: auto;
-    justify-self: stretch;
-  }
   .workspace-main .page .home-welcome {
     align-items: flex-start;
     flex-direction: column;
@@ -1209,19 +988,6 @@ h2 {
   }
 }
 @media (max-width: 440px) {
-  .workspace-main .page .product-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace-main .page .product-overview > div:nth-of-type(1) {
-    grid-column: auto;
-  }
-  .workspace-main .page .product-filters {
-    grid-template-columns: 1fr;
-  }
-  .workspace-main .page .product-filters > .ui-field:first-child,
-  .workspace-main .page .product-filters > button {
-    grid-column: auto;
-  }
   .workspace-main .page .record-editor > .dashboard-report-heading {
     flex-direction: column;
   }
@@ -1258,26 +1024,8 @@ h2 {
   font-size: 0.85rem;
   font-weight: 600;
 }
-.permission-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  padding: 0;
-}
-.permission-list li {
-  padding: 7px 12px;
-  background: #f1f4f7;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
 
 /* Structure claire issue de la proposition UI/UX DSolar ERP. */
-.brand .brand-mark {
-  font-size: 1.55rem;
-}
-.brand .brand-mark span,
 .brand-accent {
   color: var(--accent);
 }
@@ -1303,6 +1051,11 @@ h2 {
 app-ui-icon {
   display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+app-ui-icon svg {
+  flex: 0 0 auto;
 }
 .sr-only {
   position: absolute;
@@ -1493,10 +1246,6 @@ app-ui-icon {
   color: var(--accent);
   background: var(--accent-soft);
 }
-.stock-alert-item .stock-critical {
-  color: var(--danger);
-  background: var(--accent-soft);
-}
 
 app-global-search {
   flex: 1;
@@ -1685,20 +1434,6 @@ app-global-search {
 }
 
 /* Ajustements de densité de la maquette, sans dégradé. */
-app-dashboard-page app-page-header .eyebrow {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 500;
-  letter-spacing: normal;
-  margin-bottom: 4px;
-}
-app-dashboard-page app-page-header h1 {
-  font-size: clamp(1.55rem, 2.2vw, 2rem);
-  margin-bottom: 4px;
-}
-app-dashboard-page app-page-header .muted {
-  margin-bottom: 16px;
-}
 .dashboard-primary .panel {
   padding: 16px;
 }
@@ -1792,11 +1527,9 @@ app-dashboard-page app-page-header .muted {
 }
 @keyframes editor-panel-enter {
   from {
-    opacity: 0.72;
     transform: translateY(8px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -2350,22 +2083,6 @@ app-dashboard-page app-page-header .muted {
 .document-section-heading h3 {
   font-size: 1rem;
 }
-.document-search-row {
-  display: flex;
-  align-items: end;
-  gap: 10px;
-  min-width: 0;
-}
-.document-search-row .ui-field {
-  flex: 1;
-  min-width: 0;
-}
-.document-search-row > button {
-  flex: 0 0 auto;
-}
-.document-pagination-row {
-  justify-content: flex-end;
-}
 .document-line {
   display: grid;
   gap: 12px;
@@ -2382,43 +2099,8 @@ app-dashboard-page app-page-header .muted {
   font-size: 0.78rem;
   font-weight: 700;
 }
-.document-line-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.invoice-edit-line > strong {
-  color: var(--ink);
-}
-.invoice-edit-fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
 .document-remove-line {
   justify-self: start;
-}
-.document-save {
-  width: 100%;
-  min-height: 48px;
-}
-.sales-page--builder .document-save-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-}
-.sales-page--builder .document-save-actions .document-save {
-  width: auto;
-}
-.sales-page--builder .document-pdf-unavailable {
-  min-height: 48px;
-  white-space: nowrap;
-}
-.sales-page--builder .document-download-hint {
-  margin: -4px 0 0;
-  color: var(--muted);
-  font-size: 0.76rem;
 }
 .document-preview-column {
   position: sticky;
@@ -2457,7 +2139,6 @@ app-dashboard-page app-page-header .muted {
 }
 .paper-header,
 .paper-brand,
-.paper-totals > div,
 .paper-table-head,
 .paper-table-row {
   display: grid;
@@ -2477,22 +2158,10 @@ app-dashboard-page app-page-header .muted {
   height: 68px;
   object-fit: contain;
 }
-.paper-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 800;
-}
 .paper-brand strong,
 .paper-brand small,
 .paper-type span,
-.paper-type strong,
-.paper-client > * {
+.paper-type strong {
   display: block;
 }
 .paper-brand strong {
@@ -2500,7 +2169,6 @@ app-dashboard-page app-page-header .muted {
   font-size: 0.94rem;
 }
 .paper-brand small,
-.paper-client span,
 .paper-table-row small,
 .paper-footnote {
   color: var(--muted);
@@ -2526,8 +2194,7 @@ app-dashboard-page app-page-header .muted {
   background: #fdf8fa;
   text-align: right;
 }
-.paper-type span,
-.paper-client small {
+.paper-type span {
   color: var(--accent);
   font-size: 0.65rem;
   font-weight: 750;
@@ -2546,15 +2213,6 @@ app-dashboard-page app-page-header .muted {
   margin: 14px 0 22px;
   border-radius: 99px;
   background: var(--accent);
-}
-.paper-client {
-  display: grid;
-  gap: 5px;
-  margin-bottom: 26px;
-}
-.paper-client strong {
-  color: var(--ink);
-  font-size: 0.94rem;
 }
 .paper-table {
   display: grid;
@@ -2594,33 +2252,6 @@ app-dashboard-page app-page-header .muted {
 .paper-table-row > strong:last-child {
   font-size: 0.72rem;
   overflow-wrap: anywhere;
-}
-.paper-totals {
-  display: grid;
-  gap: 10px;
-  margin: 18px 0 0 auto;
-  width: min(100%, 270px);
-}
-.paper-totals > div {
-  grid-template-columns: 1fr auto;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 0.76rem;
-}
-.paper-totals strong {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.paper-totals .paper-grand-total {
-  margin-top: 3px;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink);
-  font-weight: 750;
-}
-.paper-grand-total strong {
-  color: var(--accent);
-  font-size: 1rem;
 }
 .document-preview-heading {
   padding: 14px 16px;
@@ -2673,38 +2304,6 @@ app-dashboard-page app-page-header .muted {
   height: 2px;
   margin: 16px 0 22px;
 }
-.paper-client {
-  gap: 10px;
-  margin-bottom: 22px;
-  padding: 14px 16px;
-  border: 1px solid #edf0f5;
-  border-radius: 14px;
-  background: #fafbfe;
-}
-.paper-client-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.paper-client-heading > div {
-  min-width: 0;
-}
-.paper-client-heading strong {
-  margin-top: 5px;
-}
-.paper-issued-date {
-  white-space: nowrap;
-}
-.paper-customer-details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px 14px;
-  color: var(--muted);
-  font-size: 0.71rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
 .paper-table-head {
   padding: 11px 12px;
   border: 0;
@@ -2713,16 +2312,6 @@ app-dashboard-page app-page-header .muted {
 }
 .paper-table-row {
   padding: 10px 12px;
-}
-.paper-totals {
-  padding: 15px;
-  border: 1px solid #edf0f5;
-  border-radius: 14px;
-  background: #fbfcfe;
-}
-.paper-totals .paper-grand-total {
-  padding-top: 12px;
-  border-top-color: #e2e6ee;
 }
 .paper-footnote {
   margin: 14px 0 20px;
@@ -3130,14 +2719,6 @@ app-dashboard-page app-page-header .muted {
   }
 }
 @media (max-width: 560px) {
-  .sales-page--builder .document-save-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sales-page--builder .document-save-actions .document-save,
-  .sales-page--builder .document-pdf-unavailable,
-  .sales-page--builder .document-save-actions app-sales-document-button {
-    width: 100%;
-  }
   .document-toolbar {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3170,12 +2751,6 @@ app-dashboard-page app-page-header .muted {
   .paper-company-details {
     grid-template-columns: minmax(0, 1fr);
   }
-  .paper-client-heading {
-    flex-direction: column;
-  }
-  .paper-issued-date {
-    white-space: normal;
-  }
   .selected-customer-details {
     margin-left: 0;
   }
@@ -3184,19 +2759,6 @@ app-dashboard-page app-page-header .muted {
   }
   .document-editor {
     padding: 18px 14px;
-  }
-  .document-search-row:not(.document-pagination-row) {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .document-search-row > button {
-    align-self: flex-start;
-  }
-  .document-line-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .invoice-edit-fields {
-    grid-template-columns: minmax(0, 1fr);
   }
   .document-paper {
     min-height: 460px;
@@ -3405,64 +2967,12 @@ app-dashboard-page app-page-header .muted {
   min-width: 0;
   color: var(--stock-ink);
 }
-.stock-page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 5px 2px 18px;
-  border-bottom: 1px solid var(--stock-line);
-}
-.stock-page-title {
-  min-width: 0;
-}
 .stock-page-kicker {
   display: inline-block;
   color: var(--stock-rose);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.11em;
-}
-.stock-page-title h1 {
-  margin: 5px 0 6px;
-  color: var(--stock-ink);
-  font-size: clamp(1.55rem, 2.6vw, 2rem);
-  letter-spacing: -0.045em;
-}
-.stock-page-title p {
-  margin: 0;
-  color: var(--stock-muted);
-  font-size: 0.91rem;
-  line-height: 1.5;
-}
-.stock-secondary-button {
-  display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--stock-line);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--stock-ink);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 750;
-  cursor: pointer;
-}
-.stock-secondary-button:hover:not(:disabled) {
-  border-color: #e8a0b7;
-  background: #fff8fa;
-  color: var(--stock-rose);
-}
-.stock-secondary-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.stock-secondary-button svg {
-  width: 18px;
-  height: 18px;
 }
 .stock-store-picker,
 .stock-search-field,
@@ -3502,9 +3012,6 @@ app-dashboard-page app-page-header .muted {
   border-color: var(--stock-rose);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--stock-rose) 13%, transparent);
 }
-.stock-primary-button,
-.stock-icon-button,
-.stock-filter-reset,
 .stock-row-icon {
   display: inline-flex;
   min-height: 42px;
@@ -3523,42 +3030,24 @@ app-dashboard-page app-page-header .muted {
     border-color 140ms ease,
     color 140ms ease;
 }
-.stock-primary-button {
-  background: var(--stock-rose);
-  color: #fff;
-}
-.stock-primary-button:hover:not(:disabled) {
-  background: #ad1242;
-}
-.stock-icon-button,
 .stock-row-icon {
   border-color: var(--stock-line);
   background: #fff;
   color: var(--stock-ink);
 }
-.stock-icon-button:hover:not(:disabled),
 .stock-row-icon:hover:not(:disabled) {
   border-color: #e8a0b7;
   background: #fff8fa;
   color: var(--stock-rose);
 }
-.stock-icon-button,
 .stock-row-icon {
   width: 42px;
   padding: 8px;
 }
-.stock-row-icon--edit {
-  color: var(--stock-rose);
-}
-.stock-primary-button:disabled,
-.stock-icon-button:disabled,
-.stock-row-icon:disabled,
-.stock-filter-reset:disabled {
+.stock-row-icon:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.stock-primary-button svg,
-.stock-icon-button svg,
 .stock-row-icon svg {
   width: 18px;
   height: 18px;
@@ -3806,7 +3295,7 @@ app-dashboard-page app-page-header .muted {
 .sidebar-notifications {
   width: 100%;
   cursor: pointer;
-  font: inherit;
+  font-family: inherit;
 }
 
 .sidebar-footer {

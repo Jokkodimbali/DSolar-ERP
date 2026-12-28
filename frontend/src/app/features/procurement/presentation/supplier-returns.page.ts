@@ -41,10 +41,14 @@ import {
   type ReturnCreation,
   type ReturnOptions,
 } from '../domain/return-creation.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-supplier-returns-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,

@@ -8,13 +8,9 @@
   min-width: 0;
 }
 
-.stock-alerts-header {
-  align-items: flex-end;
-}
-
 .stock-alert-summary {
   display: grid;
-  grid-template-columns: minmax(1.4fr, 1.5fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .stock-alert-summary > article {
@@ -287,13 +283,6 @@
 @media (max-width: 760px) {
   .stock-alerts-page {
     gap: 13px;
-  }
-  .stock-alerts-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .stock-alerts-header > button {
-    align-self: flex-start;
   }
   .stock-alert-store-grid {
     grid-template-columns: 1fr;

@@ -1,24 +1,16 @@
 <div class="procurement-view procurement-view--suppliers">
-  <header class="procurement-page-heading procurement-page-heading--suppliers">
-    <div class="procurement-page-heading-main">
-      <span class="procurement-page-icon"><app-ui-icon name="store" /></span>
-      <div>
-        <p class="procurement-page-kicker">PARTENAIRES · 01</p>
-        <h1>Fournisseurs</h1>
-        <p class="procurement-page-description">
-          Centralisez les coordonnées, statuts et achats de vos partenaires.
-        </p>
-      </div>
-    </div>
-    @if (!detail()) { @if (result(); as page) {
-    <div class="procurement-heading-count"><strong>{{ page.total }}</strong><span>partenaire(s)</span></div>
-    } @if (session.can('inventory.manage')) {
+  <app-page-header
+    eyebrow="APPROVISIONNEMENTS"
+    heading="Fournisseurs"
+    description="Centralisez les coordonnées, statuts et achats de vos partenaires."
+  >
+    @if (!detail() && session.can('inventory.manage')) {
     <button class="primary" type="button" [disabled]="busy() || loading()" (click)="edit('new')">
       <app-ui-icon [name]="pendingCreation() ? 'refresh' : 'plus'" />
       {{ pendingCreation() ? 'Reprendre la création' : 'Nouveau fournisseur' }}
     </button>
-    } }
-  </header>
+    }
+  </app-page-header>
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
   @if (detail(); as supplier) {
@@ -44,7 +36,7 @@
       </div>
     </header>
 
-    <nav class="supplier-detail-navigation" aria-label="Sections de la fiche fournisseur">
+    <nav class="ui-tabs" aria-label="Sections de la fiche fournisseur">
       <button
         type="button"
         [class.is-active]="detailTab() === 'profile'"
@@ -132,7 +124,6 @@
           <h2>{{ target === 'new' ? 'Nouveau fournisseur' : 'Modifier le fournisseur' }}</h2>
           <p class="muted small">Les coordonnées servent au suivi des commandes et réceptions.</p>
         </div>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
       </div>
       @if (target === 'new' && pendingCreation()) {
       <p role="status" class="muted">
@@ -238,7 +229,7 @@
       (submit)="$event.preventDefault(); applyFilters()"
     >
       <label class="ui-field"
-        >Rechercher
+        >Recherche
         <input
           #query
           type="search"
@@ -255,7 +246,7 @@
           <option value="INACTIVE">Inactifs</option>
         </select>
       </label>
-      <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
+      <button class="secondary" type="submit" [disabled]="loading() || busy()">Rechercher</button>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         Actualiser
       </button>
@@ -266,7 +257,8 @@
     <p class="list-refresh-status" role="status">Mise à jour des fournisseurs…</p>
     }
     <div class="list-summary">
-      <strong>{{ result()?.total ?? 0 }}</strong><span>fournisseur(s) trouvé(s)</span>
+      <strong>{{ result()?.total ?? 0 }}</strong
+      ><span>{{ result()?.total | plural:'fournisseur trouvé':'fournisseurs trouvés' }}</span>
     </div>
     <div class="ui-table" role="region" aria-label="Liste des fournisseurs" tabindex="0">
       <table>
@@ -309,7 +301,7 @@
                   [disabled]="busy()"
                   (click)="view(supplier, 'invoices', true)"
                 >
-                  <app-ui-icon name="eye" />
+                  <app-ui-icon name="invoice" />
                 </button>
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import { frenchQuantity, plural, unitLabel } from '../../../shared/french-units';
 export const STORE_EVENTS = {
   LOW_STOCK: 'Stock disponible sous le seuil d’alerte',
   OUT_OF_STOCK: 'Produit en rupture de stock',
@@ -39,7 +40,8 @@ export function notificationTitle(action: string, payload?: unknown): string {
       typeof data['unit'] === 'string' &&
       (typeof data['threshold'] === 'number' || typeof data['threshold'] === 'string')
     ) {
-      const availability = `${data['available']} ${data['unit']} disponible(s) à ${data['storeName']}`;
+      const quantity = data['available'];
+      const availability = `${frenchQuantity(quantity)} ${unitLabel(data['unit'], quantity)} ${plural(quantity, 'disponible')} à ${data['storeName']}`;
       if (action === 'STOCK_REPLENISHED')
         return `Stock réapprovisionné — ${data['productName']} : ${availability}.`;
       if (action === 'OUT_OF_STOCK')

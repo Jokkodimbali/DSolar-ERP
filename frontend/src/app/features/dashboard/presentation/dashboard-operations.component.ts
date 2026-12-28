@@ -22,10 +22,14 @@ import type { RecentOrder, StoreAlerts } from '../domain/dashboard-operations.co
 import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.api';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
 
 @Component({
   selector: 'app-dashboard-operations',
   imports: [
+    UnitLabelPipe,
+    PluralPipe,
     TrimZerosPipe,
     FeedbackComponent,
     UiIconComponent,

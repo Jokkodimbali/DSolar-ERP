@@ -54,10 +54,11 @@
         <h2>{{ target === 'new' ? 'Nouveau client' : 'Modifier le client' }}</h2>
         <p class="muted small">Conservez des coordonnées exactes pour faciliter le suivi des ventes.</p>
       </div>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
     @if (target === 'new' && pending()) {
-    <p class="muted" role="status">Création en attente : la même clé est conservée pour éviter un doublon.</p>
+    <p class="muted" role="status">
+      Une création est en attente. Reprenez-la : le client ne sera pas enregistré deux fois.
+    </p>
     }
     <form class="customer-form ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
       <label class="ui-field"
@@ -103,7 +104,7 @@
         <button type="submit" class="primary" [disabled]="busy() || loading()">
           {{ target === 'new' && pending() ? 'Réessayer' : 'Enregistrer' }}
         </button>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Annuler</button>
       </div>
     </form>
   </section>
@@ -118,7 +119,7 @@
     (submit)="$event.preventDefault(); filter()"
   >
     <label class="ui-field"
-      >Rechercher
+      >Recherche
       <input
         #query
         type="search"
@@ -127,7 +128,7 @@
         [value]="search()"
         (input)="search.set(query.value)"
     /></label>
-    <button type="submit" class="primary" [disabled]="loading() || busy()">Filtrer</button>
+    <button type="submit" class="secondary" [disabled]="loading() || busy()">Rechercher</button>
     <button type="button" class="secondary" [disabled]="loading() || busy()" (click)="load()">
       Actualiser
     </button>
@@ -135,7 +136,9 @@
   @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des clients…</p>
   }
-  <div class="list-summary"><strong>{{ data.total }}</strong><span>client(s) trouvé(s)</span></div>
+  <div class="list-summary">
+    <strong>{{ data.total }}</strong><span>{{ data.total | plural:'client trouvé':'clients trouvés' }}</span>
+  </div>
   <div class="ui-table" role="region" aria-label="Liste des clients" tabindex="0">
     <table>
       <thead>

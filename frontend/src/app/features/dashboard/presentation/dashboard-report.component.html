@@ -11,10 +11,11 @@
       } @else if (definition().path === 'recent-activity') {
         <app-ui-icon name="clock" />
       }
-      {{ definition().title }}
+      {{
+        !compact() && definition().path === 'recent-activity' ? 'Dernières opérations' : definition().title
+      }}
     </h2>
     <div class="ui-toolbar">
-      @if (compact() && definition().path === 'recent-activity') {}
       @if (definition().path === 'monthly-revenue') {
         <label class="ui-field">
           <span class="sr-only">Année</span>
@@ -52,7 +53,7 @@
       </button>
       @if (definition().exportName) {
         <button type="button" class="secondary" [disabled]="exporting()" (click)="download()">
-          {{ exporting() ? 'Export en cours…' : 'Exporter CSV' }}
+          {{ exporting() ? 'Export en cours…' : 'Exporter pour Excel' }}
         </button>
       }
     </div>
@@ -110,14 +111,13 @@
       </dl>
     }
     @if (definition().path === 'recent-activity' && report.rows.length) {
-      <div class="recent-activity-list">
+      <div class="recent-activity-list" tabindex="0" role="region" aria-label="Dernières opérations">
         @for (row of compact() ? report.rows.slice(0, 4) : report.rows; track $index) {
           <article>
             <span class="activity-dot" aria-hidden="true"></span>
             <div>
-              <strong>{{ row[0] }}</strong>
-              <p class="muted small">{{ row[1] }} · {{ row[3] }}</p>
-              <p class="muted small">{{ row[2] }}</p>
+              <strong>{{ actionLabel(row[0] ?? '') }}</strong>
+              <p class="muted small">{{ entityLabel(row[1] ?? '') }} · {{ row[3] }}</p>
             </div>
           </article>
         }

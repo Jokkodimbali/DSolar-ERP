@@ -62,7 +62,7 @@
 }
 
 .global-search-form input::placeholder {
-  color: #718489;
+  color: var(--muted);
   opacity: 1;
 }
 
@@ -115,7 +115,7 @@
 
 .search-panel-eyebrow {
   margin: 0 0 4px;
-  color: var(--brand-teal, #0d766e);
+  color: var(--accent);
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.12em;

@@ -33,14 +33,6 @@ app-inventory-page {
   line-height: 1.5;
 }
 
-.stock-page-actions {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-
 .stock-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -113,15 +105,6 @@ app-inventory-page {
   color: var(--stock-muted);
   font-size: 0.72rem;
 }
-.stock-summary-accent {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 4px;
-  height: 38px;
-  border-radius: 4px 0 0;
-  background: var(--stock-rose);
-}
 .stock-summary-card--warning .stock-summary-icon {
   background: #fff2e2;
   color: #a45b0c;
@@ -129,7 +112,6 @@ app-inventory-page {
 
 .stock-loading-line,
 .stock-inline-loading,
-.stock-collapsed-note,
 .stock-empty-note {
   margin: 0;
   color: var(--stock-muted);
@@ -226,16 +208,6 @@ app-inventory-page {
 }
 .stock-input-wrap input:focus {
   box-shadow: none;
-}
-.stock-filter-reset {
-  min-height: 43px;
-  border-color: var(--stock-line);
-  background: #fff;
-  color: var(--stock-muted);
-}
-.stock-filter-reset:hover:not(:disabled) {
-  border-color: #e8a0b7;
-  color: var(--stock-rose);
 }
 
 .stock-table-scroll {
@@ -364,9 +336,6 @@ app-inventory-page {
 .stock-row-adjust-button svg {
   width: 16px;
   height: 16px;
-}
-.stock-pagination {
-  margin-top: 14px;
 }
 
 .stock-detail-card {
@@ -699,26 +668,12 @@ app-inventory-page {
   .stock-table-scroll {
     contain: paint;
   }
-  .stock-page-header {
-    display: grid;
-    align-items: stretch;
-    gap: 14px;
-  }
-  .stock-page-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 42px;
-    align-items: end;
-    justify-content: stretch;
-  }
   .stock-store-picker {
     grid-column: 1 / -1;
   }
   .stock-store-picker select {
     width: 100%;
     min-width: 0;
-  }
-  .stock-page-actions > .stock-primary-button {
-    grid-column: 1 / -1;
   }
   .stock-summary-grid {
     gap: 8px;
@@ -758,15 +713,9 @@ app-inventory-page {
     align-items: flex-start;
     flex-wrap: wrap;
   }
-  .stock-panel-heading--compact > .stock-secondary-button {
-    width: 100%;
-  }
   .stock-filter-bar {
     grid-template-columns: 1fr;
     padding: 11px;
-  }
-  .stock-filter-reset {
-    justify-self: end;
   }
   .stock-detail-metrics {
     grid-template-columns: 1fr;
@@ -822,9 +771,6 @@ app-inventory-page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stock-primary-button,
-  .stock-secondary-button,
-  .stock-icon-button,
   .stock-row-icon,
   .stock-row-adjust-button {
     transition: none;

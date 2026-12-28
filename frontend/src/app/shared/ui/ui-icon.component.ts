@@ -28,7 +28,8 @@ export type UiIcon =
   | 'chevron-left'
   | 'sprout'
   | 'wrench'
-  | 'zap';
+  | 'zap'
+  | 'invoice';
 
 const paths: Record<UiIcon, string> = {
   home: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
@@ -59,6 +60,7 @@ const paths: Record<UiIcon, string> = {
   'chevron-left': 'm15 18-6-6 6-6 M20 12H9',
   sprout: 'M12 21v-9 M12 12c0-5 4-8 9-8 0 5-3 9-9 9 M12 15c0-4-3-7-9-7 0 4 2 8 9 8',
   wrench: 'M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3 3-3-3z',
+  invoice: 'M6 2h9l5 5v15H6z M15 2v5h5 M9 12h7 M9 16h7',
   zap: 'M13 2 4 14h7l-1 8 10-13h-7z',
 };
 

@@ -1,15 +1,9 @@
 <div class="procurement-view procurement-view--orders">
-  <header class="procurement-page-heading procurement-page-heading--orders">
-    <div class="procurement-page-heading-main">
-      <span class="procurement-page-icon"><app-ui-icon name="cart" /></span>
-      <div>
-        <p class="procurement-page-kicker">ENGAGEMENTS D’ACHAT · 02</p>
-        <h1>Commandes fournisseurs</h1>
-        <p class="procurement-page-description">
-          Préparez vos achats et gardez une vue claire sur les quantités commandées et réceptionnées.
-        </p>
-      </div>
-    </div>
+  <app-page-header
+    eyebrow="APPROVISIONNEMENTS"
+    heading="Commandes fournisseurs"
+    description="Préparez vos achats et suivez les quantités commandées et reçues."
+  >
     @if (session.can('inventory.manage', 'products.read')) {
     <button
       class="primary"
@@ -20,7 +14,7 @@
       <app-ui-icon name="plus" /> Nouvelle commande
     </button>
     }
-  </header>
+  </app-page-header>
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
   @if (pendingCreation(); as command) {
@@ -42,7 +36,6 @@
             Choisissez un fournisseur, ajoutez les produits et vérifiez les quantités avant le brouillon.
           </p>
         </div>
-        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
       </div>
       <p class="muted">Référence : {{ number() }}</p>
       <div class="purchase-picker">
@@ -114,10 +107,10 @@
         <table>
           <thead>
             <tr>
-              <th>Produit</th>
-              <th>Quantité</th>
-              <th>Coût unitaire (FCFA)</th>
-              <th>Action</th>
+              <th scope="col">Produit</th>
+              <th scope="col">Quantité</th>
+              <th scope="col">Coût unitaire (FCFA)</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -174,6 +167,7 @@
         >
           Créer le brouillon
         </button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
       </div>
     </section>
   </app-modal>
@@ -205,11 +199,11 @@
       <table>
         <thead>
           <tr>
-            <th>Produit</th>
-            <th>Commandé</th>
-            <th>Coût unitaire</th>
-            <th>Réceptionné</th>
-            <th>Restant</th>
+            <th scope="col">Produit</th>
+            <th scope="col">Commandé</th>
+            <th scope="col">Coût unitaire</th>
+            <th scope="col">Réceptionné</th>
+            <th scope="col">Restant</th>
           </tr>
         </thead>
         <tbody>
@@ -267,7 +261,7 @@
           }
         </select>
       </label>
-      <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
+      <button class="secondary" type="submit" [disabled]="loading() || busy()">Rechercher</button>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         Actualiser
       </button>
@@ -275,17 +269,17 @@
     @if (result(); as data) { @if (loading()) {
     <p class="list-refresh-status" role="status">Mise à jour des commandes…</p>
     }
-    <p class="muted small">{{ data.total }} commande(s)</p>
+    <p class="list-summary"><strong>{{ data.total }}</strong> {{ data.total | plural:'commande' }}</p>
     <div class="ui-table" role="region" aria-label="Liste des commandes fournisseurs" tabindex="0">
       <table>
         <thead>
           <tr>
-            <th>Référence</th>
-            <th>Fournisseur</th>
-            <th>Date</th>
-            <th>Statut</th>
-            <th>Lignes</th>
-            <th>Actions</th>
+            <th scope="col">Référence</th>
+            <th scope="col">Fournisseur</th>
+            <th scope="col">Date</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Lignes</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>

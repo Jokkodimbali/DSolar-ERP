@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { apiPath } from '../../../core/api/api-contract';
 import { errorMessage } from '../../../core/api/http-error';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { SessionService } from '../../auth/application/session.service';
+import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
+import { formatMoney } from '../../dashboard/domain/dashboard.contract';
+import { paymentMethods } from '../domain/payment.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 interface TicketSnapshot {
   type: 'ORDER' | 'INVOICE' | 'PAYMENT';
@@ -39,8 +43,14 @@ const escapeHtml = (value: unknown) =>
         "'": '&#39;',
       })[char] ?? char,
   );
-const money = (value: string) =>
-  `${Number(value).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} FCFA`;
+const ticketDate = (value: string) =>
+  new Intl.DateTimeFormat('fr-SN', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Africa/Dakar',
+  }).format(new Date(value));
+const methodLabel = (method: string) =>
+  method in paymentMethods ? paymentMethods[method as keyof typeof paymentMethods] : 'Autre';
 const todayDakar = () => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Africa/Dakar',
@@ -56,52 +66,67 @@ const todayDakar = () => {
   selector: 'app-cash-tickets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="sales-page" aria-label="Tickets de caisse">
-      <app-page-header
-        eyebrow="CAISSE"
-        heading="Tickets de caisse"
-        description="Numérotation quotidienne, à partir de 1 chaque jour."
-      />
+    <app-page-header
+      eyebrow="VENTES"
+      heading="Tickets de caisse"
+      description="Tickets numérotés chaque jour à partir de 1."
+    >
+      @if (session.can('sales.manage')) {
+        <button type="button" class="secondary" (click)="sync()" [disabled]="loading()">
+          Récupérer les tickets manquants
+        </button>
+      }
+    </app-page-header>
+    <app-feedback [message]="error()" kind="error" />
+    <section class="panel" aria-label="Tickets de la journée">
       <div class="ui-toolbar">
-        <label class="ui-field" for="ticket-day">Journée</label>
-        <input id="ticket-day" type="date" [value]="day()" (change)="changeDay($event)" />
+        <label class="ui-field"
+          >Journée <input type="date" [value]="day()" (change)="changeDay($event)"
+        /></label>
         <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
-        @if (session.can('sales.manage')) {
-          <button type="button" class="secondary" (click)="sync()" [disabled]="loading()">
-            Récupérer les tickets manquants
-          </button>
-        }
       </div>
-      <app-feedback [message]="error()" kind="error" />
       @if (loading()) {
-        <p>Chargement des tickets…</p>
+        <p role="status">Chargement des tickets…</p>
       } @else if (!tickets().length) {
-        <p>Aucun ticket pour cette journée.</p>
+        <app-empty-state
+          heading="Aucun ticket pour cette journée"
+          description="Choisissez une autre date ou récupérez les tickets manquants."
+        />
       } @else {
-        <p>{{ tickets().length }} ticket(s)</p>
-        <div class="ui-table" role="region" aria-label="Tickets de la journée" tabindex="0">
+        <p class="list-summary">
+          <strong>{{ tickets().length }}</strong> {{ tickets().length | plural: 'ticket' }}
+        </p>
+        <div class="ui-table" role="region" aria-label="Liste des tickets" tabindex="0">
           <table>
             <thead>
               <tr>
-                <th>N°</th>
-                <th>Heure</th>
-                <th>Opération</th>
-                <th>Référence</th>
-                <th>Client</th>
-                <th>Montant</th>
-                <th></th>
+                <th scope="col">Numéro</th>
+                <th scope="col">Heure</th>
+                <th scope="col">Opération</th>
+                <th scope="col">Référence</th>
+                <th scope="col">Client</th>
+                <th scope="col">Montant</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (ticket of tickets(); track ticket.id) {
                 <tr>
                   <td>{{ ticket.number }}</td>
-                  <td>{{ ticket.snapshot.issuedAt | date: 'HH:mm' : 'Africa/Dakar' }}</td>
+                  <td>{{ ticket.snapshot.issuedAt | appDate: 'HH:mm' }}</td>
                   <td>{{ label(ticket.snapshot.type) }}</td>
                   <td>{{ ticket.snapshot.reference }}</td>
                   <td>{{ ticket.snapshot.customer }}</td>
                   <td>{{ format(ticket.snapshot.amount) }}</td>
-                  <td><button type="button" class="secondary" (click)="print(ticket)">Imprimer</button></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="secondary table-action table-action--view"
+                      (click)="print(ticket)"
+                    >
+                      Imprimer
+                    </button>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -110,7 +135,7 @@ const todayDakar = () => {
       }
     </section>
   `,
-  imports: [DatePipe, PageHeaderComponent, FeedbackComponent],
+  imports: [ApplicationDatePipe, EmptyStateComponent, FeedbackComponent, PageHeaderComponent, PluralPipe],
 })
 export class CashTicketsPage {
   private readonly http = inject(HttpClient);
@@ -121,7 +146,7 @@ export class CashTicketsPage {
   readonly error = signal('');
   readonly label = (type: TicketSnapshot['type']) =>
     ({ ORDER: 'Commande', INVOICE: 'Facture', PAYMENT: 'Règlement' })[type];
-  readonly format = money;
+  readonly format = formatMoney;
 
   constructor() {
     this.load();
@@ -172,7 +197,7 @@ export class CashTicketsPage {
     const rows = data.lines
       .map(
         (line) =>
-          `<tr><td>${escapeHtml(line.name)}<br><small>${escapeHtml(line.quantity)}</small></td><td>${escapeHtml(money(line.total))}</td></tr>`,
+          `<tr><td>${escapeHtml(line.name)}<br><small>${escapeHtml(line.quantity)}</small></td><td>${escapeHtml(formatMoney(line.total))}</td></tr>`,
       )
       .join('');
     popup.document
@@ -183,9 +208,9 @@ export class CashTicketsPage {
     </style></head><body>
       <h1>${escapeHtml(data.company?.tradeName || data.company?.legalName || 'D-Solar and Agri')}</h1>
       <p class="center">${escapeHtml(data.company?.address)}<br>${escapeHtml(data.company?.phone)}<br>NINEA : ${escapeHtml(data.company?.taxId)}</p>
-      <div class="divider"></div><p>Ticket ${escapeHtml(ticket.number)}<br>${escapeHtml(new Date(data.issuedAt).toLocaleString('fr-FR', { timeZone: 'Africa/Dakar' }))}<br>${escapeHtml(this.label(data.type))} : ${escapeHtml(data.reference)}<br>Client : ${escapeHtml(data.customer)}<br>Caissier : ${escapeHtml(data.cashier)}</p>
+      <div class="divider"></div><p>Ticket ${escapeHtml(ticket.number)}<br>${escapeHtml(ticketDate(data.issuedAt))}<br>${escapeHtml(this.label(data.type))} : ${escapeHtml(data.reference)}<br>Client : ${escapeHtml(data.customer)}<br>Caissier : ${escapeHtml(data.cashier)}</p>
       <div class="divider"></div><table>${rows}</table><div class="divider"></div>
-      <p><strong>Montant : ${escapeHtml(money(data.amount))}</strong></p>${data.method ? `<p>Mode : ${escapeHtml(data.method)}</p>` : ''}
+      <p><strong>Montant : ${escapeHtml(formatMoney(data.amount))}</strong></p>${data.method ? `<p>Mode de paiement : ${escapeHtml(methodLabel(data.method))}</p>` : ''}
       <div class="divider"></div><p class="center">Merci de votre confiance</p>
       <script>window.onload=()=>setTimeout(()=>window.print(),150);<\/script></body></html>`);
     popup.document.close();

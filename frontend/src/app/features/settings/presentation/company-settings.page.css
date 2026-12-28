@@ -76,7 +76,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  color: var(--settings-teal);
+  color: var(--accent);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -87,13 +87,6 @@
   border-radius: 50%;
   background: var(--settings-teal);
   box-shadow: 0 0 0 4px var(--settings-mint);
-}
-.settings-intro h1 {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
-  font-weight: 780;
-  letter-spacing: -0.045em;
-  line-height: 1.12;
 }
 .settings-intro > p:last-child {
   max-width: 640px;
@@ -252,7 +245,7 @@
 }
 .settings-rail-title {
   margin: 4px 8px 6px;
-  color: #788b94;
+  color: var(--settings-muted);
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -339,6 +332,8 @@
   background: var(--settings-mint);
 }
 .settings-logo-card {
+  align-items: flex-start;
+  flex-direction: column;
   gap: 14px;
   padding: 11px;
   margin-bottom: 16px;
@@ -380,7 +375,7 @@
 .settings-logo-copy > small {
   display: block;
   margin-top: 6px;
-  color: #788a92;
+  color: var(--settings-muted);
   font-size: 0.66rem;
 }
 .settings-logo-actions {
@@ -532,7 +527,7 @@
 .settings-dock-revision {
   padding-left: 9px;
   border-left: 1px solid var(--settings-line);
-  color: #75868d;
+  color: var(--settings-muted);
   font-size: 0.67rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

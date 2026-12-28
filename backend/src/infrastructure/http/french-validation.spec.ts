@@ -6,7 +6,7 @@ describe('Validation en français', () => {
       frenchValidationErrors([
         { property: 'email', value: 'secret', constraints: { isEmail: 'email must be an email' } },
       ]),
-    ).toEqual(['Le champ « adresse électronique » doit être une adresse électronique valide.']);
+    ).toEqual(['Le champ « adresse e-mail » doit être une adresse e-mail valide.']);
   });
   it('traduit les erreurs de lignes imbriquées', () => {
     expect(
@@ -21,7 +21,7 @@ describe('Validation en français', () => {
           ],
         },
       ]),
-    ).toEqual(['Le champ « lignes.0.quantité » doit être supérieur ou égal à 1.']);
+    ).toEqual(['Ligne 1 : le champ « quantité » doit être supérieur ou égal à 1.']);
   });
   it('traduit les champs non autorisés', () => {
     expect(

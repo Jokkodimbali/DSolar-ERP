@@ -37,10 +37,16 @@ import {
 } from '../infrastructure/pending-stock-operation';
 import { InventoryApi } from '../infrastructure/inventory.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-inventory-page',
   imports: [
+    PageHeaderComponent,
+    UnitLabelPipe,
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     ReactiveFormsModule,
@@ -190,7 +196,9 @@ export class InventoryPage {
       this.pending.set(command);
       this.attempted.set(true);
       this.editing.set(true);
-      this.success.set('Opération précédente retrouvée. Vérifiez-la ou réessayez avec la même clé.');
+      this.success.set(
+        'Opération précédente retrouvée. Vérifiez-la ou réessayez : elle ne sera pas enregistrée deux fois.',
+      );
       this.productsApi
         .get(command.productId)
         .pipe(takeUntilDestroyed(this.destroy))
@@ -436,7 +444,7 @@ export class InventoryPage {
       key = this.adjustmentKey();
       savePending(key, pending);
     } catch {
-      this.error.set('Impossible de conserver la clé d’opération. L’ajustement n’a pas été envoyé.');
+      this.error.set('Impossible de préparer l’ajustement sur cet appareil. Rien n’a été envoyé.');
       return;
     }
     this.attempted.set(true);
@@ -454,7 +462,7 @@ export class InventoryPage {
           try {
             clearPending(key);
           } catch {
-            this.error.set('Ajustement enregistré ; impossible de supprimer sa reprise locale.');
+            this.error.set('Ajustement enregistré. Rechargez la page avant d’en saisir un autre.');
             return;
           }
           this.resetAdjustment();
@@ -478,9 +486,7 @@ export class InventoryPage {
               this.error.set('');
               return;
             } catch {
-              this.error.set(
-                'Le serveur a refusé la quantité, mais la reprise locale n’a pas pu être libérée.',
-              );
+              this.error.set('La quantité a été refusée. Rechargez la page avant de la corriger.');
               return;
             }
           }

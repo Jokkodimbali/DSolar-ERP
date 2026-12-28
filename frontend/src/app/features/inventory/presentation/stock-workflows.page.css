@@ -14,64 +14,12 @@ app-stock-workflows-page {
   min-width: 0;
   color: var(--stock-ink);
 }
-.stock-workflow-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 5px 2px 17px;
-  border-bottom: 1px solid var(--stock-line);
-}
-.stock-workflow-title {
-  min-width: 0;
-}
 .stock-workflow-kicker {
   display: inline-block;
   color: var(--stock-rose);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.11em;
-}
-.stock-workflow-title h1 {
-  margin: 5px 0 6px;
-  font-size: clamp(1.5rem, 2.5vw, 1.95rem);
-  letter-spacing: -0.045em;
-}
-.stock-workflow-title p {
-  max-width: 680px;
-  margin: 0;
-  color: var(--stock-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-.stock-workflow-primary {
-  display: inline-flex;
-  min-height: 43px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 9px 15px;
-  border: 1px solid var(--stock-rose);
-  border-radius: 10px;
-  background: var(--stock-rose);
-  color: #fff;
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 750;
-  cursor: pointer;
-}
-.stock-workflow-primary:hover:not(:disabled) {
-  border-color: #ad1242;
-  background: #ad1242;
-}
-.stock-workflow-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.stock-workflow-primary svg {
-  width: 18px;
-  height: 18px;
 }
 
 .stock-workflow-stats {
@@ -184,15 +132,6 @@ app-stock-workflows-page {
 .stock-operation-filters > .ui-toolbar:has(select) {
   grid-template-columns: 1fr;
 }
-.stock-operation-filters .secondary,
-.stock-workflow-page .secondary,
-.stock-workflow-page .primary {
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 9px;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
 .stock-workflow-list-heading {
   display: flex;
   align-items: flex-end;
@@ -260,50 +199,6 @@ app-stock-workflows-page {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-}
-.stock-workflow-page .stock-history-download {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 9px;
-  border: 1px solid var(--stock-line);
-  border-radius: 8px;
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-}
-.stock-workflow-page .stock-history-download--pdf {
-  border-color: #f4c6d3;
-  background: #fff7f9;
-  color: #b41649;
-}
-.stock-workflow-page .stock-history-download--pdf:hover:not(:disabled) {
-  border-color: var(--stock-rose);
-  background: var(--stock-rose-soft);
-}
-.stock-workflow-page .stock-history-download--xlsx {
-  border-color: #b9dfcc;
-  background: #f2fbf6;
-  color: #226845;
-}
-.stock-workflow-page .stock-history-download--xlsx:hover:not(:disabled) {
-  border-color: #418d67;
-  background: #e4f5eb;
-}
-.stock-workflow-page .stock-history-download:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.stock-workflow-page .stock-history-download svg {
-  width: 14px;
-  height: 14px;
 }
 .stock-workflow-page .table-action svg {
   width: 16px;
@@ -830,86 +725,6 @@ app-stock-workflows-page {
   justify-content: flex-end;
   gap: 8px;
 }
-.stock-export-button {
-  display: inline-flex;
-  min-height: 39px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 8px 11px;
-  border: 1px solid var(--stock-line);
-  border-radius: 9px;
-  background: #fff;
-  color: var(--stock-ink);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    border-color 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease;
-}
-.stock-export-button svg {
-  width: 16px;
-  height: 16px;
-}
-.stock-export-button--pdf {
-  border-color: color-mix(in srgb, var(--stock-rose) 38%, white);
-  color: var(--stock-rose);
-}
-.stock-export-button--pdf:hover:not(:disabled) {
-  border-color: var(--stock-rose);
-  background: var(--stock-rose-soft);
-}
-.stock-export-button--xlsx {
-  border-color: #b9d8ca;
-  color: #176b4d;
-}
-.stock-export-button--xlsx:hover:not(:disabled) {
-  border-color: #176b4d;
-  background: #edf7f1;
-}
-.stock-export-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--stock-rose) 25%, transparent);
-  outline-offset: 2px;
-}
-.stock-export-button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.stock-detail-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 11px;
-  background: #f2f5f4;
-}
-.stock-detail-tabs button {
-  display: inline-flex;
-  min-height: 39px;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--stock-muted);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.stock-detail-tabs button.is-active {
-  border-color: #f0cad6;
-  background: #fff;
-  color: var(--stock-rose);
-  box-shadow: 0 2px 7px rgb(23 52 60 / 5%);
-}
-.stock-detail-tabs button span {
-  color: inherit;
-  font-size: 0.75rem;
-}
 .stock-detail-table {
   max-height: min(48vh, 440px);
 }
@@ -943,19 +758,8 @@ app-stock-workflows-page {
     justify-content: flex-start;
     flex-wrap: wrap;
   }
-  .stock-export-button {
-    flex: 1 1 145px;
-  }
   .stock-workflow-page {
     gap: 13px;
-  }
-  .stock-workflow-heading {
-    display: grid;
-    align-items: stretch;
-    gap: 13px;
-  }
-  .stock-workflow-primary {
-    justify-self: stretch;
   }
   .stock-workflow-stats {
     gap: 7px;

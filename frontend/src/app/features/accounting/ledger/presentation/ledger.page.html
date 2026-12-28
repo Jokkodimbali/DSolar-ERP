@@ -1,36 +1,33 @@
 <div class="accounting-page accounting-ledger-page finance-page">
-  <header class="accounting-page-heading">
-    <div>
-      <span class="accounting-section-label">PILOTAGE</span>
-      <h2>Vue d’ensemble</h2>
-      <p>Suivez l’équilibre de vos écritures et l’état de traitement de vos opérations.</p>
-    </div>
-    <div class="accounting-header-actions">
-      @if (periodId()) {
-      <button
-        type="button"
-        class="accounting-export-button accounting-export-pdf"
-        [disabled]="loading() || exporting() !== null"
-        (click)="download('pdf')"
-      >
-        <app-ui-icon name="download" />
-        {{ exporting() === 'pdf' ? 'Préparation…' : 'PDF' }}
-      </button>
-      <button
-        type="button"
-        class="accounting-export-button accounting-export-xlsx"
-        [disabled]="loading() || exporting() !== null"
-        (click)="download('xlsx')"
-      >
-        <app-ui-icon name="download" />
-        {{ exporting() === 'xlsx' ? 'Préparation…' : 'Excel' }}
-      </button>
-      }
-      <button type="button" class="accounting-refresh-button" [disabled]="loading()" (click)="load(true)">
-        <app-ui-icon name="refresh" /> Actualiser
-      </button>
-    </div>
-  </header>
+  <app-page-header
+    eyebrow="COMPTABILITÉ"
+    heading="Vue d’ensemble"
+    description="Suivez l’équilibre de vos écritures et l’état de traitement de vos opérations."
+  >
+    @if (periodId()) {
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading() || exporting() !== null"
+      (click)="download('pdf')"
+    >
+      <app-ui-icon name="download" />
+      {{ exporting() === 'pdf' ? 'Préparation…' : 'PDF' }}
+    </button>
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading() || exporting() !== null"
+      (click)="download('xlsx')"
+    >
+      <app-ui-icon name="download" />
+      {{ exporting() === 'xlsx' ? 'Préparation…' : 'Excel' }}
+    </button>
+    }
+    <button type="button" class="secondary" [disabled]="loading()" (click)="load(true)">
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+  </app-page-header>
 
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
@@ -55,7 +52,9 @@
       </label>
     </div>
     <div class="accounting-period-facts" aria-label="Ressources comptables">
-      <span><strong>{{ config.accounts.length }}</strong> comptes</span>
+      <span
+        ><strong>{{ config.accounts.length }}</strong> {{ config.accounts.length | plural:'compte' }}</span
+      >
       <span>Référentiel système automatique</span>
     </div>
   </section>
@@ -129,20 +128,20 @@
     @if (!data.statements.coverage.checked) {
     <strong>Contrôle de couverture comptable indisponible.</strong>
     <span>
-      L’API ne fournit pas encore le contrôle de couverture comptable. Les états restent provisoires jusqu’à
-      la mise à jour du backend.
+      Le contrôle de couverture comptable n’est pas encore disponible. Les états restent provisoires jusqu’à
+      la prochaine mise à jour de l’application.
     </span>
     } @else {
     <strong>Clôture comptable bloquée par des contrôles non résolus.</strong>
     } @if (data.statements.coverage.unvaluedStockItems !== '0') {
     <span>
-      {{ data.statements.coverage.unvaluedStockItems }} élément(s) de stock — mouvements et soldes sans
-      valorisation à la clôture.
+      {{ data.statements.coverage.unvaluedStockItems }} {{ data.statements.coverage.unvaluedStockItems |
+      plural:'élément de stock':'éléments de stock' }} — mouvements et soldes sans valorisation à la clôture.
     </span>
     @if (workspace()?.stockOpening?.canImport) {
     <button
       type="button"
-      class="accounting-create-button"
+      class="primary"
       [disabled]="loading() || stockImportBusy()"
       (click)="stockImportOpen.set(true)"
     >
@@ -150,8 +149,9 @@
     </button>
     } } @if (data.statements.coverage.cashVarianceSessions !== '0') {
     <span>
-      {{ data.statements.coverage.cashVarianceSessions }} session(s) de caisse présentent un écart de comptage
-      en attente de comptabilisation automatique.
+      {{ data.statements.coverage.cashVarianceSessions }} {{ data.statements.coverage.cashVarianceSessions |
+      plural:'session de caisse présente':'sessions de caisse présentent' }} un écart de comptage en attente
+      de comptabilisation automatique.
     </span>
     } @if (data.statements.coverage.unreconciledSuspenseBalance !== '0.00') {
     <span>
@@ -179,7 +179,7 @@
           >Référence du document d’inventaire<input #reference maxlength="100" required
         /></label>
         <label class="ui-field ui-form-span"
-          >Lignes CSV<textarea
+          >Lignes à importer<textarea
             #rows
             rows="8"
             required
@@ -204,7 +204,7 @@
   </app-modal>
   } }
 
-  <nav class="accounting-view-switch" role="group" aria-label="Vues comptables">
+  <nav class="ui-tabs" role="group" aria-label="Vues comptables">
     <button
       type="button"
       [disabled]="loading()"
@@ -256,9 +256,18 @@
       </span>
     </div>
     <div class="accounting-statement-context">
-      <span><strong>{{ data.statements.pendingSources }}</strong> pièce(s) non comptabilisée(s)</span>
-      <span><strong>{{ data.statements.priorOpenPeriods }}</strong> période(s) antérieure(s) ouverte(s)</span>
-      <span><strong>{{ data.statements.unpostedEntries }}</strong> écriture(s) non validée(s)</span>
+      <span
+        ><strong>{{ data.statements.pendingSources }}</strong> {{ data.statements.pendingSources |
+        plural:'pièce non comptabilisée':'pièces non comptabilisées' }}</span
+      >
+      <span
+        ><strong>{{ data.statements.priorOpenPeriods }}</strong> {{ data.statements.priorOpenPeriods |
+        plural:'période antérieure ouverte':'périodes antérieures ouvertes' }}</span
+      >
+      <span
+        ><strong>{{ data.statements.unpostedEntries }}</strong> {{ data.statements.unpostedEntries |
+        plural:'écriture non validée':'écritures non validées' }}</span
+      >
     </div>
     @if (data.statements.complete) {
     <div class="accounting-statement-grid">
@@ -457,7 +466,7 @@
         >
           Précédent
         </button>
-        <button type="button" class="primary" [disabled]="loading() || !page.nextCursor" (click)="next()">
+        <button type="button" class="secondary" [disabled]="loading() || !page.nextCursor" (click)="next()">
           Suivant
         </button>
       </div>
@@ -480,8 +489,8 @@
           <div>
             <h3>Pièces en attente</h3>
             <p>
-              {{ data.pending.hasMore ? '100 premières pièces affichées' : data.pending.items.length + '
-              pièce(s)' }}
+              @if (data.pending.hasMore) { 100 premières pièces affichées } @else { {{
+              data.pending.items.length }} {{ data.pending.items.length | plural:'pièce' }} }
             </p>
           </div>
         </div>
@@ -515,7 +524,10 @@
           <span class="accounting-kpi-symbol accounting-symbol-brand"><app-ui-icon name="alert" /></span>
           <div>
             <h3>Anomalies d’automatisation</h3>
-            <p>{{ data.automation.failures.length }} anomalie(s) recensée(s)</p>
+            <p>
+              {{ data.automation.failures.length }} {{ data.automation.failures.length | plural:'anomalie
+              recensée':'anomalies recensées' }}
+            </p>
           </div>
         </div>
         <div class="ui-table accounting-table" role="region" aria-label="Anomalies comptables" tabindex="0">

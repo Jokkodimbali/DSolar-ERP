@@ -64,13 +64,13 @@ export function quantityExceedsAvailable(requested: string, available: string): 
 }
 
 function quantity(value: unknown): string {
-  if (typeof value !== 'string') throw new Error('Quantité serveur invalide.');
+  if (typeof value !== 'string') throw new Error('Quantité reçue invalide. Rechargez la page.');
   return quantityInput(value);
 }
 
 function signedQuantity(value: unknown): string {
   if (typeof value !== 'string' || !/^-?(0|[1-9]\d{0,14})(\.\d{1,3})?$/.test(value))
-    throw new Error('Quantité serveur invalide.');
+    throw new Error('Quantité reçue invalide. Rechargez la page.');
   return value;
 }
 

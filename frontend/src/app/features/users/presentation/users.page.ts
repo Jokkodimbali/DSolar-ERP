@@ -16,10 +16,12 @@ import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { Store } from '../../stores/domain/store.contract';
 import { accessInput, type ManagedUser, type UserRole, ROLE_LABELS } from '../domain/users.contract';
 import { UsersApi } from '../infrastructure/users.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-users-page',
   imports: [
+    PluralPipe,
     ReactiveFormsModule,
     PageHeaderComponent,
     FeedbackComponent,
@@ -158,7 +160,7 @@ export class UsersPage {
     this.form.markAllAsTouched();
     const value = this.form.getRawValue();
     if (this.form.invalid || (target === 'new' && value.fullName.trim().length < 2)) {
-      this.error.set('Vérifiez le nom, l’adresse électronique et le mot de passe (12 caractères minimum).');
+      this.error.set('Vérifiez le nom, l’adresse e-mail et le mot de passe (12 caractères minimum).');
       return;
     }
     const self = target !== 'new' && target.id === this.session.user()?.id;

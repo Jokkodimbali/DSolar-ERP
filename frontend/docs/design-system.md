@@ -9,9 +9,9 @@ Les primitives communes des formulaires, tableaux et états sont dans `shared/ui
 - StatusBadge : état binaire avec libellé textuel.
 - Pagination : page contrôlée par le parent, aucun appel réseau interne.
 - EmptyState : absence de données et actions projetées.
-- Confirm : confirmation explicite en ligne, sans modifier directement les données.
+- Confirm : fenêtre de confirmation explicite, sans modifier directement les données.
 - Modal, KpiCard, SectionTabs, UiIcon, Toast (service et sortie) : fenêtre, indicateur, onglets de section, pictogrammes et notifications éphémères.
-- Pipe trimZeros (retire les zéros inutiles des montants et quantités), directives appDismissOutside, numeric-input, debounced-search et auto-filter-submit.
+- Pipes trimZeros (retire les zéros inutiles des montants et quantités), unitLabel (« PIECE » → « pièce ») et plural (accord au nombre) ; directives appTableLabels (tableaux en cartes sur téléphone), appDismissOutside, numeric-input, debounced-search et auto-filter-submit.
 - Classes ui-field, ui-toolbar, ui-table et ui-actions : conventions communes.
 
 Les composants ne connaissent ni les API, ni les autorisations, ni les règles métier.
@@ -19,6 +19,19 @@ Les pages orchestrent leurs services et adaptent leurs données.
 Utiliser les mêmes composants pour chaque nouveau module.
 Les formulaires restent typés via Reactive Forms ; les autorisations et validations métier restent contrôlées par le serveur.
 Aucun dégradé. Toute couleur de statut doit être accompagnée d'un libellé.
+
+## Règles communes à toutes les pages
+
+- **Couleurs :** le vert sarcelle (`--brand-teal`) est réservé au bouton d'action principal ; le framboise (`--accent`) sert d'accent (surtitre, onglet actif), jamais de bouton principal, car il est trop proche du rouge des actions dangereuses. Les textes secondaires utilisent `--muted` (contraste WCAG AA).
+- **En-tête :** un seul `app-page-header` et un seul `h1` par page ; les onglets de section sont au-dessus.
+- **Onglets :** classe `.ui-tabs`, onglet actif `is-active`.
+- **Filtres :** `.ui-toolbar`, avec les mots « Recherche », « Rechercher », « Réinitialiser » et « Actualiser ».
+- **Listes :** le nombre de résultats est écrit au-dessus du tableau dans `.list-summary` ; la dernière colonne s'appelle « Actions » ; la pagination est `app-pagination`.
+- **Téléphone :** les tableaux deviennent des cartes, chaque valeur précédée du titre de sa colonne (`appTableLabels` sur `main.page`).
+- **Fenêtres :** une croix et, si elles modifient des données, l'action principale puis « Annuler », à droite.
+- **Messages :** les confirmations et erreurs passagères s'affichent en bas à droite, au-dessus de la navigation mobile ; les informations liées à un formulaire restent dans la page.
+- **Textes :** tout est en français, sans code technique. Le logiciel s'appelle « DSolar ERP », l'entreprise « D-Solar and Agri ». On écrit « Devis proforma », « Adresse e-mail », « Administrateur » et « Approvisionnements ».
+- **Références de brouillon :** préfixe du document suivi de 12 caractères au plus (`CF-…`, `BR-…`, `TR-…`).
 
 ## Maquette officielle
 

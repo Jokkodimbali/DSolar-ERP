@@ -15,6 +15,7 @@ import {
 } from '../application/inventory.port';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { INSTALLATION_PRODUCT_ID } from '../../sales/domain/installation';
+import { frenchQuantity, plural } from '../../../shared/french-units';
 
 @Injectable()
 export class PrismaInventoryRepository implements InventoryRepository {
@@ -379,8 +380,9 @@ export class PrismaInventoryRepository implements InventoryRepository {
                 })
               : null;
           if (current && current.quantity.minus(current.reserved).lt(amount)) {
+            const available = current.quantity.minus(current.reserved).toFixed(3);
             throw new ConflictException(
-              `Stock disponible insuffisant : ${current.quantity.minus(current.reserved).toFixed(3)} disponible(s).`,
+              `Stock disponible insuffisant : ${frenchQuantity(available)} ${plural(available, 'disponible')}.`,
             );
           }
           const changed = await tx.storeStock.updateMany({

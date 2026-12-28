@@ -11,7 +11,7 @@
     <p role="status">Chargement des livraisons…</p>
   }
   @if (pending()) {
-    <p>Un bon est en attente de vérification. La même clé de création sera réutilisée.</p>
+    <p>Un bon est en attente de vérification. Vous pouvez le reprendre : il ne sera pas créé deux fois.</p>
     <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
       Reprendre le bon
     </button>
@@ -67,10 +67,10 @@
             <table>
               <thead>
                 <tr>
-                  <th>Produit</th>
-                  <th>Magasin</th>
-                  <th>Reste à livrer</th>
-                  <th>Quantité à livrer</th>
+                  <th scope="col">Produit</th>
+                  <th scope="col">Magasin</th>
+                  <th scope="col">Reste à livrer</th>
+                  <th scope="col">Quantité à livrer</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,7 +199,7 @@
     "
     [description]="
       request.kind === 'confirm'
-        ? 'Le stock physique et réservé sera diminué par le serveur. Cette confirmation est définitive.'
+        ? 'Le stock physique et le stock réservé seront diminués. Cette confirmation est définitive.'
         : 'Le brouillon sera annulé sans mouvement de stock.'
     "
     [busy]="busy()"

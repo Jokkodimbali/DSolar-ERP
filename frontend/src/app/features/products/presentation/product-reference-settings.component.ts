@@ -53,6 +53,11 @@ export class ProductReferenceSettingsComponent {
     legalBasis: new FormControl('', { nonNullable: true }),
   });
 
+  /** Les codes des quatre familles sont techniques : ils n’apprennent rien à l’utilisateur. */
+  referenceCode(code: string | null | undefined): string {
+    return !code ? '—' : code.startsWith('DSOLAR-FAMILY-') ? 'Code système' : code;
+  }
+
   constructor() {
     this.load();
   }

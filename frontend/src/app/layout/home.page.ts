@@ -65,14 +65,14 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
       }
       @if (session.can('users.manage') || session.can('products.manage') || session.can('stores.manage')) {
         <a class="panel ui-shortcut" routerLink="/comptabilite">
-          <span class="ui-kpi-icon"><app-ui-icon name="layers" /></span>
+          <span class="ui-kpi-icon"><app-ui-icon name="wallet" /></span>
           <span><strong>Comptabilité</strong><small>Écritures et états automatiques</small></span
           ><span class="shortcut-arrow">→</span>
         </a>
       }
       @if (session.can('users.manage')) {
         <a class="panel ui-shortcut" routerLink="/parametres">
-          <span class="ui-kpi-icon"><app-ui-icon name="layers" /></span>
+          <span class="ui-kpi-icon"><app-ui-icon name="settings" /></span>
           <span><strong>Paramètres</strong><small>Informations et préférences de l’entreprise</small></span
           ><span class="shortcut-arrow">→</span>
         </a>

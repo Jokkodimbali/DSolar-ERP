@@ -85,6 +85,10 @@ L'avoir est ventilé en lignes de facture et contrôlé par rapport au solde non
 
 Sources : [calcul des prix](../src/modules/sales/domain/sales-pricing.ts), [résumé des paiements](../src/modules/sales/domain/order-payment-summary.ts), [repositories commerciaux](../src/modules/sales/infrastructure).
 
+### Tickets de caisse et archives PDF
+
+La conversion d'un devis en commande, l'émission d'une facture et chaque règlement créent un ticket de caisse, numéroté par jour (`TC-AAAAMMJJ-0001`, heure de Dakar). L'émission d'un devis ou d'une facture conserve une copie du PDF. Voir [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).
+
 ## 4. Trésorerie et dépenses
 
 Une caisse appartient à un magasin. Une session ouverte enregistre son solde initial, les mouvements et le solde de clôture. Les transferts de trésorerie comportent des mouvements opposés. Les opérations de rapprochement associent les règlements aux mouvements admissibles ; elles ne constituent pas un nouvel encaissement client.

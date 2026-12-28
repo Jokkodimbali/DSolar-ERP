@@ -1,5 +1,5 @@
 <app-page-header
-  eyebrow="ORGANISATION"
+  eyebrow="ADMINISTRATION"
   heading="Magasins"
   description="Consultez les magasins et gérez leurs informations et accès."
 >
@@ -45,7 +45,6 @@
         <h2>{{ target === 'new' ? 'Nouveau magasin' : 'Modifier le magasin' }}</h2>
         <p class="muted small">Définissez le code et les informations d’identification du magasin.</p>
       </div>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="close()">Fermer</button>
     </div>
     <form [formGroup]="form" (ngSubmit)="save()" class="store-form">
       <label class="ui-field">Code <input formControlName="code" maxlength="30" /></label>
@@ -70,7 +69,7 @@
 <section class="panel store-list-panel">
   <div class="ui-toolbar">
     <label class="ui-field"
-      >Rechercher
+      >Recherche
       <input
         #query
         type="search"
@@ -96,7 +95,9 @@
   @if (loading()) {
   <p role="status">Chargement des magasins…</p>
   } @else {
-  <p class="muted small">{{ filtered().length }} magasin(s)</p>
+  <p class="list-summary">
+    <strong>{{ filtered().length }}</strong> {{ filtered().length | plural:'magasin' }}
+  </p>
   <div class="ui-table" role="region" aria-label="Liste des magasins" tabindex="0">
     <table>
       <thead>
@@ -132,7 +133,7 @@
                 type="button"
                 class="secondary table-action table-action--view table-action--icon"
                 title="Voir les produits et gérer le stock de ce magasin"
-                [attr.aria-label]="'Voir les produits et gérer le stock de ' + store.name"
+                [attr.aria-label]="'Produits et stock : ' + store.name"
                 [disabled]="busy()"
                 (click)="manageStock(store)"
               >

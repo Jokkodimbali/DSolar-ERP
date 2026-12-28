@@ -135,6 +135,6 @@ export function parseCreatedProforma(value: unknown): CreatedProforma {
     !value['number'].trim() ||
     typeof value['total'] !== 'string'
   )
-    throw new Error('Confirmation de proforma invalide. Vérifiez les devis avant de réessayer.');
+    throw new Error('Confirmation du devis proforma invalide. Vérifiez les devis avant de réessayer.');
   return { id: storeId(value['id']), number: value['number'], total: formatMoney(value['total']) };
 }

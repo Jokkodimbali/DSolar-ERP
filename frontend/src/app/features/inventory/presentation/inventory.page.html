@@ -1,50 +1,45 @@
-<main class="stock-page stock-overview">
-  <header class="stock-page-header">
-    <div class="stock-page-title">
-      <span class="stock-page-kicker">PILOTAGE DU MAGASIN</span>
-      <h1>Vue des stocks</h1>
-      <p>Consultez les quantités physiques, les réservations et les disponibilités en temps réel.</p>
-    </div>
-    <div class="stock-page-actions">
-      <label class="stock-store-picker">
-        <span>Magasin sélectionné</span>
-        <select
-          #store
-          [value]="selectedStore()"
-          [disabled]="loading() || loadingStores() || editing() || historyLoading()"
-          (change)="selectStore(store.value)"
-        >
-          @if (!stores().length) {
-          <option value="">Aucun magasin actif</option>
-          } @for (item of stores(); track item.id) {
-          <option [value]="item.id" [selected]="item.id === selectedStore()">
-            {{ item.name }} · {{ item.code }}
-          </option>
-          }
-        </select>
-      </label>
-      <button
-        class="stock-icon-button"
-        type="button"
-        aria-label="Actualiser les stocks"
-        title="Actualiser"
-        [disabled]="loading() || loadingStores() || editing()"
-        (click)="selectedStore() ? load(page(), true) : loadStores()"
+<div class="stock-page stock-overview">
+  <app-page-header
+    eyebrow="STOCKS"
+    heading="Vue des stocks"
+    description="Consultez les quantités physiques, les réservations et les disponibilités."
+  >
+    <label class="stock-store-picker">
+      <span>Magasin sélectionné</span>
+      <select
+        #store
+        [value]="selectedStore()"
+        [disabled]="loading() || loadingStores() || editing() || historyLoading()"
+        (change)="selectStore(store.value)"
       >
-        <app-ui-icon name="refresh" />
-      </button>
-      @if (session.can('inventory.manage', 'products.read')) {
-      <button
-        class="stock-primary-button"
-        type="button"
-        [disabled]="!selectedStore() || editing() || loading() || busy()"
-        (click)="openAdjustment()"
-      >
-        <app-ui-icon name="plus" /> Nouvel ajustement
-      </button>
-      }
-    </div>
-  </header>
+        @if (!stores().length) {
+        <option value="">Aucun magasin actif</option>
+        } @for (item of stores(); track item.id) {
+        <option [value]="item.id" [selected]="item.id === selectedStore()">
+          {{ item.name }} · {{ item.code }}
+        </option>
+        }
+      </select>
+    </label>
+    <button
+      class="secondary"
+      type="button"
+      [disabled]="loading() || loadingStores() || editing()"
+      (click)="selectedStore() ? load(page(), true) : loadStores()"
+    >
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+    @if (session.can('inventory.manage', 'products.read')) {
+    <button
+      class="primary"
+      type="button"
+      [disabled]="!selectedStore() || editing() || loading() || busy()"
+      (click)="openAdjustment()"
+    >
+      <app-ui-icon name="plus" /> Nouvel ajustement
+    </button>
+    }
+  </app-page-header>
 
   <app-feedback [message]="editing() || detail() || historyOpen() ? '' : error()" kind="error" />
   <app-feedback [message]="editing() || detail() || historyOpen() ? '' : success()" kind="success" />
@@ -56,7 +51,6 @@
         <span>Références suivies</span><strong>{{ counters()?.products ?? '—' }}</strong
         ><small>Produits actifs du catalogue</small>
       </div>
-      <span class="stock-summary-accent" aria-hidden="true"></span>
     </article>
     <article class="stock-summary-card">
       <span class="stock-summary-icon stock-summary-icon--teal"><app-ui-icon name="layers" /></span>
@@ -95,7 +89,7 @@
           <div>
             <span class="stock-page-kicker">DÉTAIL DE LA RÉFÉRENCE</span>
             <h2>{{ data.item.name }}</h2>
-            <p>{{ data.item.sku }} <span aria-hidden="true">·</span> {{ data.item.unit }}</p>
+            <p>{{ data.item.sku }} <span aria-hidden="true">·</span> {{ data.item.unit | unitLabel }}</p>
           </div>
         </div>
       </div>
@@ -103,15 +97,24 @@
       <dl class="stock-detail-metrics">
         <div>
           <dt>Stock physique</dt>
-          <dd>{{ formatStockQuantity(data.balance.quantity) }} <small>{{ data.item.unit }}</small></dd>
+          <dd>
+            {{ formatStockQuantity(data.balance.quantity) }}
+            <small>{{ data.item.unit | unitLabel:data.balance.quantity }}</small>
+          </dd>
         </div>
         <div>
           <dt>Stock réservé</dt>
-          <dd>{{ formatStockQuantity(data.balance.reserved) }} <small>{{ data.item.unit }}</small></dd>
+          <dd>
+            {{ formatStockQuantity(data.balance.reserved) }}
+            <small>{{ data.item.unit | unitLabel:data.balance.reserved }}</small>
+          </dd>
         </div>
         <div>
           <dt>Stock disponible</dt>
-          <dd>{{ formatStockQuantity(data.balance.available) }} <small>{{ data.item.unit }}</small></dd>
+          <dd>
+            {{ formatStockQuantity(data.balance.available) }}
+            <small>{{ data.item.unit | unitLabel:data.balance.available }}</small>
+          </dd>
         </div>
       </dl>
     </section>
@@ -125,7 +128,9 @@
         <h2>Niveaux de stock</h2>
         <p>La disponibilité tient compte des quantités déjà réservées.</p>
       </div>
-      <span class="stock-result-count"> <strong>{{ total() }}</strong> référence(s) </span>
+      <span class="stock-result-count">
+        <strong>{{ total() }}</strong> {{ total() | plural:'référence' }}
+      </span>
     </header>
 
     <form
@@ -141,7 +146,7 @@
             #stockQuery
             type="search"
             maxlength="120"
-            placeholder="Nom du produit ou référence SKU"
+            placeholder="Nom ou référence du produit"
             [value]="query()"
         /></span>
       </label>
@@ -155,12 +160,12 @@
         </select>
       </label>
       <button
-        class="stock-filter-reset"
+        class="secondary"
         type="button"
         [disabled]="loading() || busy()"
         (click)="applyFilters('', 'ALL')"
       >
-        Effacer
+        Réinitialiser
       </button>
     </form>
 
@@ -183,22 +188,24 @@
             <td data-label="Produit">
               <div class="stock-product-cell">
                 <app-product-thumbnail [productId]="row.productId" />
-                <div><strong>{{ row.name }}</strong><small>{{ row.sku }} · {{ row.unit }}</small></div>
+                <div>
+                  <strong>{{ row.name }}</strong><small>{{ row.sku }} · {{ row.unit | unitLabel }}</small>
+                </div>
               </div>
             </td>
             <td data-label="Physique">
               <span class="stock-quantity">{{ formatStockQuantity(row.quantity) }}</span
-              ><small>{{ row.unit }}</small>
+              ><small>{{ row.unit | unitLabel }}</small>
             </td>
             <td data-label="Réservé">
               <span class="stock-quantity stock-quantity--reserved"
                 >{{ formatStockQuantity(row.reserved) }}</span
-              ><small>{{ row.unit }}</small>
+              ><small>{{ row.unit | unitLabel }}</small>
             </td>
             <td data-label="Disponible">
               <span class="stock-quantity" [class.stock-quantity--zero]="unavailable(row.available)"
                 >{{ formatStockQuantity(row.available) }}</span
-              ><small>{{ row.unit }}</small>
+              ><small>{{ row.unit | unitLabel }}</small>
             </td>
             <td data-label="État">
               <span
@@ -269,7 +276,7 @@
         </div>
       </div>
       <button
-        class="stock-secondary-button"
+        class="secondary"
         type="button"
         [disabled]="!selectedStore() || historyLoading()"
         [attr.aria-expanded]="historyOpen()"
@@ -302,7 +309,7 @@
                 type="search"
                 maxlength="120"
                 [value]="historyQuery()"
-                placeholder="Produit ou référence SKU" /></span
+                placeholder="Nom ou référence du produit" /></span
           ></label>
         </form>
         <app-feedback [message]="historyError()" kind="error" />
@@ -323,13 +330,13 @@
             <strong
               class="stock-movement-quantity"
               [class.stock-movement-quantity--negative]="row.quantity.startsWith('-')"
-              >{{ row.quantity | trimZeros }} <small>{{ row.unit }}</small></strong
+              >{{ row.quantity | trimZeros }} <small>{{ row.unit | unitLabel:row.quantity }}</small></strong
             >
           </article>
           }
         </div>
         <footer class="stock-history-footer">
-          <span>{{ data.total }} mouvement(s)</span>
+          <span>{{ data.total }} {{ data.total | plural:'mouvement' }}</span>
           <app-pagination
             [page]="data.page"
             [pages]="data.pages || 1"
@@ -372,9 +379,9 @@
               #term
               type="search"
               maxlength="120"
-              placeholder="Nom du produit ou SKU" /></span
+              placeholder="Nom ou référence du produit" /></span
         ></label>
-        <button class="stock-secondary-button" type="submit" [disabled]="productLoading()">Rechercher</button>
+        <button class="secondary" type="submit" [disabled]="productLoading()">Rechercher</button>
       </form>
       @if (productLoading()) {
       <p class="stock-inline-loading" role="status">Recherche dans le catalogue…</p>
@@ -458,9 +465,10 @@
         >
         } @if (!pending()) {
         <div class="stock-modal-actions stock-form-span">
-          <button class="stock-primary-button" type="submit" [disabled]="busy()">
+          <button class="primary" type="submit" [disabled]="busy()">
             <app-ui-icon name="check" /> Vérifier l’ajustement
           </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
         </div>
         }
       </form>
@@ -472,18 +480,16 @@
             >Confirmer {{ command.direction === 'IN' ? 'l’entrée' : 'la sortie' }} de {{ command.quantity |
             trimZeros }} ?</strong
           >
-          <p>Le serveur revérifie la disponibilité et les réservations avant l’écriture.</p>
+          <p>La disponibilité et les réservations sont vérifiées de nouveau à l’enregistrement.</p>
         </div>
         <div class="stock-modal-actions">
-          <button class="stock-primary-button" type="button" [disabled]="busy()" (click)="submit()">
+          <button class="primary" type="button" [disabled]="busy()" (click)="submit()">
             {{ attempted() ? 'Réessayer la même opération' : 'Confirmer l’ajustement' }}</button
-          ><button class="stock-secondary-button" type="button" [disabled]="busy()" (click)="cancel()">
-            Annuler
-          </button>
+          ><button class="secondary" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
         </div>
       </section>
       }
     </section>
   </app-modal>
   }
-</main>
+</div>

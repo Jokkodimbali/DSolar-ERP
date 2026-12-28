@@ -11,10 +11,11 @@ import type { Store } from '../../stores/domain/store.contract';
 import { StoresApi } from '../../stores/infrastructure/stores.api';
 import type { CashRegister } from '../domain/treasury.contract';
 import { TreasuryApi } from '../infrastructure/treasury.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-cash-register-settings',
-  imports: [ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [PluralPipe, ReactiveFormsModule, FeedbackComponent, ModalComponent, UiIconComponent],
   templateUrl: './cash-register-settings.component.html',
   styleUrl: './cash-register-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

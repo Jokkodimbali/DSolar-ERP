@@ -55,7 +55,7 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
           ].includes(kind) &&
           !admin
         )
-          throw new ForbiddenException('Cette liste est réservée au super administrateur.');
+          throw new ForbiddenException('Cette liste est réservée au administrateur.');
         const activeStore: Prisma.StoreWhereInput = {
           status: 'ACTIVE',
           ...(codes.some((code) => (ALL_STORE_ROLES as readonly string[]).includes(code))

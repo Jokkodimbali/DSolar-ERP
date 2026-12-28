@@ -24,11 +24,13 @@ import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { OrderViewApi } from '../infrastructure/order-view.api';
 import { OrderDeliveriesComponent } from './order-deliveries.component';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 @Component({
   selector: 'app-orders-page',
   host: { class: 'sales-page sales-page--orders' },
   imports: [
+    PluralPipe,
     TrimZerosPipe,
     AutoFilterSubmitDirective,
     PageHeaderComponent,

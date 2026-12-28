@@ -453,13 +453,13 @@ export class PrismaProformasRepository implements ProformasRepository {
         await this.assertAccess(tx, storeIds, actorId);
         if (proforma.status === DocumentStatus.EXPIRED && to === 'EXPIRED') return proforma;
         if (proforma.status !== from)
-          throw new ConflictException('Le statut de la proforma a changé. Rechargez le document.');
+          throw new ConflictException('Le statut du devis proforma a changé. Rechargez le document.');
         const overdue = proforma.expiresAt !== null && proforma.expiresAt <= new Date();
         if (to === 'EXPIRED' && !overdue)
-          throw new ConflictException('La proforma ne peut expirer qu’après sa date de validité.');
+          throw new ConflictException('Le devis proforma ne peut expirer qu’après sa date de validité.');
         if (from === DocumentStatus.ISSUED && overdue && to !== 'EXPIRED')
           throw new ConflictException(
-            'La proforma a expiré. Enregistrez son expiration avant toute autre opération.',
+            'Le devis proforma a expiré. Enregistrez son expiration avant toute autre opération.',
           );
         const allowed =
           (from === DocumentStatus.ISSUED && (to === 'ACCEPTED' || to === 'CANCELLED' || to === 'EXPIRED')) ||

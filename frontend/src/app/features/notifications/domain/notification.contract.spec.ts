@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { notificationEvent, notificationLink, parseFeed, parseMark } from './notification.contract';
+import {
+  notificationEvent,
+  notificationLink,
+  notificationTitle,
+  parseFeed,
+  parseMark,
+} from './notification.contract';
 
 const item = {
   id: 'c31ac59c-8148-4664-8745-496a9618f202',
@@ -40,5 +46,20 @@ describe('Destination d’une notification', () => {
     expect(link('SALES_ORDER_CONFIRMED', { orderId: 'o1' }, false)).toBeNull();
     expect(link('SALES_ORDER_CONFIRMED')).toBeNull();
     expect(link('STORE_CREATED')).toBeNull();
+  });
+});
+
+describe('Titre d’une notification', () => {
+  it('réécrit les anciennes alertes en français courant', () => {
+    expect(notificationTitle('Stock faible — Câble : 4 METRE disponible(s) à Thiès (seuil 5).')).toBe(
+      'Stock faible — Câble : 4 mètres disponibles à Thiès (seuil 5).',
+    );
+    expect(notificationTitle('Stock faible — Pompe : 1 PIECE disponible(s) à Dakar (seuil 5).')).toBe(
+      'Stock faible — Pompe : 1 pièce disponible à Dakar (seuil 5).',
+    );
+  });
+
+  it('laisse les autres titres inchangés', () => {
+    expect(notificationTitle('Magasin créé')).toBe('Magasin créé');
   });
 });

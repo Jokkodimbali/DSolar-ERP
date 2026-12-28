@@ -50,6 +50,8 @@ import {
   priceLabels,
   vatNotice,
 } from '../domain/product-family';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 const pricePattern = /^(0|[1-9]\d{0,14})([.,]\d{1,2})?$/;
 const stockPattern = /^[1-9]\d{0,14}$/;
@@ -67,6 +69,8 @@ const isPhoto = (file: File) =>
 @Component({
   selector: 'app-products-page',
   imports: [
+    PageHeaderComponent,
+    UnitLabelPipe,
     AutoFilterSubmitDirective,
     ReactiveFormsModule,
     ApplicationDatePipe,

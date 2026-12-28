@@ -8,7 +8,7 @@ describe('Libellés du journal d’audit', () => {
     ['LEDGER_AUTOMATION_DISABLED', 'Automatisation comptable désactivée'],
     ['LEDGER_SYSTEM_RULE_REPAIRED', 'Règle comptable système corrigée'],
     ['LEDGER_SYSTEM_RULE_REMOVED', 'Règle comptable système retirée'],
-    ['PROFORMA_ACCEPTED', 'Devis pro forma accepté'],
+    ['PROFORMA_ACCEPTED', 'Devis proforma accepté'],
     ['STORE_DEACTIVATED', 'Magasin désactivé'],
     ['SUPPLIER_ACTIVATED', 'Fournisseur activé'],
     ['SUPPLIER_INVOICE_ARCHIVED', 'Facture fournisseur archivée'],

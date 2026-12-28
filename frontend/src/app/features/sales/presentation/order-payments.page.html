@@ -26,7 +26,7 @@
 <section class="panel">
   <h2>Règlement en attente</h2>
   <p>{{ money(command.amount) }} · {{ labels[command.method] }}</p>
-  <p class="muted">La même clé sera utilisée pour éviter tout double encaissement.</p>
+  <p class="muted">Vous pouvez le reprendre : il ne sera pas encaissé deux fois.</p>
   <button class="primary" type="button" [disabled]="busy() || loading() || blocked()" (click)="resume()">
     Reprendre le règlement
   </button>

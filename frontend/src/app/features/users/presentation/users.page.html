@@ -20,7 +20,7 @@
         >Nom complet <input formControlName="fullName" maxlength="180" autocomplete="off"
       /></label>
       <label class="ui-field"
-        >Adresse électronique <input type="email" formControlName="email" maxlength="254" autocomplete="off"
+        >Adresse e-mail <input type="email" formControlName="email" maxlength="254" autocomplete="off"
       /></label>
       <label class="ui-field"
         >Mot de passe initial
@@ -35,7 +35,7 @@
         <select formControlName="role">
           <option value="MAGASINIER">Magasinier</option>
           <option value="COMMERCIAL">Commercial</option>
-          <option value="ADMIN">Super administrateur</option>
+          <option value="ADMIN">Administrateur</option>
         </select></label
       >
       @if (form.controls.role.value === 'COMMERCIAL') {
@@ -79,7 +79,7 @@
 } @if (disabling(); as target) {
 <app-confirm
   [heading]="'Désactiver ' + target.nomComplet + ' ?'"
-  description="Le serveur révoquera les sessions de ce compte. Le dernier administrateur actif ne peut pas être désactivé."
+  description="Cette personne sera déconnectée de tous ses appareils. Le dernier administrateur actif ne peut pas être désactivé."
   [busy]="busy()"
   (confirmed)="disable()"
   (cancelled)="close()"
@@ -97,11 +97,11 @@
 <section class="panel user-list-panel">
   <div class="ui-toolbar">
     <label class="ui-field"
-      >Rechercher
+      >Recherche
       <input
         #term
         type="search"
-        placeholder="Nom ou adresse électronique"
+        placeholder="Nom ou adresse e-mail"
         (input)="query.set(term.value); page.set(1)"
     /></label>
     <label class="ui-field"
@@ -117,7 +117,9 @@
     </button>
   </div>
   @if (!loading() && !error()) {
-  <p class="muted small">{{ filtered().length }} utilisateur(s)</p>
+  <p class="list-summary">
+    <strong>{{ filtered().length }}</strong> {{ filtered().length | plural:'utilisateur' }}
+  </p>
   <div class="ui-table" tabindex="0" role="region" aria-label="Liste des utilisateurs">
     <table>
       <thead>

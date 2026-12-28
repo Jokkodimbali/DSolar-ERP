@@ -20,8 +20,8 @@ describe('catalogue d’une vente', () => {
     expect(groups.map(({ title, products }) => [title, products.map(({ id }) => id)])).toEqual([
       ['Matériel solaire', ['panneau', 'onduleur']],
       ['Matériel agricole', ['pompe']],
-      ['Matériel plomberie', ['tube']],
-      ['Électricité', ['cable']],
+      ['Matériel de plomberie', ['tube']],
+      ['Matériel électrique', ['cable']],
       ['Autres produits', ['divers']],
     ]);
   });

@@ -109,7 +109,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--canvas) 70%, white));
+  background: var(--surface);
   transition:
     transform 150ms ease,
     border-color 150ms ease,

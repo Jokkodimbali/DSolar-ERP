@@ -82,20 +82,20 @@ export class ProformasController {
   }
   @Post()
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma créée avec succès.')
+  @SuccessMessage('Devis proforma créé avec succès.')
   create(@Body() dto: ProformasCreateProformaDto, @CurrentUserId() actorId: string) {
     return this.proformas.create(dto, actorId);
   }
   @Post(':id/issue')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma émise avec succès.')
+  @SuccessMessage('Devis proforma émis avec succès.')
   issue(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.proformas.issue(id, actorId);
   }
 
   @Put(':id')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma mise à jour.')
+  @SuccessMessage('Devis proforma mis à jour.')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ProformasCreateProformaDto,
@@ -105,19 +105,19 @@ export class ProformasController {
   }
   @Post(':id/accept')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma acceptée.')
+  @SuccessMessage('Devis proforma accepté.')
   accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.proformas.accept(id, actorId);
   }
   @Post(':id/cancel')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma annulée.')
+  @SuccessMessage('Devis proforma annulé.')
   cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.proformas.cancel(id, actorId);
   }
   @Post(':id/expire')
   @RequirePermissions('sales.manage')
-  @SuccessMessage('Proforma expirée.')
+  @SuccessMessage('Devis proforma expiré.')
   expire(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.proformas.expire(id, actorId);
   }

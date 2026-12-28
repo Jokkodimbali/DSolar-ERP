@@ -29,7 +29,7 @@ export class CommercialSearchService {
     if (query.orderId && !['deliveries', 'payments', 'invoices'].includes(kind))
       throw new BadRequestException('Le filtre par commande n’est pas disponible pour cette liste.');
     if (query.proformaId && kind !== 'orders')
-      throw new BadRequestException('Le filtre par proforma est réservé aux commandes.');
+      throw new BadRequestException('Le filtre par devis proforma est réservé aux commandes.');
     if (query.invoiceId && kind !== 'credit-notes')
       throw new BadRequestException('Le filtre par facture est réservé aux avoirs.');
     return this.repository.search(kind, actorId, query);

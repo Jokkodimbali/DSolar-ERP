@@ -1,16 +1,9 @@
 <div class="procurement-view procurement-view--receipts">
-  <header class="procurement-page-heading procurement-page-heading--receipts">
-    <div class="procurement-page-heading-main">
-      <span class="procurement-page-icon"><app-ui-icon name="box" /></span>
-      <div>
-        <p class="procurement-page-kicker">ENTRÉES EN STOCK · 03</p>
-        <h1>Réceptions fournisseurs</h1>
-        <p class="procurement-page-description">
-          Contrôlez les quantités physiques et rattachez chaque entrée au bon magasin.
-        </p>
-      </div>
-    </div>
-    <span class="procurement-receipt-state">Contrôle des entrées</span>
+  <app-page-header
+    eyebrow="APPROVISIONNEMENTS"
+    heading="Réceptions fournisseurs"
+    description="Contrôlez les quantités physiques et rattachez chaque entrée au bon magasin."
+  >
     @if (session.can('inventory.manage', 'stores.read')) {
     <button
       class="primary"
@@ -21,7 +14,7 @@
       <app-ui-icon name="plus" /> Nouvelle réception
     </button>
     }
-  </header>
+  </app-page-header>
   <app-feedback [message]="error()" kind="error" />
   <app-feedback [message]="success()" kind="success" />
   @if (pendingCreation(); as command) {
@@ -43,7 +36,6 @@
             Sélectionnez la commande et le magasin, puis saisissez uniquement les quantités réellement reçues.
           </p>
         </div>
-        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Fermer</button>
       </div>
       <p class="muted">Référence : {{ reference() }}</p>
       <form
@@ -104,10 +96,10 @@
         <table>
           <thead>
             <tr>
-              <th>Produit</th>
-              <th>Restant</th>
-              <th>Quantité reçue</th>
-              <th>Coût unitaire (FCFA)</th>
+              <th scope="col">Produit</th>
+              <th scope="col">Restant</th>
+              <th scope="col">Quantité reçue</th>
+              <th scope="col">Coût unitaire (FCFA)</th>
             </tr>
           </thead>
           <tbody>
@@ -150,6 +142,7 @@
         >
           Créer le bon de réception
         </button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
       </div>
     </section>
   </app-modal>
@@ -185,9 +178,9 @@
       <table>
         <thead>
           <tr>
-            <th>Produit</th>
-            <th>Quantité</th>
-            <th>Coût unitaire</th>
+            <th scope="col">Produit</th>
+            <th scope="col">Quantité</th>
+            <th scope="col">Coût unitaire</th>
           </tr>
         </thead>
         <tbody>
@@ -251,7 +244,7 @@
           }
         </select>
       </label>
-      <button class="primary" type="submit" [disabled]="loading() || busy()">Filtrer</button>
+      <button class="secondary" type="submit" [disabled]="loading() || busy()">Rechercher</button>
       <button class="secondary" type="button" [disabled]="loading() || busy()" (click)="load()">
         Actualiser
       </button>
@@ -259,17 +252,17 @@
     @if (result(); as data) { @if (loading()) {
     <p class="list-refresh-status" role="status">Mise à jour des réceptions…</p>
     }
-    <p class="muted small">{{ data.total }} réception(s)</p>
+    <p class="list-summary"><strong>{{ data.total }}</strong> {{ data.total | plural:'réception' }}</p>
     <div class="ui-table" role="region" aria-label="Liste des réceptions" tabindex="0">
       <table>
         <thead>
           <tr>
-            <th>Référence</th>
-            <th>Magasin</th>
-            <th>Statut</th>
-            <th>Date de réception</th>
-            <th>Lignes</th>
-            <th>Actions</th>
+            <th scope="col">Référence</th>
+            <th scope="col">Magasin</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Date de réception</th>
+            <th scope="col">Lignes</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>

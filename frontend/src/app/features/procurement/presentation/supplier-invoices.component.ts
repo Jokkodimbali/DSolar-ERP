@@ -30,6 +30,7 @@ import {
   type SupplierInvoice,
   type SupplierInvoicePage,
 } from '../domain/supplier-invoice.contract';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
 
 const MAX_PDF_BYTES = 8 * 1024 * 1024;
 
@@ -41,6 +42,7 @@ function localDate(): string {
 @Component({
   selector: 'app-supplier-invoices',
   imports: [
+    PluralPipe,
     ApplicationDatePipe,
     ReactiveFormsModule,
     FeedbackComponent,

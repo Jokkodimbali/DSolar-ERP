@@ -11,6 +11,8 @@ export const toastInterceptor: HttpInterceptorFn = (request, next) => {
   return next(request).pipe(
     tap((event) => {
       if (!(event instanceof HttpResponse) || ['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
+      // Cette lecture passe par POST à cause de sa longue liste de produits : rien n’a été enregistré.
+      if (request.url.endsWith('/products/commercial-options')) return;
       const header = event.headers.get('X-Success-Message');
       let message = 'Opération effectuée avec succès.';
       if (header) {

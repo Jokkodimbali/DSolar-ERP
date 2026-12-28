@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { TreasuryPort } from '../application/treasury.port';
 import { validCashAmount } from '../domain/cash-amount';
+import { conflictMessage } from '../../../shared/unique-conflict';
 
 @Injectable()
 export class TreasuryRepository implements TreasuryPort {
@@ -28,7 +29,7 @@ export class TreasuryRepository implements TreasuryPort {
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))
-        throw new ConflictException('Opération concurrente ou déjà enregistrée.');
+        throw new ConflictException(conflictMessage(error));
       throw error;
     }
   }

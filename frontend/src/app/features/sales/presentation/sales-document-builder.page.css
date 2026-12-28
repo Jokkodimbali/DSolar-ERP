@@ -33,7 +33,7 @@
 .document-product-picker-heading p,
 .document-selected-products-heading p {
   margin: 4px 0 0;
-  color: #66766b;
+  color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.45;
 }
@@ -59,7 +59,7 @@
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #66766b;
+  color: var(--muted);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -176,12 +176,12 @@
 }
 
 .document-product-option-copy small {
-  color: #718077;
+  color: var(--muted);
   font-size: 0.68rem;
 }
 
 .document-product-option-state {
-  color: #548061;
+  color: #3f6b4c;
   font-size: 0.66rem;
   font-weight: 700;
   white-space: nowrap;
@@ -247,7 +247,7 @@
 }
 
 .document-line-product > small {
-  color: #77847b;
+  color: var(--muted);
   font-size: 0.68rem;
 }
 
@@ -280,7 +280,7 @@
   border: 1px solid #d8e5db;
   border-radius: 9px;
   background: #fff;
-  color: #66806c;
+  color: var(--muted);
   cursor: pointer;
 }
 
@@ -333,7 +333,7 @@
 
 .document-selected-products-empty p {
   margin: 0;
-  color: #6c7b71;
+  color: var(--muted);
   font-size: 0.72rem;
 }
 
@@ -390,7 +390,7 @@
 }
 
 .customer-autocomplete-field small {
-  color: #748178;
+  color: var(--muted);
   font-size: 0.7rem;
   font-weight: 400;
 }
@@ -520,12 +520,6 @@
   height: 100%;
   padding: 2px;
   object-fit: contain;
-}
-
-.document-paper .paper-monogram {
-  color: #0d766e;
-  font-size: 1.1rem;
-  font-weight: 850;
 }
 
 .document-paper .paper-brand-copy {
@@ -704,7 +698,7 @@
 
 .document-paper .paper-table-row small {
   margin-top: 2px;
-  color: #698073;
+  color: var(--muted);
   font-size: 0.6rem;
 }
 
@@ -734,7 +728,7 @@
 }
 
 .document-paper .paper-tax-cell small {
-  color: #698073;
+  color: var(--muted);
   font-size: 0.56rem;
   line-height: 1.2;
 }

@@ -19,9 +19,7 @@
       autocomplete="off"
       autocapitalize="off"
       enterkeyhint="search"
-      aria-controls="global-search-results"
-      [attr.aria-expanded]="open()"
-      aria-autocomplete="list"
+      [attr.aria-controls]="open() ? 'global-search-results' : null"
     />
     <kbd class="search-shortcut" aria-hidden="true">Ctrl / ⌘ K</kbd>
   </form>

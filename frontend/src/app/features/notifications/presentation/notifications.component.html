@@ -9,7 +9,7 @@
     class="secondary notification-trigger"
     type="button"
     data-notification-trigger
-    aria-label="Ouvrir le centre de notifications"
+    [attr.aria-label]="triggerLabel()"
     aria-controls="notification-popover"
     [attr.aria-expanded]="open()"
     (click)="open.set(!open())"

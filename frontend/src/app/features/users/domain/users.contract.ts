@@ -4,7 +4,7 @@ import { storeId } from '../../stores/domain/store.contract';
 const ROLES = ['ADMIN', 'MAGASINIER', 'COMMERCIAL'] as const;
 export type UserRole = (typeof ROLES)[number];
 export const ROLE_LABELS: Readonly<Record<UserRole, string>> = {
-  ADMIN: 'Super administrateur',
+  ADMIN: 'Administrateur',
   MAGASINIER: 'Magasinier',
   COMMERCIAL: 'Commercial',
 };

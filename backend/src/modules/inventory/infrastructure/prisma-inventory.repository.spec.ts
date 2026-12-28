@@ -133,7 +133,7 @@ describe('Protection des ajustements manuels', () => {
     });
 
     await expect(repository.adjust({ ...input, direction: 'OUT', quantity: '16' })).rejects.toThrow(
-      'Stock disponible insuffisant : 15.000 disponible(s).',
+      'Stock disponible insuffisant : 15 disponibles.',
     );
 
     expect(tx.storeStock.updateMany).not.toHaveBeenCalled();

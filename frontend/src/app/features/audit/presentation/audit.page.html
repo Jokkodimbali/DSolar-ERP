@@ -1,21 +1,14 @@
 <div class="audit-console">
-  <header class="audit-header">
-    <div class="audit-title-block">
-      <p class="audit-kicker"><span aria-hidden="true"></span> CONTRÔLE INTERNE</p>
-      <h1>Journal d’audit</h1>
-      <p>Une chronologie vérifiable des opérations et des accès à l’application.</p>
-    </div>
-    <button
-      type="button"
-      class="audit-refresh-button"
-      [disabled]="loading()"
-      (click)="refresh()"
-      aria-label="Actualiser le journal d’audit"
-    >
+  <app-page-header
+    eyebrow="ADMINISTRATION"
+    heading="Journal d’audit"
+    description="Une chronologie vérifiable des opérations et des accès à l’application."
+  >
+    <button type="button" class="secondary" [disabled]="loading()" (click)="refresh()">
       <app-ui-icon name="refresh" />
-      {{ loading() ? 'Actualisation…' : 'Actualiser le journal' }}
+      {{ loading() ? 'Actualisation…' : 'Actualiser' }}
     </button>
-  </header>
+  </app-page-header>
 
   <app-feedback [message]="error()" kind="error" />
 
@@ -53,7 +46,7 @@
         <span class="audit-filter-icon"><app-ui-icon name="search" /></span>
         <div>
           <h2 id="audit-filter-title">Filtrer l’historique</h2>
-          <p>{{ filterCount() }} critère(s) actif(s)</p>
+          <p>{{ filterCount() }} {{ filterCount() | plural:'critère actif':'critères actifs' }}</p>
         </div>
       </header>
 
@@ -128,8 +121,8 @@
           <p role="status">
             La recherche se met à jour automatiquement. Les traces restent en lecture seule.
           </p>
-          <button type="button" class="audit-clear-button" [disabled]="loading()" (click)="reset()">
-            Réinitialiser les filtres
+          <button type="button" class="secondary" [disabled]="loading()" (click)="reset()">
+            Réinitialiser
           </button>
         </div>
       </form>
@@ -144,7 +137,8 @@
         </div>
         @if (page(); as currentPage) {
         <span class="audit-page-count"
-          >{{ currentPage.items.length }} trace(s) · page {{ pageNumber() }}</span
+          >{{ currentPage.items.length }} {{ currentPage.items.length | plural:'trace' }} · page {{
+          pageNumber() }}</span
         >
         }
       </header>
@@ -194,7 +188,7 @@
             </div>
           </div>
           <time [attr.datetime]="item.createdAt" class="audit-event-time">
-            {{ item.createdAt | appDate:'dd MMM yyyy, HH:mm' }}
+            {{ item.createdAt | appDate:'dd/MM/yyyy HH:mm' }}
           </time>
         </article>
         } @empty {
@@ -211,19 +205,14 @@
         <div>
           <button
             type="button"
-            class="secondary audit-page-button"
+            class="secondary"
             [disabled]="loading() || pageNumber() <= 1"
             (click)="previous()"
           >
-            <app-ui-icon name="chevron-left" /> Précédent
+            Précédent
           </button>
-          <button
-            type="button"
-            class="secondary audit-page-button"
-            [disabled]="loading() || !data.nextCursor"
-            (click)="next()"
-          >
-            Suivant <app-ui-icon name="chevron-left" />
+          <button type="button" class="secondary" [disabled]="loading() || !data.nextCursor" (click)="next()">
+            Suivant
           </button>
         </div>
       </nav>

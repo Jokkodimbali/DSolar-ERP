@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { defer, EMPTY, finalize, NEVER, repeat, retry, switchMap, tap } from 'rxjs';
@@ -15,6 +23,7 @@ import {
 } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { plural } from '../../../shared/ui/plural.pipe';
 import { ToastService } from '../../../shared/ui/toast.service';
 
 @Component({
@@ -34,6 +43,12 @@ export class NotificationsComponent {
   private seenSessionEpoch = -1;
   readonly feed = signal<NotificationFeed | null>(null);
   readonly open = signal(false);
+  readonly triggerLabel = computed(() => {
+    const current = this.feed();
+    const unread = current?.enabled ? current.unread : 0;
+    if (!unread) return 'Notifications';
+    return `Notifications : ${unread > 99 ? '99+' : unread} ${plural(unread, 'non lue')}`;
+  });
   readonly busy = signal(false);
   readonly connectionError = signal('');
   readonly mutationError = signal('');

@@ -13,6 +13,13 @@ export interface ValidatedSupplierInvoiceFile {
   sizeBytes: number;
 }
 
+/** Le formulaire transmet les noms en UTF-8 mais le serveur les reçoit lus en latin-1. */
+function utf8Name(name: string): string {
+  if (/[^\u0000-\u00ff]/.test(name)) return name;
+  const decoded = Buffer.from(name, 'latin1').toString('utf8');
+  return decoded.includes('\ufffd') ? name : decoded;
+}
+
 export function validateSupplierInvoiceFile(file?: UploadedSupplierInvoice): ValidatedSupplierInvoiceFile {
   if (!file?.buffer?.length) throw new BadRequestException('Sélectionnez une facture PDF à archiver.');
   if (file.buffer.length > MAX_SUPPLIER_INVOICE_BYTES)
@@ -25,7 +32,7 @@ export function validateSupplierInvoiceFile(file?: UploadedSupplierInvoice): Val
   if (!/^%PDF-[12]\.\d$/.test(header) || !trailer.includes('%%EOF'))
     throw new BadRequestException('Le fichier sélectionné ne contient pas un PDF valide.');
 
-  const basename = file.originalname.replace(/^.*[\\/]/, '');
+  const basename = utf8Name(file.originalname).replace(/^.*[\\/]/, '');
   const fileName = (
     basename.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim() || 'facture-fournisseur.pdf'
   ).slice(0, 255);

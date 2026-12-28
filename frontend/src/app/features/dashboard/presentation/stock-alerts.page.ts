@@ -19,10 +19,16 @@ import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import type { StoreAlerts } from '../domain/dashboard-operations.contract';
 import { DashboardOperationsApi } from '../infrastructure/dashboard-operations.api';
 import { ApplicationPreferencesService } from '../../settings/application/application-preferences.service';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-stock-alerts-page',
   imports: [
+    PageHeaderComponent,
+    UnitLabelPipe,
+    PluralPipe,
     TrimZerosPipe,
     FeedbackComponent,
     EmptyStateComponent,

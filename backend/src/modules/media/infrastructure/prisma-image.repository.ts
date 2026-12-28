@@ -77,9 +77,7 @@ export class PrismaImageRepository implements ImageRepository {
           input.kind === 'PRODUCT_PHOTO' ? 'products.manage' : 'users.manage',
         );
         if (input.kind !== 'PRODUCT_PHOTO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
-          throw new ForbiddenException(
-            'Seul le super administrateur peut téléverser les éléments de marque.',
-          );
+          throw new ForbiddenException('Seul le administrateur peut téléverser les éléments de marque.');
         if (
           input.kind === 'PRODUCT_PHOTO' &&
           (!input.productId ||

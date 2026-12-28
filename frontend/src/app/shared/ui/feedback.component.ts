@@ -10,7 +10,8 @@ import { ToastService } from './toast.service';
         class="ui-feedback"
         [class.ui-error]="kind() === 'error'"
         [class.ui-success]="kind() === 'success'"
-        aria-hidden="true"
+        [attr.aria-hidden]="kind() === 'info' ? null : true"
+        [attr.role]="kind() === 'info' ? 'status' : null"
       >
         {{ message() }}
       </p>
@@ -26,7 +27,8 @@ export class FeedbackComponent {
     effect(() => {
       const message = this.message();
       const kind = this.kind();
-      if (message) untracked(() => this.toasts.show(kind, message));
+      // Un simple « Chargement… » reste dans la page : une bulle cacherait les boutons.
+      if (message && kind !== 'info') untracked(() => this.toasts.show(kind, message));
     });
   }
 }

@@ -12,54 +12,12 @@
   color: var(--procurement-ink);
 }
 
-.procurement-page-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-width: 0;
-}
-
-.procurement-page-heading-main {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-
-.procurement-page-icon {
-  display: grid;
-  flex: 0 0 54px;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid var(--procurement-accent-border);
-  border-radius: 17px;
-  background: var(--procurement-mint);
-  color: var(--procurement-teal-dark);
-}
-
-.procurement-page-icon app-ui-icon {
-  display: block;
-  width: 24px;
-  height: 24px;
-}
-
 .procurement-page-kicker {
   margin: 0 0 5px;
-  color: var(--procurement-teal);
+  color: var(--accent);
   font-size: 0.68rem;
   font-weight: 820;
   letter-spacing: 0.13em;
-}
-
-.procurement-page-heading h1 {
-  margin: 0;
-  color: var(--procurement-ink);
-  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
-  font-weight: 770;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
 }
 
 .procurement-page-description {
@@ -70,117 +28,13 @@
   line-height: 1.5;
 }
 
-.procurement-heading-count {
-  display: grid;
-  flex: 0 0 auto;
-  gap: 2px;
-  min-width: 102px;
-  padding: 9px 15px;
-  border-left: 1px solid var(--procurement-line);
-  text-align: center;
-}
-
-.procurement-heading-count strong {
-  color: var(--procurement-teal-dark);
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
-.procurement-heading-count span {
-  color: var(--procurement-muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-.procurement-page-heading .primary {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding-inline: 16px;
-  border-radius: 11px;
-  font-weight: 740;
-}
-
-.procurement-page-heading .primary app-ui-icon {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-}
-
 /* Le répertoire est présenté comme une fiche de portefeuille partenaires. */
-.procurement-page-heading--suppliers {
-  padding: 18px 21px;
-  border: 1px solid var(--procurement-line);
-  border-left: 5px solid var(--procurement-teal);
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 5px 17px #17343c08;
-}
-
-.procurement-page-heading--suppliers .procurement-page-icon {
-  border-radius: 15px;
-}
 
 /* Les commandes utilisent une ligne éditoriale compacte, proche d'un carnet d'achat. */
-.procurement-page-heading--orders {
-  padding: 4px 1px 17px;
-  border-bottom: 1px solid var(--procurement-line);
-}
-
-.procurement-page-heading--orders .procurement-page-icon {
-  border-color: #b9d9d2;
-  border-radius: 50%;
-  background: var(--procurement-teal-dark);
-  color: #fff;
-  box-shadow: 0 6px 15px #075e5826;
-}
-
-.procurement-page-heading--orders .procurement-page-kicker {
-  color: var(--procurement-teal-dark);
-}
 
 /* Les réceptions mettent l'accent sur le contrôle physique des entrées. */
-.procurement-page-heading--receipts {
-  position: relative;
-  padding: 18px 21px;
-  border: 1px solid #c9e1d8;
-  border-radius: 17px;
-  background: var(--procurement-mint);
-}
-
-.procurement-receipt-state {
-  flex: 0 0 auto;
-  padding: 9px 12px;
-  border: 1px solid #b7d8cc;
-  border-radius: 999px;
-  background: #f9fdfb;
-  color: var(--procurement-teal-dark);
-  font-size: 0.75rem;
-  font-weight: 730;
-}
-
-.procurement-page-heading--receipts .procurement-page-icon {
-  border-color: #b6d8ce;
-  border-radius: 14px 14px 14px 4px;
-  background: #fff;
-  color: var(--procurement-teal);
-}
 
 /* Les retours sont repérés par un liseré vert, sans dégradé. */
-.procurement-page-heading--returns {
-  padding: 17px 20px;
-  border-top: 3px solid var(--procurement-teal);
-  border-bottom: 1px solid var(--procurement-line);
-  background: #fff;
-}
-
-.procurement-page-heading--returns .procurement-page-icon {
-  border-radius: 50% 50% 7px 50%;
-  background: var(--procurement-mint);
-}
 
 .procurement-view .panel {
   min-width: 0;
@@ -263,11 +117,6 @@
   gap: 7px;
 }
 
-.procurement-view .list-summary strong {
-  color: var(--procurement-teal-dark);
-  font-size: 1.15rem;
-}
-
 .procurement-view .ui-table {
   border: 0;
   border-radius: 0;
@@ -347,7 +196,7 @@
 
 .procurement-view .record-detail .eyebrow,
 .procurement-view .supplier-detail .eyebrow {
-  color: var(--procurement-teal-dark);
+  color: var(--accent);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -474,15 +323,6 @@
 }
 
 @media (max-width: 850px) {
-  .procurement-receipt-state {
-    display: none;
-  }
-
-  .procurement-view .ui-toolbar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .procurement-view .ui-toolbar > .ui-field {
     min-width: 0;
   }
@@ -498,47 +338,11 @@
     gap: 14px;
   }
 
-  .procurement-page-heading,
-  .procurement-page-heading--suppliers,
-  .procurement-page-heading--receipts,
-  .procurement-page-heading--returns {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 13px;
-    padding: 14px;
-  }
-
-  .procurement-page-heading-main {
-    align-items: flex-start;
-    gap: 11px;
-  }
-
-  .procurement-page-icon {
-    flex-basis: 42px;
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-  }
-
-  .procurement-page-icon app-ui-icon {
-    width: 20px;
-    height: 20px;
-  }
-
   .procurement-page-description {
     font-size: 0.82rem;
   }
 
-  .procurement-heading-count {
-    display: none;
-  }
-
-  .procurement-page-heading .primary {
-    width: 100%;
-  }
-
   .procurement-view .ui-toolbar {
-    grid-template-columns: minmax(0, 1fr);
     padding: 14px;
   }
 

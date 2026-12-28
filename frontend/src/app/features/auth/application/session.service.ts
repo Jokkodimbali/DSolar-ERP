@@ -164,7 +164,7 @@ export class SessionService {
       }),
       catchError((error: unknown) => {
         this.warning.set(
-          'Vous êtes déconnecté de cet appareil. La révocation de la session serveur n’a pas pu être confirmée.',
+          'Vous êtes déconnecté de cet appareil. La fermeture de la session n’a pas pu être confirmée.',
         );
         return throwError(() => error);
       }),

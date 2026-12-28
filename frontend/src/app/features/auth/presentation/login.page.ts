@@ -17,14 +17,14 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
             <span class="login-brand-logo">
               <img src="/d-solar-and-agri.svg" alt="Logo D-Solar and Agri" />
             </span>
-            <span class="login-brand-name">D-Solar <strong>ERP</strong></span>
+            <span class="login-brand-name">DSolar <strong>ERP</strong></span>
           </div>
           <p class="login-eyebrow">ESPACE SÉCURISÉ</p>
           <h1 id="login-title">Connexion</h1>
           <p>Accédez à votre espace de gestion D-Solar and Agri.</p>
         </header>
         <div class="login-fields">
-          <label for="email">Adresse électronique</label>
+          <label for="email">Adresse e-mail</label>
           <input
             id="email"
             type="email"
@@ -33,7 +33,7 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
             placeholder="nom@entreprise.sn"
           />
           @if (form.controls.email.touched && form.controls.email.invalid) {
-            <p class="field-error">Saisissez une adresse électronique valide (254 caractères maximum).</p>
+            <p class="field-error">Saisissez une adresse e-mail valide (254 caractères maximum).</p>
           }
           <div class="password-label">
             <label for="password">Mot de passe</label>
@@ -99,7 +99,7 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
           </button>
         }
         <p class="login-footer">
-          Accès réservé à l'équipe <span>·</span> Besoin d'aide ? Contactez votre administrateur.
+          Accès réservé à l’équipe.<br />Besoin d’aide ? Contactez votre administrateur.
         </p>
       </form>
     </section>

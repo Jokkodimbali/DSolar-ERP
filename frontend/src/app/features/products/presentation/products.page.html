@@ -1,20 +1,12 @@
-<main class="products-page">
-  <header class="products-page-heading">
-    <div class="products-title-lockup">
-      <span class="products-title-mark"><app-ui-icon name="box" /></span>
-      <div>
-        <p class="products-eyebrow">GESTION COMMERCIALE</p>
-        <h1>{{ family().title }}</h1>
-        <p class="products-heading-description">{{ family().description }}</p>
-      </div>
-    </div>
+<div class="products-page">
+  <app-page-header eyebrow="CATALOGUE" [heading]="family().title" [description]="family().description">
     @if (session.can('products.manage')) {
-    <button class="products-primary-action" type="button" [disabled]="busy()" (click)="edit('new')">
+    <button class="primary" type="button" [disabled]="busy()" (click)="edit('new')">
       <app-ui-icon name="plus" />
       {{ family().addActionLabel }}
     </button>
     }
-  </header>
+  </app-page-header>
 
   <app-feedback [message]="editing() || selected() || assignmentOpen() ? '' : error()" kind="error" />
   <app-feedback [message]="editing() || selected() || assignmentOpen() ? '' : success()" kind="success" />
@@ -34,7 +26,7 @@
         </span>
         } @if (session.can('inventory.manage')) {
         <button
-          class="products-secondary-action"
+          class="secondary"
           type="button"
           [disabled]="busy()"
           [attr.aria-pressed]="assignmentMode()"
@@ -79,16 +71,11 @@
         <span>Les lignes seront reprises dans le formulaire de vente avec les tarifs disponibles.</span>
       </div>
       <div class="products-sale-selection-actions">
-        <button class="products-primary-action" type="button" [disabled]="busy()" (click)="prepareSale()">
+        <button class="primary" type="button" [disabled]="busy()" (click)="prepareSale()">
           <app-ui-icon name="cart" />
           Préparer la vente
         </button>
-        <button
-          class="products-reset-button"
-          type="button"
-          [disabled]="busy()"
-          (click)="clearSaleSelection()"
-        >
+        <button class="secondary" type="button" [disabled]="busy()" (click)="clearSaleSelection()">
           Vider la sélection
         </button>
       </div>
@@ -104,7 +91,7 @@
       </div>
       <div class="products-sale-selection-actions">
         <button
-          class="products-primary-action"
+          class="primary"
           type="button"
           [disabled]="!assignmentSelection().length || busy()"
           (click)="openAssignment()"
@@ -113,12 +100,7 @@
           Choisir un magasin
         </button>
         @if (assignmentSelection().length) {
-        <button
-          class="products-reset-button"
-          type="button"
-          [disabled]="busy()"
-          (click)="assignmentSelection.set([])"
-        >
+        <button class="secondary" type="button" [disabled]="busy()" (click)="assignmentSelection.set([])">
           Effacer la sélection
         </button>
         }
@@ -148,7 +130,13 @@
         <span>Recherche</span>
         <span class="products-input-with-icon">
           <app-ui-icon name="search" />
-          <input #term type="search" maxlength="120" placeholder="Nom du produit ou SKU" autocomplete="off" />
+          <input
+            #term
+            type="search"
+            maxlength="120"
+            placeholder="Nom ou référence du produit"
+            autocomplete="off"
+          />
         </span>
       </label>
       <label class="products-filter-field">
@@ -195,7 +183,7 @@
         </select>
       </label>
       <button
-        class="products-reset-button"
+        class="secondary"
         type="button"
         [disabled]="loading() || busy()"
         (click)="resetFilters(filtersForm)"
@@ -278,7 +266,7 @@
             </td>
             <td data-label="Catégorie">{{ nameOf(categories(), product.categoryId) }}</td>
             <td data-label="Marque">{{ nameOf(brands(), product.brandId) }}</td>
-            <td data-label="Unité"><span class="products-unit">{{ product.unit }}</span></td>
+            <td data-label="Unité"><span class="products-unit">{{ product.unit | unitLabel }}</span></td>
             <td data-label="Fiscalité">
               {{ product.taxRegimeId ? nameOf(taxes(), product.taxRegimeId) : 'Régime à attribuer' }}
             </td>
@@ -388,7 +376,7 @@
           </div>
           <div>
             <dt>Unité</dt>
-            <dd><span class="products-unit">{{ product.unit }}</span></dd>
+            <dd><span class="products-unit">{{ product.unit | unitLabel }}</span></dd>
           </div>
           <div>
             <dt>Régime fiscal</dt>
@@ -468,7 +456,7 @@
     <app-empty-state heading="Catalogue indisponible" description="Actualisez la page pour réessayer." />
     }
   </section>
-</main>
+</div>
 
 @if (assignmentOpen()) {
 <app-modal label="Affecter des produits à un magasin" [compact]="true" (closed)="closeAssignment()">
@@ -511,16 +499,11 @@
         utilisez une réception ou un ajustement de stock justifié.
       </p>
       <footer class="products-form-actions">
-        <button
-          class="products-secondary-action"
-          type="button"
-          [disabled]="busy()"
-          (click)="closeAssignment()"
-        >
+        <button class="secondary" type="button" [disabled]="busy()" (click)="closeAssignment()">
           Annuler
         </button>
         <button
-          class="products-primary-action"
+          class="primary"
           type="submit"
           [disabled]="busy() || assignmentStoresLoading() || !assignmentStores().length"
         >
@@ -580,7 +563,7 @@
           }
         </div>
         <div class="products-form-field products-auto-reference">
-          <span class="products-field-label">SKU (référence produit)</span>
+          <span class="products-field-label">Référence du produit</span>
           <span class="products-auto-reference-value"
             >{{ target === 'new' ? 'Attribué automatiquement' : target.sku }}</span
           >
@@ -830,14 +813,12 @@
       <footer class="products-form-footer">
         <span>Les champs marqués d’un astérisque sont obligatoires.</span>
         <div class="products-form-actions">
-          <button class="products-secondary-action" type="button" [disabled]="busy()" (click)="close()">
-            Annuler
-          </button>
-          <button class="products-primary-action products-form-submit" type="submit" [disabled]="busy()">
+          <button class="primary" type="submit" [disabled]="busy()">
             <app-ui-icon name="check" />
             {{ busy() ? 'Enregistrement…' : family().key === 'all' ? 'Enregistrer le produit' : 'Enregistrer
             le matériel' }}
           </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
         </div>
       </footer>
     </form>
@@ -846,7 +827,7 @@
 } @if (pending(); as product) {
 <app-confirm
   [heading]="(product.active ? 'Désactiver ' : 'Activer ') + product.name + ' ?'"
-  description="Le changement de statut est enregistré par le serveur. L’historique reste conservé."
+  description="L’historique du produit reste conservé."
   [busy]="busy()"
   (confirmed)="changeStatus()"
   (cancelled)="close()"
@@ -862,7 +843,7 @@
         <div>
           <span class="products-section-label">FICHE PRODUIT</span>
           <h2>{{ product.name }}</h2>
-          <p>SKU {{ product.sku }} <span aria-hidden="true">·</span> {{ product.unit }}</p>
+          <p>Référence {{ product.sku }} <span aria-hidden="true">·</span> {{ product.unit | unitLabel }}</p>
         </div>
       </div>
       <app-status-badge [active]="product.active" />
@@ -930,12 +911,7 @@
           <p>Les périodes précédentes restent disponibles pour assurer la traçabilité.</p>
         </div>
         @if (session.can('products.manage') && !priceEditing()) {
-        <button
-          class="products-secondary-action"
-          type="button"
-          [disabled]="busy()"
-          (click)="openPriceEditor()"
-        >
+        <button class="secondary" type="button" [disabled]="busy()" (click)="openPriceEditor()">
           <app-ui-icon name="edit" />
           Modifier le tarif
         </button>
@@ -1000,17 +976,12 @@
         </div>
         <p class="products-price-note">Le nouveau tarif clôture automatiquement la période précédente.</p>
         <div class="products-form-actions">
-          <button
-            class="products-secondary-action"
-            type="button"
-            [disabled]="busy()"
-            (click)="priceEditing.set(false)"
-          >
-            Annuler
-          </button>
-          <button class="products-primary-action" type="submit" [disabled]="busy()">
+          <button class="primary" type="submit" [disabled]="busy()">
             <app-ui-icon name="check" />
             {{ busy() ? 'Enregistrement…' : 'Enregistrer le tarif' }}
+          </button>
+          <button class="secondary" type="button" [disabled]="busy()" (click)="priceEditing.set(false)">
+            Annuler
           </button>
         </div>
       </form>

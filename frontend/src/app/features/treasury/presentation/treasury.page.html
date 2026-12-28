@@ -1,43 +1,37 @@
-<main class="accounting-page finance-page finance-treasury-page">
-  <header class="accounting-page-heading finance-page-heading">
-    <div>
-      <span class="accounting-section-label">PILOTAGE FINANCIER</span>
-      <h2>{{ session() ? 'Suivi de session' : register() ? 'Dossier de caisse' : 'Trésorerie' }}</h2>
-      <p>
-        {{ session() ? register()?.name + ' · ' + selectedStoreName() : register() ? selectedStoreName() :
-        'Suivez les caisses, contrôlez les sessions et rapprochez les encaissements par magasin.' }}
-      </p>
-    </div>
-    <div class="accounting-header-actions">
-      @if (session()) {
-      <button
-        type="button"
-        class="finance-back-button"
-        [disabled]="loading() || busy() || !!confirmation()"
-        (click)="backToSessions()"
-      >
-        <app-ui-icon name="chevron-left" /> Retour aux sessions
-      </button>
-      } @else if (register()) {
-      <button
-        type="button"
-        class="finance-back-button"
-        [disabled]="loading() || busy() || !!confirmation()"
-        (click)="backToRegisters()"
-      >
-        <app-ui-icon name="chevron-left" /> Toutes les caisses
-      </button>
-      }
-      <button
-        type="button"
-        class="accounting-refresh-button"
-        [disabled]="loading() || busy() || !!confirmation()"
-        (click)="refreshCurrent()"
-      >
-        <app-ui-icon name="refresh" /> Actualiser
-      </button>
-    </div>
-  </header>
+<div class="accounting-page finance-page finance-treasury-page">
+  <app-page-header
+    eyebrow="COMPTABILITÉ"
+    [heading]="session() ? 'Suivi de session' : register() ? 'Dossier de caisse' : 'Trésorerie'"
+    [description]="session() ? register()?.name + ' · ' + selectedStoreName() : register() ? selectedStoreName() : 'Suivez les caisses, contrôlez les sessions et rapprochez les encaissements par magasin.'"
+  >
+    @if (session()) {
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (click)="backToSessions()"
+    >
+      <app-ui-icon name="chevron-left" /> Retour aux sessions
+    </button>
+    } @else if (register()) {
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (click)="backToRegisters()"
+    >
+      <app-ui-icon name="chevron-left" /> Toutes les caisses
+    </button>
+    }
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading() || busy() || !!confirmation()"
+      (click)="refreshCurrent()"
+    >
+      <app-ui-icon name="refresh" /> Actualiser
+    </button>
+  </app-page-header>
   @if (openingRegister(); as target) {
   <app-modal [label]="'Ouvrir une session — ' + target.name" (closed)="openingRegister.set(null)">
     <section class="accounting-panel finance-panel">
@@ -102,7 +96,7 @@
   <section class="accounting-panel finance-panel">
     <h2>Mouvement en attente</h2>
     <p>{{ money(command.amount) }}</p>
-    <p>La même clé d’opération sera réutilisée pour éviter un double mouvement.</p>
+    <p>Vous pouvez la reprendre : elle ne sera pas enregistrée deux fois.</p>
     <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
       Reprendre le mouvement
     </button>
@@ -115,7 +109,9 @@
         <h2>Caisses par magasin</h2>
         <p>Ouverture, suivi et historique des sessions par point de vente.</p>
       </div>
-      <span class="accounting-state-pill">{{ registers().length }} caisse(s)</span>
+      <span class="accounting-state-pill"
+        >{{ registers().length }} {{ registers().length | plural:'caisse' }}</span
+      >
     </div>
     <div
       class="ui-table accounting-table finance-table"
@@ -150,21 +146,21 @@
                 <button
                   type="button"
                   class="secondary table-action table-action--view table-action--icon"
-                  title="Consulter l’historique de la caisse"
-                  aria-label="Consulter l’historique de la caisse"
+                  title="Voir les sessions de la caisse"
+                  aria-label="Voir les sessions de la caisse"
                   [disabled]="loading() || busy() || !!confirmation()"
                   (click)="select(item)"
                 >
-                  <app-ui-icon name="eye" /> Voir les sessions
+                  <app-ui-icon name="clock" /> Voir les sessions
                 </button>
                 @if (item.open; as open) {
                 <button
                   type="button"
                   class="secondary table-action table-action--view table-action--icon"
-                  title="Consulter la session ouverte"
-                  aria-label="Consulter la session ouverte"
+                  title="Ouvrir le suivi de la session en cours"
+                  aria-label="Ouvrir le suivi de la session en cours"
                   [disabled]="loading() || busy() || !!confirmation()"
-                  (click)="inspect(open)"
+                  (click)="inspect(open, item)"
                 >
                   <app-ui-icon name="eye" /> Ouvrir le suivi
                 </button>
@@ -273,11 +269,7 @@
       <p>{{ selectedStoreName() }} · Fond initial {{ money(currentSession.opening) }}</p>
     </div>
   </section>
-  <nav
-    class="accounting-view-switch finance-session-navigation"
-    aria-label="Sections de la session"
-    role="group"
-  >
+  <nav class="ui-tabs" aria-label="Sections de la session" role="group">
     <button
       type="button"
       [class.is-active]="sessionSection() === 'situation'"
@@ -325,11 +317,7 @@
           [value]="sessionSection() === 'movements' ? movementSearch() : candidateSearch()"
           [disabled]="busy()"
       /></label>
-      <button
-        type="submit"
-        class="primary finance-search-submit"
-        [disabled]="loading() || busy() || !!confirmation()"
-      >
+      <button type="submit" class="secondary" [disabled]="loading() || busy() || !!confirmation()">
         <app-ui-icon name="search" /> Rechercher
       </button>
     </form>
@@ -632,4 +620,4 @@
     (cancelled)="confirmation.set(null)"
   />
   }
-</main>
+</div>

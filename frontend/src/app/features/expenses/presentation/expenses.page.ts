@@ -32,6 +32,8 @@ import {
   type parseExpensePage,
 } from '../domain/expense.contract';
 import { ExpensesApi } from '../infrastructure/expenses.api';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type Action = {
   expense: Expense;
@@ -41,6 +43,8 @@ type Action = {
 @Component({
   selector: 'app-expenses-page',
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     ApplicationDatePipe,
     ConfirmComponent,
     FeedbackComponent,

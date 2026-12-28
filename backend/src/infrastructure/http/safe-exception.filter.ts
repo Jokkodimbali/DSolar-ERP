@@ -41,9 +41,8 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
           return 'Champ de téléversement invalide : utilisez le champ « file ».';
         if (/^File too large$/i.test(message)) return 'Le fichier dépasse la taille maximale autorisée.';
         if (/^Validation failed \(boolean string is expected\)/i.test(message))
-          return 'Valeur booléenne attendue : true (oui) ou false (non).';
-        if (/^Validation failed \(uuid is expected\)/i.test(message))
-          return 'Identifiant invalide : un UUID est attendu.';
+          return 'Une réponse par oui ou par non est attendue.';
+        if (/^Validation failed \(uuid is expected\)/i.test(message)) return 'Identifiant invalide.';
         if (/^Validation failed \(numeric string is expected\)/i.test(message))
           return 'Un nombre valide est attendu.';
         if (
@@ -112,7 +111,7 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
           ? 'La base de données est temporairement indisponible. Réessayez dans quelques instants.'
           : conflict
             ? 'Conflit de données ou opération concurrente.'
-            : 'Erreur technique du serveur.',
+            : 'Une erreur technique est survenue. Réessayez dans quelques instants.',
       },
       status,
     );

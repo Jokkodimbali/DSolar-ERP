@@ -12,10 +12,14 @@ import { StatusBadgeComponent } from '../../../shared/ui/status-badge.component'
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import type { parseNotificationPage } from '../domain/notification.contract';
 import { NotificationsApi } from '../infrastructure/notifications.api';
+import { PaginationComponent } from '../../../shared/ui/pagination.component';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-notifications-page',
   imports: [
+    PageHeaderComponent,
+    PaginationComponent,
     RouterLink,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,

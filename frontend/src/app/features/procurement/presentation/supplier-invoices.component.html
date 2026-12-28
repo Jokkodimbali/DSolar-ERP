@@ -10,7 +10,7 @@
     </div>
     <div class="supplier-invoice-count" aria-live="polite">
       <strong>{{ data()?.total ?? 0 }}</strong>
-      <span>document(s) archivé(s)</span>
+      <span>{{ data()?.total | plural: 'document archivé' : 'documents archivés' }}</span>
     </div>
   </header>
 
@@ -109,7 +109,7 @@
       }
     </label>
 
-    <label class="ui-field"
+    <label class="supplier-invoice-check"
       ><input type="checkbox" formControlName="taxDeductible" /> TVA déductible sur cette facture</label
     >
 
@@ -230,9 +230,9 @@
                     </span>
                     <span
                       class="supplier-invoice-integrity"
-                      [title]="'Empreinte SHA-256 complète : ' + invoice.sha256"
+                      [title]="'Empreinte complète du fichier : ' + invoice.sha256"
                     >
-                      SHA-256 · {{ invoice.sha256.slice(0, 12) }}…
+                      Empreinte du fichier · {{ invoice.sha256.slice(0, 12) }}…
                     </span>
                   </div>
                 </td>

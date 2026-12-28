@@ -1,3 +1,4 @@
+import { francs } from '../../../shared/french-money';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -162,7 +163,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
             previous.externalReference !== (input.externalReference ?? null) ||
             !previous.amount.equals(amount)
           ) {
-            throw new ConflictException('Clé idempotente déjà utilisée pour une autre opération.');
+            throw new ConflictException('Ce paiement a déjà été enregistré avec un contenu différent.');
           }
           return previous;
         }
@@ -194,13 +195,11 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
           );
         const remaining = order.total.minus(credited).minus(order.amountPaid);
         if (amount.greaterThan(remaining)) {
-          throw new ConflictException(
-            'Montant supérieur au solde après avoirs : ' + remaining.toFixed(2) + ' FCFA.',
-          );
+          throw new ConflictException('Montant supérieur au solde après avoirs : ' + francs(remaining) + '.');
         }
         if (activePayments.length === 1 && !amount.equals(remaining)) {
           throw new ConflictException(
-            'La deuxième tranche doit être égale au solde de ' + remaining.toFixed(2) + ' FCFA.',
+            'La deuxième tranche doit être égale au solde de ' + francs(remaining) + '.',
           );
         }
         const nextPaid = order.amountPaid.plus(amount);

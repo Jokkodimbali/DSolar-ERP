@@ -81,6 +81,9 @@ import {
   type SalesLineForm,
 } from './sales-document-line-form';
 import { SalesWhatsAppShareButtonComponent } from './sales-whatsapp-share-button.component';
+import { UnitLabelPipe } from '../../../shared/ui/unit-label.pipe';
+import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 
 type DocumentKind = SalesDocumentKind;
 
@@ -98,7 +101,10 @@ type DocumentKind = SalesDocumentKind;
   selector: 'app-sales-document-builder',
   host: { class: 'sales-page sales-page--builder' },
   imports: [
+    PageHeaderComponent,
+    PluralPipe,
     TrimZerosPipe,
+    UnitLabelPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
     ReactiveFormsModule,

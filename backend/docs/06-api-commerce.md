@@ -791,6 +791,30 @@ get();
 summary(@CurrentUserId() actorId: string)
 ```
 
+## sales-records
+
+[Controller source](../src/modules/sales/presentation/sales-records.controller.ts).
+
+| Méthode | Route                                    | Accès déclaré | Handler        |
+| ------- | ---------------------------------------- | ------------- | -------------- |
+| GET     | `/api/v1/sales-records/tickets`          | sales.read    | `tickets`      |
+| GET     | `/api/v1/sales-records/tickets/:id`      | sales.read    | `ticket`       |
+| POST    | `/api/v1/sales-records/tickets/sync`     | sales.manage  | `syncTickets`  |
+| GET     | `/api/v1/sales-records/archives`         | sales.read    | `archives`     |
+| POST    | `/api/v1/sales-records/archives/sync`    | sales.manage  | `syncArchives` |
+| GET     | `/api/v1/sales-records/archives/:id/pdf` | sales.read    | `pdf`          |
+
+```typescript
+tickets(@Query('day') day: string, @CurrentUserId() actorId: string)
+ticket(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+syncTickets(@CurrentUserId() actorId: string)
+archives(@CurrentUserId() actorId: string)
+syncArchives(@CurrentUserId() actorId: string)
+pdf(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+```
+
+`day` est au format `AAAA-MM-JJ` (heure de Dakar). Mise en service et impression : [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).
+
 ## DTO externes
 
 Sources de validation complémentaires :

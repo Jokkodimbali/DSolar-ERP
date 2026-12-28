@@ -1,18 +1,14 @@
 <div class="document-page-layout">
-  <header class="document-page-header">
-    <div class="document-page-heading">
-      <p class="document-page-kicker">ESPACE COMMERCIAL · DOCUMENTS</p>
-      <h1>{{ edit() ? 'Modifier le brouillon' : 'Créer un document' }}</h1>
-      <p>
-        {{ edit() ? 'Ajustez les informations et vérifiez le document avant de l’enregistrer.' : 'Préparez un
-        devis, une facture ou un bon de livraison avec un aperçu actualisé en direct.' }}
-      </p>
-    </div>
-    <button type="button" class="document-page-back" (click)="closeBuilder()" [disabled]="busy()">
+  <app-page-header
+    eyebrow="VENTES"
+    [heading]="edit() ? 'Modifier le brouillon' : 'Nouveau document'"
+    [description]="edit() ? 'Ajustez les informations et vérifiez le document avant de l’enregistrer.' : 'Préparez un devis, une facture ou un bon de livraison avec un aperçu en direct.'"
+  >
+    <button type="button" class="secondary" (click)="closeBuilder()" [disabled]="busy()">
       <app-ui-icon name="chevron-left" />
       <span>Retour aux ventes</span>
     </button>
-  </header>
+  </app-page-header>
 
   <div class="document-page-body">
     <app-feedback [message]="error()" kind="error" />
@@ -22,7 +18,7 @@
       <strong>Produits repris depuis le catalogue</strong>
       <p>La quantité initiale est 1. Vérifiez les tarifs, les magasins et le stock avant de continuer.</p>
       <small
-        >Le parcours commercial crée d’abord un devis pro forma; la facture est créée après validation et
+        >Le parcours commercial crée d’abord un devis proforma ; la facture est créée après validation et
         conversion en commande.</small
       >
     </aside>
@@ -37,7 +33,7 @@
           {{ savedAction() === 'updated' ? 'DOCUMENT MIS À JOUR' : 'DOCUMENT ENREGISTRÉ' }}
         </p>
         <h2>
-          {{ result.kind === 'proforma' ? 'Devis pro forma' : result.kind === 'invoice' ? 'Facture' : 'Bon de
+          {{ result.kind === 'proforma' ? 'Devis proforma' : result.kind === 'invoice' ? 'Facture' : 'Bon de
           livraison' }} {{ result.number }}
         </h2>
         <p class="muted">
@@ -96,7 +92,7 @@
               [disabled]="busy() || !!edit() || prefilledFromCatalogue()"
               (change)="selectKind($any($event.target).value)"
             >
-              <option value="proforma">Devis pro forma</option>
+              <option value="proforma">Devis proforma</option>
               <option value="invoice">Facture à partir d’une commande</option>
               <option value="delivery">Bon de livraison</option>
             </select>
@@ -176,7 +172,9 @@
                   Sélectionnez les articles dans le catalogue, puis indiquez seulement les quantités.
                 </p>
               </div>
-              <span class="proforma-step-count">{{ form.controls.lines.length }} article(s)</span>
+              <span class="proforma-step-count"
+                >{{ form.controls.lines.length }} {{ form.controls.lines.length | plural:'article' }}</span
+              >
             </div>
             <section class="document-product-picker" aria-labelledby="document-product-picker-title">
               <div class="document-product-picker-heading">
@@ -274,9 +272,9 @@
                   <small>Réf. {{ productSku(line.controls.productId.value) }}</small>
                   <span class="document-line-auto-details">
                     @if (line.controls.unitPrice.value) { {{ previewMoney(line.controls.unitPrice.value) }} /
-                    {{ productUnit(line.controls.productId.value) }} · @if (line.controls.taxRate.value) { TVA
-                    {{ line.controls.taxRate.value | trimZeros }} % } @else { Régime fiscal à définir } }
-                    @else { Tarif et fiscalité en cours de vérification… }
+                    {{ productUnit(line.controls.productId.value) | unitLabel }} · @if
+                    (line.controls.taxRate.value) { TVA {{ line.controls.taxRate.value | trimZeros }} % }
+                    @else { Régime fiscal à définir } } @else { Tarif et fiscalité en cours de vérification… }
                   </span>
                 </div>
                 <label class="ui-field document-quantity-field">
@@ -321,7 +319,7 @@
               }
             </section>
             <div class="proforma-step-footer">
-              <p class="muted small">Les montants définitifs seront calculés par le serveur.</p>
+              <p class="muted small">Les montants définitifs seront calculés à l’enregistrement.</p>
               <button
                 class="primary"
                 type="button"
@@ -340,7 +338,9 @@
                 <h3>Coordonnées du client</h3>
                 <p class="muted small">Choisissez un client existant ou saisissez ses coordonnées.</p>
               </div>
-              <span class="proforma-step-count">{{ form.controls.lines.length }} article(s)</span>
+              <span class="proforma-step-count"
+                >{{ form.controls.lines.length }} {{ form.controls.lines.length | plural:'article' }}</span
+              >
             </div>
 
             <div class="document-customer-panel">
@@ -363,7 +363,7 @@
 
               @if (customerMode() === 'existing') {
               <label class="ui-field customer-autocomplete-field">
-                Rechercher un client par nom, NINEA, téléphone ou e-mail
+                Rechercher un client par nom, NINEA, téléphone ou adresse e-mail
                 <input
                   #customerSearchInput
                   type="search"
@@ -441,7 +441,7 @@
                     >Téléphone<input formControlName="phone" type="tel" maxlength="50"
                   /></label>
                   <label class="ui-field"
-                    >E-mail<input formControlName="email" type="email" maxlength="254"
+                    >Adresse e-mail<input formControlName="email" type="email" maxlength="254"
                   /></label>
                   <label class="ui-field"
                     >NINEA / identifiant fiscal<input formControlName="taxId" maxlength="100"
@@ -597,7 +597,7 @@
           <div>
             <p class="eyebrow">APERÇU EN DIRECT</p>
             <h2>
-              {{ kind() === 'proforma' ? 'Devis pro forma' : kind() === 'invoice' ? 'Facture' : 'Bon de
+              {{ kind() === 'proforma' ? 'Devis proforma' : kind() === 'invoice' ? 'Facture' : 'Bon de
               livraison' }}
             </h2>
           </div>
@@ -614,7 +614,7 @@
                   <img
                     class="paper-logo"
                     [src]="companyLogo() || '/d-solar-and-agri.svg'"
-                    [alt]="companyLogo() ? 'Logo de l’entreprise' : 'Logo D-Solar et Agri'"
+                    [alt]="companyLogo() ? 'Logo de l’entreprise' : 'Logo D-Solar and Agri'"
                   />
                 </span>
                 <span class="paper-brand-copy">
@@ -647,7 +647,7 @@
             </div>
             <div class="paper-type">
               <span
-                >{{ kind() === 'proforma' ? 'DEVIS PRO FORMA' : kind() === 'invoice' ? 'FACTURE' : 'BON DE
+                >{{ kind() === 'proforma' ? 'DEVIS PROFORMA' : kind() === 'invoice' ? 'FACTURE' : 'BON DE
                 LIVRAISON' }}</span
               >
               <strong>{{ previewReference() }}</strong>
