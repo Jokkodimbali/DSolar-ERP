@@ -12,7 +12,7 @@ import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { assertProformaAsSeen } from './proforma-teamwork';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
-import { assertCommercialOwner, commercialScope } from './commercial-scope';
+import { assertCommercialOwner, commercialScope, lockCustomer } from './commercial-scope';
 
 @Injectable()
 export class PrismaProformasRepository implements ProformasRepository {
@@ -212,7 +212,7 @@ export class PrismaProformasRepository implements ProformasRepository {
     try {
       return await retryWriteConflict(() =>
         this.prisma.$transaction(async (tx) => {
-          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+          const customer = await lockCustomer(tx, input.customerId);
           if (!customer) throw new NotFoundException('Client introuvable.');
           await assertCommercialOwner(tx, actorId, customer.commercialId);
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
@@ -352,11 +352,14 @@ export class PrismaProformasRepository implements ProformasRepository {
           if (existing.status !== DocumentStatus.DRAFT)
             throw new ConflictException('Seul un brouillon est modifiable.');
           await assertProformaAsSeen(tx, id, input.seenLineIds);
-          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
-          if (!customer) throw new NotFoundException('Client introuvable.');
           // Le devis ne change de responsable que s’il change de client.
-          const sameCustomer = input.customerId === existing.customerId;
-          if (!sameCustomer) await assertCommercialOwner(tx, actorId, customer.commercialId);
+          let ownerId = existing.commercialId;
+          if (input.customerId !== existing.customerId) {
+            const customer = await lockCustomer(tx, input.customerId);
+            if (!customer) throw new NotFoundException('Client introuvable.');
+            ownerId = customer.commercialId;
+            await assertCommercialOwner(tx, actorId, ownerId);
+          }
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
@@ -395,7 +398,7 @@ export class PrismaProformasRepository implements ProformasRepository {
             data: {
               number: input.number ?? existing.number,
               customerId: input.customerId,
-              commercialId: sameCustomer ? existing.commercialId : customer.commercialId,
+              commercialId: ownerId,
               expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
               total,
               lines: { create: lines },

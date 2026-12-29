@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { calendarDay } from './calendar-day';
-import { assertCommercialOwner, commercialScope } from '../infrastructure/commercial-scope';
+import { assertCommercialOwner, commercialScope, lockCustomer } from '../infrastructure/commercial-scope';
 import {
   PerformanceRow,
   readPerformance,
@@ -94,7 +94,11 @@ export class CommercialWorkspaceService {
         where: { ...(ownerId ? { commercialId: ownerId } : {}), completedAt: null },
         orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
         take: LISTED,
-        include: { customer: { select: { name: true, phone: true } }, order: { select: { number: true } } },
+        include: {
+          customer: { select: { name: true, phone: true } },
+          order: { select: { number: true } },
+          commercial: { select: { fullName: true } },
+        },
       }),
     ]);
     const current = performance.filter((row) => row.month === month);
@@ -126,6 +130,7 @@ export class CommercialWorkspaceService {
         customerId: item.customerId,
         customer: item.customer.name,
         phone: item.customer.phone,
+        commercial: item.commercial.fullName,
         orderId: item.orderId,
         order: item.order?.number ?? null,
         dueAt: item.dueAt,
@@ -210,6 +215,9 @@ export class CommercialWorkspaceService {
         await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${customerId}::uuid FOR NO KEY UPDATE`;
         const customer = await tx.customer.findUnique({ where: { id: customerId } });
         if (!customer) throw new NotFoundException('Client introuvable.');
+        // Attend les validations et les encaissements en cours, pour confier aussi ce qu’ils viennent de créer.
+        await tx.$queryRaw`SELECT id FROM "Proforma" WHERE "customerId" = ${customerId}::uuid ORDER BY id FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE "customerId" = ${customerId}::uuid ORDER BY id FOR NO KEY UPDATE`;
         const data = { commercialId };
         await tx.customer.update({ where: { id: customerId }, data });
         const openOrder: Prisma.SalesOrderWhereInput = {
@@ -267,7 +275,7 @@ export class CommercialWorkspaceService {
     if (input.dueAt < new Date().toISOString().slice(0, 10))
       throw new BadRequestException('La date de relance ne peut pas être passée.');
     return this.prisma.$transaction(async (tx) => {
-      const customer = await tx.customer.findUnique({ where: { id: customerId } });
+      const customer = await lockCustomer(tx, customerId);
       if (!customer) throw new NotFoundException('Client introuvable.');
       await assertCommercialOwner(tx, actorId, customer.commercialId);
       if (!customer.commercialId)

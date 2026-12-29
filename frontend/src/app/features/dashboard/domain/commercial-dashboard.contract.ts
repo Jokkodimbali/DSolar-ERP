@@ -15,6 +15,7 @@ export interface CommercialFigures {
   readonly conversionRate: number;
   readonly targets: { readonly revenue: string; readonly sales: number; readonly collected: string };
 }
+export type CommercialGoals = Pick<CommercialFigures, 'revenue' | 'sales' | 'collected' | 'targets'>;
 export interface CommercialMonth {
   readonly month: string;
   readonly revenue: string;
@@ -27,6 +28,8 @@ export interface CommercialReceivable {
   readonly customerId: string;
   readonly customer: string;
   readonly phone: string | null;
+  /** Responsable de la vente ; utile à l’administrateur qui regarde toute l’équipe. */
+  readonly commercial: string | null;
   readonly dueAt: string | null;
   readonly overdue: boolean;
   readonly outstanding: string;
@@ -36,6 +39,7 @@ export interface CommercialReminder {
   readonly customerId: string;
   readonly customer: string;
   readonly phone: string | null;
+  readonly commercial: string | null;
   readonly orderId: string | null;
   readonly order: string | null;
   readonly dueAt: string;
@@ -126,6 +130,7 @@ export function parseCommercialSnapshot(value: unknown): CommercialSnapshot {
         customerId: storeId(row['customerId']),
         customer: text(row['customer']),
         phone: textOrNull(row['phone']),
+        commercial: textOrNull(row['commercial']),
         dueAt: row['dueAt'] === null ? null : date(row['dueAt']),
         overdue: row['overdue'] === true,
         outstanding: amount(row['outstanding']),
@@ -138,6 +143,7 @@ export function parseCommercialSnapshot(value: unknown): CommercialSnapshot {
         customerId: storeId(row['customerId']),
         customer: text(row['customer']),
         phone: textOrNull(row['phone']),
+        commercial: textOrNull(row['commercial']),
         orderId: idOrNull(row['orderId']),
         order: textOrNull(row['order']),
         dueAt: date(row['dueAt']),
@@ -163,9 +169,36 @@ export function goalProgress(value: string | number, target: string | number): n
   return Math.max(0, Math.round((Number(value) / goal) * 100));
 }
 
+/**
+ * Résultats à comparer aux objectifs. Pour l’équipe, seuls comptent les commerciaux qui ont l’objectif :
+ * les ventes des autres feraient croire qu’il est atteint.
+ */
+export function goalFigures(report: CommercialSnapshot): CommercialGoals {
+  if (!report.team.length) return report;
+  const withGoal = (metric: CommercialMetric) => report.team.filter((row) => Number(row.targets[metric]) > 0);
+  const total = (metric: 'revenue' | 'collected') => {
+    const cents = withGoal(metric).reduce((sum, row) => sum + BigInt(row[metric].replace('.', '')), 0n);
+    const digits = String(cents < 0n ? -cents : cents).padStart(3, '0');
+    return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+  };
+  return {
+    revenue: total('revenue'),
+    sales: withGoal('sales').reduce((sum, row) => sum + row.sales, 0),
+    collected: total('collected'),
+    targets: report.targets,
+  };
+}
+
 /** « 71,4 % » */
 export function formatRate(value: number): string {
   return String(value).replace('.', ',') + ' %';
+}
+
+/** Montant enregistré, prêt à être modifié à la main ; vide sans objectif. */
+export function goalInput(value: string): string {
+  if (!(Number(value) > 0)) return '';
+  const [whole, cents] = value.split('.') as [string, string];
+  return whole.replace(/\B(?=(\d{3})+$)/g, ' ') + (cents === '00' ? '' : ',' + cents);
 }
 
 /** « 5 000 000 » ou « 1500,50 » saisis à la main ; vide signifie aucun objectif. */

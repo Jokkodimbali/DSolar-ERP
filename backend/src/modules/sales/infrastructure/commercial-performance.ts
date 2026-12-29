@@ -26,6 +26,7 @@ export interface ReceivableRow {
   customerId: string;
   customer: string;
   phone: string | null;
+  commercial: string | null;
   dueAt: Date | null;
   outstanding: Prisma.Decimal;
 }
@@ -103,8 +104,8 @@ export function readReceivables(db: Database, limit: number, ownerId?: string) {
     WITH debts AS (SELECT * FROM (${OPEN_RECEIVABLES}) all_debts WHERE outstanding > 0),
       mine AS (SELECT * FROM debts ${ownedBy(ownerId)})
     SELECT mine.id AS "orderId", mine.number, k.id AS "customerId", k.name AS customer, k.phone,
-      mine."dueAt", mine.outstanding
-    FROM mine JOIN "Customer" k ON k.id = mine."customerId"
+      u."fullName" AS commercial, mine."dueAt", mine.outstanding
+    FROM mine JOIN "Customer" k ON k.id = mine."customerId" LEFT JOIN "User" u ON u.id = mine.owner
     ORDER BY mine."dueAt" ASC NULLS LAST, mine.outstanding DESC, mine.id
     LIMIT ${limit}
   `);

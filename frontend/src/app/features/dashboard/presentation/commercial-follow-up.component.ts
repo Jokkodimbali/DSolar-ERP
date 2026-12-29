@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -46,6 +55,9 @@ import { CommercialReminderDialogComponent } from './commercial-reminder-dialog.
             <thead>
               <tr>
                 <th scope="col">Client</th>
+                @if (wholeTeam()) {
+                  <th scope="col">Commercial</th>
+                }
                 <th scope="col">Commande</th>
                 <th scope="col">Échéance</th>
                 <th scope="col">Reste à payer</th>
@@ -63,6 +75,9 @@ import { CommercialReminderDialogComponent } from './commercial-reminder-dialog.
                       >
                     }
                   </td>
+                  @if (wholeTeam()) {
+                    <td>{{ debt.commercial ?? 'Non attribué' }}</td>
+                  }
                   <td>
                     <a [routerLink]="['/ventes/commandes', debt.orderId]">{{ debt.number }}</a>
                   </td>
@@ -144,6 +159,9 @@ import { CommercialReminderDialogComponent } from './commercial-reminder-dialog.
                 </div>
                 <p>{{ item.note }}</p>
                 <small class="muted">
+                  @if (wholeTeam() && item.commercial) {
+                    {{ item.commercial }} ·
+                  }
                   {{ item.dueAt | appDate: 'dd/MM/yyyy' }}
                   @if (item.orderId) {
                     · <a [routerLink]="['/ventes/commandes', item.orderId]">{{ item.order }}</a>
@@ -189,6 +207,8 @@ export class CommercialFollowUpComponent {
   private readonly api = inject(CommercialDashboardApi);
   private readonly destroy = inject(DestroyRef);
   readonly data = input.required<CommercialSnapshot>();
+  /** Vue de l’équipe : chaque ligne indique son responsable. */
+  readonly wholeTeam = computed(() => this.data().commercialId === null);
   readonly changed = output<string>();
   readonly dueDialog = signal<CommercialReceivable | null>(null);
   readonly reminderDialog = signal<{ debt: CommercialReceivable | null } | null>(null);

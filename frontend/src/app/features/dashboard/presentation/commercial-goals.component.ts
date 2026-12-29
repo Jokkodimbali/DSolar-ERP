@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { goalProgress, type CommercialFigures } from '../domain/commercial-dashboard.contract';
+import { goalFigures, goalProgress, type CommercialSnapshot } from '../domain/commercial-dashboard.contract';
 import { formatMoney } from '../domain/dashboard.contract';
 
 @Component({
@@ -31,6 +31,9 @@ import { formatMoney } from '../domain/dashboard.contract';
             </small>
           </div>
         }
+        @if (report().team.length) {
+          <small class="muted">Seuls les commerciaux qui ont un objectif sont comptés.</small>
+        }
       } @else {
         <p class="muted">Aucun objectif fixé pour ce mois.</p>
       }
@@ -38,9 +41,9 @@ import { formatMoney } from '../domain/dashboard.contract';
   `,
 })
 export class CommercialGoalsComponent {
-  readonly figures = input.required<CommercialFigures>();
+  readonly report = input.required<CommercialSnapshot>();
   readonly goals = computed(() => {
-    const { revenue, sales, collected, targets } = this.figures();
+    const { revenue, sales, collected, targets } = goalFigures(this.report());
     return [
       {
         label: 'Chiffre d’affaires',

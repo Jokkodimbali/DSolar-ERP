@@ -27,3 +27,16 @@ export async function assertCommercialOwner(
   if (scope.commercialId && scope.commercialId !== ownerId)
     throw new ForbiddenException('Cette opération appartient à un autre portefeuille commercial.');
 }
+
+/**
+ * Lit le client et empêche son attribution à un autre commercial jusqu’à la fin de la transaction.
+ * Sans ce verrou, un devis créé pendant l’attribution resterait à l’ancien responsable.
+ */
+export async function lockCustomer(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<{ name: string; commercialId: string | null } | undefined> {
+  const [customer] = await tx.$queryRaw<Array<{ name: string; commercialId: string | null }>>`
+    SELECT name, "commercialId" FROM "Customer" WHERE id = ${id}::uuid FOR SHARE`;
+  return customer;
+}

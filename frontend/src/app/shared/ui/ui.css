@@ -814,6 +814,11 @@ body:has(.settings-save-dock) .toast-outlet {
 .workspace-main .page .ui-modal-shell .ui-confirm > .ui-actions {
   justify-content: flex-end;
 }
+/* Le contenu épouse la fenêtre, sans marge ni second contour en bas. */
+.workspace-main .page .ui-modal-shell > .panel {
+  margin: 0;
+  border-radius: inherit;
+}
 /* Le badge d’en-tête laisse la place au bouton de fermeture. */
 .workspace-main .page .ui-modal-shell .stock-modal-heading {
   padding-right: 48px;

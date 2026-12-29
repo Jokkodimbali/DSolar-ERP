@@ -34,7 +34,7 @@ Trois workflows existent dans [.github/workflows](../../.github/workflows) : [ci
 | frontend-quality             | Typage, ESLint, Prettier, tests Vitest et compilation Angular                                       |
 | api-contract-integration     | Contrats d'authentification du frontend confrontés au vrai backend sur PostgreSQL éphémère          |
 
-Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
+Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin et par portefeuille commercial, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
 
 Les tests HTTP sur notifications et images se trouvent dans [new-endpoints.spec.ts](../src/infrastructure/http/new-endpoints.spec.ts). Ils utilisent NestJS et des doubles des ports ; ils ne remplacent pas des tests de bout en bout sur une base réelle de préproduction.
 

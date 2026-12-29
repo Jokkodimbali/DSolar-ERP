@@ -97,6 +97,28 @@ Le NINEA est unique parmi les fournisseurs et parmi les clients, sans tenir comp
 
 **Plusieurs vendeurs sur le même devis.** Le client envoie `seenLineIds`, les identifiants des lignes qu'il a affichées, à la modification (`PUT /proformas/:id`) et à la validation (`POST /sales-orders/validate-proforma/:id`). Chaque modification recrée les lignes : si elles ne correspondent plus, la réponse 409 nomme le collègue et rien n'est enregistré. Sans `seenLineIds`, ce contrôle n'a pas lieu. Un second vendeur qui valide et encaisse un devis déjà validé reçoit aussi un 409 ; le même vendeur peut relancer sa demande sans doublon ([proforma-teamwork.ts](../src/modules/sales/infrastructure/proforma-teamwork.ts)).
 
+### Portefeuille commercial
+
+Chaque client a au plus un commercial responsable (`Customer.commercialId`). Le client créé par un commercial lui revient ; celui créé par l'administrateur reste sans commercial jusqu'à son attribution. Devis, commandes et factures reprennent le responsable du client. Un commercial ne voit et ne modifie que son portefeuille ; l'administrateur voit tout.
+
+**Attribution** (administrateur, fiche client). Les devis et commandes en cours, leurs factures et les relances à faire suivent le nouveau responsable. Une vente soldée reste à celui qui l'a faite. Les documents encore sans responsable sont attribués aussi. L'attribution attend les ventes en cours sur ce client, pour ne laisser aucun document à l'ancien responsable.
+
+**Reprise des données existantes.** La migration `20270113_commercial_portfolio` retrouve le responsable dans le journal d'audit : le commercial qui a créé le client, sinon le dernier qui lui a fait un devis. Ce que seul l'administrateur a saisi reste à attribuer.
+
+**Indicateurs du mois**
+
+| Indicateur             | Calcul                                                                      |
+| ---------------------- | --------------------------------------------------------------------------- |
+| Chiffre d'affaires net | Factures émises moins avoirs, comme le tableau de bord général              |
+| Ventes confirmées      | Commandes créées dans le mois et encore confirmées ou livrées               |
+| Encaissements          | Règlements moins annulations et remboursements                              |
+| Impayés                | Reste à payer de toutes les commandes confirmées, quel que soit le mois     |
+| Taux de conversion     | Devis créés dans le mois et acceptés, sur tous les devis créés dans le mois |
+
+L'administrateur fixe par commercial et par mois un objectif de chiffre d'affaires, de nombre de ventes et d'encaissements (`CommercialGoal`) ; 0 signifie « aucun objectif ». L'avancement de l'équipe ne compte que les commerciaux qui ont l'objectif.
+
+**Échéances et relances.** L'échéance du solde (`SalesOrder.paymentDueAt`) est saisie à la validation d'une vente en deux tranches, ou plus tard depuis les créances. Sans échéance, une créance n'est jamais « en retard ». Une relance (`CommercialReminder`) porte une date et une note, et peut viser une commande. Toutes les 60 secondes, un traitement signale une seule fois chaque relance arrivée à sa date et chaque échéance dépassée ([commercial-alerts.worker.ts](../src/modules/sales/infrastructure/commercial-alerts.worker.ts)).
+
 ### Tickets de caisse et archives PDF
 
 Une vente donne un seul ticket de caisse, créé quand la commande est entièrement payée, numéroté par jour (`TC-AAAAMMJJ-0001`, heure de Dakar). L'émission d'un devis ou d'une facture conserve une copie du PDF. Voir [tickets de caisse et archives](../../docs/tickets-pos-8370-et-archives.md).
@@ -142,6 +164,6 @@ Sources : [Accounting](../src/modules/accounting), [types de sources](../src/mod
 
 Les créances sont agrégées par commande nette d'avoirs, sans compenser le trop-perçu d'un client avec le solde d'un autre. Les chiffres de vente, de trésorerie et de valorisation ont des bases différentes ; lire les champs `basis` et ne pas assimiler chiffre d'affaires TTC à bénéfice. Les exports CSV sont des vues de rapports. Le tableau de bord et le rapport commercial global appliquent des contrôles administrateur.
 
-Les alertes proviennent d'événements du journal d'audit. Une notification lue par un utilisateur n'est pas lue par tous. Les événements de stock faible sont émis lors du franchissement du seuil prévu par les paramètres ; les transferts concernent les magasins autorisés. Le journal d'audit n'est pas une file de messages distribuée.
+Les alertes proviennent d'événements du journal d'audit. Une notification lue par un utilisateur n'est pas lue par tous. Un commercial reçoit les événements de son portefeuille, ses objectifs, ses nouveaux clients, ses relances et ses échéances dépassées ; il ne reçoit pas ceux de ses collègues. Les événements de stock faible sont émis lors du franchissement du seuil prévu par les paramètres ; les transferts concernent les magasins autorisés. Le journal d'audit n'est pas une file de messages distribuée.
 
 Voir [Dashboard](../src/modules/dashboard), [Notifications](../src/modules/notifications), [Audit](../src/modules/audit).

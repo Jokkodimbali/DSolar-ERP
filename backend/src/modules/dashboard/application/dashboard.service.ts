@@ -60,7 +60,7 @@ export class DashboardService {
       throw new BadRequestException('La limite doit être comprise entre 1 et 50.');
     }
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Classement réservé au administrateur.');
+      throw new ForbiddenException('Classement réservé à l’administrateur.');
     }
     return { items: await this.repository.topProducts(Number(limit), actorId) };
   }
@@ -75,7 +75,7 @@ export class DashboardService {
 
   async stockValuation(actorId: string) {
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Valorisation réservée au administrateur.');
+      throw new ForbiddenException('Valorisation réservée à l’administrateur.');
     }
     const stores = await this.repository.stockValuation(actorId);
     const total = stores.reduce((sum, store) => sum + cents(store.valued), 0n);
@@ -90,7 +90,7 @@ export class DashboardService {
 
   async procurement(actorId: string) {
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Suivi des achats réservé au administrateur.');
+      throw new ForbiddenException('Suivi des achats réservé à l’administrateur.');
     }
     const statuses = await this.repository.procurement(actorId);
     return {
@@ -101,7 +101,7 @@ export class DashboardService {
 
   async storeSales(actorId: string) {
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Comparaison des magasins réservée au administrateur.');
+      throw new ForbiddenException('Comparaison des magasins réservée à l’administrateur.');
     }
     return {
       basis: 'CONFIRMED_SALES_ORDER_LINES',
@@ -115,14 +115,14 @@ export class DashboardService {
       throw new BadRequestException('La limite doit être comprise entre 1 et 50.');
     }
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Journal réservé au administrateur.');
+      throw new ForbiddenException('Journal réservé à l’administrateur.');
     }
     return { items: await this.repository.recentActivity(Number(limit), actorId) };
   }
 
   async receivables(actorId: string) {
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Créances réservées au administrateur.');
+      throw new ForbiddenException('Créances réservées à l’administrateur.');
     }
     const groups = await this.repository.receivables(actorId);
     const total = groups.reduce((sum, group) => sum + cents(group.total), 0n);
@@ -157,7 +157,7 @@ export class DashboardService {
       throw new BadRequestException('Mois invalide. Format attendu : AAAA-MM.');
     }
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Statistiques financières réservées au administrateur.');
+      throw new ForbiddenException('Statistiques financières réservées à l’administrateur.');
     }
     const [year, selected] = month.split('-').map(Number);
     const start = new Date(Date.UTC(year, selected - 1, 1));
@@ -215,7 +215,7 @@ export class DashboardService {
       throw new BadRequestException('Année invalide.');
     }
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Statistiques financières réservées au administrateur.');
+      throw new ForbiddenException('Statistiques financières réservées à l’administrateur.');
     }
     const invoices = await this.repository.monthlyInvoices(Number(year), actorId);
     const totals = Array.from({ length: 12 }, () => 0n);
@@ -235,7 +235,7 @@ export class DashboardService {
 
   async overview(actorId: string) {
     if (!(await this.repository.isAdmin(actorId))) {
-      throw new ForbiddenException('Tableau de bord global réservé au administrateur.');
+      throw new ForbiddenException('Tableau de bord global réservé à l’administrateur.');
     }
     const data = await this.repository.snapshot(actorId);
     return {

@@ -4,7 +4,7 @@ import { finalize } from 'rxjs';
 import { errorMessage } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
-import { goalAmount, type CommercialFigures } from '../domain/commercial-dashboard.contract';
+import { goalAmount, goalInput, type CommercialFigures } from '../domain/commercial-dashboard.contract';
 import { CommercialDashboardApi } from '../infrastructure/commercial-dashboard.api';
 
 @Component({
@@ -73,10 +73,7 @@ export class CommercialGoalDialogComponent {
   readonly cancelled = output<void>();
   readonly busy = signal(false);
   readonly error = signal('');
-
-  shown(value: string): string {
-    return Number(value) ? value.replace(/\.00$/, '').replace('.', ',') : '';
-  }
+  readonly shown = goalInput;
 
   close(): void {
     if (!this.busy()) this.cancelled.emit();

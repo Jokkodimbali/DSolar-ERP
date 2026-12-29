@@ -292,7 +292,12 @@ app-dashboard-page .dashboard-workspace .dashboard-primary > app-dashboard-repor
 }
 
 app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-primary .panel,
-app-shell .workspace-main .page app-commercial-dashboard-page .dashboard-workspace .panel:not(.ui-confirm) {
+app-shell
+  .workspace-main
+  .page
+  app-commercial-dashboard-page
+  .dashboard-workspace
+  .panel:not(.ui-confirm, .ui-kpi) {
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -1079,7 +1084,7 @@ app-commercial-follow-up {
 }
 
 /* Même hauteur que le choix du mois, et assez large pour un nom complet. */
-.dashboard-period > select {
+.workspace-main .page .dashboard-period.ui-field > select {
   width: 210px;
   max-width: 100%;
   min-height: 46px;

@@ -48,7 +48,7 @@ interface GoalTarget {
         [heading]="admin ? 'Performances commerciales' : 'Mon activité'"
         [description]="
           admin
-            ? 'Suivez les résultats, les objectifs et les créances de chaque commercial.'
+            ? 'Résultats, objectifs et créances de votre équipe.'
             : 'Vos ventes, vos encaissements et les clients à relancer.'
         "
       >
@@ -148,7 +148,7 @@ interface GoalTarget {
         </section>
         <div class="dashboard-primary commercial-primary">
           <app-commercial-chart [months]="report.monthly" />
-          <app-commercial-goals [figures]="report">
+          <app-commercial-goals [report]="report">
             @if (goalTarget(); as target) {
               <button
                 type="button"

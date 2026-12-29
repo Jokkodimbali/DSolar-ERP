@@ -143,21 +143,21 @@ export class VatPaymentDto {
 
 [Controller source](../src/modules/treasury/presentation/treasury.controller.ts).
 
-| Méthode | Route                                                     | Accès déclaré | Handler          |
-| ------- | --------------------------------------------------------- | ------------- | ---------------- |
-| GET     | `/api/v1/treasury/registers`                              | sales.read    | `list`           |
-| GET     | `/api/v1/treasury/registers/:id/sessions`                 | sales.read    | `sessions`       |
-| GET     | `/api/v1/treasury/sessions/:id/movements`                 | sales.read    | `movements`      |
-| GET     | `/api/v1/treasury/sessions/:id/reconciliation-candidates` | sales.read    | `candidates`     |
-| POST    | `/api/v1/treasury/registers`                              | sales.manage  | `create`         |
-| PATCH   | `/api/v1/treasury/registers/:id`                          | sales.manage  | `renameRegister` |
-| POST    | `/api/v1/treasury/registers/:id/open`                     | sales.manage  | `open`           |
-| POST    | `/api/v1/treasury/sessions/:id/movements`                 | sales.manage  | `move`           |
-| GET     | `/api/v1/treasury/sessions/:id/summary`                   | sales.read    | `summary`        |
-| POST    | `/api/v1/treasury/sessions/:id/transfer`                  | sales.manage  | `transfer`       |
-| POST    | `/api/v1/treasury/movements/:id/reverse`                  | sales.manage  | `reverse`        |
-| POST    | `/api/v1/treasury/sessions/:id/reconcile`                 | sales.manage  | `reconcile`      |
-| POST    | `/api/v1/treasury/sessions/:id/close`                     | sales.manage  | `close`          |
+| Méthode | Route                                                     | Accès déclaré                 | Handler          |
+| ------- | --------------------------------------------------------- | ----------------------------- | ---------------- |
+| GET     | `/api/v1/treasury/registers`                              | sales.read (administrateur)   | `list`           |
+| GET     | `/api/v1/treasury/registers/:id/sessions`                 | sales.read (administrateur)   | `sessions`       |
+| GET     | `/api/v1/treasury/sessions/:id/movements`                 | sales.read (administrateur)   | `movements`      |
+| GET     | `/api/v1/treasury/sessions/:id/reconciliation-candidates` | sales.read (administrateur)   | `candidates`     |
+| POST    | `/api/v1/treasury/registers`                              | sales.manage (administrateur) | `create`         |
+| PATCH   | `/api/v1/treasury/registers/:id`                          | sales.manage (administrateur) | `renameRegister` |
+| POST    | `/api/v1/treasury/registers/:id/open`                     | sales.manage (administrateur) | `open`           |
+| POST    | `/api/v1/treasury/sessions/:id/movements`                 | sales.manage (administrateur) | `move`           |
+| GET     | `/api/v1/treasury/sessions/:id/summary`                   | sales.read (administrateur)   | `summary`        |
+| POST    | `/api/v1/treasury/sessions/:id/transfer`                  | sales.manage (administrateur) | `transfer`       |
+| POST    | `/api/v1/treasury/movements/:id/reverse`                  | sales.manage (administrateur) | `reverse`        |
+| POST    | `/api/v1/treasury/sessions/:id/reconcile`                 | sales.manage (administrateur) | `reconcile`      |
+| POST    | `/api/v1/treasury/sessions/:id/close`                     | sales.manage (administrateur) | `close`          |
 
 ```typescript
 list(@CurrentUserId() actor: string)
@@ -245,19 +245,19 @@ class TreasuryReconcileDto extends TreasuryOperationDto {
 
 [Controller source](../src/modules/expenses/presentation/expenses.controller.ts).
 
-| Méthode | Route                             | Accès déclaré | Handler          |
-| ------- | --------------------------------- | ------------- | ---------------- |
-| GET     | `/api/v1/expenses/categories`     | sales.read    | `categories`     |
-| POST    | `/api/v1/expenses/categories`     | sales.manage  | `createCategory` |
-| PATCH   | `/api/v1/expenses/categories/:id` | sales.manage  | `renameCategory` |
-| GET     | `/api/v1/expenses/search`         | sales.read    | `search`         |
-| GET     | `/api/v1/expenses/summary`        | sales.read    | `summary`        |
-| GET     | `/api/v1/expenses`                | sales.read    | `list`           |
-| POST    | `/api/v1/expenses`                | sales.manage  | `create`         |
-| POST    | `/api/v1/expenses/:id/approve`    | sales.manage  | `approve`        |
-| POST    | `/api/v1/expenses/:id/pay`        | sales.manage  | `pay`            |
-| POST    | `/api/v1/expenses/:id/cancel`     | sales.manage  | `cancel`         |
-| POST    | `/api/v1/expenses/:id/refund`     | sales.manage  | `refund`         |
+| Méthode | Route                             | Accès déclaré                 | Handler          |
+| ------- | --------------------------------- | ----------------------------- | ---------------- |
+| GET     | `/api/v1/expenses/categories`     | sales.read (administrateur)   | `categories`     |
+| POST    | `/api/v1/expenses/categories`     | sales.manage (administrateur) | `createCategory` |
+| PATCH   | `/api/v1/expenses/categories/:id` | sales.manage (administrateur) | `renameCategory` |
+| GET     | `/api/v1/expenses/search`         | sales.read (administrateur)   | `search`         |
+| GET     | `/api/v1/expenses/summary`        | sales.read (administrateur)   | `summary`        |
+| GET     | `/api/v1/expenses`                | sales.read (administrateur)   | `list`           |
+| POST    | `/api/v1/expenses`                | sales.manage (administrateur) | `create`         |
+| POST    | `/api/v1/expenses/:id/approve`    | sales.manage (administrateur) | `approve`        |
+| POST    | `/api/v1/expenses/:id/pay`        | sales.manage (administrateur) | `pay`            |
+| POST    | `/api/v1/expenses/:id/cancel`     | sales.manage (administrateur) | `cancel`         |
+| POST    | `/api/v1/expenses/:id/refund`     | sales.manage (administrateur) | `refund`         |
 
 ```typescript
 categories(@CurrentUserId() actor: string)
