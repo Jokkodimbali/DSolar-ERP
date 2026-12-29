@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -13,15 +14,17 @@ export class ExpensesRepository implements ExpensesPort {
 
   private async transaction<T>(actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const user = await tx.user.findFirst({
-            where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
-          });
-          if (!user) throw new ForbiddenException('Accès dépenses interdit.');
-          return work(tx);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            const user = await tx.user.findFirst({
+              where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+            });
+            if (!user) throw new ForbiddenException('Accès dépenses interdit.');
+            return work(tx);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

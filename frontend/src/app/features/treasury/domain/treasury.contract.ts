@@ -72,7 +72,8 @@ export function parseRegisters(value: unknown) {
       const sessions = unique(array(row['sessions']).map((item) => parseSession(item, register.id)));
       const open = sessions.filter((session) => session.closedAt === null);
       if (open.length > 1) return invalid();
-      return { ...register, open: open[0] ?? null };
+      const lastCounted = row['lastCounted'] == null ? null : cashAmount(row['lastCounted']);
+      return { ...register, open: open[0] ?? null, lastCounted };
     }),
   );
 }

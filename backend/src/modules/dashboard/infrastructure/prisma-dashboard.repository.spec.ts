@@ -74,7 +74,7 @@ describe('Autorisation transactionnelle du dashboard', () => {
 
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     const query = tx.$queryRaw.mock.calls[0][0] as Prisma.Sql;
-    expect(query.sql.match(/UNION ALL/g)).toHaveLength(4);
-    expect(query.values).toEqual([start, end, start, end, start, end, start, end, start, end]);
+    expect(query.sql.match(/UNION ALL/g)).toHaveLength(5);
+    expect(query.values).toEqual(Array.from({ length: 6 }, () => [start, end]).flat());
   });
 });

@@ -5,6 +5,8 @@ export interface OrderPaymentSnapshot {
   total: string;
   amountPaid: string;
   creditTotal?: string;
+  /** Montants rendus au client après un retour. */
+  refundTotal?: string;
   payments: {
     id: string;
     installmentNumber: number;
@@ -56,6 +58,7 @@ export function summarizeOrderPayments(snapshot: OrderPaymentSnapshot) {
       reversedAt: payment.reversals[0]?.createdAt ?? null,
     };
   });
+  paid -= cents(snapshot.refundTotal ?? '0.00');
   const remaining = netTotal - paid;
   const expectedStatus = paid === 0n ? 'UNPAID' : paid === total ? 'PAID' : 'PARTIALLY_PAID';
   const consistent =
@@ -83,6 +86,7 @@ export function summarizeOrderPayments(snapshot: OrderPaymentSnapshot) {
     netTotal: money(netTotal),
     netPaymentStatus: remaining === 0n ? 'PAID' : paid === 0n ? 'UNPAID' : 'PARTIALLY_PAID',
     paid: money(paid),
+    refunded: money(cents(snapshot.refundTotal ?? '0.00')),
     remaining: money(remaining),
     activeInstallments,
     maxInstallments: 2,

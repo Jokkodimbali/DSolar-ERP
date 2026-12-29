@@ -15,6 +15,9 @@ export async function lockSource(tx: Prisma.TransactionClient, type: SourceType,
     case 'PAYMENT_REVERSAL':
       await tx.$queryRaw`SELECT id FROM "PaymentReversal" WHERE id = ${id}::uuid FOR UPDATE`;
       break;
+    case 'CUSTOMER_REFUND':
+      await tx.$queryRaw`SELECT id FROM "CustomerRefund" WHERE id = ${id}::uuid FOR UPDATE`;
+      break;
     case 'EXPENSE':
     case 'EXPENSE_REFUND':
       await tx.$queryRaw`SELECT id FROM "Expense" WHERE id = ${id}::uuid FOR UPDATE`;

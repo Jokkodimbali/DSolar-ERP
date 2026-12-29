@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MovementType, Prisma } from '@prisma/client';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
@@ -55,11 +56,13 @@ export class PrismaStockCountRepository implements StockCountRepository {
     options: { maxWait?: number; timeout?: number } = {},
   ): Promise<T> {
     try {
-      return await this.prisma.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        maxWait: options.maxWait ?? 10000,
-        timeout: options.timeout ?? 10000,
-      });
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(operation, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          maxWait: options.maxWait ?? 10000,
+          timeout: options.timeout ?? 10000,
+        }),
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code)) {
         throw new ConflictException('Inventaire modifié simultanément. Veuillez réessayer.');

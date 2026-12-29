@@ -50,8 +50,9 @@ export class TreasuryApi {
       }),
     );
   }
-  open(register: string, amount: string) {
-    return this.http.post<unknown>(this.register(register) + '/open', { amount }).pipe(
+  open(register: string, amount: string, reason?: string) {
+    const body = { amount, ...(reason ? { reason } : {}) };
+    return this.http.post<unknown>(this.register(register) + '/open', body).pipe(
       map((value) => {
         const session = parseSession(value, register);
         if (session.closedAt || cents(session.opening) !== cents(amount))

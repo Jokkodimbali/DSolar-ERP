@@ -4,9 +4,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
 import { enterCashPayment } from '../../treasury/infrastructure/cash-payment-entry';
+import { invoiceSettledOrder } from './order-invoicing';
 import { reverseReconciledCashPayment } from '../../treasury/infrastructure/cash-payment-reversal';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
 import { PaymentsRepository, RecordPaymentInput } from '../application/payments.port';
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 
 @Injectable()
 export class PrismaPaymentsRepository implements PaymentsRepository {
@@ -14,6 +16,11 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
 
   private async assertStoreAccess(tx: Prisma.TransactionClient, stores: string[], actorId: string) {
     await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
+  }
+
+  private async refunded(tx: Prisma.TransactionClient, orderId: string): Promise<Prisma.Decimal> {
+    const total = await tx.customerRefund.aggregate({ where: { orderId }, _sum: { amount: true } });
+    return total._sum.amount ?? new Prisma.Decimal(0);
   }
 
   private async credited(tx: Prisma.TransactionClient, orderId: string): Promise<Prisma.Decimal> {
@@ -115,6 +122,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
           total: order.total.toFixed(2),
           amountPaid: order.amountPaid.toFixed(2),
           creditTotal: (await this.credited(tx, orderId)).toFixed(2),
+          refundTotal: (await this.refunded(tx, orderId)).toFixed(2),
           payments: payments.map((payment) => ({
             ...payment,
             amount: payment.amount.toFixed(2),
@@ -130,9 +138,11 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
   }
 
   async record(orderId: string, actorId: string, input: RecordPaymentInput) {
-    return this.prisma.$transaction((tx) => this.recordWithin(tx, orderId, actorId, input), {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
+    return retryWriteConflict(() =>
+      this.prisma.$transaction((tx) => this.recordWithin(tx, orderId, actorId, input), {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      }),
+    );
   }
 
   /** Encaissement dans la transaction de l’appelant, par exemple la validation d’un devis. */
@@ -190,6 +200,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
       total: order.total.toFixed(2),
       amountPaid: order.amountPaid.toFixed(2),
       creditTotal: credited.toFixed(2),
+      refundTotal: (await this.refunded(tx, orderId)).toFixed(2),
       payments: order.payments.map((payment) => ({
         ...payment,
         amount: payment.amount.toFixed(2),
@@ -242,6 +253,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
       },
     });
     await enterCashPayment(tx, payment, stores, actorId);
+    if (nextPaid.plus(credited).gte(order.total)) await invoiceSettledOrder(tx, orderId, actorId);
     return payment;
   }
 
@@ -250,75 +262,81 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
     if (normalizedReason.length < 10 || normalizedReason.length > 500) {
       throw new ConflictException('Un motif de contrepassation détaillé est obligatoire.');
     }
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
-        const order = await tx.salesOrder.findUnique({
-          where: { id: orderId },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!order) throw new NotFoundException('Commande introuvable.');
-        const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        await this.assertStoreAccess(tx, stores, actorId);
-        const payment = await tx.payment.findFirst({
-          where: { id: paymentId, orderId },
-          include: { reversals: true, allocations: true },
-        });
-        if (!payment) throw new NotFoundException('Encaissement introuvable.');
-        if (payment.allocations.length) {
-          throw new ConflictException('Annuler les affectations comptables avant la contrepassation.');
-        }
-        if (payment.reversals.length) {
-          throw new ConflictException('Encaissement déjà contrepassé.');
-        }
-        const laterActivePayments = await tx.payment.count({
-          where: {
-            orderId,
-            installmentNumber: { gt: payment.installmentNumber },
-            reversals: { none: {} },
-          },
-        });
-        if (laterActivePayments) {
-          throw new ConflictException('Contrepasser les versements ultérieurs avant celui-ci.');
-        }
-        if (order.amountPaid.lessThan(payment.amount)) {
-          throw new ConflictException('Solde encaissé incohérent.');
-        }
-        await reverseReconciledCashPayment(tx, payment.id, actorId, normalizedReason);
-        const reversal = await tx.paymentReversal.create({
-          data: { paymentId, amount: payment.amount, reason: normalizedReason },
-        });
-        const amountPaid = order.amountPaid.minus(payment.amount);
-        await tx.salesOrder.update({
-          where: { id: orderId },
-          data: {
-            amountPaid,
-            paymentStatus: amountPaid.equals(0)
-              ? 'UNPAID'
-              : amountPaid.equals(order.total)
-                ? 'PAID'
-                : 'PARTIALLY_PAID',
-          },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'PAYMENT_REVERSED',
-            entityType: 'PaymentReversal',
-            entityId: reversal.id,
-            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-            payload: {
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
+          const order = await tx.salesOrder.findUnique({
+            where: { id: orderId },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          if (!order) throw new NotFoundException('Commande introuvable.');
+          const stores = [...new Set(order.lines.map((line) => line.storeId))];
+          await this.assertStoreAccess(tx, stores, actorId);
+          const payment = await tx.payment.findFirst({
+            where: { id: paymentId, orderId },
+            include: { reversals: true, allocations: true },
+          });
+          if (!payment) throw new NotFoundException('Encaissement introuvable.');
+          if (payment.allocations.length) {
+            throw new ConflictException('Annuler les affectations comptables avant la contrepassation.');
+          }
+          if (payment.reversals.length) {
+            throw new ConflictException('Encaissement déjà contrepassé.');
+          }
+          const laterActivePayments = await tx.payment.count({
+            where: {
               orderId,
-              storeIds: stores,
-              paymentId,
-              amount: payment.amount.toString(),
-              reason: normalizedReason,
+              installmentNumber: { gt: payment.installmentNumber },
+              reversals: { none: {} },
             },
-          },
-        });
-        return reversal;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          });
+          if (laterActivePayments) {
+            throw new ConflictException('Contrepasser les versements ultérieurs avant celui-ci.');
+          }
+          if (await tx.customerRefund.count({ where: { orderId } }))
+            throw new ConflictException(
+              'Cette commande a déjà été remboursée après un retour : le règlement ne peut plus être annulé.',
+            );
+          if (order.amountPaid.lessThan(payment.amount)) {
+            throw new ConflictException('Solde encaissé incohérent.');
+          }
+          await reverseReconciledCashPayment(tx, payment.id, actorId, normalizedReason);
+          const reversal = await tx.paymentReversal.create({
+            data: { paymentId, amount: payment.amount, reason: normalizedReason },
+          });
+          const amountPaid = order.amountPaid.minus(payment.amount);
+          await tx.salesOrder.update({
+            where: { id: orderId },
+            data: {
+              amountPaid,
+              paymentStatus: amountPaid.equals(0)
+                ? 'UNPAID'
+                : amountPaid.equals(order.total)
+                  ? 'PAID'
+                  : 'PARTIALLY_PAID',
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: 'PAYMENT_REVERSED',
+              entityType: 'PaymentReversal',
+              entityId: reversal.id,
+              ...(stores.length === 1 ? { storeId: stores[0] } : {}),
+              payload: {
+                orderId,
+                storeIds: stores,
+                paymentId,
+                amount: payment.amount.toString(),
+                reason: normalizedReason,
+              },
+            },
+          });
+          return reversal;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
   }
 
@@ -327,68 +345,70 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
     if (!amount.isFinite() || !amount.greaterThan(0) || amount.decimalPlaces() > 2) {
       throw new ConflictException('Montant affecté invalide.');
     }
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
-        const order = await tx.salesOrder.findUnique({
-          where: { id: orderId },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!order) throw new NotFoundException('Commande introuvable.');
-        const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        await this.assertStoreAccess(tx, stores, actorId);
-        const payment = await tx.payment.findFirst({
-          where: { id: paymentId, orderId },
-          include: { allocations: true, reversals: true },
-        });
-        if (!payment) throw new NotFoundException('Encaissement introuvable.');
-        if (payment.reversals.length) throw new ConflictException('Encaissement contrepassé.');
-        // Serialize allocations and credit notes on the same invoice row.
-        await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId}::uuid FOR UPDATE`;
-        const invoice = await tx.invoice.findFirst({
-          where: { id: invoiceId, orderId, status: 'ISSUED' },
-          include: { allocations: true, creditNotes: true },
-        });
-        if (!invoice) {
-          throw new ConflictException('Facture émise liée à la commande introuvable.');
-        }
-        const paymentAllocated = payment.allocations.reduce(
-          (sum, allocation) => sum.plus(allocation.amount),
-          new Prisma.Decimal(0),
-        );
-        const invoiceAllocated = invoice.allocations.reduce(
-          (sum, allocation) => sum.plus(allocation.amount),
-          new Prisma.Decimal(0),
-        );
-        if (amount.greaterThan(payment.amount.minus(paymentAllocated))) {
-          throw new ConflictException('Affectation supérieure au montant disponible du règlement.');
-        }
-        const credited = invoice.creditNotes.reduce(
-          (sum, note) => sum.plus(note.amount),
-          new Prisma.Decimal(0),
-        );
-        if (amount.greaterThan(invoice.totalTtc.minus(invoiceAllocated).minus(credited))) {
-          throw new ConflictException('Affectation supérieure au solde de la facture.');
-        }
-        if (payment.allocations.some((allocation) => allocation.invoiceId === invoiceId)) {
-          throw new ConflictException('Règlement déjà affecté à cette facture.');
-        }
-        const allocation = await tx.paymentAllocation.create({
-          data: { paymentId, invoiceId, amount },
-        });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'PAYMENT_ALLOCATED',
-            entityType: 'PaymentAllocation',
-            entityId: allocation.id,
-            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-            payload: { orderId, storeIds: stores, paymentId, invoiceId, amount: amount.toString() },
-          },
-        });
-        return allocation;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
+          const order = await tx.salesOrder.findUnique({
+            where: { id: orderId },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          if (!order) throw new NotFoundException('Commande introuvable.');
+          const stores = [...new Set(order.lines.map((line) => line.storeId))];
+          await this.assertStoreAccess(tx, stores, actorId);
+          const payment = await tx.payment.findFirst({
+            where: { id: paymentId, orderId },
+            include: { allocations: true, reversals: true },
+          });
+          if (!payment) throw new NotFoundException('Encaissement introuvable.');
+          if (payment.reversals.length) throw new ConflictException('Encaissement contrepassé.');
+          // Serialize allocations and credit notes on the same invoice row.
+          await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId}::uuid FOR UPDATE`;
+          const invoice = await tx.invoice.findFirst({
+            where: { id: invoiceId, orderId, status: 'ISSUED' },
+            include: { allocations: true, creditNotes: true },
+          });
+          if (!invoice) {
+            throw new ConflictException('Facture émise liée à la commande introuvable.');
+          }
+          const paymentAllocated = payment.allocations.reduce(
+            (sum, allocation) => sum.plus(allocation.amount),
+            new Prisma.Decimal(0),
+          );
+          const invoiceAllocated = invoice.allocations.reduce(
+            (sum, allocation) => sum.plus(allocation.amount),
+            new Prisma.Decimal(0),
+          );
+          if (amount.greaterThan(payment.amount.minus(paymentAllocated))) {
+            throw new ConflictException('Affectation supérieure au montant disponible du règlement.');
+          }
+          const credited = invoice.creditNotes.reduce(
+            (sum, note) => sum.plus(note.amount),
+            new Prisma.Decimal(0),
+          );
+          if (amount.greaterThan(invoice.totalTtc.minus(invoiceAllocated).minus(credited))) {
+            throw new ConflictException('Affectation supérieure au solde de la facture.');
+          }
+          if (payment.allocations.some((allocation) => allocation.invoiceId === invoiceId)) {
+            throw new ConflictException('Règlement déjà affecté à cette facture.');
+          }
+          const allocation = await tx.paymentAllocation.create({
+            data: { paymentId, invoiceId, amount },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: 'PAYMENT_ALLOCATED',
+              entityType: 'PaymentAllocation',
+              entityId: allocation.id,
+              ...(stores.length === 1 ? { storeId: stores[0] } : {}),
+              payload: { orderId, storeIds: stores, paymentId, invoiceId, amount: amount.toString() },
+            },
+          });
+          return allocation;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
   }
   async cancelAllocation(
@@ -402,46 +422,48 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
     if (normalizedReason.length < 10 || normalizedReason.length > 500) {
       throw new ConflictException('Un motif détaillé de désaffectation est obligatoire.');
     }
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
-        const order = await tx.salesOrder.findUnique({
-          where: { id: orderId },
-          include: { lines: { orderBy: { id: 'asc' } } },
-        });
-        if (!order) throw new NotFoundException('Commande introuvable.');
-        const stores = [...new Set(order.lines.map((line) => line.storeId))];
-        await this.assertStoreAccess(tx, stores, actorId);
-        const allocation = await tx.paymentAllocation.findFirst({
-          where: { id: allocationId, paymentId, payment: { orderId } },
-          select: { id: true, invoiceId: true, amount: true },
-        });
-        if (!allocation) throw new NotFoundException('Affectation introuvable.');
-        await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${allocation.invoiceId}::uuid FOR UPDATE`;
-        const deleted = await tx.paymentAllocation.deleteMany({
-          where: { id: allocationId, paymentId },
-        });
-        if (deleted.count !== 1) throw new ConflictException('Affectation déjà annulée.');
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'PAYMENT_ALLOCATION_CANCELLED',
-            entityType: 'PaymentAllocation',
-            entityId: allocation.id,
-            ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-            payload: {
-              orderId,
-              storeIds: stores,
-              paymentId,
-              invoiceId: allocation.invoiceId,
-              amount: allocation.amount.toString(),
-              reason: normalizedReason,
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE id = ${orderId}::uuid FOR UPDATE`;
+          const order = await tx.salesOrder.findUnique({
+            where: { id: orderId },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          if (!order) throw new NotFoundException('Commande introuvable.');
+          const stores = [...new Set(order.lines.map((line) => line.storeId))];
+          await this.assertStoreAccess(tx, stores, actorId);
+          const allocation = await tx.paymentAllocation.findFirst({
+            where: { id: allocationId, paymentId, payment: { orderId } },
+            select: { id: true, invoiceId: true, amount: true },
+          });
+          if (!allocation) throw new NotFoundException('Affectation introuvable.');
+          await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${allocation.invoiceId}::uuid FOR UPDATE`;
+          const deleted = await tx.paymentAllocation.deleteMany({
+            where: { id: allocationId, paymentId },
+          });
+          if (deleted.count !== 1) throw new ConflictException('Affectation déjà annulée.');
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: 'PAYMENT_ALLOCATION_CANCELLED',
+              entityType: 'PaymentAllocation',
+              entityId: allocation.id,
+              ...(stores.length === 1 ? { storeId: stores[0] } : {}),
+              payload: {
+                orderId,
+                storeIds: stores,
+                paymentId,
+                invoiceId: allocation.invoiceId,
+                amount: allocation.amount.toString(),
+                reason: normalizedReason,
+              },
             },
-          },
-        });
-        return { id: allocation.id, cancelled: true };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          });
+          return { id: allocation.id, cancelled: true };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
   }
 }

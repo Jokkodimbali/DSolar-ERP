@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -83,41 +84,43 @@ export class PrismaUserManagementRepository implements UserManagementRepository 
     id: string,
     actorId?: string,
   ): Promise<'disabled' | 'not_found' | 'last_admin'> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const user = await tx.user.findUnique({
-          where: { id },
-          include: { roles: { include: { role: true } } },
-        });
-        if (!user) return 'not_found';
-        if (user.status === 'ACTIVE' && user.roles.some((r) => r.role.code === 'ADMIN')) {
-          const admins = await tx.user.count({
-            where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const user = await tx.user.findUnique({
+            where: { id },
+            include: { roles: { include: { role: true } } },
           });
-          if (admins <= 1) return 'last_admin';
-        }
-        if (user.status === 'DISABLED') return 'disabled';
-        await tx.user.update({
-          where: { id },
-          data: {
-            status: 'DISABLED',
-            tokenVersion: { increment: 1 },
-            sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
-          },
-        });
-        if (actorId)
-          await tx.auditLog.create({
+          if (!user) return 'not_found';
+          if (user.status === 'ACTIVE' && user.roles.some((r) => r.role.code === 'ADMIN')) {
+            const admins = await tx.user.count({
+              where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+            });
+            if (admins <= 1) return 'last_admin';
+          }
+          if (user.status === 'DISABLED') return 'disabled';
+          await tx.user.update({
+            where: { id },
             data: {
-              actorId,
-              action: 'USER_DISABLED',
-              entityType: 'User',
-              entityId: id,
-              payload: { previousStatus: user.status, newStatus: 'DISABLED' },
+              status: 'DISABLED',
+              tokenVersion: { increment: 1 },
+              sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
             },
           });
-        return 'disabled';
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          if (actorId)
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'USER_DISABLED',
+                entityType: 'User',
+                entityId: id,
+                payload: { previousStatus: user.status, newStatus: 'DISABLED' },
+              },
+            });
+          return 'disabled';
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
   }
   async enable(id: string, actorId?: string): Promise<'enabled' | 'not_found'> {
@@ -146,70 +149,74 @@ export class PrismaUserManagementRepository implements UserManagementRepository 
     storeIds: string[],
     actorId?: string,
   ): Promise<PublicIdentity | 'last_admin' | null> {
-    const outcome = await this.prisma.$transaction(
-      async (tx) => {
-        const user = await tx.user.findUnique({
-          where: { id },
-          include: { roles: { include: { role: true } } },
-        });
-        if (!user) return 'not_found';
-        if (
-          user.status === 'ACTIVE' &&
-          user.roles.some((r) => r.role.code === 'ADMIN') &&
-          !roleCodes.includes('ADMIN')
-        ) {
-          const admins = await tx.user.count({
-            where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+    const outcome = await retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const user = await tx.user.findUnique({
+            where: { id },
+            include: { roles: { include: { role: true } } },
           });
-          if (admins <= 1) return 'last_admin';
-        }
-        const roles = await tx.role.findMany({ where: { code: { in: roleCodes } }, select: { id: true } });
-        if (roles.length !== roleCodes.length)
-          throw new ConflictException('Les rôles ont changé pendant la modification.');
-        const stores = await tx.store.count({ where: { id: { in: storeIds }, status: 'ACTIVE' } });
-        if (stores !== storeIds.length)
-          throw new ConflictException('Les magasins ont changé pendant la modification.');
-        const previousRoles = user.roles.map((r) => r.role.code).sort();
-        const previousStores = (
-          await tx.userStoreAccess.findMany({ where: { userId: id }, select: { storeId: true } })
-        )
-          .map((row) => row.storeId)
-          .sort();
-        const changed =
-          JSON.stringify(previousRoles) !== JSON.stringify([...roleCodes].sort()) ||
-          JSON.stringify(previousStores) !== JSON.stringify([...storeIds].sort());
-        if (!changed) return 'updated';
-        await tx.userRole.deleteMany({ where: { userId: id } });
-        await tx.userStoreAccess.deleteMany({ where: { userId: id } });
-        if (roles.length)
-          await tx.userRole.createMany({ data: roles.map((r) => ({ userId: id, roleId: r.id })) });
-        if (storeIds.length)
-          await tx.userStoreAccess.createMany({ data: storeIds.map((storeId) => ({ userId: id, storeId })) });
-        await tx.user.update({
-          where: { id },
-          data: {
-            tokenVersion: { increment: 1 },
-            sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
-          },
-        });
-        if (actorId)
-          await tx.auditLog.create({
+          if (!user) return 'not_found';
+          if (
+            user.status === 'ACTIVE' &&
+            user.roles.some((r) => r.role.code === 'ADMIN') &&
+            !roleCodes.includes('ADMIN')
+          ) {
+            const admins = await tx.user.count({
+              where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+            });
+            if (admins <= 1) return 'last_admin';
+          }
+          const roles = await tx.role.findMany({ where: { code: { in: roleCodes } }, select: { id: true } });
+          if (roles.length !== roleCodes.length)
+            throw new ConflictException('Les rôles ont changé pendant la modification.');
+          const stores = await tx.store.count({ where: { id: { in: storeIds }, status: 'ACTIVE' } });
+          if (stores !== storeIds.length)
+            throw new ConflictException('Les magasins ont changé pendant la modification.');
+          const previousRoles = user.roles.map((r) => r.role.code).sort();
+          const previousStores = (
+            await tx.userStoreAccess.findMany({ where: { userId: id }, select: { storeId: true } })
+          )
+            .map((row) => row.storeId)
+            .sort();
+          const changed =
+            JSON.stringify(previousRoles) !== JSON.stringify([...roleCodes].sort()) ||
+            JSON.stringify(previousStores) !== JSON.stringify([...storeIds].sort());
+          if (!changed) return 'updated';
+          await tx.userRole.deleteMany({ where: { userId: id } });
+          await tx.userStoreAccess.deleteMany({ where: { userId: id } });
+          if (roles.length)
+            await tx.userRole.createMany({ data: roles.map((r) => ({ userId: id, roleId: r.id })) });
+          if (storeIds.length)
+            await tx.userStoreAccess.createMany({
+              data: storeIds.map((storeId) => ({ userId: id, storeId })),
+            });
+          await tx.user.update({
+            where: { id },
             data: {
-              actorId,
-              action: 'USER_ACCESS_CHANGED',
-              entityType: 'User',
-              entityId: id,
-              payload: {
-                previousRoles,
-                newRoles: roleCodes,
-                previousStoreIds: previousStores,
-                newStoreIds: storeIds,
-              },
+              tokenVersion: { increment: 1 },
+              sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
             },
           });
-        return 'updated';
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          if (actorId)
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'USER_ACCESS_CHANGED',
+                entityType: 'User',
+                entityId: id,
+                payload: {
+                  previousRoles,
+                  newRoles: roleCodes,
+                  previousStoreIds: previousStores,
+                  newStoreIds: storeIds,
+                },
+              },
+            });
+          return 'updated';
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
     if (outcome === 'not_found') return null;
     if (outcome === 'last_admin') return 'last_admin';

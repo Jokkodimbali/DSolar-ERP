@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, MovementType } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -343,103 +344,110 @@ export class PrismaInventoryRepository implements InventoryRepository {
       throw new ConflictException('Justification d’ajustement invalide.');
     const signed = command.direction === 'IN' ? amount : amount.negated();
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          await this.authorize(tx, storeId, productId, actorId);
-          const prior = await tx.stockMovement.findUnique({ where: { operationKey } });
-          if (prior) {
-            if (
-              prior.referenceType !== 'MANUAL_ADJUSTMENT' ||
-              prior.type !== MovementType.INVENTORY_ADJUSTMENT ||
-              prior.actorId !== actorId ||
-              prior.storeId !== storeId ||
-              prior.productId !== productId ||
-              !prior.quantity.equals(signed) ||
-              prior.reason !== command.reason
-            )
-              throw new ConflictException('Clé d’opération déjà utilisée avec des paramètres différents.');
-            const current = await tx.storeStock.findUnique({
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            await this.authorize(tx, storeId, productId, actorId);
+            const prior = await tx.stockMovement.findUnique({ where: { operationKey } });
+            if (prior) {
+              if (
+                prior.referenceType !== 'MANUAL_ADJUSTMENT' ||
+                prior.type !== MovementType.INVENTORY_ADJUSTMENT ||
+                prior.actorId !== actorId ||
+                prior.storeId !== storeId ||
+                prior.productId !== productId ||
+                !prior.quantity.equals(signed) ||
+                prior.reason !== command.reason
+              )
+                throw new ConflictException('Clé d’opération déjà utilisée avec des paramètres différents.');
+              const current = await tx.storeStock.findUnique({
+                where: { storeId_productId: { storeId, productId } },
+              });
+              return this.format(
+                storeId,
+                productId,
+                current?.quantity ?? new Prisma.Decimal(0),
+                current?.reserved ?? new Prisma.Decimal(0),
+              );
+            }
+            await tx.storeStock.upsert({
               where: { storeId_productId: { storeId, productId } },
+              create: {
+                storeId,
+                productId,
+                quantity: new Prisma.Decimal(0),
+                reserved: new Prisma.Decimal(0),
+              },
+              update: {},
             });
-            return this.format(
-              storeId,
-              productId,
-              current?.quantity ?? new Prisma.Decimal(0),
-              current?.reserved ?? new Prisma.Decimal(0),
-            );
-          }
-          await tx.storeStock.upsert({
-            where: { storeId_productId: { storeId, productId } },
-            create: { storeId, productId, quantity: new Prisma.Decimal(0), reserved: new Prisma.Decimal(0) },
-            update: {},
-          });
-          const current =
-            command.direction === 'OUT'
-              ? await tx.storeStock.findUniqueOrThrow({
-                  where: { storeId_productId: { storeId, productId } },
-                })
-              : null;
-          if (current && current.quantity.minus(current.reserved).lt(amount)) {
-            const available = current.quantity.minus(current.reserved).toFixed(3);
-            throw new ConflictException(
-              `Stock disponible insuffisant : ${frenchQuantity(available)} ${plural(available, 'disponible')}.`,
-            );
-          }
-          const changed = await tx.storeStock.updateMany({
-            where: {
-              storeId,
-              productId,
-              ...(current ? { quantity: current.quantity, reserved: current.reserved } : {}),
-            },
-            data: { quantity: { increment: signed } },
-          });
-          if (changed.count !== 1) {
-            throw new ConflictException(
-              'Le stock a changé simultanément : ajustement refusé, actualisez puis réessayez.',
-            );
-          }
-          const movement = await tx.stockMovement.create({
-            data: {
-              storeId,
-              productId,
-              operationKey,
-              quantity: signed,
-              type: MovementType.INVENTORY_ADJUSTMENT,
-              referenceType: 'MANUAL_ADJUSTMENT',
-              referenceId: operationKey,
-              actorId,
-              reason: command.reason,
-            },
-          });
-          const updated = await tx.storeStock.findUniqueOrThrow({
-            where: { storeId_productId: { storeId, productId } },
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              storeId,
-              action: 'STOCK_MANUAL_ADJUSTMENT',
-              entityType: 'StockMovement',
-              entityId: movement.id,
-              payload: {
+            const current =
+              command.direction === 'OUT'
+                ? await tx.storeStock.findUniqueOrThrow({
+                    where: { storeId_productId: { storeId, productId } },
+                  })
+                : null;
+            if (current && current.quantity.minus(current.reserved).lt(amount)) {
+              const available = current.quantity.minus(current.reserved).toFixed(3);
+              throw new ConflictException(
+                `Stock disponible insuffisant : ${frenchQuantity(available)} ${plural(available, 'disponible')}.`,
+              );
+            }
+            const changed = await tx.storeStock.updateMany({
+              where: {
+                storeId,
+                productId,
+                ...(current ? { quantity: current.quantity, reserved: current.reserved } : {}),
+              },
+              data: { quantity: { increment: signed } },
+            });
+            if (changed.count !== 1) {
+              throw new ConflictException(
+                'Le stock a changé simultanément : ajustement refusé, actualisez puis réessayez.',
+              );
+            }
+            const movement = await tx.stockMovement.create({
+              data: {
+                storeId,
                 productId,
                 operationKey,
-                direction: command.direction,
-                quantity: amount.toFixed(3),
-                resultingQuantity: updated.quantity.toFixed(3),
-                resultingReserved: updated.reserved.toFixed(3),
+                quantity: signed,
+                type: MovementType.INVENTORY_ADJUSTMENT,
+                referenceType: 'MANUAL_ADJUSTMENT',
+                referenceId: operationKey,
+                actorId,
+                reason: command.reason,
               },
-            },
-          });
-          return this.format(storeId, productId, updated.quantity, updated.reserved);
-        },
-        {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-          // Stock movements trigger accounting-period locking in PostgreSQL. Allow
-          // enough time for that lock and for remote database round trips to finish.
-          maxWait: 10000,
-          timeout: 30000,
-        },
+            });
+            const updated = await tx.storeStock.findUniqueOrThrow({
+              where: { storeId_productId: { storeId, productId } },
+            });
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                storeId,
+                action: 'STOCK_MANUAL_ADJUSTMENT',
+                entityType: 'StockMovement',
+                entityId: movement.id,
+                payload: {
+                  productId,
+                  operationKey,
+                  direction: command.direction,
+                  quantity: amount.toFixed(3),
+                  resultingQuantity: updated.quantity.toFixed(3),
+                  resultingReserved: updated.reserved.toFixed(3),
+                },
+              },
+            });
+            return this.format(storeId, productId, updated.quantity, updated.reserved);
+          },
+          {
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            // Stock movements trigger accounting-period locking in PostgreSQL. Allow
+            // enough time for that lock and for remote database round trips to finish.
+            maxWait: 10000,
+            timeout: 30000,
+          },
+        ),
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

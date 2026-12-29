@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -69,42 +70,44 @@ export class PrismaImageRepository implements ImageRepository {
   }
 
   save(actorId: string, input: ImageInput) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const user = await this.authorize(
-          tx,
-          actorId,
-          input.kind === 'PRODUCT_PHOTO' ? 'products.manage' : 'users.manage',
-        );
-        if (input.kind !== 'PRODUCT_PHOTO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
-          throw new ForbiddenException('Seul le administrateur peut téléverser les éléments de marque.');
-        if (
-          input.kind === 'PRODUCT_PHOTO' &&
-          (!input.productId ||
-            !(await tx.product.findUnique({ where: { id: input.productId }, select: { id: true } })))
-        )
-          throw new NotFoundException('Produit introuvable.');
-        const image = await tx.imageAsset.create({
-          data: {
-            kind: input.kind,
-            productId: input.productId,
-            mimeType: input.mimeType,
-            data: Uint8Array.from(input.data),
-          },
-          select: metadata,
-        });
-        await tx.auditLog.create({
-          data: {
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const user = await this.authorize(
+            tx,
             actorId,
-            action: `${input.kind}_UPLOADED`,
-            entityType: 'ImageAsset',
-            entityId: image.id,
-            payload: { kind: input.kind, productId: input.productId ?? null },
-          },
-        });
-        return image;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+            input.kind === 'PRODUCT_PHOTO' ? 'products.manage' : 'users.manage',
+          );
+          if (input.kind !== 'PRODUCT_PHOTO' && !user.roles.some((row) => row.role.code === 'ADMIN'))
+            throw new ForbiddenException('Seul le administrateur peut téléverser les éléments de marque.');
+          if (
+            input.kind === 'PRODUCT_PHOTO' &&
+            (!input.productId ||
+              !(await tx.product.findUnique({ where: { id: input.productId }, select: { id: true } })))
+          )
+            throw new NotFoundException('Produit introuvable.');
+          const image = await tx.imageAsset.create({
+            data: {
+              kind: input.kind,
+              productId: input.productId,
+              mimeType: input.mimeType,
+              data: Uint8Array.from(input.data),
+            },
+            select: metadata,
+          });
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: `${input.kind}_UPLOADED`,
+              entityType: 'ImageAsset',
+              entityId: image.id,
+              payload: { kind: input.kind, productId: input.productId ?? null },
+            },
+          });
+          return image;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     );
   }
 

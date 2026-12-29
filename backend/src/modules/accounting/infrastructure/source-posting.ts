@@ -251,6 +251,17 @@ export async function buildSourcePosting(
         throw new ConflictException('Contrepassation partielle non prise en charge.');
       return reverse(entry, item.createdAt, 'Remboursement client ' + id);
     }
+    case 'CUSTOMER_REFUND': {
+      const item = await tx.customerRefund.findUnique({ where: { id } });
+      if (!item) throw new NotFoundException('Remboursement client introuvable.');
+      // L’inverse d’un encaissement du même mode : le client n’est plus créancier, la trésorerie sort.
+      const rule = await fromRule(tx, 'PAYMENT:' + item.method, item.createdAt, '', item.amount);
+      return {
+        ...rule,
+        description: 'Remboursement de retour client ' + id,
+        lines: rule.lines.map((line) => ({ ...line, debit: line.credit, credit: line.debit })),
+      };
+    }
     case 'EXPENSE': {
       const item = await tx.expense.findUnique({ where: { id } });
       if (!item) throw new NotFoundException('Dépense introuvable.');
@@ -327,6 +338,7 @@ export async function buildSourcePosting(
           expenseRefund: true,
           supplierPayment: true,
           supplierPaymentReversal: true,
+          customerRefund: true,
           reversalOf: { include: { expensePayment: true, supplierPayment: true } },
         },
       });
@@ -334,6 +346,7 @@ export async function buildSourcePosting(
       if (
         item.transferKey ||
         item.paymentId ||
+        item.customerRefund ||
         item.expensePayment ||
         item.expenseRefund ||
         item.reversalOf?.paymentId ||

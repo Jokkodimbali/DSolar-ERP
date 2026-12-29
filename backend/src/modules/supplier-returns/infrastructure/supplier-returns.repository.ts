@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -16,15 +17,17 @@ export class SupplierReturnsRepository implements SupplierReturnsPort {
 
   private async transaction<T>(actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const user = await tx.user.findFirst({
-            where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
-          });
-          if (!user) throw new ForbiddenException('Accès retours fournisseurs interdit.');
-          return work(tx);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            const user = await tx.user.findFirst({
+              where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
+            });
+            if (!user) throw new ForbiddenException('Accès retours fournisseurs interdit.');
+            return work(tx);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
+        ),
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

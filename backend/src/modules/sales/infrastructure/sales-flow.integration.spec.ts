@@ -8,6 +8,7 @@ import { PaymentsService } from '../application/payments.service';
 import { SalesRecordsService } from '../application/sales-records.service';
 import { ProformasService } from '../application/proformas.service';
 import { SalesDocumentsService } from '../application/sales-documents.service';
+import { TreasuryRepository } from '../../treasury/infrastructure/treasury.repository';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
 import { PrismaCreditNotesRepository } from './prisma-credit-notes.repository';
 import { PrismaOrdersRepository } from './prisma-orders.repository';
@@ -396,6 +397,10 @@ integration('Validation d’un devis en une seule opération', () => {
       const proformas = new ProformasService(new PrismaProformasRepository(prisma));
       const payments = new PrismaPaymentsRepository(prisma);
       const orders = new PrismaOrdersRepository(prisma);
+      const records = new SalesRecordsService(
+        prisma,
+        new SalesDocumentsService(new PrismaSalesDocumentsRepository(prisma), new SalesPdfRenderer()),
+      );
       const line = {
         productId: product.id,
         storeId: store.id,
@@ -418,6 +423,8 @@ integration('Validation d’un devis en une seule opération', () => {
       expect(invoice.status).toBe('ISSUED');
       expect(invoice.number.startsWith('FAC-')).toBe(true);
       expect(invoice.totalTtc.toFixed(2)).toBe('118.00');
+      await records.ticketIfPaid(paid.id, admin.id);
+      expect(await prisma.archivedSalesPdf.count({ where: { sourceId: invoice.id } })).toBe(1);
       const split = await quote(suffix.slice(0, 4) + 'B');
       const partial = (await orders.validate(split.id, admin.id, {
         mode: 'PARTIAL',
@@ -431,6 +438,132 @@ integration('Validation d’un devis en une seule opération', () => {
         idempotencyKey: randomUUID(),
       });
       expect((await invoicesOf(partial.id)).map((item) => item.status)).toEqual(['ISSUED']);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+});
+
+integration('Retour client PostgreSQL', () => {
+  it('émet l’avoir, remet en stock, rembourse la caisse et se comptabilise', async () => {
+    assertLocalIntegrationDatabase(process.env);
+    const prisma = new PrismaService();
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
+    try {
+      const admin = await prisma.user.create({
+        data: {
+          email: suffix + '-return@example.test',
+          fullName: 'Admin retour',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'ADMIN' },
+                  create: { code: 'ADMIN', name: 'Administrateur' },
+                },
+              },
+            },
+          },
+        },
+      });
+      const store = await prisma.store.create({ data: { code: 'RET-' + suffix, name: 'Magasin retour' } });
+      await prisma.userStoreAccess.create({ data: { userId: admin.id, storeId: store.id } });
+      const product = await prisma.product.create({
+        data: {
+          sku: 'RET-' + suffix,
+          name: 'Article rendu',
+          isSolarPlant: true,
+          prices: { create: { salePrice: '100.00' } },
+        },
+      });
+      const key = { storeId_productId: { storeId: store.id, productId: product.id } };
+      await prisma.storeStock.create({
+        data: { storeId: store.id, productId: product.id, quantity: '10.000' },
+      });
+      const customer = await prisma.customer.create({
+        data: { name: 'Client retour ' + suffix, phone: '+221771234569' },
+      });
+      const treasury = new TreasuryRepository(prisma);
+      const register = await treasury.create(store.id, 'Caisse retour ' + suffix, admin.id);
+      const session = await treasury.open((register as { id: string }).id, '0', admin.id);
+      const proformas = new ProformasService(new PrismaProformasRepository(prisma));
+      const orders = new PrismaOrdersRepository(prisma);
+      const deliveries = new PrismaDeliveriesRepository(prisma);
+      const payments = new PaymentsService(new PrismaPaymentsRepository(prisma));
+      const credits = new PrismaCreditNotesRepository(prisma);
+      await proformas.create(
+        {
+          number: 'PF-' + suffix,
+          customerId: customer.id,
+          lines: [
+            {
+              productId: product.id,
+              storeId: store.id,
+              quantity: 3,
+              unitPrice: 100,
+              discount: 0,
+              taxRate: 18,
+            },
+          ],
+        },
+        admin.id,
+      );
+      const quote = await prisma.proforma.findUniqueOrThrow({ where: { number: 'PF-' + suffix } });
+      const order = (await orders.validate(quote.id, admin.id, { mode: 'FULL', method: 'CASH' })) as {
+        id: string;
+      };
+      const invoice = await prisma.invoice.findFirstOrThrow({
+        where: { orderId: order.id },
+        include: { lines: true },
+      });
+      const request = (quantity: string) => ({
+        operationKey: randomUUID(),
+        reason: 'Article défectueux rendu',
+        lines: [{ invoiceLineId: invoice.lines[0].id, quantity }],
+        restock: true,
+        refundMethod: 'CASH' as const,
+      });
+      // Rien n’est livré : rien ne peut revenir.
+      await expect(credits.customerReturn(invoice.id, admin.id, request('1'))).rejects.toThrow('livrée');
+      const note = await deliveries.create(order.id, admin.id, {
+        operationKey: randomUUID(),
+        lines: [{ storeId: store.id, productId: product.id, quantity: '3' }],
+      });
+      await deliveries.confirm(order.id, note.id, admin.id);
+      const stockBefore = (await prisma.storeStock.findUniqueOrThrow({ where: key })).quantity;
+      const first = request('1');
+      const result = await credits.customerReturn(invoice.id, admin.id, first);
+      expect(result).toMatchObject({ amount: '118.00', refunded: '118.00', refundMethod: 'CASH' });
+      expect(await credits.customerReturn(invoice.id, admin.id, first)).toEqual(result);
+      expect(
+        (await prisma.storeStock.findUniqueOrThrow({ where: key })).quantity.minus(stockBefore).toFixed(0),
+      ).toBe('1');
+      expect(await payments.summary(order.id, admin.id)).toMatchObject({
+        paid: '236.00',
+        credited: '118.00',
+        remaining: '0.00',
+        netPaymentStatus: 'PAID',
+        consistent: true,
+      });
+      const drawer = await prisma.cashMovement.aggregate({
+        where: { sessionId: (session as { id: string }).id },
+        _sum: { amount: true },
+      });
+      expect(drawer._sum.amount?.toFixed(2)).toBe('236.00');
+      const paymentId = (await prisma.payment.findFirstOrThrow({ where: { orderId: order.id } })).id;
+      await expect(
+        payments.reverse(order.id, paymentId, admin.id, 'Annulation après retour'),
+      ).rejects.toThrow('remboursée');
+      await expect(credits.customerReturn(invoice.id, admin.id, request('3'))).rejects.toThrow('Quantité');
+      const pending = await prisma.$queryRaw<{ type: string }[]>`
+        SELECT s.type FROM "LedgerPendingSource" s WHERE s.id IN (SELECT id FROM "CustomerRefund" WHERE "orderId" = ${order.id}::uuid)`;
+      expect(pending.map((row) => row.type)).toEqual(['CUSTOMER_REFUND']);
+      // Le mouvement de caisse du remboursement ne se comptabilise pas une seconde fois.
+      const movements = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT s.id FROM "LedgerPendingSource" s WHERE s.type = 'CASH_MOVEMENT'
+          AND s.id IN (SELECT "cashMovementId" FROM "CustomerRefund")`;
+      expect(movements).toEqual([]);
     } finally {
       await prisma.$disconnect();
     }

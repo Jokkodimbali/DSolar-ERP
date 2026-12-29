@@ -55,6 +55,12 @@
     <dt>Encaissé</dt>
     <dd>{{ money(data.paid) }}</dd>
   </div>
+  @if (data.refunded !== '0.00') {
+  <div>
+    <dt>Remboursé après retour</dt>
+    <dd>{{ money(data.refunded) }}</dd>
+  </div>
+  }
   <div>
     <dt>Tranches actives</dt>
     <dd>{{ data.activeInstallments }} / 2</dd>

@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -91,63 +92,65 @@ export class PrismaSupplierInvoicesRepository implements SupplierInvoicesPort {
     input: SupplierInvoiceCreateInput,
   ): Promise<SupplierInvoiceMetadata> {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const supplier = await tx.supplier.findUnique({
-            where: { id: supplierId },
-            select: { id: true, taxId: true },
-          });
-          if (!supplier) throw new NotFoundException('Fournisseur introuvable.');
-          if (!supplier.taxId?.trim())
-            throw new ConflictException('Renseignez le NINEA du fournisseur avant de déposer une facture.');
-          const uploader = await tx.user.findUnique({ where: { id: actorId }, select: { fullName: true } });
-          if (!uploader) throw new ForbiddenException('Session utilisateur invalide.');
-          await this.assertRecordable(tx, supplierId, input);
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            const supplier = await tx.supplier.findUnique({
+              where: { id: supplierId },
+              select: { id: true, taxId: true },
+            });
+            if (!supplier) throw new NotFoundException('Fournisseur introuvable.');
+            if (!supplier.taxId?.trim())
+              throw new ConflictException('Renseignez le NINEA du fournisseur avant de déposer une facture.');
+            const uploader = await tx.user.findUnique({ where: { id: actorId }, select: { fullName: true } });
+            if (!uploader) throw new ForbiddenException('Session utilisateur invalide.');
+            await this.assertRecordable(tx, supplierId, input);
 
-          const row = await tx.supplierInvoice.create({
-            data: {
-              supplierId,
-              uploadedBy: actorId,
-              reference: input.reference,
-              referenceKey: input.referenceKey,
-              issuedAt: input.issuedAt,
-              amount: input.amount,
-              amountHt: input.amountHt,
-              taxAmount: input.taxAmount,
-              taxDeductible: input.taxDeductible,
-              currency: 'XOF',
-              fileName: input.fileName,
-              mimeType: 'application/pdf',
-              sizeBytes: input.sizeBytes,
-              sha256: input.sha256,
-              data: new Uint8Array(input.data),
-              uploadedByName: uploader.fullName,
-            },
-            select: invoiceMetadata,
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              action: 'SUPPLIER_INVOICE_ARCHIVED',
-              entityType: 'SupplierInvoice',
-              entityId: row.id,
-              payload: {
+            const row = await tx.supplierInvoice.create({
+              data: {
                 supplierId,
-                reference: row.reference,
-                issuedAt: row.issuedAt.toISOString(),
-                amount: row.amount?.toFixed(2) ?? null,
-                amountHt: row.amountHt?.toFixed(2) ?? null,
-                taxAmount: row.taxAmount?.toFixed(2) ?? null,
-                taxDeductible: row.taxDeductible,
-                currency: row.currency,
-                sizeBytes: row.sizeBytes,
-                sha256: row.sha256,
+                uploadedBy: actorId,
+                reference: input.reference,
+                referenceKey: input.referenceKey,
+                issuedAt: input.issuedAt,
+                amount: input.amount,
+                amountHt: input.amountHt,
+                taxAmount: input.taxAmount,
+                taxDeductible: input.taxDeductible,
+                currency: 'XOF',
+                fileName: input.fileName,
+                mimeType: 'application/pdf',
+                sizeBytes: input.sizeBytes,
+                sha256: input.sha256,
+                data: new Uint8Array(input.data),
+                uploadedByName: uploader.fullName,
               },
-            },
-          });
-          return this.metadata(row);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+              select: invoiceMetadata,
+            });
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'SUPPLIER_INVOICE_ARCHIVED',
+                entityType: 'SupplierInvoice',
+                entityId: row.id,
+                payload: {
+                  supplierId,
+                  reference: row.reference,
+                  issuedAt: row.issuedAt.toISOString(),
+                  amount: row.amount?.toFixed(2) ?? null,
+                  amountHt: row.amountHt?.toFixed(2) ?? null,
+                  taxAmount: row.taxAmount?.toFixed(2) ?? null,
+                  taxDeductible: row.taxDeductible,
+                  currency: row.currency,
+                  sizeBytes: row.sizeBytes,
+                  sha256: row.sha256,
+                },
+              },
+            });
+            return this.metadata(row);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')

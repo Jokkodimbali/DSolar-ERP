@@ -9,6 +9,8 @@ const labels: Record<string, string> = {
   password: 'mot de passe',
   phone: 'téléphone',
   quantity: 'quantité',
+  refundMethod: 'mode de remboursement',
+  restock: 'remise en stock',
   amount: 'montant',
   unitPrice: 'prix unitaire',
   discount: 'remise',

@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -98,17 +99,19 @@ export class PrismaCatalogueRepository implements CatalogueRepository {
   }
   async setPrice(input: { productId: string; purchasePrice?: string; salePrice: string; validFrom: Date }) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          // Une seule période ouverte par produit. La contrainte SQL unique partielle
-          // documentée dans migrations/ garantit aussi cette règle en concurrence.
-          await tx.productPrice.updateMany({
-            where: { productId: input.productId, validTo: null },
-            data: { validTo: input.validFrom },
-          });
-          return tx.productPrice.create({ data: input });
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            // Une seule période ouverte par produit. La contrainte SQL unique partielle
+            // documentée dans migrations/ garantit aussi cette règle en concurrence.
+            await tx.productPrice.updateMany({
+              where: { productId: input.productId, validTo: null },
+              data: { validTo: input.validFrom },
+            });
+            return tx.productPrice.create({ data: input });
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error: unknown) {
       this.map(error);

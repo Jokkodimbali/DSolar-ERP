@@ -36,7 +36,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 type Action =
   | CashCommand
   | { kind: 'close'; session: CashSession; amount: string }
-  | { kind: 'open'; register: CashRegister; amount: string };
+  | { kind: 'open'; register: CashRegister; amount: string; reason: string };
 type SessionSection = 'situation' | 'movements' | 'reconciliation';
 
 @Component({
@@ -71,6 +71,8 @@ export class TreasuryPage {
   readonly register = signal<CashRegister | null>(null);
   readonly sessionSection = signal<SessionSection>('situation');
   readonly openingRegister = signal<CashRegister | null>(null);
+  readonly openingAmount = signal('');
+  readonly openingReason = signal('');
   readonly cashOperation = signal<'move' | 'transfer' | 'close' | null>(null);
   readonly reversingMovement = signal<CashMovement | null>(null);
   readonly sessions = signal<ReturnType<typeof parseSessionPage> | null>(null);
@@ -296,7 +298,19 @@ export class TreasuryPage {
       !this.activeStores().some((store) => store.id === register.storeId)
     )
       return;
+    this.openingAmount.set((register.lastCounted ?? '').replace(/\.00$/, ''));
+    this.openingReason.set('');
     this.openingRegister.set(register);
+  }
+
+  /** Le fond saisi s’écarte du montant compté à la dernière fermeture : un motif est demandé. */
+  openingDiffers(register: CashRegister): boolean {
+    if (register.lastCounted == null) return false;
+    try {
+      return cents(cashInput(this.openingAmount(), false, true)) !== cents(register.lastCounted);
+    } catch {
+      return false;
+    }
   }
 
   submitCashMove(amount: string, reason: string): void {
@@ -314,8 +328,8 @@ export class TreasuryPage {
     if (this.confirmation()) this.cashOperation.set(null);
   }
 
-  submitOpenSession(register: CashRegister, amount: string): void {
-    this.askOpen(register, amount);
+  submitOpenSession(register: CashRegister, amount: string, reason = ''): void {
+    this.askOpen(register, amount, reason);
     if (this.confirmation()?.kind === 'open') this.openingRegister.set(null);
   }
 
@@ -335,14 +349,21 @@ export class TreasuryPage {
     );
   }
 
-  askOpen(register: CashRegister, amount: string): void {
+  askOpen(register: CashRegister, amount: string, reason = ''): void {
     if (
       !this.canAct() ||
       register.open ||
       !this.activeStores().some((store) => store.id === register.storeId)
     )
       return;
-    this.prepare(() => ({ kind: 'open', register, amount: cashInput(amount, false, true) }));
+    this.prepare(() => {
+      const opening = cashInput(amount, false, true);
+      const motive = reason.trim();
+      const differs = register.lastCounted != null && cents(opening) !== cents(register.lastCounted);
+      if (differs && motive.length < 10)
+        throw new Error('Indiquez le motif de ce fond différent (10 caractères minimum).');
+      return { kind: 'open', register, amount: opening, reason: differs ? motive : '' };
+    });
   }
 
   askClose(amount: string): void {
@@ -409,7 +430,7 @@ export class TreasuryPage {
       this.busy.set(true);
       const request =
         action.kind === 'open'
-          ? this.api.open(action.register.id, action.amount)
+          ? this.api.open(action.register.id, action.amount, action.reason)
           : this.api.close(action.session, action.amount);
       request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: () => this.complete(action.kind === 'open' ? 'Session ouverte.' : 'Session clôturée.'),

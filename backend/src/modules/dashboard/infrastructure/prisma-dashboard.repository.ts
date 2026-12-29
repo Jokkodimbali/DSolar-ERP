@@ -222,6 +222,14 @@ export class PrismaDashboardRepository implements DashboardRepository {
         GROUP BY "createdAt"
         UNION ALL
         SELECT "createdAt" AS date,
+               'reversal'::text AS kind,
+               COALESCE(SUM(amount), 0)::text AS amount,
+               0::integer AS count
+        FROM "CustomerRefund"
+        WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
+        GROUP BY "createdAt"
+        UNION ALL
+        SELECT "createdAt" AS date,
                'order'::text AS kind,
                '0.00'::text AS amount,
                COUNT(*)::integer AS count
@@ -261,6 +269,7 @@ export class PrismaDashboardRepository implements DashboardRepository {
         payments,
         reversals,
         stock,
+        refunds,
       ] = await Promise.all([
         tx.store.count({ where: { status: 'ACTIVE' } }),
         tx.product.count({ where: { id: { not: INSTALLATION_PRODUCT_ID }, active: true } }),
@@ -293,6 +302,7 @@ export class PrismaDashboardRepository implements DashboardRepository {
           },
           orderBy: { name: 'asc' },
         }),
+        tx.customerRefund.aggregate({ _sum: { amount: true } }),
       ]);
       return {
         stores,
@@ -306,6 +316,7 @@ export class PrismaDashboardRepository implements DashboardRepository {
         creditNotes: (credits._sum.amount ?? new Prisma.Decimal(0)).toFixed(2),
         collected: (payments._sum.amount ?? new Prisma.Decimal(0))
           .minus(reversals._sum.amount ?? new Prisma.Decimal(0))
+          .minus(refunds._sum.amount ?? new Prisma.Decimal(0))
           .toFixed(2),
         stock: stock.map((store) => ({
           storeId: store.id,

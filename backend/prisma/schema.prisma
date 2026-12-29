@@ -540,6 +540,7 @@ model ProformaLine {
   lineTotal Decimal @db.Decimal(18,2)
 }
 model SalesOrder {
+  refunds CustomerRefund[]
   id String @id @default(uuid()) @db.Uuid
   number String @unique
   customerId String @db.Uuid
@@ -639,6 +640,7 @@ model CreditNote {
   netAmount Decimal? @db.Decimal(18,2)
   taxAmount Decimal? @db.Decimal(18,2)
   lines CreditNoteLine[]
+  refund CustomerRefund?
   @@index([issuedAt])
 }
 model Payment {
@@ -694,6 +696,21 @@ model PaymentAllocation {
   invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
   amount Decimal @db.Decimal(18,2)
   @@unique([paymentId,invoiceId])
+}
+model CustomerRefund {
+  id String @id @default(uuid()) @db.Uuid
+  creditNoteId String @unique @db.Uuid
+  creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
+  orderId String @db.Uuid
+  order SalesOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  cashMovementId String? @unique @db.Uuid
+  cashMovement CashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+  refundedById String @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([orderId])
+  @@index([createdAt])
 }
 model PaymentReversal {
   id String @id @default(uuid()) @db.Uuid
@@ -773,6 +790,7 @@ model CashSession {
 }
 
 model CashMovement {
+  customerRefund CustomerRefund?
   id String @id @default(uuid()) @db.Uuid
   sessionId String @db.Uuid
   session CashSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
@@ -1117,6 +1135,7 @@ model CreditNoteLine {
   invoiceLine InvoiceLine @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict)
   netAmount Decimal @db.Decimal(18,2)
   taxAmount Decimal @db.Decimal(18,2)
+  quantity Decimal? @db.Decimal(18,3)
   @@unique([creditNoteId, invoiceLineId])
   @@index([invoiceLineId])
 }

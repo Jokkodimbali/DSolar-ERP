@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -246,32 +247,34 @@ export class PrismaNotificationsRepository implements NotificationsPort {
   }
 
   mark(actorId: string, id?: string): Promise<number> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const scope = await this.scope(tx, actorId);
-        if (id && !(await tx.auditLog.findFirst({ where: { AND: [scope, { id }] }, select: { id: true } })))
-          throw new NotFoundException('Notification introuvable.');
-        let marked = 0;
-        for (;;) {
-          const rows = await tx.auditLog.findMany({
-            where: {
-              AND: [scope, ...(id ? [{ id }] : []), { notificationReads: { none: { userId: actorId } } }],
-            },
-            select: { id: true },
-            take: 1000,
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          });
-          if (!rows.length) return marked;
-          const result = await tx.notificationRead.createMany({
-            data: rows.map((row) => ({ userId: actorId, auditId: row.id })),
-            skipDuplicates: true,
-          });
-          if (result.count === 0) throw new Error('Impossible de marquer les notifications.');
-          marked += result.count;
-          if (rows.length < 1000 || id) return marked;
-        }
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
+    return retryWriteConflict(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const scope = await this.scope(tx, actorId);
+          if (id && !(await tx.auditLog.findFirst({ where: { AND: [scope, { id }] }, select: { id: true } })))
+            throw new NotFoundException('Notification introuvable.');
+          let marked = 0;
+          for (;;) {
+            const rows = await tx.auditLog.findMany({
+              where: {
+                AND: [scope, ...(id ? [{ id }] : []), { notificationReads: { none: { userId: actorId } } }],
+              },
+              select: { id: true },
+              take: 1000,
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            });
+            if (!rows.length) return marked;
+            const result = await tx.notificationRead.createMany({
+              data: rows.map((row) => ({ userId: actorId, auditId: row.id })),
+              skipDuplicates: true,
+            });
+            if (result.count === 0) throw new Error('Impossible de marquer les notifications.');
+            marked += result.count;
+            if (rows.length < 1000 || id) return marked;
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
+      ),
     );
   }
 }

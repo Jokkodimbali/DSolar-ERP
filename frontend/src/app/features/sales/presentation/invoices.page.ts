@@ -30,6 +30,7 @@ import { InvoicesApi } from '../infrastructure/invoices.api';
 import { OrderViewApi } from '../infrastructure/order-view.api';
 import { SalesDocumentButtonComponent } from './sales-document-button.component';
 import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { CustomerReturnDialogComponent } from './customer-return-dialog.component';
 
 @Component({
   selector: 'app-invoices-page',
@@ -47,6 +48,7 @@ import { PluralPipe } from '../../../shared/ui/plural.pipe';
     StatusBadgeComponent,
     UiIconComponent,
     SalesDocumentButtonComponent,
+    CustomerReturnDialogComponent,
   ],
   templateUrl: './invoices.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +62,7 @@ export class InvoicesPage {
   private readonly destroy = inject(DestroyRef);
   private readonly router = inject(Router);
   readonly session = inject(SessionService);
+  readonly returning = signal<string | null>(null);
   readonly order = signal<OrderDetail | null>(null);
   readonly linked = signal<Invoice | null>(null);
   readonly checked = signal(false);
@@ -154,6 +157,11 @@ export class InvoicesPage {
           this.error.set(errorMessage(error));
         },
       });
+  }
+
+  returned(saved: boolean, invoiceId: string): void {
+    this.returning.set(null);
+    if (saved) this.open(invoiceId);
   }
 
   open(id: string): void {

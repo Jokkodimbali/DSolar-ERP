@@ -43,8 +43,8 @@ export class TreasuryService {
     return this.repository.rename(register, name.trim(), actor);
   }
 
-  open(register: string, amount: string, actor: string) {
-    return this.repository.open(register, this.money(amount), actor);
+  open(register: string, amount: string, actor: string, reason?: string) {
+    return this.repository.open(register, this.money(amount), actor, reason);
   }
 
   move(session: string, amount: string, reason: string, key: string, actor: string) {

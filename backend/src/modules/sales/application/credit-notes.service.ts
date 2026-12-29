@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CreditAllocation } from '../domain/credit-tax';
-import { CREDIT_NOTES_REPOSITORY, CreditNotesRepository } from './credit-notes.port';
+import { CREDIT_NOTES_REPOSITORY, CreditNotesRepository, CustomerReturnInput } from './credit-notes.port';
 
 @Injectable()
 export class CreditNotesService {
@@ -8,6 +8,14 @@ export class CreditNotesService {
 
   list(invoiceId: string, actorId: string) {
     return this.creditNotes.list(invoiceId, actorId);
+  }
+
+  returnOptions(invoiceId: string, actorId: string) {
+    return this.creditNotes.returnOptions(invoiceId, actorId);
+  }
+
+  customerReturn(invoiceId: string, actorId: string, input: CustomerReturnInput) {
+    return this.creditNotes.customerReturn(invoiceId, actorId, input);
   }
 
   preview(invoiceId: string, actorId: string, lines: CreditAllocation[]) {

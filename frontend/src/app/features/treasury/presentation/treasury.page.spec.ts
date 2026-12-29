@@ -53,3 +53,37 @@ describe('TreasuryPage', () => {
     expect(sessions).toHaveBeenCalledWith('caisse-1', 1);
   });
 });
+
+describe('TreasuryPage, ouverture de caisse', () => {
+  const closed = { ...register, open: null, lastCounted: '2600.00' } as CashRegister;
+  const ready = () => {
+    const { page } = setup();
+    page.loading.set(false);
+    page.stores.set([{ id: 'magasin-1', name: 'Dépôt Dakar', status: 'ACTIVE' }] as never);
+    page.openSessionCreation(closed);
+    return page;
+  };
+
+  it('propose le montant compté à la dernière fermeture', () => {
+    const page = ready();
+    expect(page.openingAmount()).toBe('2600');
+    expect(page.openingDiffers(closed)).toBe(false);
+    page.openingAmount.set('2600,00');
+    expect(page.openingDiffers(closed)).toBe(false);
+  });
+
+  it('exige un motif pour un fond différent', () => {
+    const page = ready();
+    page.openingAmount.set('100');
+    expect(page.openingDiffers(closed)).toBe(true);
+    page.askOpen(closed, '100', 'banque');
+    expect(page.confirmation()).toBeNull();
+    expect(page.error()).toContain('motif');
+    page.askOpen(closed, '100', 'Dépôt de 2500 FCFA en banque');
+    expect(page.confirmation()).toMatchObject({
+      kind: 'open',
+      amount: '100',
+      reason: 'Dépôt de 2500 FCFA en banque',
+    });
+  });
+});

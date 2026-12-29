@@ -118,7 +118,11 @@
     >
     @if (invoice.status === 'ISSUED') {
     <a class="secondary" [routerLink]="['/ventes/factures', invoice.id, 'avoirs']">Avoirs de la facture</a>
-    } @if (invoice.status === 'DRAFT' && session.can('sales.manage')) {
+    @if (session.can('users.manage')) {
+    <button type="button" class="secondary" (click)="returning.set(invoice.id)">
+      <app-ui-icon name="refresh" /> Retour client
+    </button>
+    } } @if (invoice.status === 'DRAFT' && session.can('sales.manage')) {
     <button
       type="button"
       class="primary"
@@ -139,6 +143,8 @@
     } }
   </div>
 </section>
+} @if (returning(); as invoiceId) {
+<app-customer-return-dialog [invoiceId]="invoiceId" (closed)="returned($event, invoiceId)" />
 } @if (pending(); as action) {
 <app-confirm
   [heading]="action === 'create' ? 'Créer la facture ?' : action === 'issue' ? 'Émettre la facture ?' : 'Annuler le brouillon ?'"

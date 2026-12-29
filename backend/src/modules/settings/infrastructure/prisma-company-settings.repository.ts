@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -66,47 +67,52 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
 
   async save(actorId: string, expectedRevision: number, input: CompanySettingsInput) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          await this.authorize(tx, actorId);
-          const current = await tx.companySettings.findFirst({
-            orderBy: { revision: 'desc' },
-            select: { revision: true },
-          });
-          if ((current?.revision ?? 0) !== expectedRevision)
-            throw new ConflictException('Les paramètres ont changé. Rechargez la dernière version.');
-          if (input.logoUrl) {
-            const id = input.logoUrl.split('/').pop();
-            if (
-              !id ||
-              !(await tx.imageAsset.findFirst({ where: { id, kind: 'COMPANY_LOGO' }, select: { id: true } }))
-            )
-              throw new ConflictException('Le logo téléversé est introuvable.');
-          }
-          for (const [url, kind, label] of [
-            [input.stampUrl, 'COMPANY_STAMP', 'Le cachet'],
-            [input.signatureUrl, 'COMPANY_SIGNATURE', 'La signature'],
-          ] as const) {
-            if (!url) continue;
-            const id = url.split('/').pop();
-            if (!id || !(await tx.imageAsset.findFirst({ where: { id, kind }, select: { id: true } })))
-              throw new ConflictException(`${label} téléversé est introuvable.`);
-          }
-          const created = await tx.companySettings.create({
-            data: { ...input, revision: expectedRevision + 1 },
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              action: 'COMPANY_SETTINGS_UPDATED',
-              entityType: 'CompanySettings',
-              entityId: created.id,
-              payload: { revision: created.revision },
-            },
-          });
-          return { ...created, defaultTaxRate: created.defaultTaxRate.toFixed(4) };
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            await this.authorize(tx, actorId);
+            const current = await tx.companySettings.findFirst({
+              orderBy: { revision: 'desc' },
+              select: { revision: true },
+            });
+            if ((current?.revision ?? 0) !== expectedRevision)
+              throw new ConflictException('Les paramètres ont changé. Rechargez la dernière version.');
+            if (input.logoUrl) {
+              const id = input.logoUrl.split('/').pop();
+              if (
+                !id ||
+                !(await tx.imageAsset.findFirst({
+                  where: { id, kind: 'COMPANY_LOGO' },
+                  select: { id: true },
+                }))
+              )
+                throw new ConflictException('Le logo téléversé est introuvable.');
+            }
+            for (const [url, kind, label] of [
+              [input.stampUrl, 'COMPANY_STAMP', 'Le cachet'],
+              [input.signatureUrl, 'COMPANY_SIGNATURE', 'La signature'],
+            ] as const) {
+              if (!url) continue;
+              const id = url.split('/').pop();
+              if (!id || !(await tx.imageAsset.findFirst({ where: { id, kind }, select: { id: true } })))
+                throw new ConflictException(`${label} téléversé est introuvable.`);
+            }
+            const created = await tx.companySettings.create({
+              data: { ...input, revision: expectedRevision + 1 },
+            });
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'COMPANY_SETTINGS_UPDATED',
+                entityType: 'CompanySettings',
+                entityId: created.id,
+                payload: { revision: created.revision },
+              },
+            });
+            return { ...created, defaultTaxRate: created.defaultTaxRate.toFixed(4) };
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))

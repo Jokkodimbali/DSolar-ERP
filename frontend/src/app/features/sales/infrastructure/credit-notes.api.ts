@@ -11,6 +11,7 @@ import {
   type CreditCommand,
   type CreditLineInput,
 } from '../domain/credit-note.contract';
+import { parseReturnOptions, parseReturnResult, type CustomerReturnCommand } from '../domain/customer-return';
 
 @Injectable({ providedIn: 'root' })
 export class CreditNotesApi {
@@ -27,6 +28,12 @@ export class CreditNotesApi {
     return this.http
       .get<unknown>(this.path(invoiceId))
       .pipe(map((value) => parseCreditNotes(value, invoiceId)));
+  }
+  returnOptions(invoiceId: string) {
+    return this.http.get<unknown>(this.path(invoiceId) + '/returns/options').pipe(map(parseReturnOptions));
+  }
+  customerReturn(invoiceId: string, command: CustomerReturnCommand) {
+    return this.http.post<unknown>(this.path(invoiceId) + '/returns', command).pipe(map(parseReturnResult));
   }
   preview(invoiceId: string, lines: CreditLineInput[]) {
     return this.http

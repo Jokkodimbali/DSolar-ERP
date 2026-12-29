@@ -5,6 +5,8 @@ describe('CreditNotesService', () => {
   const repository: jest.Mocked<CreditNotesRepository> = {
     list: jest.fn(),
     preview: jest.fn(),
+    returnOptions: jest.fn(),
+    customerReturn: jest.fn(),
     issue: jest.fn(),
   };
   const service = new CreditNotesService(repository);

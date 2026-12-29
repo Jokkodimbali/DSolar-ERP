@@ -23,11 +23,15 @@ import { validationPayment, type ValidationPayment } from '../domain/validation-
           <legend class="sr-only">Paiement</legend>
           <label>
             <input type="radio" name="mode" [checked]="mode() === 'FULL'" (change)="mode.set('FULL')" />
-            <span><strong>Paiement total</strong><small>Le ticket de caisse est imprimé.</small></span>
+            <span
+              ><strong>Paiement total</strong><small>La facture est émise et le ticket imprimé.</small></span
+            >
           </label>
           <label>
             <input type="radio" name="mode" [checked]="mode() === 'PARTIAL'" (change)="mode.set('PARTIAL')" />
-            <span><strong>En 2 tranches</strong><small>Le ticket sort quand le solde est payé.</small></span>
+            <span
+              ><strong>En 2 tranches</strong><small>Facture et ticket quand le solde est payé.</small></span
+            >
           </label>
         </fieldset>
         @if (mode() === 'PARTIAL') {

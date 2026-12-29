@@ -38,11 +38,27 @@
       <h2>Ouvrir une session — {{ target.name }}</h2>
       <form
         class="ui-form-grid finance-form"
-        (submit)="$event.preventDefault(); submitOpenSession(target, opening.value)"
+        (submit)="$event.preventDefault(); submitOpenSession(target, opening.value, openingReason())"
       >
         <label class="ui-field ui-form-span"
-          >Fond de caisse (FCFA)<input #opening inputmode="decimal" maxlength="19" required
+          >Fond de caisse (FCFA)<input
+            #opening
+            inputmode="decimal"
+            maxlength="19"
+            required
+            [value]="openingAmount()"
+            (input)="openingAmount.set(opening.value)"
         /></label>
+        @if (target.lastCounted != null) {
+        <p class="ui-form-span">Montant compté à la dernière fermeture : {{ money(target.lastCounted) }}.</p>
+        } @if (openingDiffers(target)) {
+        <label class="ui-field ui-form-span"
+          >Motif du montant différent (10 caractères minimum)<input
+            maxlength="500"
+            required
+            (input)="openingReason.set($any($event.target).value)"
+        /></label>
+        }
         <div class="ui-actions ui-form-span">
           <button type="submit" class="primary" [disabled]="loading() || busy() || !!confirmation()">
             Ouvrir la caisse

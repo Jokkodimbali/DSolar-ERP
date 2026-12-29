@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -72,52 +73,54 @@ export class PrismaStoreRepository implements StoreRepository {
   }
   async setStatus(id: string, status: 'ACTIVE' | 'INACTIVE', actorId?: string) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          // Sérialise les changements de statut concurrents sur un même magasin.
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
-          const store = await tx.store.findUnique({ where: { id } });
-          if (!store) throw new NotFoundException('Magasin introuvable.');
-          if (store.status === status) return store;
-          if (status === 'INACTIVE') {
-            const [stocks, pendingTransfers] = await Promise.all([
-              tx.storeStock.count({
-                where: {
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            // Sérialise les changements de statut concurrents sur un même magasin.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+            const store = await tx.store.findUnique({ where: { id } });
+            if (!store) throw new NotFoundException('Magasin introuvable.');
+            if (store.status === status) return store;
+            if (status === 'INACTIVE') {
+              const [stocks, pendingTransfers] = await Promise.all([
+                tx.storeStock.count({
+                  where: {
+                    storeId: id,
+                    OR: [{ quantity: { gt: 0 } }, { reserved: { gt: 0 } }],
+                  },
+                }),
+                tx.stockTransfer.count({
+                  where: {
+                    OR: [{ originId: id }, { destinationId: id }],
+                    status: { in: ['DRAFT', 'APPROVED', 'SHIPPED'] },
+                  },
+                }),
+              ]);
+              if (stocks > 0)
+                throw new ConflictException(
+                  'Impossible de désactiver un magasin contenant du stock ou des réservations.',
+                );
+              if (pendingTransfers > 0)
+                throw new ConflictException(
+                  'Impossible de désactiver un magasin avec des transferts en cours.',
+                );
+            }
+            const updated = await tx.store.update({ where: { id }, data: { status } });
+            if (actorId)
+              await tx.auditLog.create({
+                data: {
+                  actorId,
+                  action: status === 'ACTIVE' ? 'STORE_ACTIVATED' : 'STORE_DEACTIVATED',
+                  entityType: 'Store',
+                  entityId: id,
                   storeId: id,
-                  OR: [{ quantity: { gt: 0 } }, { reserved: { gt: 0 } }],
+                  payload: { previousStatus: store.status, newStatus: status },
                 },
-              }),
-              tx.stockTransfer.count({
-                where: {
-                  OR: [{ originId: id }, { destinationId: id }],
-                  status: { in: ['DRAFT', 'APPROVED', 'SHIPPED'] },
-                },
-              }),
-            ]);
-            if (stocks > 0)
-              throw new ConflictException(
-                'Impossible de désactiver un magasin contenant du stock ou des réservations.',
-              );
-            if (pendingTransfers > 0)
-              throw new ConflictException(
-                'Impossible de désactiver un magasin avec des transferts en cours.',
-              );
-          }
-          const updated = await tx.store.update({ where: { id }, data: { status } });
-          if (actorId)
-            await tx.auditLog.create({
-              data: {
-                actorId,
-                action: status === 'ACTIVE' ? 'STORE_ACTIVATED' : 'STORE_DEACTIVATED',
-                entityType: 'Store',
-                entityId: id,
-                storeId: id,
-                payload: { previousStatus: store.status, newStatus: status },
-              },
-            });
-          return updated;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 },
+              });
+            return updated;
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 },
+        ),
       );
     } catch (error: unknown) {
       this.handle(error);

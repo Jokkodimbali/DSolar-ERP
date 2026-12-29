@@ -2,7 +2,7 @@ import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
@@ -28,6 +28,14 @@ class TreasuryAmountDto {
   @MaxLength(20)
   @SwaggerField({ type: String, maxLength: 20 })
   amount!: string;
+}
+class TreasuryOpeningDto extends TreasuryAmountDto {
+  /** Obligatoire quand le fond diffère du montant compté à la dernière fermeture. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @SwaggerField({ type: String, maxLength: 500, required: false })
+  reason?: string;
 }
 class TreasuryMovementDto extends TreasuryAmountDto {
   @IsString()
@@ -133,10 +141,10 @@ export class TreasuryController {
   @SuccessMessage('Session de caisse ouverte.')
   open(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: TreasuryAmountDto,
+    @Body() dto: TreasuryOpeningDto,
     @CurrentUserId() actor: string,
   ) {
-    return this.service.open(id, dto.amount, actor);
+    return this.service.open(id, dto.amount, actor, dto.reason);
   }
 
   @Post('sessions/:id/movements')

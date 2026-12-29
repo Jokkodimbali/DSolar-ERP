@@ -134,7 +134,7 @@ integration('Trésorerie sur PostgreSQL réel', () => {
       await expect(
         payments.reverse(order.id, payment.id, admin.id, 'Remboursement client CI'),
       ).rejects.toBeInstanceOf(ConflictException);
-      const refundSession = await repo.open(second.id, '50', admin.id);
+      const refundSession = await repo.open(second.id, '50', admin.id, 'Appoint ajouté au fond de caisse');
       await payments.reverse(order.id, payment.id, admin.id, 'Remboursement client CI');
       const refund = await prisma.cashMovement.findUniqueOrThrow({
         where: { reversalOfId: received.id },

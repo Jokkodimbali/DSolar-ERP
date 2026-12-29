@@ -37,6 +37,8 @@ function lineTax(line: {
   return line.lineTotal.minus(net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
 }
 
+import { bestEffort } from './best-effort';
+
 @Injectable()
 export class SalesRecordsService {
   constructor(
@@ -185,9 +187,19 @@ export class SalesRecordsService {
       .gte(order.total);
   }
 
-  /** Crée le ticket d’une vente soldée ; un paiement partiel n’en a pas. */
+  /** Archive le PDF des factures émises, puis crée le ticket d’une vente soldée. */
   async ticketIfPaid(orderId: string, actorId: string) {
-    return (await this.isPaid(orderId)) ? this.createTicket(orderId, actorId) : null;
+    if (!(await this.isPaid(orderId))) return null;
+    await bestEffort(this.archiveOrderInvoices(orderId, actorId), `Archive des factures de ${orderId}`);
+    return this.createTicket(orderId, actorId);
+  }
+
+  private async archiveOrderInvoices(orderId: string, actorId: string) {
+    const invoices = await this.prisma.invoice.findMany({
+      where: { orderId, status: 'ISSUED' },
+      select: { id: true },
+    });
+    for (const invoice of invoices) await this.archive('INVOICE', invoice.id, actorId);
   }
 
   async orderTicket(orderId: string, actorId: string) {

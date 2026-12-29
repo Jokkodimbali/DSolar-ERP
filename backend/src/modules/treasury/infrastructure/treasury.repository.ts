@@ -1,3 +1,4 @@
+import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { randomUUID } from 'node:crypto';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -6,6 +7,7 @@ import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagin
 import { TreasuryPort } from '../application/treasury.port';
 import { validCashAmount } from '../domain/cash-amount';
 import { conflictMessage } from '../../../shared/unique-conflict';
+import { francs } from '../../../shared/french-money';
 
 @Injectable()
 export class TreasuryRepository implements TreasuryPort {
@@ -20,12 +22,14 @@ export class TreasuryRepository implements TreasuryPort {
 
   private async transaction<T>(actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          await this.admin(tx, actor);
-          return work(tx);
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            await this.admin(tx, actor);
+            return work(tx);
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        ),
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(error.code))
@@ -40,15 +44,26 @@ export class TreasuryRepository implements TreasuryPort {
     storeId: string,
     action: string,
     id: string,
+    payload?: Prisma.InputJsonValue,
   ) {
     await tx.auditLog.create({
-      data: { actorId: actor, storeId, action, entityType: 'Treasury', entityId: id },
+      data: { actorId: actor, storeId, action, entityType: 'Treasury', entityId: id, payload },
     });
   }
 
+  /** Dernier montant compté d’une caisse : le fond attendu à la prochaine ouverture. */
+  private async lastCounted(tx: Prisma.TransactionClient, registerId: string) {
+    const previous = await tx.cashSession.findFirst({
+      where: { registerId, closedAt: { not: null }, counted: { not: null } },
+      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
+      select: { counted: true },
+    });
+    return previous?.counted ?? null;
+  }
+
   list(actor: string) {
-    return this.transaction(actor, (tx) =>
-      tx.cashRegister.findMany({
+    return this.transaction(actor, async (tx) => {
+      const registers = await tx.cashRegister.findMany({
         select: {
           id: true,
           storeId: true,
@@ -68,8 +83,14 @@ export class TreasuryRepository implements TreasuryPort {
             },
           },
         },
-      }),
-    );
+      });
+      return Promise.all(
+        registers.map(async (register) => ({
+          ...register,
+          lastCounted: (await this.lastCounted(tx, register.id))?.toFixed(2) ?? null,
+        })),
+      );
+    });
   }
 
   sessions(register: string, actor: string, query: ListCriteria) {
@@ -169,17 +190,30 @@ export class TreasuryRepository implements TreasuryPort {
     });
   }
 
-  open(register: string, amount: string, actor: string) {
+  open(register: string, amount: string, actor: string, reason?: string) {
     return this.transaction(actor, async (tx) => {
       if (!validCashAmount(amount)) throw new ConflictException('Montant d’ouverture invalide.');
       const cash = await tx.cashRegister.findFirst({
         where: { id: register, store: { status: 'ACTIVE' } },
       });
       if (!cash) throw new NotFoundException('Caisse introuvable.');
+      const previous = await this.lastCounted(tx, register);
+      const motive = reason?.trim() ?? '';
+      const differs = previous !== null && !previous.equals(amount);
+      if (differs && motive.length < 10)
+        throw new ConflictException(
+          'Le fond doit reprendre le montant compté à la fermeture (' +
+            francs(previous) +
+            '). Pour un montant différent, indiquez un motif d’au moins 10 caractères.',
+        );
       const result = await tx.cashSession.create({
         data: { registerId: register, opening: amount, openedBy: actor },
       });
-      await this.audit(tx, actor, cash.storeId, 'CASH_SESSION_OPENED', result.id);
+      await this.audit(tx, actor, cash.storeId, 'CASH_SESSION_OPENED', result.id, {
+        opening: new Prisma.Decimal(amount).toFixed(2),
+        previousCounted: previous?.toFixed(2) ?? null,
+        ...(differs ? { reason: motive } : {}),
+      });
       return result;
     });
   }
@@ -325,6 +359,7 @@ export class TreasuryRepository implements TreasuryPort {
           expenseRefund: true,
           supplierPayment: true,
           supplierPaymentReversal: true,
+          customerRefund: true,
         },
       });
       if (!original) throw new NotFoundException('Mouvement introuvable.');
@@ -332,6 +367,7 @@ export class TreasuryRepository implements TreasuryPort {
         original.transferKey ||
         original.reversalOfId ||
         original.paymentId ||
+        original.customerRefund ||
         original.expensePayment ||
         original.expenseRefund ||
         original.supplierPayment ||

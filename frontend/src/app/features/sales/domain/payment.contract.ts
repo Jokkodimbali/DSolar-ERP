@@ -57,6 +57,7 @@ export function parsePaymentSummary(value: unknown, orderId: string) {
   const netTotal = amount(row['netTotal']);
   const paid = amount(row['paid']);
   const remaining = amount(row['remaining']);
+  const refunded = amount(row['refunded'] ?? '0.00');
   const payments = row['payments'].map((raw: unknown) => {
     const payment = record(raw);
     const installmentNumber = payment['installmentNumber'];
@@ -99,7 +100,8 @@ export function parsePaymentSummary(value: unknown, orderId: string) {
     new Set(payments.map((item) => item.installmentNumber)).size !== payments.length ||
     paymentCents(total) - paymentCents(credited) !== paymentCents(netTotal) ||
     paymentCents(netTotal) - paymentCents(paid) !== paymentCents(remaining) ||
-    active.reduce((sum, item) => sum + paymentCents(item.amount), 0n) !== paymentCents(paid) ||
+    active.reduce((sum, item) => sum + paymentCents(item.amount), 0n) - paymentCents(refunded) !==
+      paymentCents(paid) ||
     (activeInstallments === 2 && paymentCents(remaining) !== 0n) ||
     canRecord !==
       (['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(orderStatus) &&
@@ -115,6 +117,7 @@ export function parsePaymentSummary(value: unknown, orderId: string) {
     netTotal,
     paid,
     remaining,
+    refunded,
     activeInstallments,
     canRecord,
     nextPaymentMustSettle,
