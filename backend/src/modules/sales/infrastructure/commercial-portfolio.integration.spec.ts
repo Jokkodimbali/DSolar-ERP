@@ -124,6 +124,77 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     ).toEqual([awa, awa, awa, awa]);
   });
 
+  it('laisse chaque commercial retrouver un client déjà enregistré et lui vendre sans attribution', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const digits = '77' + String(Math.floor(1e6 + Math.random() * 9e6));
+    const phone = digits.replace(/^(..)(...)(..)(..)$/, '$1 $2 $3 $4');
+    const hers = await customers.create(
+      { name: `Société Élevage ${tag}`, phone, email: `${tag}@example.test`, taxId: `00 ${tag} 2V3` },
+      awa,
+    );
+    const free = await customerOf(admin, 'Sans responsable ' + tag);
+    type Row = { id: string; phone: string | null; commercialId: string | null };
+    const found = async (actorId: string, text?: string) =>
+      (await search.search('customers', actorId, { search: text, limit: 100 })).items as Row[];
+    const ids = async (actorId: string, text?: string) => (await found(actorId, text)).map((row) => row.id);
+
+    // La recherche ignore accents, majuscules, ordre des mots, espaces et indicatif.
+    for (const text of [
+      `elevage ${tag}`,
+      `${tag} SOCIETE`,
+      phone,
+      digits,
+      `+221 ${digits}`,
+      `+221 ${phone.slice(0, 6)}`,
+      `${tag}@EXAMPLE.test`,
+      `00${tag}2v3`,
+    ])
+      expect(await ids(ibou, text)).toContain(hers.id);
+    expect(await ids(ibou, 'responsable ' + tag)).toEqual([free.id]);
+    expect(await ids(ibou, 'introuvable ' + tag)).toEqual([]);
+    // Sans recherche, il ne parcourt pas le fichier clients de toute l’équipe.
+    expect(await ids(ibou)).not.toContain(hers.id);
+    // Il voit les coordonnées, jamais quel collègue suit le client.
+    expect((await found(ibou, digits))[0]).toMatchObject({ phone, commercialId: null, commercial: null });
+    expect((await found(awa, digits))[0]).toMatchObject({ commercialId: awa, commercial: { id: awa } });
+    expect(await customers.find(hers.id, ibou)).toMatchObject({
+      phone,
+      commercialId: null,
+      commercial: null,
+    });
+
+    // La vente est à celui qui la fait ; la fiche reste à son responsable.
+    const order = await sell(ibou, hers.id, partial);
+    const invoice = (await invoices.createFromOrder(order.id, ibou)) as { id: string };
+    const draft = await quote(ibou, free.id);
+    const lines = [{ productId, storeId, quantity: 1, unitPrice: 1000, discount: 0, taxRate: 0 }];
+    await proformas.update(draft.id, { customerId: hers.id, lines }, ibou);
+    await proformas.update(draft.id, { customerId: hers.id, lines }, admin);
+    const reminder = await workspace.createReminder(ibou, {
+      customerId: hers.id,
+      orderId: order.id,
+      dueAt: today,
+      note: 'Rappeler le solde',
+    });
+    expect(
+      [
+        order,
+        reminder,
+        await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } }),
+        await prisma.proforma.findUniqueOrThrow({ where: { id: draft.id } }),
+        await prisma.customer.findUniqueOrThrow({ where: { id: hers.id } }),
+        await prisma.customer.findUniqueOrThrow({ where: { id: free.id } }),
+      ].map((row) => row.commercialId),
+    ).toEqual([ibou, ibou, ibou, ibou, awa, null]);
+    expect(await ids(ibou)).toContain(hers.id);
+    expect(await orders.find(order.id, awa)).toBeNull();
+    expect(await proformas.find(draft.id, awa)).toBeNull();
+    expect((await search.search('orders', awa, { customerId: hers.id })).pagination.total).toBe(0);
+    await expect(customers.update(hers.id, { name: 'Volé' }, ibou)).rejects.toBeInstanceOf(NotFoundException);
+    // L’administrateur vend au nom du responsable du client.
+    expect((await sell(admin, hers.id, full)).commercialId).toBe(awa);
+  });
+
   it('ne recrée pas un client qui existe déjà', async () => {
     const tag = randomUUID().slice(0, 6);
     const phone = '77 ' + String(Math.floor(1e6 + Math.random() * 9e6));
@@ -138,10 +209,15 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     );
     await expect(again({ name: 'Autre ' + tag, email: email.toUpperCase() })).rejects.toThrow(name);
     await expect(again({ name: `  societe  elevage ${tag}` })).rejects.toThrow(ConflictException);
-    // Un collègue est prévenu sans apprendre le nom enregistré ni celui du responsable.
+    // Un collègue apprend quelle fiche utiliser, sans devoir passer par l’administrateur.
     const refusal = again({ name: 'Autre ' + tag, phone }, ibou);
-    await expect(refusal).rejects.toThrow('demandez à l’administrateur');
-    await expect(refusal).rejects.not.toThrow(name);
+    await expect(refusal).rejects.toThrow(name);
+    await expect(refusal).rejects.not.toThrow('administrateur');
+    const sameTaxId = { name: 'NINEA ' + tag, taxId: `${tag} 2V3` };
+    await again(sameTaxId);
+    await expect(again({ ...sameTaxId, name: 'Autre NINEA ' + tag }, ibou)).rejects.not.toThrow(
+      'administrateur',
+    );
     // Deux personnes de même nom se distinguent par leur téléphone.
     const other = await again({ name, phone: '76 ' + String(Math.floor(1e6 + Math.random() * 9e6)) });
     await expect(customers.update(other.id, { phone }, awa)).rejects.toThrow(ConflictException);
@@ -167,7 +243,6 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
       lines: [{ productId: line.productId, storeId, quantity: '1' }],
     })) as { id: string };
 
-    expect(await customers.find(customer.id, ibou)).toBeNull();
     expect((await customers.list(ibou)).map((row) => row.id)).not.toContain(customer.id);
     expect(await proformas.find(draft.id, ibou)).toBeNull();
     expect(await orders.find(order.id, ibou)).toBeNull();
@@ -183,7 +258,6 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     expect(await documents.find('PROFORMA', draft.id, ibou)).toBeNull();
 
     const refused = [
-      () => quote(ibou, customer.id),
       () => orders.validate(draft.id, ibou, full),
       () => orders.cancel(order.id, ibou),
       () => payments.list(order.id, ibou),
@@ -199,10 +273,17 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
       () => records.orderTicket(order.id, ibou),
       () => records.archive('PROFORMA', draft.id, ibou),
       () => workspace.setPaymentDueAt(ibou, order.id, today),
-      () => workspace.createReminder(ibou, { customerId: customer.id, dueAt: today, note: 'Appeler' }),
       () => workspace.dashboard(ibou, month, awa),
     ];
     for (const attempt of refused) await expect(attempt()).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      workspace.createReminder(ibou, {
+        customerId: customer.id,
+        orderId: order.id,
+        dueAt: today,
+        note: 'Appeler',
+      }),
+    ).rejects.toThrow('n’appartient pas');
     await expect(customers.update(customer.id, { name: 'Volé' }, ibou)).rejects.toThrow();
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: customer.id } })).name).toBe(
       customer.name,
@@ -244,13 +325,25 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     const invoice = (await invoices.createFromOrder(open.id, awa)) as { id: string };
     await invoices.issue(invoice.id, awa);
 
+    const fatou = await user('Fatou Collègue', 'COMMERCIAL');
+    const gone = await user('Modou Parti', 'COMMERCIAL');
+    const kept = await sell(fatou, customer.id, partial);
+    const keptDraft = await quote(fatou, customer.id);
+    await workspace.createReminder(fatou, { customerId: customer.id, dueAt: today, note: 'Appeler' });
+    const orphan = await sell(gone, customer.id, partial);
+    await prisma.user.update({ where: { id: gone }, data: { status: 'DISABLED' } });
+
     await workspace.assignCustomer(admin, customer.id, ibou);
 
+    expect(await orders.find(kept.id, fatou)).not.toBeNull();
+    expect(await proformas.find(keptDraft.id, fatou)).not.toBeNull();
+    expect((await workspace.dashboard(fatou, month)).reminders).toHaveLength(1);
+    expect(await orders.find(orphan.id, ibou)).not.toBeNull();
     expect(await orders.find(open.id, ibou)).not.toBeNull();
     expect(await proformas.find(draft.id, ibou)).not.toBeNull();
     expect(await invoices.find(invoice.id, ibou)).not.toBeNull();
     expect(await orders.find(open.id, awa)).toBeNull();
-    expect(await customers.find(customer.id, awa)).toBeNull();
+    expect(await customers.find(customer.id, ibou)).toMatchObject({ commercialId: ibou });
     expect(await orders.find(paid.id, awa)).not.toBeNull();
     expect(await orders.find(paid.id, ibou)).toBeNull();
     // La facture émise reste intouchable pour tout le reste.
@@ -263,7 +356,7 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     );
   });
 
-  it('garde un seul responsable quand le client change de main pendant des ventes', async () => {
+  it('garde un seul vendeur par vente quand le client change de main au même instant', async () => {
     for (let round = 0; round < 8; round += 1) {
       const customer = await customerOf(awa);
       const [first, second] = [await quote(awa, customer.id), await quote(awa, customer.id)];
@@ -276,14 +369,19 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
         orders.validate(second.id, awa, partial),
       ]);
       expect(assignment.status).toBe('fulfilled');
-      const where = { customerId: customer.id };
-      const owners = [
-        await prisma.proforma.findMany({ where }),
-        await prisma.salesOrder.findMany({ where }),
-        await prisma.invoice.findMany({ where }),
-        await prisma.commercialReminder.findMany({ where }),
-      ].map((rows) => rows.map((row) => row.commercialId === ibou));
-      expect(owners.flat()).not.toContain(false);
+      const sales = await prisma.salesOrder.findMany({
+        where: { customerId: customer.id },
+        include: { proforma: true, invoices: true },
+      });
+      for (const { commercialId, proforma, invoices: billed } of sales) {
+        expect([awa, ibou]).toContain(commercialId);
+        expect([proforma, ...billed].map((row) => row?.commercialId)).toEqual(
+          [proforma, ...billed].map(() => commercialId),
+        );
+      }
+      // Les devis ouverts avant l’attribution ont suivi le client, vendus ou non.
+      for (const { id } of [first, second])
+        expect((await prisma.proforma.findUniqueOrThrow({ where: { id } })).commercialId).toBe(ibou);
     }
   });
 
@@ -310,6 +408,7 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     expect(await ids(admin, {})).toEqual(expect.arrayContaining([free.id, hers.id]));
     expect(await ids(admin, { status: 'UNASSIGNED' })).toEqual([free.id]);
     expect(await ids(admin, { commercialId: awa })).toEqual([hers.id]);
+    await quote(ibou, hers.id);
     expect(await ids(ibou, { status: 'UNASSIGNED' })).toEqual([]);
     expect(await ids(ibou, { commercialId: awa })).toEqual([]);
     expect(await ids(awa, { status: 'UNASSIGNED' })).toEqual([]);
