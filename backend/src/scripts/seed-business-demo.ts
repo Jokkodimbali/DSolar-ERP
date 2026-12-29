@@ -297,18 +297,23 @@ async function seed(app: INestApplicationContext): Promise<void> {
       0,
     );
     plan(purchase.day, 9, name, async () => {
-      const order = (await orders.create(
-        {
-          number: 'BC-DEMO-' + purchase.number,
-          supplierId: suppliers[purchase.supplier],
-          lines: wanted.map(({ item, perStore }) => ({
-            productId: item.id,
-            quantity: perStore[0] + perStore[1],
-            unitCost: item.purchase,
-          })),
-        },
-        adminId,
-      )) as Saved;
+      const number = 'BC-DEMO-' + purchase.number;
+      const order =
+        (await prisma.purchaseOrder.findUnique({ where: { number } })) ??
+        ((await orders.create(
+          {
+            number,
+            supplierId: suppliers[purchase.supplier],
+            lines: wanted.map(({ item, perStore }) => ({
+              productId: item.id,
+              quantity: perStore[0] + perStore[1],
+              unitCost: item.purchase,
+            })),
+          },
+          adminId,
+        )) as Saved & { status: string });
+      // Une étape coupée entre la création et la confirmation reprend où elle s’est arrêtée.
+      if (order.status !== 'DRAFT') return { id: order.id };
       if (purchase.state === 'CANCELLED') await orders.cancel(order.id, adminId);
       else if (purchase.state !== 'DRAFT') await orders.confirm(order.id, adminId);
       return { id: order.id };
@@ -316,22 +321,25 @@ async function seed(app: INestApplicationContext): Promise<void> {
     purchase.received?.forEach((day, store) => {
       if (day === undefined) return;
       plan(day, 10, `${name}:receipt:${store}`, async () => {
-        const receipt = (await receipts.create(
-          {
-            number: `BR-DEMO-${purchase.number}-${store + 1}`,
-            purchaseOrderId: (await result<Saved>(name)).id,
-            storeId: stores[store].id,
-            lines: wanted
-              .filter((row) => row.perStore[store] > 0)
-              .map(({ item, perStore }) => ({
-                productId: item.id,
-                quantity: perStore[store],
-                unitCost: item.purchase,
-              })),
-          },
-          adminId,
-        )) as Saved;
-        await receipts.confirm(receipt.id, adminId);
+        const number = `BR-DEMO-${purchase.number}-${store + 1}`;
+        const receipt =
+          (await prisma.goodsReceipt.findUnique({ where: { number } })) ??
+          ((await receipts.create(
+            {
+              number,
+              purchaseOrderId: (await result<Saved>(name)).id,
+              storeId: stores[store].id,
+              lines: wanted
+                .filter((row) => row.perStore[store] > 0)
+                .map(({ item, perStore }) => ({
+                  productId: item.id,
+                  quantity: perStore[store],
+                  unitCost: item.purchase,
+                })),
+            },
+            adminId,
+          )) as Saved & { status: string });
+        if (receipt.status === 'DRAFT') await receipts.confirm(receipt.id, adminId);
         return { id: receipt.id };
       });
     });
