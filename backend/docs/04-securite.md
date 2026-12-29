@@ -6,6 +6,8 @@ API interne, aucun accès public aux données de gestion. Neuf permissions exist
 
 Les coûts d’achat et les valorisations (`purchasePrice`, `unitCost`, valeur d’inventaire) sont réservés à `inventory.manage` : `CostVisibilityInterceptor` les met à `null` pour les autres comptes, et les exports d’inventaire leur sont refusés.
 
+**Portefeuille commercial.** Un commercial n'accède qu'aux clients, devis, commandes, livraisons, règlements, factures, avoirs, tickets, archives et notifications de son portefeuille ([commercial-scope.ts](../src/modules/sales/infrastructure/commercial-scope.ts)) : une liste ne contient que ses lignes, et un accès direct par identifiant est refusé. Il consulte produits, prix de vente et stocks de tous les magasins actifs, sans les modifier. Le journal des mouvements de stock ne lui donne ni l'auteur ni l'identifiant du document. La trésorerie, les dépenses, les annulations de facture ou de règlement et les avoirs sont réservés à l'administrateur (`@RequireAdmin()`).
+
 | Permission                        | Famille                                                           |
 | --------------------------------- | ----------------------------------------------------------------- |
 | users.manage                      | Gestion des utilisateurs et fonctions administratives/financières |

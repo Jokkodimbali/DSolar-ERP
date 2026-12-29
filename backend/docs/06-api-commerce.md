@@ -456,8 +456,8 @@ class SupplierReturnsCreditDto {
 | PATCH   | `/api/v1/customers/:id` | sales.manage  | `update` |
 
 ```typescript
-list()
-get(@Param('id', ParseUUIDPipe) id: string)
+list(@CurrentUserId() actorId: string)
+get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 create(@Body() dto: CreateCustomerDto, @CurrentUserId() actorId: string)
 update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto, @CurrentUserId() actorId: string)
 ```
@@ -560,6 +560,10 @@ class CommercialSearchCommercialQueryDto extends PageQueryDto {
   @IsUUID()
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   customerId?: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  commercialId?: string;
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) storeId?: string;
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) orderId?: string;
   @IsOptional()
@@ -569,6 +573,66 @@ class CommercialSearchCommercialQueryDto extends PageQueryDto {
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) invoiceId?: string;
 }
 ```
+
+Un commercial ne reçoit que son portefeuille, quels que soient les filtres. Pour les clients seulement, l'administrateur peut filtrer par responsable avec `commercialId`, ou demander les clients sans responsable avec `status=UNASSIGNED`.
+
+## commercial-workspace
+
+[Controller source](../src/modules/sales/presentation/commercial-workspace.controller.ts).
+
+| Méthode | Route                                          | Accès déclaré                 | Handler     |
+| ------- | ---------------------------------------------- | ----------------------------- | ----------- |
+| GET     | `/api/v1/commercial/dashboard`                 | sales.read                    | `dashboard` |
+| PUT     | `/api/v1/commercial/goals/:commercialId`       | sales.manage (administrateur) | `goal`      |
+| PUT     | `/api/v1/commercial/customers/:id/responsible` | sales.manage (administrateur) | `assign`    |
+| POST    | `/api/v1/commercial/reminders`                 | sales.manage                  | `reminder`  |
+| PATCH   | `/api/v1/commercial/reminders/:id/complete`    | sales.manage                  | `complete`  |
+| PATCH   | `/api/v1/commercial/orders/:id/due`            | sales.manage                  | `due`       |
+
+```typescript
+dashboard(@CurrentUserId() actorId: string, @Query() query: CommercialDashboardQueryDto)
+goal(@CurrentUserId() actorId: string, @Param('commercialId', ParseUUIDPipe) commercialId: string, @Body() input: CommercialGoalDto)
+assign(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string, @Body() input: CommercialAssignmentDto)
+reminder(@CurrentUserId() actorId: string, @Body() input: CommercialReminderDto)
+complete(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string)
+due(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string, @Body() input: CommercialDueDateDto)
+```
+
+DTO définis dans ce controller :
+
+```typescript
+class CommercialDashboardQueryDto {
+  @Matches(MONTH) @SwaggerField({ type: String, example: '2027-01' }) month!: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  commercialId?: string;
+}
+
+class CommercialGoalDto {
+  @Matches(MONTH) @SwaggerField({ type: String, example: '2027-01' }) month!: string;
+  @Matches(AMOUNT) @SwaggerField({ type: String, example: '5000000' }) revenue!: string;
+  @IsInt() @Min(0) @Max(100000) @SwaggerField({ type: Number, example: 20 }) sales!: number;
+  @Matches(AMOUNT) @SwaggerField({ type: String, example: '4000000' }) collected!: string;
+}
+
+class CommercialAssignmentDto {
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) commercialId!: string;
+}
+
+class CommercialReminderDto {
+  @IsUUID() @SwaggerField({ type: String, format: 'uuid' }) customerId!: string;
+  @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) orderId?: string;
+  @Matches(CALENDAR_DAY) @SwaggerField({ type: String, example: '2027-01-15' }) dueAt!: string;
+  @IsString() @MaxLength(500) @SwaggerField({ type: String, maxLength: 500 }) note!: string;
+}
+
+class CommercialDueDateDto {
+  @Matches(CALENDAR_DAY) @SwaggerField({ type: String, example: '2027-01-31' }) dueAt!: string;
+}
+```
+
+Sans `commercialId`, l'administrateur reçoit les totaux de l'équipe et une ligne par commercial (`team`), avec une ligne « sans commercial » s'il reste des ventes à attribuer. Un commercial reçoit toujours ses propres chiffres ; demander ceux d'un collègue répond 403. Les listes `receivables` et `reminders` sont limitées à 50 lignes ; `receivablesTotal` donne le nombre réel. Règles de calcul : [portefeuille commercial](03-flux-metier.md#portefeuille-commercial).
 
 ## proformas
 
@@ -662,7 +726,10 @@ get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 confirm(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 convert(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
+validate(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string, @Body() input: ValidateProformaDto)
 ```
+
+`ValidateProformaDto` accepte `mode` (`FULL` ou `PARTIAL`), `method`, `amount` (première tranche), `balanceDueAt` (échéance du solde, `AAAA-MM-JJ`) et `seenLineIds`.
 
 ## deliveries
 
@@ -692,13 +759,13 @@ get(@Param('orderId', ParseUUIDPipe) orderId: string, @Param('deliveryId', Parse
 
 [Controller source](../src/modules/sales/presentation/invoices.controller.ts).
 
-| Méthode | Route                                  | Accès déclaré | Handler           |
-| ------- | -------------------------------------- | ------------- | ----------------- |
-| GET     | `/api/v1/invoices`                     | sales.read    | `list`            |
-| GET     | `/api/v1/invoices/:id`                 | sales.read    | `get`             |
-| POST    | `/api/v1/invoices/from-order/:orderId` | sales.manage  | `createFromOrder` |
-| POST    | `/api/v1/invoices/:id/issue`           | sales.manage  | `issue`           |
-| POST    | `/api/v1/invoices/:id/cancel`          | sales.manage  | `cancel`          |
+| Méthode | Route                                  | Accès déclaré                 | Handler           |
+| ------- | -------------------------------------- | ----------------------------- | ----------------- |
+| GET     | `/api/v1/invoices`                     | sales.read                    | `list`            |
+| GET     | `/api/v1/invoices/:id`                 | sales.read                    | `get`             |
+| POST    | `/api/v1/invoices/from-order/:orderId` | sales.manage                  | `createFromOrder` |
+| POST    | `/api/v1/invoices/:id/issue`           | sales.manage                  | `issue`           |
+| POST    | `/api/v1/invoices/:id/cancel`          | sales.manage (administrateur) | `cancel`          |
 
 ```typescript
 list(@CurrentUserId() actorId: string)
@@ -715,8 +782,8 @@ cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 | Méthode | Route                                                      | Accès déclaré                 | Handler          |
 | ------- | ---------------------------------------------------------- | ----------------------------- | ---------------- |
 | GET     | `/api/v1/invoices/:invoiceId/credit-notes`                 | sales.read                    | `list`           |
-| POST    | `/api/v1/invoices/:invoiceId/credit-notes/preview`         | sales.manage                  | `preview`        |
-| POST    | `/api/v1/invoices/:invoiceId/credit-notes`                 | sales.manage                  | `issue`          |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes/preview`         | sales.manage (administrateur) | `preview`        |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes`                 | sales.manage (administrateur) | `issue`          |
 | GET     | `/api/v1/invoices/:invoiceId/credit-notes/returns/options` | sales.manage (administrateur) | `returnOptions`  |
 | POST    | `/api/v1/invoices/:invoiceId/credit-notes/returns`         | sales.manage (administrateur) | `customerReturn` |
 
@@ -730,15 +797,15 @@ issue(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() act
 
 [Controller source](../src/modules/sales/presentation/payments.controller.ts).
 
-| Méthode | Route                                                                                | Accès déclaré | Handler            |
-| ------- | ------------------------------------------------------------------------------------ | ------------- | ------------------ |
-| GET     | `/api/v1/sales-orders/:orderId/payments`                                             | sales.read    | `list`             |
-| GET     | `/api/v1/sales-orders/:orderId/payments/allocations`                                 | sales.read    | `allocations`      |
-| GET     | `/api/v1/sales-orders/:orderId/payments/summary`                                     | sales.read    | `summary`          |
-| POST    | `/api/v1/sales-orders/:orderId/payments`                                             | sales.manage  | `record`           |
-| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/reverse`                          | sales.manage  | `reverse`          |
-| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations/:allocationId/cancel` | sales.manage  | `cancelAllocation` |
-| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations`                      | sales.manage  | `allocate`         |
+| Méthode | Route                                                                                | Accès déclaré                 | Handler            |
+| ------- | ------------------------------------------------------------------------------------ | ----------------------------- | ------------------ |
+| GET     | `/api/v1/sales-orders/:orderId/payments`                                             | sales.read                    | `list`             |
+| GET     | `/api/v1/sales-orders/:orderId/payments/allocations`                                 | sales.read                    | `allocations`      |
+| GET     | `/api/v1/sales-orders/:orderId/payments/summary`                                     | sales.read                    | `summary`          |
+| POST    | `/api/v1/sales-orders/:orderId/payments`                                             | sales.manage                  | `record`           |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/reverse`                          | sales.manage (administrateur) | `reverse`          |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations/:allocationId/cancel` | sales.manage (administrateur) | `cancelAllocation` |
+| POST    | `/api/v1/sales-orders/:orderId/payments/:paymentId/allocations`                      | sales.manage                  | `allocate`         |
 
 ```typescript
 list(@Param('orderId', ParseUUIDPipe) orderId: string, @CurrentUserId() actorId: string)
@@ -831,3 +898,4 @@ Sources de validation complémentaires :
 - [modules/sales/presentation/record-payment.dto.ts](../src/modules/sales/presentation/record-payment.dto.ts)
 - [modules/sales/presentation/reverse-payment.dto.ts](../src/modules/sales/presentation/reverse-payment.dto.ts)
 - [modules/sales/presentation/update-delivery.dto.ts](../src/modules/sales/presentation/update-delivery.dto.ts)
+- [modules/sales/presentation/validate-proforma.dto.ts](../src/modules/sales/presentation/validate-proforma.dto.ts)

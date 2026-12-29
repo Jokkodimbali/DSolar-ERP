@@ -39,9 +39,20 @@ export function parseCustomer(value: unknown) {
     !Number.isFinite(Date.parse(value['createdAt']))
   )
     return invalid();
-  return { ...customerInput(value), id: storeId(value['id']), createdAt: value['createdAt'] };
+  const owner = value['commercial'];
+  return {
+    ...customerInput(value),
+    id: storeId(value['id']),
+    createdAt: value['createdAt'],
+    commercial:
+      isRecord(owner) && typeof owner['fullName'] === 'string'
+        ? { id: storeId(owner['id']), name: owner['fullName'] }
+        : null,
+  };
 }
 export type Customer = ReturnType<typeof parseCustomer>;
+/** Filtre des clients qui n’ont pas encore de commercial responsable. */
+export const UNASSIGNED = 'sans';
 
 export function parseCustomerPage(value: unknown) {
   const page = parsePage(value, parseCustomer);

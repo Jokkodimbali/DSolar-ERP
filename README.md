@@ -25,7 +25,7 @@ Trois rôles internes, créés par l'administrateur :
 | ------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `ADMIN`      | Toutes les permissions ; voit tous les magasins ; crée les comptes et saisit l'installation                      |
 | `MAGASINIER` | Consulte magasins et produits, gère les stocks et les approvisionnements dans les magasins qui lui sont affectés |
-| `COMMERCIAL` | Gère les ventes ; consulte produits et stocks de tous les magasins actifs                                        |
+| `COMMERCIAL` | Gère ses propres clients et ventes ; consulte produits et stocks de tous les magasins actifs, sans prix d'achat  |
 
 Le détail des permissions et des contrôles est dans la [documentation de sécurité](backend/docs/04-securite.md).
 

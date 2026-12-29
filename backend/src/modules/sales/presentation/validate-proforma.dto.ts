@@ -1,5 +1,6 @@
 import { ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
+import { CALENDAR_DAY } from '../application/calendar-day';
 import {
   ArrayMaxSize,
   IsArray,
@@ -27,6 +28,12 @@ export class ValidateProformaDto {
   @Matches(/^(?!(?:0)(?:\.0{1,2})?$)(?:0|[1-9]\d*)(?:\.\d{1,2})?$/)
   @SwaggerField({ required: false, type: String })
   amount?: string;
+
+  /** Date promise pour le solde d’un paiement en deux tranches. */
+  @IsOptional()
+  @Matches(CALENDAR_DAY)
+  @SwaggerField({ required: false, type: String, example: '2027-01-31' })
+  balanceDueAt?: string;
 
   /** Lignes affichées à l’écran : refuse l’action si un collègue a modifié le devis depuis. */
   @IsOptional()

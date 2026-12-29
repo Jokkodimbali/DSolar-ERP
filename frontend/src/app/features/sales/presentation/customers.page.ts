@@ -1,12 +1,11 @@
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
-import { errorMessage } from '../../../core/api/http-error';
+import { errorMessage, isRefused } from '../../../core/api/http-error';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -14,7 +13,10 @@ import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
+import type { ManagedUser } from '../../users/domain/users.contract';
+import { UsersApi } from '../../users/infrastructure/users.api';
 import {
+  UNASSIGNED,
   customerInput,
   customerStorageKey,
   parsePendingCustomer,
@@ -24,11 +26,13 @@ import {
 } from '../domain/customer.contract';
 import { CustomersApi } from '../infrastructure/customers.api';
 import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { CustomerOwnerComponent } from './customer-owner.component';
 
 @Component({
   selector: 'app-customers-page',
   host: { class: 'sales-page sales-page--customers' },
   imports: [
+    CustomerOwnerComponent,
     PluralPipe,
     AutoFilterSubmitDirective,
     ApplicationDatePipe,
@@ -46,6 +50,7 @@ import { PluralPipe } from '../../../shared/ui/plural.pipe';
 })
 export class CustomersPage {
   private readonly api = inject(CustomersApi);
+  private readonly users = inject(UsersApi);
   private readonly destroy = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -57,6 +62,11 @@ export class CustomersPage {
   readonly success = signal('');
   readonly search = signal('');
   readonly appliedSearch = signal('');
+  readonly admin = this.session.can('users.manage');
+  readonly unassigned = UNASSIGNED;
+  /** Commercial filtré par l’administrateur ; vide pour tous les clients. */
+  readonly owner = signal('');
+  readonly commercials = signal<readonly ManagedUser[]>([]);
   readonly detail = signal<Customer | null>(null);
   readonly editing = signal<Customer | 'new' | null>(null);
   readonly pending = signal<PendingCustomer | null>(null);
@@ -76,6 +86,16 @@ export class CustomersPage {
   });
 
   constructor() {
+    if (this.admin) {
+      if (this.route.snapshot.queryParamMap.get('commercial') === UNASSIGNED) this.owner.set(UNASSIGNED);
+      this.users
+        .list()
+        .pipe(takeUntilDestroyed(this.destroy))
+        .subscribe({
+          next: (users) => this.commercials.set(users.filter((user) => user.role === 'COMMERCIAL')),
+          error: (error: unknown) => this.error.set(errorMessage(error)),
+        });
+    }
     this.load(1);
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       const id = params.get('client');
@@ -103,7 +123,7 @@ export class CustomersPage {
     if (this.loading() || this.busy() || !this.session.can('sales.read') || page < 1) return;
     this.loading.set(true);
     this.api
-      .search(page, this.appliedSearch())
+      .search(page, this.appliedSearch(), this.owner())
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.loading.set(false)),
@@ -121,6 +141,12 @@ export class CustomersPage {
     this.error.set('');
     this.appliedSearch.set(this.search().trim());
     this.load(1);
+  }
+
+  assigned(customer: Customer): void {
+    this.success.set('Client attribué au commercial.');
+    this.load();
+    this.view(customer.id);
   }
 
   close(): void {
@@ -247,7 +273,8 @@ export class CustomersPage {
         },
         error: (error: unknown) => {
           this.busy.set(false);
-          if (error instanceof HttpErrorResponse && error.status === 400) {
+          const refused = isRefused(error);
+          if (refused) {
             try {
               this.clearPending();
             } catch {
@@ -255,7 +282,8 @@ export class CustomersPage {
             }
           }
           this.error.set(
-            errorMessage(error) + ' Réessayez avec la même demande si sa création est incertaine.',
+            errorMessage(error) +
+              (refused ? '' : ' Réessayez avec la même demande si sa création est incertaine.'),
           );
         },
       });

@@ -13,3 +13,7 @@ export function errorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) return parseErrorMessage(error.error as unknown, error.status);
   return 'Réponse inattendue. Réessayez ou contactez un administrateur.';
 }
+/** Refus certain du serveur : rien n’est enregistré, la saisie peut être corrigée sans risque de doublon. */
+export function isRefused(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 400 || error.status === 409);
+}

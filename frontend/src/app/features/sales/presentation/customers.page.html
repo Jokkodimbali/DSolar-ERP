@@ -10,7 +10,7 @@
   </button>
   }
 </app-page-header>
-<app-feedback [message]="error()" kind="error" />
+<app-feedback [message]="editing() ? '' : error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (detail(); as customer) {
 <section class="panel record-detail customer-detail">
@@ -42,7 +42,16 @@
       <dt>Créé le</dt>
       <dd>{{ customer.createdAt | appDate:'dd/MM/yyyy' }}</dd>
     </div>
+    @if (admin) {
+    <div>
+      <dt>Commercial responsable</dt>
+      <dd>{{ customer.commercial?.name ?? 'Non attribué' }}</dd>
+    </div>
+    }
   </dl>
+  @if (admin) {
+  <app-customer-owner [customer]="customer" [commercials]="commercials()" (assigned)="assigned(customer)" />
+  }
 </section>
 } @if (editing(); as target) {
 <app-modal [label]="target === 'new' ? 'Nouveau client' : 'Modifier le client'" (closed)="close()">
@@ -59,6 +68,7 @@
       Une création est en attente. Reprenez-la : le client ne sera pas enregistré deux fois.
     </p>
     }
+    <app-feedback [message]="error()" kind="error" />
     <form class="customer-form ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
       <label class="ui-field"
         >Nom du client
@@ -127,6 +137,20 @@
         [value]="search()"
         (input)="search.set(query.value)"
     /></label>
+    @if (admin) {
+    <label class="ui-field"
+      >Commercial
+      <select #ownerInput (change)="owner.set(ownerInput.value)">
+        <option value="" [selected]="!owner()">Tous les clients</option>
+        <option [value]="unassigned" [selected]="owner() === unassigned">Sans commercial</option>
+        @for (user of commercials(); track user.id) {
+        <option [value]="user.id" [selected]="owner() === user.id">
+          {{ user.nomComplet }}{{ user.status === 'ACTIVE' ? '' : ' (désactivé)' }}
+        </option>
+        }
+      </select></label
+    >
+    }
     <button type="submit" class="secondary" [disabled]="loading() || busy()">Rechercher</button>
     <button type="button" class="secondary" [disabled]="loading() || busy()" (click)="load()">
       Actualiser
@@ -146,6 +170,9 @@
           <th scope="col">NINEA</th>
           <th scope="col">Téléphone</th>
           <th scope="col">Adresse e-mail</th>
+          @if (admin) {
+          <th scope="col">Commercial</th>
+          }
           <th scope="col">Actions</th>
         </tr>
       </thead>
@@ -156,6 +183,9 @@
           <td>{{ customer.taxId || '—' }}</td>
           <td>{{ customer.phone || '—' }}</td>
           <td>{{ customer.email || '—' }}</td>
+          @if (admin) {
+          <td>{{ customer.commercial?.name ?? 'Non attribué' }}</td>
+          }
           <td>
             <div class="ui-actions">
               <button

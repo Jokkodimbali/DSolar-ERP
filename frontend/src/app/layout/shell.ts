@@ -85,7 +85,7 @@ import { showsOperations } from './navigation';
               ><app-ui-icon name="home" /><span class="nav-text">Accueil</span></a
             >
           }
-          @if (session.can('sales.read', 'users.manage')) {
+          @if (session.can('sales.read') || session.can('users.manage')) {
             <a
               routerLink="/tableau-de-bord"
               routerLinkActive="active"
@@ -178,11 +178,11 @@ import { showsOperations } from './navigation';
             }
           </div>
         }
-        @if (session.can('users.manage', 'sales.read')) {
+        @if (session.can('users.manage')) {
           <div class="sidebar-group">
             <span class="sidebar-group-title">Pilotage</span>
             <a
-              [routerLink]="session.can('users.manage') ? '/comptabilite' : '/comptabilite/tresorerie'"
+              routerLink="/comptabilite"
               routerLinkActive="active"
               (click)="menuOpen.set(false)"
               aria-label="Comptabilité"
@@ -340,7 +340,7 @@ import { showsOperations } from './navigation';
           aria-label="Accueil"
           ><app-ui-icon name="home" /><span class="nav-text">Accueil</span></a
         >
-        @if (session.can('sales.read', 'users.manage')) {
+        @if (session.can('sales.read') || session.can('users.manage')) {
           <a
             routerLink="/tableau-de-bord"
             routerLinkActive="active"

@@ -76,7 +76,7 @@ async function main() {
     const period = await prisma.ledgerPeriod.findFirst({
       where: { startsAt: { lte: day }, endsAt: { gte: day } },
     });
-    const passwordHash = await argon2.hash('Demo1234!');
+    const passwordHash = await argon2.hash('Password123!');
     const permissions = [
       'users.manage',
       'stores.read',
@@ -140,6 +140,10 @@ async function main() {
         roles: { create: [{ roleId: keeperRole.id }] },
       },
     );
+    await prisma.user.updateMany({
+      where: { email: { in: ['demo.admin@dsolar.sn', 'demo.magasinier@dsolar.sn'] } },
+      data: { passwordHash },
+    });
     await prisma.userRole.upsert({
       where: { userId_roleId: { userId: admin.id, roleId: adminRole.id } },
       create: { userId: admin.id, roleId: adminRole.id },
@@ -678,7 +682,7 @@ async function main() {
     process.stdout.write(
       [
         'Jeu de démonstration ajouté (sans suppression de données).',
-        'Comptes : demo.admin@dsolar.sn / Demo1234! ; demo.magasinier@dsolar.sn / Demo1234!',
+        'Comptes : demo.admin@dsolar.sn / Password123! ; demo.magasinier@dsolar.sn / Password123!',
         `Magasins : ${stores.length} · Produits : ${products.length} · Clients : ${customers.length} · Fournisseurs : ${suppliers.length}`,
         'Ventes, achats, retours, inventaire, transferts, caisse, dépenses, comptabilité automatique et journal sont alimentés en brouillons ou données de démonstration.',
       ].join('\n') + '\n',

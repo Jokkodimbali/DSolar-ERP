@@ -10,12 +10,19 @@ import { summarizeOrderPayments } from '../domain/order-payment-summary';
 import { PaymentsRepository, RecordPaymentInput } from '../application/payments.port';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
+import { assertCommercialOwner } from './commercial-scope';
 
 @Injectable()
 export class PrismaPaymentsRepository implements PaymentsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async assertStoreAccess(tx: Prisma.TransactionClient, stores: string[], actorId: string) {
+  private async assertOrderAccess(
+    tx: Prisma.TransactionClient,
+    order: { commercialId: string | null; lines: Array<{ storeId: string }> },
+    actorId: string,
+  ) {
+    const stores = [...new Set(order.lines.map((line) => line.storeId))];
+    await assertCommercialOwner(tx, actorId, order.commercialId);
     await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
   }
 
@@ -37,10 +44,10 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
       async (tx) => {
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          select: { lines: { select: { storeId: true } } },
+          select: { commercialId: true, lines: { select: { storeId: true } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
-        await this.assertStoreAccess(tx, [...new Set(order.lines.map((line) => line.storeId))], actorId);
+        await this.assertOrderAccess(tx, order, actorId);
         return tx.payment.findMany({
           where: { orderId },
           orderBy: { installmentNumber: 'asc' },
@@ -55,10 +62,10 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
       async (tx) => {
         const order = await tx.salesOrder.findUnique({
           where: { id: orderId },
-          select: { lines: { select: { storeId: true } } },
+          select: { commercialId: true, lines: { select: { storeId: true } } },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
-        await this.assertStoreAccess(tx, [...new Set(order.lines.map((line) => line.storeId))], actorId);
+        await this.assertOrderAccess(tx, order, actorId);
         const [payments, invoices] = await Promise.all([
           tx.payment.findMany({
             where: { orderId },
@@ -99,11 +106,12 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
             paymentStatus: true,
             total: true,
             amountPaid: true,
+            commercialId: true,
             lines: { select: { storeId: true } },
           },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
-        await this.assertStoreAccess(tx, [...new Set(order.lines.map((line) => line.storeId))], actorId);
+        await this.assertOrderAccess(tx, order, actorId);
         const payments = await tx.payment.findMany({
           where: { orderId },
           select: {
@@ -161,7 +169,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
     });
     if (!order) throw new NotFoundException('Commande introuvable.');
     const stores = [...new Set(order.lines.map((line) => line.storeId))];
-    await this.assertStoreAccess(tx, stores, actorId);
+    await this.assertOrderAccess(tx, order, actorId);
     if (!['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(order.status)) {
       throw new ConflictException('La commande doit être confirmée.');
     }
@@ -253,7 +261,14 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         entityType: 'Payment',
         entityId: payment.id,
         ...(stores.length === 1 ? { storeId: stores[0] } : {}),
-        payload: { orderId, storeIds: stores, amount: amount.toString(), method: input.method },
+        payload: {
+          orderId,
+          storeIds: stores,
+          amount: amount.toString(),
+          method: input.method,
+          number: order.number,
+          commercialId: order.commercialId,
+        },
       },
     });
     if (cashSessionId) await enterCashPayment(tx, cashSessionId, payment, stores[0]!, actorId);
@@ -276,7 +291,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
           });
           if (!order) throw new NotFoundException('Commande introuvable.');
           const stores = [...new Set(order.lines.map((line) => line.storeId))];
-          await this.assertStoreAccess(tx, stores, actorId);
+          await this.assertOrderAccess(tx, order, actorId);
           const payment = await tx.payment.findFirst({
             where: { id: paymentId, orderId },
             include: { reversals: true, allocations: true },
@@ -332,6 +347,8 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
                 orderId,
                 storeIds: stores,
                 paymentId,
+                number: order.number,
+                commercialId: order.commercialId,
                 amount: payment.amount.toString(),
                 reason: normalizedReason,
               },
@@ -359,7 +376,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
           });
           if (!order) throw new NotFoundException('Commande introuvable.');
           const stores = [...new Set(order.lines.map((line) => line.storeId))];
-          await this.assertStoreAccess(tx, stores, actorId);
+          await this.assertOrderAccess(tx, order, actorId);
           const payment = await tx.payment.findFirst({
             where: { id: paymentId, orderId },
             include: { allocations: true, reversals: true },
@@ -436,7 +453,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
           });
           if (!order) throw new NotFoundException('Commande introuvable.');
           const stores = [...new Set(order.lines.map((line) => line.storeId))];
-          await this.assertStoreAccess(tx, stores, actorId);
+          await this.assertOrderAccess(tx, order, actorId);
           const allocation = await tx.paymentAllocation.findFirst({
             where: { id: allocationId, paymentId, payment: { orderId } },
             select: { id: true, invoiceId: true, amount: true },

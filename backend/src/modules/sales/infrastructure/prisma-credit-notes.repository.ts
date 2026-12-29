@@ -14,6 +14,7 @@ import { INSTALLATION_PRODUCT_ID } from '../domain/installation';
 import { recordDrawerMovement } from '../../treasury/infrastructure/cash-drawer-movement';
 import { francs } from '../../../shared/french-money';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
+import { assertCommercialOwner, commercialScope } from './commercial-scope';
 
 @Injectable()
 export class PrismaCreditNotesRepository implements CreditNotesRepository {
@@ -23,11 +24,12 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) return [];
         return tx.creditNote.findMany({
           where: {
             invoiceId,
-            invoice: { order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
+            invoice: { ...scope, order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
           },
           include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { issuedAt: 'desc' },
@@ -48,6 +50,7 @@ export class PrismaCreditNotesRepository implements CreditNotesRepository {
       },
     });
     if (!invoice) throw new NotFoundException('Facture introuvable.');
+    await assertCommercialOwner(tx, actorId, invoice.commercialId);
     if (!invoice.order) throw new ForbiddenException('Accès magasin refusé.');
     const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
     await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');

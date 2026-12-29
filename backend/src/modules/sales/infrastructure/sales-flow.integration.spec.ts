@@ -28,10 +28,38 @@ integration('Parcours commercial réel PostgreSQL', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
     try {
       const actor = await prisma.user.create({
-        data: { email: suffix + '-sales@example.test', fullName: 'Vendeur CI', passwordHash: 'test' },
+        data: {
+          email: suffix + '-sales@example.test',
+          fullName: 'Vendeur CI',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'COMMERCIAL' },
+                  create: { code: 'COMMERCIAL', name: 'Commercial' },
+                },
+              },
+            },
+          },
+        },
       });
       const outsider = await prisma.user.create({
-        data: { email: suffix + '-outside@example.test', fullName: 'Autre CI', passwordHash: 'test' },
+        data: {
+          email: suffix + '-outside@example.test',
+          fullName: 'Autre CI',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'COMMERCIAL' },
+                  create: { code: 'COMMERCIAL', name: 'Commercial' },
+                },
+              },
+            },
+          },
+        },
       });
       const store = await prisma.store.create({ data: { code: 'SALE-' + suffix, name: 'Magasin CI' } });
       await prisma.userStoreAccess.create({ data: { userId: actor.id, storeId: store.id } });
@@ -47,7 +75,7 @@ integration('Parcours commercial réel PostgreSQL', () => {
         data: { storeId: store.id, productId: product.id, quantity: '10.000' },
       });
       const customer = await prisma.customer.create({
-        data: { name: 'Client CI ' + suffix, phone: '+221771234567' },
+        data: { name: 'Client CI ' + suffix, phone: '+221771234567', commercialId: actor.id },
       });
       const proformas = new ProformasService(new PrismaProformasRepository(prisma));
       const orders = new PrismaOrdersRepository(prisma);
@@ -267,7 +295,21 @@ integration('Validation d’un devis en une seule opération', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
     try {
       const actor = await prisma.user.create({
-        data: { email: suffix + '-valid@example.test', fullName: 'Vendeur CI', passwordHash: 'test' },
+        data: {
+          email: suffix + '-valid@example.test',
+          fullName: 'Vendeur CI',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'COMMERCIAL' },
+                  create: { code: 'COMMERCIAL', name: 'Commercial' },
+                },
+              },
+            },
+          },
+        },
       });
       const store = await prisma.store.create({ data: { code: 'VAL-' + suffix, name: 'Magasin CI' } });
       await prisma.userStoreAccess.create({ data: { userId: actor.id, storeId: store.id } });
@@ -277,7 +319,7 @@ integration('Validation d’un devis en une seule opération', () => {
       const stock = { storeId_productId: { storeId: store.id, productId: product.id } };
       await prisma.storeStock.create({ data: { storeId: store.id, productId: product.id, quantity: '3' } });
       const customer = await prisma.customer.create({
-        data: { name: 'Client CI ' + suffix, phone: '+221771234568' },
+        data: { name: 'Client CI ' + suffix, phone: '+221771234568', commercialId: actor.id },
       });
       const proformas = new ProformasService(new PrismaProformasRepository(prisma));
       const orders = new PrismaOrdersRepository(prisma);

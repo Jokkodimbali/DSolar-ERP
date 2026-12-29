@@ -146,6 +146,10 @@ export function notificationLink(
   if (action.startsWith('TRANSFER_')) return can('inventory.read') ? { path: ['/stocks/transferts'] } : null;
   if (action === 'EXPENSE_CREATED') return can('users.manage') ? { path: ['/comptabilite/depenses'] } : null;
   if (action === 'LEDGER_ENTRY_REVERSED') return can('users.manage') ? { path: ['/comptabilite'] } : null;
+  if (action === 'COMMERCIAL_GOAL_UPDATED' || action === 'CUSTOMER_REMINDER_DUE')
+    return can('sales.read') ? { path: ['/tableau-de-bord/commercial'] } : null;
+  if (action === 'CUSTOMER_COMMERCIAL_ASSIGNED')
+    return can('sales.read') ? { path: ['/ventes/clients'] } : null;
   if (!orderId || !can('sales.read')) return null;
   if (action.startsWith('PAYMENT_')) return { path: ['/ventes/reglements/commande', orderId] };
   return { path: ['/ventes/commandes', orderId] };

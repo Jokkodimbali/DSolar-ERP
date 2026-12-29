@@ -3,6 +3,12 @@ import { Prisma } from '@prisma/client';
 import { PrismaDeliveriesRepository } from './prisma-deliveries.repository';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('PrismaDeliveriesRepository', () => {
   const orderId = '00000000-0000-4000-8000-000000000001';
   const deliveryId = '00000000-0000-4000-8000-000000000002';

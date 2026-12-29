@@ -51,7 +51,7 @@ export class PrismaCompanySettingsRepository implements CompanySettingsPort {
       where: { id: actorId, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
       select: { id: true },
     });
-    if (!admin) throw new ForbiddenException('Paramètres réservés au administrateur.');
+    if (!admin) throw new ForbiddenException('Paramètres réservés à l’administrateur.');
   }
 
   current(actorId: string) {

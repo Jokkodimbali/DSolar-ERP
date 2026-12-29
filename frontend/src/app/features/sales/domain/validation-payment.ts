@@ -1,7 +1,8 @@
 import { paymentMethods, type PaymentMethod } from './payment.contract';
 
 export type ValidationPayment =
-  { mode: 'FULL'; method: PaymentMethod } | { mode: 'PARTIAL'; method: PaymentMethod; amount: string };
+  | { mode: 'FULL'; method: PaymentMethod }
+  | { mode: 'PARTIAL'; method: PaymentMethod; amount: string; balanceDueAt?: string };
 
 const cents = (value: string) => {
   const [whole = '0', fraction = ''] = value.split('.');
@@ -14,6 +15,7 @@ export function validationPayment(
   total: string,
   amount: string,
   method: string,
+  balanceDueAt = '',
 ): ValidationPayment {
   if (!(method in paymentMethods)) throw new Error('Mode de règlement invalide.');
   if (mode === 'FULL') return { mode, method: method as PaymentMethod };
@@ -24,5 +26,10 @@ export function validationPayment(
     cents(value) >= cents(total)
   )
     throw new Error('La première tranche doit être un montant inférieur au total.');
-  return { mode, method: method as PaymentMethod, amount: value };
+  return {
+    mode,
+    method: method as PaymentMethod,
+    amount: value,
+    ...(balanceDueAt ? { balanceDueAt } : {}),
+  };
 }

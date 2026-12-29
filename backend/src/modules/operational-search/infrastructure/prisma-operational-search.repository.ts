@@ -38,6 +38,7 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
         if (!actor) throw new ForbiddenException('Utilisateur inactif.');
         const admin = actor.roles.some((row) => row.role.code === 'ADMIN');
         const codes = actor.roles.map((row) => row.role.code);
+        const seller = !admin && codes.includes('COMMERCIAL');
         if (!codes.some((code) => (INTERNAL_ROLES as readonly string[]).includes(code)))
           throw new ForbiddenException('Rôle interne requis.');
         if (
@@ -55,7 +56,7 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
           ].includes(kind) &&
           !admin
         )
-          throw new ForbiddenException('Cette liste est réservée au administrateur.');
+          throw new ForbiddenException('Cette liste est réservée à l’administrateur.');
         const activeStore: Prisma.StoreWhereInput = {
           status: 'ACTIVE',
           ...(codes.some((code) => (ALL_STORE_ROLES as readonly string[]).includes(code))
@@ -352,6 +353,8 @@ export class PrismaOperationalSearchRepository implements OperationalSearchPort 
               where,
               ...pageOptions,
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              // Un commercial suit le stock, pas les ventes de ses collègues.
+              omit: { actorId: seller, referenceId: seller, operationKey: seller },
             }),
             tx.stockMovement.count({ where }),
           ]);

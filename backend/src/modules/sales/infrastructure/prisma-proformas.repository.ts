@@ -12,6 +12,7 @@ import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { assertProformaAsSeen } from './proforma-teamwork';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
+import { assertCommercialOwner, commercialScope, lockCustomer } from './commercial-scope';
 
 @Injectable()
 export class PrismaProformasRepository implements ProformasRepository {
@@ -185,9 +186,10 @@ export class PrismaProformasRepository implements ProformasRepository {
 
   async list(actorId: string) {
     const ids = await this.accessibleStores(this.prisma, actorId);
+    const scope = await commercialScope(this.prisma, actorId);
     if (!ids.length) return [];
     const rows = await this.prisma.proforma.findMany({
-      where: { lines: { some: {}, every: { storeId: { in: ids } } } },
+      where: { ...scope, lines: { some: {}, every: { storeId: { in: ids } } } },
       include: { lines: { orderBy: { id: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -197,9 +199,10 @@ export class PrismaProformasRepository implements ProformasRepository {
 
   async find(id: string, actorId: string) {
     const ids = await this.accessibleStores(this.prisma, actorId);
+    const scope = await commercialScope(this.prisma, actorId);
     if (!ids.length) return null;
     const item = await this.prisma.proforma.findFirst({
-      where: { id, lines: { some: {}, every: { storeId: { in: ids } } } },
+      where: { id, ...scope, lines: { some: {}, every: { storeId: { in: ids } } } },
       include: { lines: { orderBy: { id: 'asc' } }, salesOrders: { select: { paymentStatus: true } } },
     });
     return item ? this.effectiveStatus(item, new Date()) : null;
@@ -209,8 +212,9 @@ export class PrismaProformasRepository implements ProformasRepository {
     try {
       return await retryWriteConflict(() =>
         this.prisma.$transaction(async (tx) => {
-          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+          const customer = await lockCustomer(tx, input.customerId);
           if (!customer) throw new NotFoundException('Client introuvable.');
+          await assertCommercialOwner(tx, actorId, customer.commercialId);
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
@@ -246,6 +250,7 @@ export class PrismaProformasRepository implements ProformasRepository {
             data: {
               number: input.number ?? newProformaReference(),
               customerId: input.customerId,
+              commercialId: customer.commercialId,
               total,
               ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
               lines: { create: lines },
@@ -297,6 +302,7 @@ export class PrismaProformasRepository implements ProformasRepository {
       include: { lines: { orderBy: { id: 'asc' } } },
     });
     if (!proforma) throw new NotFoundException('Devis introuvable.');
+    await assertCommercialOwner(tx, actorId, proforma.commercialId);
     const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
     await this.assertAccess(tx, storeIds, actorId);
     if (proforma.status !== DocumentStatus.DRAFT) throw new ConflictException('Devis déjà traité.');
@@ -328,6 +334,7 @@ export class PrismaProformasRepository implements ProformasRepository {
           await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
           const existing = await tx.proforma.findUnique({ where: { id } });
           if (!existing) throw new NotFoundException('Devis introuvable.');
+          await assertCommercialOwner(tx, actorId, existing.commercialId);
           const currentLines = await tx.proformaLine.findMany({
             where: { proformaId: id },
             select: { storeId: true, productId: true, unitPrice: true, quantity: true, discount: true },
@@ -345,8 +352,14 @@ export class PrismaProformasRepository implements ProformasRepository {
           if (existing.status !== DocumentStatus.DRAFT)
             throw new ConflictException('Seul un brouillon est modifiable.');
           await assertProformaAsSeen(tx, id, input.seenLineIds);
-          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
-          if (!customer) throw new NotFoundException('Client introuvable.');
+          // Le devis ne change de responsable que s’il change de client.
+          let ownerId = existing.commercialId;
+          if (input.customerId !== existing.customerId) {
+            const customer = await lockCustomer(tx, input.customerId);
+            if (!customer) throw new NotFoundException('Client introuvable.');
+            ownerId = customer.commercialId;
+            await assertCommercialOwner(tx, actorId, ownerId);
+          }
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
@@ -385,6 +398,7 @@ export class PrismaProformasRepository implements ProformasRepository {
             data: {
               number: input.number ?? existing.number,
               customerId: input.customerId,
+              commercialId: ownerId,
               expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
               total,
               lines: { create: lines },
@@ -444,6 +458,7 @@ export class PrismaProformasRepository implements ProformasRepository {
       include: { lines: { orderBy: { id: 'asc' } } },
     });
     if (!proforma) throw new NotFoundException('Devis introuvable.');
+    await assertCommercialOwner(tx, actorId, proforma.commercialId);
     const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
     await this.assertAccess(tx, storeIds, actorId);
     if (proforma.status === DocumentStatus.EXPIRED && to === 'EXPIRED') return proforma;
@@ -483,8 +498,12 @@ export class PrismaProformasRepository implements ProformasRepository {
   /** Fait passer un devis jusqu’à « accepté » dans la transaction de sa validation. */
   async approveWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
     await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-    const proforma = await tx.proforma.findUnique({ where: { id }, select: { status: true } });
+    const proforma = await tx.proforma.findUnique({
+      where: { id },
+      select: { status: true, commercialId: true },
+    });
     if (!proforma) throw new NotFoundException('Devis introuvable.');
+    await assertCommercialOwner(tx, actorId, proforma.commercialId);
     if (proforma.status === DocumentStatus.ACCEPTED) return;
     if (proforma.status !== DocumentStatus.DRAFT && proforma.status !== DocumentStatus.ISSUED)
       throw new ConflictException('Un devis annulé ou expiré ne peut pas être validé.');

@@ -5,6 +5,9 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { NotificationsPort, NotificationFeed, NotificationQuery } from '../application/notifications.port';
 import {
   ADMIN_EVENTS,
+  NOTIFICATION_TITLES,
+  PERSONAL_EVENTS,
+  SALES_EVENTS,
   STORE_EVENTS,
   TRANSFER_EVENTS,
   notificationTitle,
@@ -70,15 +73,19 @@ export class PrismaNotificationsRepository implements NotificationsPort {
     if (!user.roleCodes.some((code) => (INTERNAL_ROLES as readonly string[]).includes(code)))
       throw new ForbiddenException('Rôle interne requis.');
     const permissions = new Set(user.permissions);
-    const actions = Object.keys(STORE_EVENTS).filter((action) =>
-      ['GOODS_RECEIPT_CONFIRMED', 'LOW_STOCK', 'OUT_OF_STOCK', 'STOCK_REPLENISHED'].includes(action)
-        ? permissions.has('inventory.read')
-        : permissions.has('sales.read'),
-    );
+    const actions = permissions.has('inventory.read') ? Object.keys(STORE_EVENTS) : [];
     const stores = user.stores;
     return {
       OR: [
         { action: { in: actions }, storeId: { in: stores } },
+        ...(permissions.has('sales.read')
+          ? [
+              {
+                action: { in: [...Object.keys(SALES_EVENTS), ...Object.keys(PERSONAL_EVENTS)] },
+                payload: { path: ['commercialId'], equals: actorId },
+              },
+            ]
+          : []),
         ...(permissions.has('inventory.read') && stores.length
           ? [
               {
@@ -114,7 +121,7 @@ export class PrismaNotificationsRepository implements NotificationsPort {
       };
     const search = query?.search?.trim();
     const matchingActions = search
-      ? Object.entries(ADMIN_EVENTS)
+      ? Object.entries(NOTIFICATION_TITLES)
           .filter(([action, title]) =>
             (action + ' ' + title).toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')),
           )

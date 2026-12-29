@@ -9,6 +9,7 @@ import { InvoicesRepository } from '../application/invoices.port';
 import { invoiceCreatorNames } from './invoice-creators';
 
 import { createInvoiceWithin, issueInvoiceWithin, lockInvoice } from './order-invoicing';
+import { assertCommercialOwner, commercialScope } from './commercial-scope';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 
@@ -27,9 +28,10 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) return [];
         return tx.invoice.findMany({
-          where: { order: this.visibleOrder(storeIds) },
+          where: { ...scope, order: this.visibleOrder(storeIds) },
           include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { number: 'desc' },
         });
@@ -42,9 +44,10 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) return null;
         const invoice = await tx.invoice.findFirst({
-          where: { id, order: this.visibleOrder(storeIds) },
+          where: { id, ...scope, order: this.visibleOrder(storeIds) },
           include: { lines: { orderBy: { id: 'asc' } } },
         });
         if (!invoice) return null;
@@ -80,6 +83,7 @@ export class PrismaInvoicesRepository implements InvoicesRepository {
           },
         });
         if (!invoice) throw new NotFoundException('Facture introuvable.');
+        await assertCommercialOwner(tx, actorId, invoice.commercialId);
         if (!invoice.order) throw new ForbiddenException('Accès insuffisant aux magasins.');
         const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès insuffisant aux magasins.');

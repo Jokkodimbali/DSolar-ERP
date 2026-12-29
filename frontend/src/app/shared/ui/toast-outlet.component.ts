@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+  type ElementRef,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -8,7 +17,13 @@ import { ToastService } from './toast.service';
   selector: 'app-toast-outlet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="toast-outlet" role="region" aria-label="Notifications de l’application">
+    <div
+      #outlet
+      class="toast-outlet"
+      popover="manual"
+      role="region"
+      aria-label="Notifications de l’application"
+    >
       @if (stockAlerts().length) {
         <section class="stock-toast-stack" aria-label="Alertes de stock">
           <div class="stock-toast-stack__heading">
@@ -74,8 +89,11 @@ import { ToastService } from './toast.service';
     .toast-outlet {
       position: fixed;
       z-index: 2500;
-      right: 16px;
-      bottom: calc(16px + env(safe-area-inset-bottom));
+      inset: auto 16px calc(16px + env(safe-area-inset-bottom)) auto;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
       justify-items: end;
       max-height: calc(100vh - 96px);
       overflow-y: auto;
@@ -86,6 +104,9 @@ import { ToastService } from './toast.service';
     }
     .app-toast {
       width: 100%;
+    }
+    :host-context(body:has(dialog[open])) .stock-toast-stack {
+      display: none;
     }
     .stock-toast-stack {
       position: relative;
@@ -239,11 +260,16 @@ import { ToastService } from './toast.service';
         bottom: calc(76px + env(safe-area-inset-bottom));
         width: calc(100vw - 16px);
       }
+      /* Sur téléphone, le message ne cache pas les boutons de la fenêtre ouverte. */
+      :host-context(body:has(dialog[open])) .toast-outlet {
+        inset: 8px 8px auto;
+      }
     }
   `,
 })
 export class ToastOutletComponent {
   readonly toasts = inject(ToastService);
+  private readonly outlet = viewChild.required<ElementRef<HTMLElement>>('outlet');
 
   constructor() {
     inject(Router)
@@ -252,6 +278,12 @@ export class ToastOutletComponent {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.toasts.dismissErrors());
+    // Une fenêtre modale recouvre le reste de la page : chaque nouveau message repasse au-dessus d’elle.
+    effect(() => {
+      const outlet = this.outlet().nativeElement;
+      if (this.otherToasts().length && outlet.matches('[popover]:popover-open')) outlet.hidePopover();
+      if (!outlet.matches('[popover]:popover-open')) outlet.showPopover();
+    });
   }
   readonly stockAlertsExpanded = signal(false);
   readonly stockAlerts = computed(() =>

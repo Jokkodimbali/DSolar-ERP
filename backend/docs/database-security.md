@@ -12,14 +12,14 @@ Le backend doit utiliser un rôle de connexion distinct du propriétaire des obj
 psql "$MIGRATION_DATABASE_URL" -v runtime_role=dsolar_runtime -f scripts/provision-runtime-role.sql
 ```
 
-Utiliser une connexion directe (non poolée) pour le provisionnement. Le script s'exécute en transaction, vérifie les droits effectifs et échoue si le rôle possède des privilèges incompatibles. Réexécuter après chaque migration ajoutant des tables. Les tables inconnues ne reçoivent pas de droits automatiquement.
+Utiliser une connexion directe (non poolée) pour le provisionnement. Le script s'exécute en transaction, vérifie les droits effectifs et échoue si le rôle possède des privilèges incompatibles. Réexécuter après chaque migration ajoutant des tables. Les tables inconnues ne reçoivent pas de droits automatiquement : le test [runtime-role-grants.spec.ts](../src/infrastructure/prisma/runtime-role-grants.spec.ts) échoue tant qu'une table du schéma manque dans le script.
 
 ## Déploiement
 
 - Backend : DATABASE_URL désigne le rôle applicatif. Ne pas transmettre le mot de passe propriétaire au processus NestJS ; si DIRECT_URL est exigée par un outil de génération, utiliser une URL non privilégiée dans cet environnement.
 - Migrations / initialisation des permissions : job séparé avec les secrets du propriétaire. Ne pas lancer le seed administrateur via le rôle restreint.
 - Les droits métier sont toujours contrôlés par NestJS ; le compte SQL partagé ne constitue pas une isolation utilisateur par utilisateur. Les tables métier modifiables conservent les droits CRUD nécessaires à cette version.
-- Le script réserve le journal d'audit, les mouvements de stock, les événements de transfert et les lignes comptables à SELECT/INSERT. Les rôles et permissions sont en lecture seule. Le compte applicatif ne reçoit pas TRUNCATE, TRIGGER ni accès à _prisma_migrations.
+- Le script réserve le journal d'audit, les mouvements de stock, les événements de transfert, les lignes comptables, les tickets de caisse et les archives PDF à SELECT/INSERT. Les rôles et permissions sont en lecture seule. Le compte applicatif ne reçoit pas TRUNCATE, TRIGGER ni accès à _prisma_migrations.
 - Tester les fonctionnalités de bout en bout et les sauvegardes/restaurations en préproduction avant changement des secrets. Le propriétaire et les opérateurs privilégiés peuvent toujours modifier les objets : sauvegardes indépendantes et supervision restent nécessaires.
 
 ## Vérification au démarrage

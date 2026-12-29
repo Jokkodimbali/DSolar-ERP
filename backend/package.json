@@ -21,6 +21,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\"",
     "prisma:validate": "prisma validate",
     "seed:demo": "npm run prisma:generate && node scripts/seed-demo.cjs",
+    "seed:business-demo": "npm run build && node dist/scripts/seed-business-demo.js",
     "seed:admin": "npm run bootstrap:admin",
     "seed:catalog": "node scripts/seed-dsolar-catalog.cjs",
     "sync:catalog": "node scripts/sync-dsolar-catalog.cjs",

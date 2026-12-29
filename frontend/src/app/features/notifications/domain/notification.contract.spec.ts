@@ -40,6 +40,11 @@ describe('Destination d’une notification', () => {
     });
     expect(link('DELIVERY_CONFIRMED', { orderId: 'o1' })).toEqual({ path: ['/ventes/commandes', 'o1'] });
     expect(link('TRANSFER_SHIPPED')).toEqual({ path: ['/stocks/transferts'] });
+    expect(link('PAYMENT_OVERDUE', { orderId: 'o1' })).toEqual({
+      path: ['/ventes/reglements/commande', 'o1'],
+    });
+    expect(link('CUSTOMER_REMINDER_DUE')).toEqual({ path: ['/tableau-de-bord/commercial'] });
+    expect(link('CUSTOMER_COMMERCIAL_ASSIGNED')).toEqual({ path: ['/ventes/clients'] });
   });
 
   it('ne propose aucun lien sans droit ni objet', () => {

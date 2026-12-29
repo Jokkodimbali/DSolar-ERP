@@ -3,6 +3,13 @@ import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+  lockCustomer: () => Promise.resolve({ name: 'Client', commercialId: null }),
+}));
+
 describe('PrismaProformasRepository status transitions', () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const storeId = '00000000-0000-4000-8000-000000000002';
@@ -11,7 +18,6 @@ describe('PrismaProformasRepository status transitions', () => {
     $queryRaw: jest.fn(),
     proforma: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
     product: { findMany: jest.fn() },
-    customer: { findUnique: jest.fn() },
     companySettings: { findFirst: jest.fn() },
     store: { findMany: jest.fn() },
     proformaLine: { findMany: jest.fn(), deleteMany: jest.fn() },
@@ -57,7 +63,6 @@ describe('PrismaProformasRepository status transitions', () => {
       ],
     });
     tx.auditLog.create.mockResolvedValue({});
-    tx.customer.findUnique.mockResolvedValue({ id: 'customer' });
     tx.companySettings.findFirst.mockResolvedValue({ defaultTaxRate: new Prisma.Decimal(18) });
     tx.store.findMany.mockResolvedValue([{ id: storeId }]);
     tx.proformaLine.findMany.mockResolvedValue([{ storeId }]);

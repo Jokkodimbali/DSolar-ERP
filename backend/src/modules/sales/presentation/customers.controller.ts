@@ -68,13 +68,13 @@ export class UpdateCustomerDto {
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
-  @Get() @RequirePermissions('sales.read') list() {
-    return this.customers.list();
+  @Get() @RequirePermissions('sales.read') list(@CurrentUserId() actorId: string) {
+    return this.customers.list(actorId);
   }
   @Get(':id')
   @RequirePermissions('sales.read')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.customers.get(id);
+  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.customers.get(id, actorId);
   }
   @Post()
   @RequirePermissions('sales.manage')

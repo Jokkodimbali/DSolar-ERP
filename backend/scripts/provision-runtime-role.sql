@@ -13,9 +13,10 @@ DECLARE
     'Role','Permission','RolePermission','LedgerPendingSource',
     'LedgerBankAccount','LedgerBankStatement','LedgerBankLine'
   ];
-  append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset'];
+  append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset',
+    'CashTicket','ArchivedSalesPdf'];
   update_tables text[] := ARRAY['LedgerAccount','LedgerJournal','LedgerPeriod','LedgerEntry','LedgerPostingRule',
-    'LedgerAccountClassification','LedgerAutomation','StockAlertState'];
+    'LedgerAccountClassification','LedgerAutomation','StockAlertState','CustomerRefund'];
   business_tables text[] := ARRAY[
     'Store','Product','StoreStock','User','UserRole','UserStoreAccess','RefreshSession',
     'Category','Brand','TaxRegime','ProductPrice','SerialNumber','StockTransfer','StockTransferLine',
@@ -26,7 +27,8 @@ DECLARE
     'SupplierReturnCredit','SupplierReturnSerial','LedgerAutomationFailure','AuthRateLimitBucket',
     'SupplierInvoice','SupplierPayment','VatSettlement','VatPayment',
     'LedgerStockPeriodValuation','LedgerStockPeriodValuationLine',
-    'StockOpeningValuationBatch','StockOpeningValuationLine'];
+    'StockOpeningValuationBatch','StockOpeningValuationLine',
+    'CommercialGoal','CommercialReminder'];
 BEGIN
   SELECT * INTO account FROM pg_roles WHERE rolname = runtime;
   IF NOT FOUND OR NOT account.rolcanlogin OR runtime = current_user THEN

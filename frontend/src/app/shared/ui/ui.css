@@ -392,6 +392,7 @@
 }
 .workspace-main .page .ui-table td .table-action.table-action--icon {
   display: inline-grid;
+  place-content: center;
   place-items: center;
   width: 34px;
   height: 34px;
@@ -570,6 +571,7 @@
   border-radius: var(--ui-control-radius);
   padding: 10px;
   font: inherit;
+  font-weight: 400;
   background: var(--surface);
   color: var(--ink);
   resize: vertical;
@@ -811,6 +813,11 @@ body:has(.settings-save-dock) .toast-outlet {
 .workspace-main .page .ui-modal-shell :is(form, section, footer, div) > .ui-actions:last-child,
 .workspace-main .page .ui-modal-shell .ui-confirm > .ui-actions {
   justify-content: flex-end;
+}
+/* Le contenu épouse la fenêtre, sans marge ni second contour en bas. */
+.workspace-main .page .ui-modal-shell > .panel {
+  margin: 0;
+  border-radius: inherit;
 }
 /* Le badge d’en-tête laisse la place au bouton de fermeture. */
 .workspace-main .page .ui-modal-shell .stock-modal-heading {

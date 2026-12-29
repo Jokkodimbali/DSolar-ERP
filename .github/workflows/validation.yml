@@ -132,7 +132,7 @@ jobs:
         env:
           TREASURY_INTEGRATION: '1'
       - name: Tester le parcours commercial complet sur PostgreSQL
-        run: npm test -- --runTestsByPath src/modules/sales/infrastructure/sales-flow.integration.spec.ts
+        run: npm test -- --runInBand --runTestsByPath src/modules/sales/infrastructure/sales-flow.integration.spec.ts src/modules/sales/infrastructure/commercial-portfolio.integration.spec.ts src/modules/sales/infrastructure/proforma-teamwork.integration.spec.ts
         env:
           TREASURY_INTEGRATION: '1'
       - name: Tester les opérations de trésorerie sur PostgreSQL

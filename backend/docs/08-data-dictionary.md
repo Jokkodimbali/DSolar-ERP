@@ -1,6 +1,6 @@
 # Base de données — dictionnaire Prisma
 
-Référence : [schema.prisma](../prisma/schema.prisma). 81 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
+Référence : [schema.prisma](../prisma/schema.prisma). 83 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
 
 Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque famille de produits (solaire, agricole, plomberie, électricité) ; ajouter une clé n'exige pas de migration.
 
@@ -64,27 +64,29 @@ Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque f
 
 ### Ventes
 
-| Modèle              | Responsabilité                             |
-| ------------------- | ------------------------------------------ |
-| `Customer`          | Client                                     |
-| `CustomerRefund`    | Remboursement après un retour client       |
-| `Proforma`          | Devis proforma                             |
-| `ProformaLine`      | Ligne de devis                             |
-| `SalesOrder`        | Commande client                            |
-| `SalesOrderLine`    | Ligne de commande                          |
-| `DeliveryNote`      | Bon de livraison                           |
-| `DeliveryLine`      | Ligne livrée                               |
-| `Invoice`           | Facture                                    |
-| `InvoiceLine`       | Ligne de facture                           |
-| `CreditNote`        | Avoir client                               |
-| `CreditNoteLine`    | Ventilation de l'avoir                     |
-| `Payment`           | Encaissement                               |
-| `PaymentAllocation` | Affectation à une facture                  |
-| `PaymentReversal`   | Contrepassation d'un paiement              |
-| `DiscountApproval`  | Trace d'approbation de remise              |
-| `DocumentSequence`  | Séquence de documents                      |
-| `CashTicket`        | Ticket de caisse conservé (instantané)     |
-| `ArchivedSalesPdf`  | Copie PDF d'un devis ou d'une facture émis |
+| Modèle               | Responsabilité                             |
+| -------------------- | ------------------------------------------ |
+| `Customer`           | Client                                     |
+| `CustomerRefund`     | Remboursement après un retour client       |
+| `Proforma`           | Devis proforma                             |
+| `ProformaLine`       | Ligne de devis                             |
+| `SalesOrder`         | Commande client                            |
+| `SalesOrderLine`     | Ligne de commande                          |
+| `DeliveryNote`       | Bon de livraison                           |
+| `DeliveryLine`       | Ligne livrée                               |
+| `Invoice`            | Facture                                    |
+| `InvoiceLine`        | Ligne de facture                           |
+| `CreditNote`         | Avoir client                               |
+| `CreditNoteLine`     | Ventilation de l'avoir                     |
+| `Payment`            | Encaissement                               |
+| `PaymentAllocation`  | Affectation à une facture                  |
+| `PaymentReversal`    | Contrepassation d'un paiement              |
+| `DiscountApproval`   | Trace d'approbation de remise              |
+| `DocumentSequence`   | Séquence de documents                      |
+| `CashTicket`         | Ticket de caisse conservé (instantané)     |
+| `ArchivedSalesPdf`   | Copie PDF d'un devis ou d'une facture émis |
+| `CommercialGoal`     | Objectifs mensuels d'un commercial         |
+| `CommercialReminder` | Relance d'un client à une date             |
 
 ### Finance
 
@@ -260,6 +262,12 @@ model User {
   notificationReads NotificationRead[]
   stockOpeningImports StockOpeningValuationBatch[]
   uploadedSupplierInvoices SupplierInvoice[]
+  commercialCustomers Customer[] @relation("CustomerCommercial")
+  commercialProformas Proforma[] @relation("ProformaCommercial")
+  commercialOrders SalesOrder[] @relation("OrderCommercial")
+  commercialInvoices Invoice[] @relation("InvoiceCommercial")
+  commercialGoals CommercialGoal[]
+  commercialReminders CommercialReminder[]
 }
 ```
 
@@ -735,6 +743,8 @@ Client.
 ```prisma
 model Customer {
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("CustomerCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   name String
   taxId String?
   phone String?
@@ -744,6 +754,8 @@ model Customer {
   proformas Proforma[]
   orders SalesOrder[]
   invoices Invoice[]
+  reminders CommercialReminder[]
+  @@index([commercialId])
 }
 ```
 
@@ -776,6 +788,8 @@ model Proforma {
   companySettingsId String? @db.Uuid
   companySettings CompanySettings? @relation(fields: [companySettingsId], references: [id], onDelete: Restrict)
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("ProformaCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   customer Customer @relation(fields:[customerId],references:[id],onDelete:Restrict)
@@ -786,6 +800,7 @@ model Proforma {
   lines ProformaLine[]
   salesOrders SalesOrder[]
   createdAt DateTime @default(now())
+  @@index([commercialId, createdAt])
 }
 ```
 
@@ -815,7 +830,10 @@ Commande client.
 
 ```prisma
 model SalesOrder {
+  refunds CustomerRefund[]
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("OrderCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   proformaId String? @db.Uuid
@@ -825,12 +843,17 @@ model SalesOrder {
   paymentStatus PaymentStatus @default(UNPAID)
   total Decimal @db.Decimal(18,2)
   amountPaid Decimal @default(0) @db.Decimal(18,2)
+  paymentDueAt DateTime?
+  overdueNotifiedAt DateTime?
   createdAt DateTime @default(now())
   lines SalesOrderLine[]
   deliveries DeliveryNote[]
   payments Payment[]
   invoices Invoice[]
   discounts DiscountApproval[]
+  reminders CommercialReminder[]
+  @@index([commercialId, createdAt])
+  @@index([paymentDueAt])
 }
 ```
 
@@ -899,6 +922,8 @@ model Invoice {
   companySettingsId String? @db.Uuid
   companySettings CompanySettings? @relation(fields: [companySettingsId], references: [id], onDelete: Restrict)
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("InvoiceCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   orderId String? @db.Uuid
@@ -913,6 +938,7 @@ model Invoice {
   creditNotes CreditNote[]
   allocations PaymentAllocation[]
   @@index([status, issuedAt])
+  @@index([commercialId, issuedAt])
 }
 ```
 
@@ -954,6 +980,7 @@ model CreditNote {
   netAmount Decimal? @db.Decimal(18,2)
   taxAmount Decimal? @db.Decimal(18,2)
   lines CreditNoteLine[]
+  refund CustomerRefund?
   @@index([issuedAt])
 }
 ```
@@ -1130,6 +1157,7 @@ Mouvement de trésorerie.
 
 ```prisma
 model CashMovement {
+  customerRefund CustomerRefund?
   id String @id @default(uuid()) @db.Uuid
   sessionId String @db.Uuid
   session CashSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
@@ -1762,6 +1790,48 @@ model ArchivedSalesPdf {
 }
 ```
 
+### CommercialGoal
+
+Objectifs mensuels d'un commercial ; `month` est le premier jour du mois et 0 signifie « aucun objectif ».
+
+```prisma
+model CommercialGoal {
+  id String @id @default(uuid()) @db.Uuid
+  commercialId String @db.Uuid
+  commercial User @relation(fields: [commercialId], references: [id], onDelete: Restrict)
+  month DateTime @db.Date
+  revenueTarget Decimal @default(0) @db.Decimal(18,2)
+  ordersTarget Int @default(0)
+  collectionTarget Decimal @default(0) @db.Decimal(18,2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([commercialId, month])
+}
+```
+
+### CommercialReminder
+
+Relance d'un client. `notifiedAt` évite de signaler deux fois la même relance.
+
+```prisma
+model CommercialReminder {
+  id String @id @default(uuid()) @db.Uuid
+  commercialId String @db.Uuid
+  commercial User @relation(fields: [commercialId], references: [id], onDelete: Restrict)
+  customerId String @db.Uuid
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  orderId String? @db.Uuid
+  order SalesOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  dueAt DateTime
+  note String @db.VarChar(500)
+  completedAt DateTime?
+  notifiedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([commercialId, dueAt])
+  @@index([customerId])
+}
+```
+
 ## Énumérations
 
 ```prisma
@@ -1964,3 +2034,4 @@ Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne
 - [20270110_unique_tax_id](../prisma/migrations/20270110_unique_tax_id/migration.sql)
 - [20270111_fix_unique_tax_id_whitespace](../prisma/migrations/20270111_fix_unique_tax_id_whitespace/migration.sql)
 - [20270112_customer_returns](../prisma/migrations/20270112_customer_returns/migration.sql)
+- [20270113_commercial_portfolio](../prisma/migrations/20270113_commercial_portfolio/migration.sql)
