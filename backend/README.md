@@ -43,16 +43,17 @@ Leur déplacement n'exige pas de régénération ni de réinitialisation de la b
 
 ## Scripts utiles
 
-| Commande                                                       | Rôle                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `npm run start:dev` / `npm run build` / `npm run start:prod`   | Développement avec rechargement, compilation, exécution de `dist/main.js`                               |
-| `npm test` / `npm run test:integration`                        | Tests unitaires (Jest) ; test d'intégration HTTP (`scripts/integration-smoke.cjs`)                      |
-| `npm run prisma:migrate` / `prisma:deploy` / `prisma:validate` | Nouvelle migration en développement ; application des migrations existantes ; validation du schéma      |
-| `npm run bootstrap:admin` (alias `seed:admin`)                 | Crée ou met à jour l'administrateur initial (`ADMIN_EMAIL`, `ADMIN_PASSWORD` de 16 caractères minimum)  |
-| `npm run seed:demo`                                            | Données de démonstration, base locale uniquement ([demo-data.md](docs/demo-data.md))                    |
-| `npm run seed:catalog`                                         | Import ponctuel du catalogue public D-Solar ([seeds/dsolar-catalog](seeds/dsolar-catalog/README.md))    |
-| `npm run sync:catalog`                                         | Synchronisation du catalogue ERP vers le site D-Solar ([dsolar-site-sync.md](docs/dsolar-site-sync.md)) |
-| `npm run test:catalog-sync`                                    | Tests du script de synchronisation                                                                      |
+| Commande                                                       | Rôle                                                                                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run start:dev` / `npm run build` / `npm run start:prod`   | Développement avec rechargement, compilation, exécution de `dist/main.js`                                               |
+| `npm test` / `npm run test:integration`                        | Tests unitaires (Jest) ; test d'intégration HTTP (`scripts/integration-smoke.cjs`)                                      |
+| `npm run prisma:migrate` / `prisma:deploy` / `prisma:validate` | Nouvelle migration en développement ; application des migrations existantes ; validation du schéma                      |
+| `npm run bootstrap:admin` (alias `seed:admin`)                 | Crée ou met à jour l'administrateur initial (`ADMIN_EMAIL`, `ADMIN_PASSWORD` de 16 caractères minimum)                  |
+| `npm run seed:demo`                                            | Données de démonstration, base locale uniquement ([demo-data.md](docs/demo-data.md))                                    |
+| `npm run seed:business-demo`                                   | Trois mois d’activité et deux comptes commerciaux, base de développement uniquement ([demo-data.md](docs/demo-data.md)) |
+| `npm run seed:catalog`                                         | Import ponctuel du catalogue public D-Solar ([seeds/dsolar-catalog](seeds/dsolar-catalog/README.md))                    |
+| `npm run sync:catalog`                                         | Synchronisation du catalogue ERP vers le site D-Solar ([dsolar-site-sync.md](docs/dsolar-site-sync.md))                 |
+| `npm run test:catalog-sync`                                    | Tests du script de synchronisation                                                                                      |
 
 ## Architecture
 
