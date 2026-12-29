@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { SessionService } from '../application/session.service';
 import { errorMessage } from '../../../core/api/http-error';
-import { PwaInstallService } from '../../../shared/application/pwa-install.service';
 @Component({
   selector: 'app-login-page',
   imports: [ReactiveFormsModule],
@@ -90,14 +89,6 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           }
         </button>
-        @if (pwaInstall.canInstall()) {
-          <button class="login-install" type="button" (click)="pwaInstall.install()">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 3v12m-5-5 5 5 5-5M4 21h16" />
-            </svg>
-            Installer l’application
-          </button>
-        }
         <p class="login-footer">
           Accès réservé à l’équipe.<br />Besoin d’aide ? Contactez votre administrateur.
         </p>
@@ -115,38 +106,6 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
       position: relative;
       overflow: hidden;
       background: #f1f6f3;
-    }
-    .login-install {
-      display: flex;
-      width: 100%;
-      min-height: 42px;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 12px;
-      padding: 0 14px;
-      color: #075e58;
-      border: 1px solid #c8ddd4;
-      border-radius: 10px;
-      background: #fff;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .login-install:hover {
-      background: #e7f4f0;
-    }
-    .login-install:focus-visible {
-      outline: 3px solid #8bc5ae;
-      outline-offset: 3px;
-    }
-    .login-install svg {
-      width: 18px;
-      height: 18px;
-      stroke: currentColor;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
     }
     .login-layout::before {
       content: '';
@@ -377,7 +336,6 @@ import { PwaInstallService } from '../../../shared/application/pwa-install.servi
 export class LoginPage {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
-  readonly pwaInstall = inject(PwaInstallService);
   readonly notice = this.session.notice;
   readonly revealPassword = signal(false);
   readonly busy = signal(false);

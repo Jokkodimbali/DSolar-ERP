@@ -9,6 +9,7 @@ import { SessionService } from '../../auth/application/session.service';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { PluralPipe } from '../../../shared/ui/plural.pipe';
+import { PaginationComponent } from '../../../shared/ui/pagination.component';
 
 interface ArchivedPdf {
   id: string;
@@ -27,6 +28,7 @@ interface ArchivedPdf {
     FeedbackComponent,
     PageHeaderComponent,
     PluralPipe,
+    PaginationComponent,
   ],
   template: `
     <app-page-header
@@ -50,12 +52,12 @@ interface ArchivedPdf {
             maxlength="120"
             placeholder="Numéro du document"
             [value]="query()"
-            (input)="query.set($any($event.target).value)"
+            (input)="setQuery($any($event.target).value)"
           />
         </label>
         <label class="ui-field"
           >Type
-          <select [value]="kind()" (change)="kind.set($any($event.target).value)">
+          <select [value]="kind()" (change)="setKind($any($event.target).value)">
             <option value="">Tous</option>
             <option value="INVOICE">Factures</option>
             <option value="PROFORMA">Devis proforma</option>
@@ -86,7 +88,7 @@ interface ArchivedPdf {
               </tr>
             </thead>
             <tbody>
-              @for (record of shown(); track record.id) {
+              @for (record of visibleRecords(); track record.id) {
                 <tr>
                   <td>{{ record.kind === 'PROFORMA' ? 'Devis proforma' : 'Facture' }}</td>
                   <td>{{ record.number | shortRef }}</td>
@@ -106,6 +108,9 @@ interface ArchivedPdf {
             </tbody>
           </table>
         </div>
+        @if (totalPages() > 1) {
+          <app-pagination [page]="page()" [pages]="totalPages()" (change)="page.set($event)" />
+        }
       }
     </section>
   `,
@@ -116,12 +121,19 @@ export class SalesPdfArchivePage {
   readonly records = signal<ArchivedPdf[]>([]);
   readonly query = signal('');
   readonly kind = signal('');
+  readonly page = signal(1);
+  private readonly pageSize = 20;
   readonly shown = computed(() => {
     const query = this.query().trim().toLowerCase();
     return this.records().filter(
       (record) =>
         (!this.kind() || record.kind === this.kind()) && record.number.toLowerCase().includes(query),
     );
+  });
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.shown().length / this.pageSize)));
+  readonly visibleRecords = computed(() => {
+    const start = (this.page() - 1) * this.pageSize;
+    return this.shown().slice(start, start + this.pageSize);
   });
   readonly loading = signal(false);
   readonly busy = signal('');
@@ -131,7 +143,18 @@ export class SalesPdfArchivePage {
     this.load();
   }
 
+  setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+
+  setKind(value: string): void {
+    this.kind.set(value);
+    this.page.set(1);
+  }
+
   load() {
+    this.page.set(1);
     this.loading.set(true);
     this.error.set('');
     this.http.get<ArchivedPdf[]>(apiPath('/sales-records/archives')).subscribe({

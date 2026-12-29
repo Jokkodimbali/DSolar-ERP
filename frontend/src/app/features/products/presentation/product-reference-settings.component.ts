@@ -7,13 +7,21 @@ import { ConfirmComponent } from '../../../shared/ui/confirm.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { ModalComponent } from '../../../shared/ui/modal.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
+import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { SessionService } from '../../auth/application/session.service';
 import { decimalInput, type Reference, type ReferenceKind } from '../domain/product.contract';
 import { ProductsApi } from '../infrastructure/products.api';
 
 @Component({
   selector: 'app-product-reference-settings',
-  imports: [ReactiveFormsModule, ConfirmComponent, FeedbackComponent, ModalComponent, UiIconComponent],
+  imports: [
+    ReactiveFormsModule,
+    ConfirmComponent,
+    FeedbackComponent,
+    ModalComponent,
+    UiIconComponent,
+    PaginationComponent,
+  ],
   templateUrl: './product-reference-settings.component.html',
   styleUrl: './product-reference-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +33,12 @@ export class ProductReferenceSettingsComponent {
   readonly categories = signal<Reference[]>([]);
   readonly brands = signal<Reference[]>([]);
   readonly taxes = signal<Reference[]>([]);
+  readonly referencePages = signal<Record<ReferenceKind, number>>({
+    categories: 1,
+    brands: 1,
+    'tax-regimes': 1,
+  });
+  readonly referencePageSize = 10;
   readonly referenceKind = signal<ReferenceKind | null>(null);
   readonly referenceList = signal<ReferenceKind>('categories');
   readonly renameTarget = signal<{ kind: ReferenceKind; reference: Reference } | null>(null);
@@ -80,6 +94,7 @@ export class ProductReferenceSettingsComponent {
           this.categories.set(value.categories);
           this.brands.set(value.brands);
           this.taxes.set(value.taxes);
+          this.clampReferencePages();
         },
         error: (error: unknown) => this.error.set(errorMessage(error)),
       });
@@ -87,6 +102,37 @@ export class ProductReferenceSettingsComponent {
 
   referencesFor(kind: ReferenceKind): Reference[] {
     return kind === 'categories' ? this.categories() : kind === 'brands' ? this.brands() : this.taxes();
+  }
+
+  referencePageFor(kind: ReferenceKind): number {
+    return this.referencePages()[kind];
+  }
+
+  referencePageCount(kind: ReferenceKind): number {
+    return Math.max(1, Math.ceil(this.referencesFor(kind).length / this.referencePageSize));
+  }
+
+  pagedReferencesFor(kind: ReferenceKind): Reference[] {
+    const start = (this.referencePageFor(kind) - 1) * this.referencePageSize;
+    return this.referencesFor(kind).slice(start, start + this.referencePageSize);
+  }
+
+  setReferencePage(kind: ReferenceKind, page: number): void {
+    this.referencePages.update((pages) => ({ ...pages, [kind]: page }));
+  }
+
+  private clampReferencePages(): void {
+    this.referencePages.update((pages) => ({
+      categories: Math.min(
+        pages.categories,
+        Math.max(1, Math.ceil(this.categories().length / this.referencePageSize)),
+      ),
+      brands: Math.min(pages.brands, Math.max(1, Math.ceil(this.brands().length / this.referencePageSize))),
+      'tax-regimes': Math.min(
+        pages['tax-regimes'],
+        Math.max(1, Math.ceil(this.taxes().length / this.referencePageSize)),
+      ),
+    }));
   }
 
   openReference(kind: ReferenceKind): void {

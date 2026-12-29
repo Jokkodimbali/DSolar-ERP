@@ -153,6 +153,47 @@
     box-shadow 140ms ease;
 }
 
+.profile-password-control {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+
+.profile-password-control input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+}
+
+.profile-password-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 45px;
+  padding: 0 10px;
+  border: 1px solid var(--profile-line);
+  border-radius: 9px;
+  background: #f7faf9;
+  color: var(--profile-teal-dark);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-password-toggle app-ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.profile-password-toggle:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--profile-teal) 25%, transparent);
+  outline-offset: 2px;
+}
+
 :host .profile-page .profile-fields .ui-field input:focus {
   border-color: var(--profile-teal);
   outline: 0;

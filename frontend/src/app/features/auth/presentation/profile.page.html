@@ -79,53 +79,87 @@
       </header>
 
       <div class="profile-fields profile-security-fields">
-        <label class="ui-field profile-field-wide">
-          Mot de passe actuel
-          <input
-            formControlName="currentPassword"
-            type="password"
-            maxlength="1024"
-            autocomplete="current-password"
-            required
-            [attr.aria-invalid]="form.controls.currentPassword.touched && form.controls.currentPassword.invalid"
-          />
+        <div class="ui-field profile-field-wide">
+          <label for="profile-current-password">Mot de passe actuel</label>
+          <div class="profile-password-control">
+            <input
+              id="profile-current-password"
+              formControlName="currentPassword"
+              [type]="showCurrentPassword() ? 'text' : 'password'"
+              maxlength="1024"
+              autocomplete="current-password"
+              required
+              [attr.aria-invalid]="form.controls.currentPassword.touched && form.controls.currentPassword.invalid"
+            />
+            <button
+              type="button"
+              class="profile-password-toggle"
+              [attr.aria-label]="showCurrentPassword() ? 'Masquer le mot de passe actuel' : 'Afficher le mot de passe actuel'"
+              [attr.aria-pressed]="showCurrentPassword()"
+              (click)="showCurrentPassword.set(!showCurrentPassword())"
+            >
+              <app-ui-icon name="eye" /> {{ showCurrentPassword() ? 'Masquer' : 'Afficher' }}
+            </button>
+          </div>
           @if (form.controls.currentPassword.touched && form.controls.currentPassword.invalid) {
           <small class="field-error">Le mot de passe actuel est obligatoire pour confirmer.</small>
           }
-        </label>
+        </div>
 
-        <label class="ui-field">
-          Nouveau mot de passe
-          <input
-            formControlName="newPassword"
-            type="password"
-            minlength="12"
-            maxlength="1024"
-            autocomplete="new-password"
-            [attr.aria-invalid]="form.controls.newPassword.touched && form.controls.newPassword.invalid"
-          />
+        <div class="ui-field">
+          <label for="profile-new-password">Nouveau mot de passe</label>
+          <div class="profile-password-control">
+            <input
+              id="profile-new-password"
+              formControlName="newPassword"
+              [type]="showNewPassword() ? 'text' : 'password'"
+              minlength="12"
+              maxlength="1024"
+              autocomplete="new-password"
+              [attr.aria-invalid]="form.controls.newPassword.touched && form.controls.newPassword.invalid"
+            />
+            <button
+              type="button"
+              class="profile-password-toggle"
+              [attr.aria-label]="showNewPassword() ? 'Masquer le nouveau mot de passe' : 'Afficher le nouveau mot de passe'"
+              [attr.aria-pressed]="showNewPassword()"
+              (click)="showNewPassword.set(!showNewPassword())"
+            >
+              <app-ui-icon name="eye" /> {{ showNewPassword() ? 'Masquer' : 'Afficher' }}
+            </button>
+          </div>
           @if (form.controls.newPassword.touched && form.controls.newPassword.hasError('minlength')) {
           <small class="field-error">Le nouveau mot de passe doit contenir au moins 12 caractères.</small>
           }
-        </label>
+        </div>
 
-        <label class="ui-field">
-          Confirmer le nouveau mot de passe
-          <input
-            formControlName="confirmNewPassword"
-            type="password"
-            minlength="12"
-            maxlength="1024"
-            autocomplete="new-password"
-            [attr.aria-invalid]="
-                form.controls.confirmNewPassword.touched && form.controls.confirmNewPassword.invalid
-              "
-          />
+        <div class="ui-field">
+          <label for="profile-confirm-new-password">Confirmer le nouveau mot de passe</label>
+          <div class="profile-password-control">
+            <input
+              id="profile-confirm-new-password"
+              formControlName="confirmNewPassword"
+              [type]="showConfirmNewPassword() ? 'text' : 'password'"
+              minlength="12"
+              maxlength="1024"
+              autocomplete="new-password"
+              [attr.aria-invalid]="form.controls.confirmNewPassword.touched && form.controls.confirmNewPassword.invalid"
+            />
+            <button
+              type="button"
+              class="profile-password-toggle"
+              [attr.aria-label]="showConfirmNewPassword() ? 'Masquer la confirmation du mot de passe' : 'Afficher la confirmation du mot de passe'"
+              [attr.aria-pressed]="showConfirmNewPassword()"
+              (click)="showConfirmNewPassword.set(!showConfirmNewPassword())"
+            >
+              <app-ui-icon name="eye" /> {{ showConfirmNewPassword() ? 'Masquer' : 'Afficher' }}
+            </button>
+          </div>
           @if ( form.controls.confirmNewPassword.touched &&
           form.controls.confirmNewPassword.hasError('minlength') ) {
           <small class="field-error">Saisissez au moins 12 caractères.</small>
           }
-        </label>
+        </div>
       </div>
 
       <app-feedback [message]="passwordError()" kind="error" />
