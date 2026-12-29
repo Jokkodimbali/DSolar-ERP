@@ -10,7 +10,7 @@
   </button>
   }
 </app-page-header>
-<app-feedback [message]="error()" kind="error" />
+<app-feedback [message]="editing() ? '' : error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
 @if (detail(); as customer) {
 <section class="panel record-detail customer-detail">
@@ -68,6 +68,7 @@
       Une création est en attente. Reprenez-la : le client ne sera pas enregistré deux fois.
     </p>
     }
+    <app-feedback [message]="error()" kind="error" />
     <form class="customer-form ui-form-grid" [formGroup]="form" (ngSubmit)="save()">
       <label class="ui-field"
         >Nom du client

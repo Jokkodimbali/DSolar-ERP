@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { assertLocalIntegrationDatabase } from '../../../infrastructure/prisma/local-integration-database';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaNotificationsRepository } from '../../notifications/infrastructure/prisma-notifications.repository';
+import { PrismaOperationalSearchRepository } from '../../operational-search/infrastructure/prisma-operational-search.repository';
 import { CommercialWorkspaceService } from '../application/commercial-workspace.service';
 import { SalesDocumentsService } from '../application/sales-documents.service';
 import { SalesRecordsService } from '../application/sales-records.service';
@@ -123,6 +124,39 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     ).toEqual([awa, awa, awa, awa]);
   });
 
+  it('ne recrée pas un client qui existe déjà', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const phone = '77 ' + String(Math.floor(1e6 + Math.random() * 9e6));
+    const name = `Société Élevage ${tag}`;
+    const email = `${tag}@example.test`;
+    const first = await customers.create({ name, phone, email }, awa);
+    const again = (input: Parameters<typeof customers.create>[0], actorId = awa) =>
+      customers.create(input, actorId);
+    // Même téléphone écrit autrement, même e-mail, même nom sans accents ni majuscules.
+    await expect(again({ name: 'Autre ' + tag, phone: '+221' + phone.replace(' ', '') })).rejects.toThrow(
+      name,
+    );
+    await expect(again({ name: 'Autre ' + tag, email: email.toUpperCase() })).rejects.toThrow(name);
+    await expect(again({ name: `  societe  elevage ${tag}` })).rejects.toThrow(ConflictException);
+    // Un collègue est prévenu sans apprendre le nom enregistré ni celui du responsable.
+    const refusal = again({ name: 'Autre ' + tag, phone }, ibou);
+    await expect(refusal).rejects.toThrow('demandez à l’administrateur');
+    await expect(refusal).rejects.not.toThrow(name);
+    // Deux personnes de même nom se distinguent par leur téléphone.
+    const other = await again({ name, phone: '76 ' + String(Math.floor(1e6 + Math.random() * 9e6)) });
+    await expect(customers.update(other.id, { phone }, awa)).rejects.toThrow(ConflictException);
+    await expect(customers.update(first.id, { address: 'Dakar', phone }, awa)).resolves.toMatchObject({
+      address: 'Dakar',
+    });
+    // Deux créations au même instant, puis une demande répétée avec la même clé.
+    const twin = { name: 'Jumeau ' + tag };
+    const both = await Promise.allSettled([again(twin), again(twin, ibou)]);
+    expect(both.map((row) => row.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const operation = { key: 'test:' + tag, fingerprint: tag };
+    const once = await customers.create({ name: 'Répété ' + tag }, awa, operation);
+    expect((await customers.create({ name: 'Répété ' + tag }, awa, operation)).id).toBe(once.id);
+  });
+
   it('cache et protège toute la vente d’un collègue', async () => {
     const customer = await customerOf(awa);
     const draft = await quote(awa, customer.id);
@@ -175,6 +209,22 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     );
   });
 
+  it('montre les sorties de stock sans dire quel collègue a vendu', async () => {
+    const order = await sell(awa, (await customerOf(awa)).id, full);
+    const note = (await deliveries.create(order.id, awa, {
+      lines: [{ productId, storeId, quantity: '1' }],
+    })) as { id: string };
+    await deliveries.confirm(order.id, note.id, awa);
+    const movements = async (actorId: string) =>
+      JSON.stringify(
+        await new PrismaOperationalSearchRepository(prisma).search('stock-movements', actorId, { productId }),
+      );
+    expect(await movements(ibou)).toContain('"type":"DELIVERY"');
+    expect(await movements(ibou)).not.toContain(awa);
+    expect(await movements(ibou)).not.toContain(note.id);
+    expect(await movements(admin)).toContain(note.id);
+  });
+
   it('réserve l’attribution et les objectifs à l’administrateur', async () => {
     const customer = await customerOf(awa);
     await expect(workspace.assignCustomer(awa, customer.id, ibou)).rejects.toBeInstanceOf(ForbiddenException);
@@ -211,6 +261,30 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     expect(feed.items.map((item) => item.title)).toContain(
       `Nouveau client dans votre portefeuille — ${customer.name}`,
     );
+  });
+
+  it('garde un seul responsable quand le client change de main pendant des ventes', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const customer = await customerOf(awa);
+      const [first, second] = [await quote(awa, customer.id), await quote(awa, customer.id)];
+      const [, , assignment] = await Promise.allSettled([
+        quote(awa, customer.id),
+        orders.validate(first.id, awa, partial),
+        workspace.assignCustomer(admin, customer.id, ibou),
+        workspace.createReminder(awa, { customerId: customer.id, dueAt: today, note: 'Appeler' }),
+        quote(awa, customer.id),
+        orders.validate(second.id, awa, partial),
+      ]);
+      expect(assignment.status).toBe('fulfilled');
+      const where = { customerId: customer.id };
+      const owners = [
+        await prisma.proforma.findMany({ where }),
+        await prisma.salesOrder.findMany({ where }),
+        await prisma.invoice.findMany({ where }),
+        await prisma.commercialReminder.findMany({ where }),
+      ].map((rows) => rows.map((row) => row.commercialId === ibou));
+      expect(owners.flat()).not.toContain(false);
+    }
   });
 
   it('attribue l’historique d’un client créé par l’administrateur', async () => {
@@ -278,6 +352,10 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
       outstanding: mine.outstanding,
       targets: mine.targets,
     });
+    expect((await workspace.dashboard(admin, month, seller)).receivables[0]).toMatchObject({
+      orderId: order.id,
+      commercial: 'Fatou Mesure',
+    });
     const total = all.team.reduce((sum, row) => sum + Number(row.collected), 0);
     expect(total.toFixed(2)).toBe(all.collected);
     // Un commercial ne reçoit jamais la comparaison de l’équipe.
@@ -317,6 +395,9 @@ integration('Portefeuille commercial sur PostgreSQL', () => {
     expect((await titles(ibou)).join()).not.toContain(customer.name);
     expect((await titles(admin)).join()).toContain(`Échéance de paiement dépassée — ${customer.name}`);
 
+    expect((await workspace.dashboard(admin, month, awa)).reminders).toContainEqual(
+      expect.objectContaining({ id: reminder.id, commercial: 'Awa Portefeuille' }),
+    );
     // Une nouvelle échéance réarme l’alerte ; une relance terminée ne revient pas.
     await workspace.completeReminder(awa, reminder.id);
     expect((await workspace.dashboard(awa, month)).reminders.map((row) => row.id)).not.toContain(reminder.id);

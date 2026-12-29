@@ -19,7 +19,7 @@ import {
 } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { isRecord } from '../../../core/api/api-contract';
-import { errorMessage } from '../../../core/api/http-error';
+import { errorMessage, isRefused } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { NumericInputDirective } from '../../../shared/ui/numeric-input.directive';
@@ -1567,7 +1567,11 @@ export class SalesDocumentBuilderPage {
         },
         error: (error: unknown) => {
           this.busy.set(false);
-          this.error.set(errorMessage(error) + ' Réessayez avec les mêmes coordonnées.');
+          if (isRefused(error)) {
+            this.storage.removePendingCustomer(key);
+            this.pendingCustomer.set(null);
+            this.error.set(errorMessage(error));
+          } else this.error.set(errorMessage(error) + ' Réessayez avec les mêmes coordonnées.');
         },
       });
   }

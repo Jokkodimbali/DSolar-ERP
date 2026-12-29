@@ -4,6 +4,7 @@ import { duplicateTaxId } from '../../../shared/unique-conflict';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CustomerCreationKey, CustomerInput, CustomersRepository } from '../application/customers.port';
 import { commercialScope } from './commercial-scope';
+import { assertNewCustomer } from './customer-duplicate';
 
 @Injectable()
 export class PrismaCustomersRepository implements CustomersRepository {
@@ -25,6 +26,7 @@ export class PrismaCustomersRepository implements CustomersRepository {
         const scope = await commercialScope(tx, actorId);
         if (operation)
           await tx.idempotencyKey.create({ data: { key: operation.key, operation: 'CUSTOMER_CREATE' } });
+        await assertNewCustomer(tx, input, scope);
         const created = await tx.customer.create({
           data: { ...input, commercialId: scope.commercialId ?? null },
         });
@@ -63,6 +65,9 @@ export class PrismaCustomersRepository implements CustomersRepository {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const scope = await commercialScope(tx, actorId);
+        const current = await tx.customer.findFirst({ where: { id, ...scope } });
+        if (!current) throw new NotFoundException('Client introuvable.');
+        await assertNewCustomer(tx, { ...current, ...input }, scope, current);
         const updated = await tx.customer.update({ where: { id, ...scope }, data: input });
         await tx.auditLog.create({
           data: { actorId, action: 'CUSTOMER_UPDATED', entityType: 'Customer', entityId: id },

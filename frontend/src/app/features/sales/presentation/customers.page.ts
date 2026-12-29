@@ -1,12 +1,11 @@
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
-import { errorMessage } from '../../../core/api/http-error';
+import { errorMessage, isRefused } from '../../../core/api/http-error';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
@@ -274,7 +273,8 @@ export class CustomersPage {
         },
         error: (error: unknown) => {
           this.busy.set(false);
-          if (error instanceof HttpErrorResponse && error.status === 400) {
+          const refused = isRefused(error);
+          if (refused) {
             try {
               this.clearPending();
             } catch {
@@ -282,7 +282,8 @@ export class CustomersPage {
             }
           }
           this.error.set(
-            errorMessage(error) + ' Réessayez avec la même demande si sa création est incertaine.',
+            errorMessage(error) +
+              (refused ? '' : ' Réessayez avec la même demande si sa création est incertaine.'),
           );
         },
       });

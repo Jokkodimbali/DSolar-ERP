@@ -101,6 +101,8 @@ Le NINEA est unique parmi les fournisseurs et parmi les clients, sans tenir comp
 
 Chaque client a au plus un commercial responsable (`Customer.commercialId`). Le client créé par un commercial lui revient ; celui créé par l'administrateur reste sans commercial jusqu'à son attribution. Devis, commandes et factures reprennent le responsable du client. Un commercial ne voit et ne modifie que son portefeuille ; l'administrateur voit tout.
 
+**Client déjà enregistré.** Un client ne peut pas être créé deux fois, même par deux commerciaux au même instant. La création et la modification sont refusées (409) si une autre fiche a le même téléphone (espaces et indicatif 221 ignorés), le même e-mail, ou le même nom (accents, casse et espaces ignorés) quand l'une des deux fiches n'a pas de téléphone. Deux homonymes restent possibles si chacun a son propre téléphone. Si la fiche appartient à un collègue, le message invite à demander son attribution à l'administrateur sans montrer cette fiche ([customer-duplicate.ts](../src/modules/sales/infrastructure/customer-duplicate.ts)).
+
 **Attribution** (administrateur, fiche client). Les devis et commandes en cours, leurs factures et les relances à faire suivent le nouveau responsable. Une vente soldée reste à celui qui l'a faite. Les documents encore sans responsable sont attribués aussi. L'attribution attend les ventes en cours sur ce client, pour ne laisser aucun document à l'ancien responsable.
 
 **Reprise des données existantes.** La migration `20270113_commercial_portfolio` retrouve le responsable dans le journal d'audit : le commercial qui a créé le client, sinon le dernier qui lui a fait un devis. Ce que seul l'administrateur a saisi reste à attribuer.
