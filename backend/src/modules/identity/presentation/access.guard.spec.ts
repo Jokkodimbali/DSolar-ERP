@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AccessGuard, REQUIRED_PERMISSIONS } from './access.guard';
+import { ExpensesController } from '../../expenses/presentation/expenses.controller';
+import { TreasuryController } from '../../treasury/presentation/treasury.controller';
 import { SessionRepository, TokenService, UserRepository } from '../application/ports';
 
 describe('AccessGuard', () => {
@@ -85,6 +87,19 @@ describe('AccessGuard', () => {
   it('refuse une permission manquante', async () => {
     Reflect.defineMetadata(REQUIRED_PERMISSIONS, ['sales.manage'], handler);
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each([
+    ['dépenses', ExpensesController],
+    ['trésorerie', TreasuryController],
+  ])('refuse les routes financières au commercial même avec sales.read : %s', async (_label, controller) => {
+    const financialContext = {
+      ...context,
+      switchToHttp: () => ({ getRequest: () => request }),
+      getHandler: () => handler,
+      getClass: () => controller,
+    } as unknown as ExecutionContext;
+    await expect(guard.canActivate(financialContext)).rejects.toThrow(ForbiddenException);
   });
 
   it('autorise le administrateur même si ses permissions explicites sont vides', async () => {

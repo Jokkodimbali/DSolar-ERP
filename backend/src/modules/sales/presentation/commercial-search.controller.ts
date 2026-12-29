@@ -17,6 +17,10 @@ class CommercialSearchCommercialQueryDto extends PageQueryDto {
   @IsUUID()
   @SwaggerField({ required: false, type: String, format: 'uuid' })
   customerId?: string;
+  @IsOptional()
+  @IsUUID()
+  @SwaggerField({ required: false, type: String, format: 'uuid' })
+  commercialId?: string;
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) storeId?: string;
   @IsOptional() @IsUUID() @SwaggerField({ required: false, type: String, format: 'uuid' }) orderId?: string;
   @IsOptional()

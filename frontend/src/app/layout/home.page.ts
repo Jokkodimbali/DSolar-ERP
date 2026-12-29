@@ -20,7 +20,7 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
         <h2>Les outils essentiels, au même endroit.</h2>
         <p class="muted">Choisissez un module pour reprendre votre activité là où vous en avez besoin.</p>
       </div>
-      @if (session.can('sales.read', 'users.manage')) {
+      @if (session.can('sales.read') || session.can('users.manage')) {
         <a class="primary home-welcome-action" routerLink="/tableau-de-bord">
           Ouvrir le tableau de bord <app-ui-icon name="trend" />
         </a>
@@ -33,7 +33,7 @@ import { UiIconComponent } from '../shared/ui/ui-icon.component';
       </div>
     </div>
     <div class="ui-shortcut-grid">
-      @if (session.can('sales.read', 'users.manage')) {
+      @if (session.can('sales.read') || session.can('users.manage')) {
         <a class="panel ui-shortcut" routerLink="/tableau-de-bord">
           <span class="ui-kpi-icon"><app-ui-icon name="dashboard" /></span>
           <span><strong>Tableau de bord</strong><small>Indicateurs et activité</small></span

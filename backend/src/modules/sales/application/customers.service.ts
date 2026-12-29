@@ -5,11 +5,11 @@ import { CUSTOMERS_REPOSITORY, CustomerInput, CustomersRepository } from './cust
 @Injectable()
 export class CustomersService {
   constructor(@Inject(CUSTOMERS_REPOSITORY) private readonly customers: CustomersRepository) {}
-  list() {
-    return this.customers.list();
+  list(actorId: string) {
+    return this.customers.list(actorId);
   }
-  async get(id: string) {
-    const customer = await this.customers.find(id);
+  async get(id: string, actorId: string) {
+    const customer = await this.customers.find(id, actorId);
     if (!customer) throw new NotFoundException('Client introuvable.');
     return customer;
   }
@@ -35,7 +35,7 @@ export class CustomersService {
     });
   }
   async update(id: string, input: Partial<CustomerInput>, actorId: string) {
-    await this.get(id);
+    await this.get(id, actorId);
     const cleaned = this.normalize(input);
     this.validate(cleaned);
     if (input.name !== undefined && !cleaned.name)

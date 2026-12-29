@@ -20,6 +20,11 @@ describe('Contrat des clients', () => {
     const page = { items: [row], pagination: { page: 1, limit: 10, total: 1, pages: 1 } };
     expect(parseCustomerPage(page).items[0]).toEqual(parseCustomer(row));
     expect(() => parseCustomer({ ...row, createdAt: 'invalide' })).toThrow();
+    expect(parseCustomer(row).commercial).toBeNull();
+    expect(parseCustomer({ ...row, commercial: { id, fullName: 'Awa Diop' } }).commercial).toEqual({
+      id,
+      name: 'Awa Diop',
+    });
     expect(() => parseCustomerPage({ ...page, items: [] })).toThrow();
   });
 });

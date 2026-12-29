@@ -1,6 +1,12 @@
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaCommercialSearchRepository } from './prisma-commercial-search.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('PrismaCommercialSearchRepository.search', () => {
   const prisma = {
     user: { findFirst: jest.fn() },

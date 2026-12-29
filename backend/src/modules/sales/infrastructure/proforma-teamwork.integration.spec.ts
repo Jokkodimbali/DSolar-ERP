@@ -14,7 +14,7 @@ import { PrismaProformasRepository } from './prisma-proformas.repository';
 
 const integration = process.env.TREASURY_INTEGRATION === '1' ? describe : describe.skip;
 
-integration('Deux commerciaux sur le même devis PostgreSQL', () => {
+integration('Commerciaux et administrateur en même temps PostgreSQL', () => {
   const prisma = new PrismaService();
   const proformas = new ProformasService(new PrismaProformasRepository(prisma));
   const orders = new PrismaOrdersRepository(prisma);
@@ -30,7 +30,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
   async function setup() {
     assertLocalIntegrationDatabase(process.env);
     const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
-    const seller = (fullName: string) =>
+    const seller = (fullName: string, code: 'COMMERCIAL' | 'ADMIN' = 'COMMERCIAL') =>
       prisma.user.create({
         data: {
           email: `${suffix}-${fullName}@example.test`,
@@ -40,8 +40,8 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
             create: {
               role: {
                 connectOrCreate: {
-                  where: { code: 'COMMERCIAL' },
-                  create: { code: 'COMMERCIAL', name: 'Commercial' },
+                  where: { code },
+                  create: { code, name: code },
                 },
               },
             },
@@ -49,7 +49,9 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
         },
       });
     const awa = await seller('Awa');
-    const ibou = await seller('Ibou');
+    // Ibou, administrateur, est le seul à pouvoir intervenir sur les devis d’Awa ; Moussa a ses clients.
+    const ibou = await seller('Ibou', 'ADMIN');
+    const moussa = await seller('Moussa');
     const store = await prisma.store.create({ data: { code: 'DUO-' + suffix, name: 'Magasin ' + suffix } });
     const product = await prisma.product.create({
       data: { sku: 'DUO-' + suffix, name: 'Batterie', prices: { create: { salePrice: '100.00' } } },
@@ -57,15 +59,30 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     await prisma.storeStock.create({
       data: { storeId: store.id, productId: product.id, quantity: '50.000' },
     });
-    const customer = await prisma.customer.create({ data: { name: 'Client ' + suffix } });
-    const input = (quantity: number) => ({
-      customerId: customer.id,
+    const customerOf = (commercialId: string) =>
+      prisma.customer.create({ data: { name: 'Client ' + suffix, commercialId } });
+    const customers = new Map([
+      [awa.id, (await customerOf(awa.id)).id],
+      [moussa.id, (await customerOf(moussa.id)).id],
+    ]);
+    const input = (quantity: number, sellerId = awa.id) => ({
+      customerId: customers.get(sellerId)!,
       lines: [
         { productId: product.id, storeId: store.id, quantity, unitPrice: 100, discount: 0, taxRate: 18 },
       ],
     });
     const quote = (await proformas.create({ number: 'PF-' + suffix, ...input(1) }, awa.id)) as Quote;
-    return { awa, ibou, input, quote, store, product, suffix, seen: quote.lines.map((line) => line.id) };
+    return {
+      awa,
+      ibou,
+      moussa,
+      input,
+      quote,
+      store,
+      product,
+      suffix,
+      seen: quote.lines.map((line) => line.id),
+    };
   }
 
   afterAll(() => prisma.$disconnect());
@@ -104,7 +121,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
   });
 
   it('laisse quarante ventes simultanées aboutir et n’en oublie aucune à la clôture de caisse', async () => {
-    const { awa, ibou, input, store, product, suffix } = await setup();
+    const { awa, moussa, input, store, product, suffix } = await setup();
     const admin = await prisma.user.create({
       data: {
         email: `${suffix}-admin@example.test`,
@@ -127,7 +144,10 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     const session = (await treasury.open(register.id, '0', admin.id)) as { id: string };
     const quotes = (await Promise.all(
       Array.from({ length: 40 }, (_, index) =>
-        proformas.create({ number: quoteNumber(), ...input(1) }, (index % 2 ? awa : ibou).id),
+        proformas.create(
+          { number: quoteNumber(), ...input(1, (index % 2 ? awa : moussa).id) },
+          (index % 2 ? awa : moussa).id,
+        ),
       ),
     )) as Quote[];
     const [closing, ...sales] = await Promise.allSettled([
@@ -135,7 +155,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
         treasury.close(session.id, '0', admin.id),
       ),
       ...quotes.map((item, index) =>
-        orders.validate(item.id, (index % 2 ? awa : ibou).id, { mode: 'FULL', method: 'CASH' }),
+        orders.validate(item.id, (index % 2 ? awa : moussa).id, { mode: 'FULL', method: 'CASH' }),
       ),
     ]);
     expect(sales.filter((sale) => sale.status === 'rejected')).toEqual([]);
@@ -179,7 +199,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
   }, 60_000);
 
   it('laisse le magasinier ajuster le stock pendant que les ventes tournent', async () => {
-    const { awa, ibou, input, store, product, suffix } = await setup();
+    const { awa, moussa, input, store, product, suffix } = await setup();
     const keeper = await prisma.user.create({
       data: {
         email: `${suffix}-stock@example.test`,
@@ -191,7 +211,10 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     const inventory = new PrismaInventoryRepository(prisma);
     const sell = async (sellerId: string) => {
       for (let index = 0; index < 6; index += 1) {
-        const quote = (await proformas.create({ number: quoteNumber(), ...input(1) }, sellerId)) as Quote;
+        const quote = (await proformas.create(
+          { number: quoteNumber(), ...input(1, sellerId) },
+          sellerId,
+        )) as Quote;
         await orders.validate(quote.id, sellerId, { mode: 'FULL', method: 'CHEQUE' });
       }
     };
@@ -209,9 +232,9 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     };
     const results = await Promise.allSettled([
       sell(awa.id),
-      sell(ibou.id),
+      sell(moussa.id),
       sell(awa.id),
-      sell(ibou.id),
+      sell(moussa.id),
       adjust('IN'),
       adjust('OUT'),
     ]);
@@ -223,7 +246,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
   }, 60_000);
 
   it('ferme la caisse et enregistre une sortie pendant un flux continu de ventes', async () => {
-    const { awa, ibou, input, store, suffix } = await setup();
+    const { awa, moussa, input, store, suffix } = await setup();
     const admin = await prisma.user.create({
       data: {
         email: `${suffix}-caisse@example.test`,
@@ -247,11 +270,14 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     let selling = true;
     const sell = async (sellerId: string) => {
       while (selling) {
-        const quote = (await proformas.create({ number: quoteNumber(), ...input(1) }, sellerId)) as Quote;
+        const quote = (await proformas.create(
+          { number: quoteNumber(), ...input(1, sellerId) },
+          sellerId,
+        )) as Quote;
         await orders.validate(quote.id, sellerId, { mode: 'FULL', method: 'CASH' });
       }
     };
-    const flow = Promise.allSettled([sell(awa.id), sell(ibou.id), sell(awa.id), sell(ibou.id)]);
+    const flow = Promise.allSettled([sell(awa.id), sell(moussa.id), sell(awa.id), sell(moussa.id)]);
     await new Promise((resolve) => setTimeout(resolve, 300));
     const cash = await Promise.allSettled([
       treasury
@@ -286,7 +312,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
   });
 
   it('transfère du stock une seule fois pendant un flux continu de ventes', async () => {
-    const { awa, ibou, input, store, product, suffix } = await setup();
+    const { awa, moussa, input, store, product, suffix } = await setup();
     await prisma.storeStock.updateMany({ where: { storeId: store.id }, data: { quantity: 5000 } });
     const target = await prisma.store.create({ data: { code: 'CIB-' + suffix, name: 'Cible ' + suffix } });
     const transfers = new PrismaTransfersRepository(prisma);
@@ -294,12 +320,21 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
     let sold = 0;
     const sell = async (sellerId: string) => {
       while (selling) {
-        const quote = (await proformas.create({ number: quoteNumber(), ...input(1) }, sellerId)) as Quote;
+        const quote = (await proformas.create(
+          { number: quoteNumber(), ...input(1, sellerId) },
+          sellerId,
+        )) as Quote;
         await orders.validate(quote.id, sellerId, { mode: 'FULL', method: 'CHEQUE' });
         sold += 1;
       }
     };
-    const flow = Promise.allSettled([sell(awa.id), sell(ibou.id), sell(awa.id), sell(ibou.id), sell(awa.id)]);
+    const flow = Promise.allSettled([
+      sell(awa.id),
+      sell(moussa.id),
+      sell(awa.id),
+      sell(moussa.id),
+      sell(awa.id),
+    ]);
     const move = async (index: number) => {
       const transfer = await transfers.create({
         number: `TR-${suffix}-${index}`,
@@ -310,7 +345,7 @@ integration('Deux commerciaux sur le même devis PostgreSQL', () => {
       });
       await transfers.approve(transfer.id, awa.id);
       // Deux personnes expédient le même transfert : une seule sortie de stock.
-      await Promise.all([transfers.ship(transfer.id, awa.id), transfers.ship(transfer.id, ibou.id)]);
+      await Promise.all([transfers.ship(transfer.id, awa.id), transfers.ship(transfer.id, moussa.id)]);
       await transfers.receive({
         id: transfer.id,
         actorId: awa.id,

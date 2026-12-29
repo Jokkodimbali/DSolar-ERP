@@ -5,6 +5,7 @@ import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-ac
 import { inEntryOrder } from '../domain/line-order';
 import { nextDocumentNumber } from './document-numbering';
 import { assertStoredSalesPricing } from './sales-pricing';
+import { assertCommercialOwner } from './commercial-scope';
 
 type PricedLine = {
   productId: string;
@@ -65,6 +66,7 @@ export async function createInvoiceWithin(tx: Prisma.TransactionClient, orderId:
     },
   });
   if (!order) throw new NotFoundException('Commande introuvable.');
+  await assertCommercialOwner(tx, actorId, order.commercialId);
   const stores = [...new Set(order.lines.map((line) => line.storeId))];
   await assertActiveStoreAccess(tx, actorId, stores, 'Accès insuffisant aux magasins de la commande.');
   if (!['CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(order.status)) {
@@ -91,6 +93,7 @@ export async function createInvoiceWithin(tx: Prisma.TransactionClient, orderId:
       number: `BROUILLON-${randomUUID().slice(0, 12).toUpperCase()}`,
       customerId: order.customerId,
       orderId,
+      commercialId: order.commercialId,
       totalHt,
       totalTax,
       totalTtc,
@@ -130,6 +133,7 @@ export async function issueInvoiceWithin(tx: Prisma.TransactionClient, id: strin
     },
   });
   if (!invoice) throw new NotFoundException('Facture introuvable.');
+  await assertCommercialOwner(tx, actorId, invoice.commercialId);
   if (!invoice.order) throw new ForbiddenException('Accès insuffisant aux magasins.');
   const stores = [...new Set(invoice.order.lines.map((line) => line.storeId))];
   await assertActiveStoreAccess(tx, actorId, stores, 'Accès insuffisant aux magasins.');

@@ -15,6 +15,8 @@ import { PrismaPaymentsRepository } from './prisma-payments.repository';
 import { assertProformaAsSeen, assertValidatedBySameSeller } from './proforma-teamwork';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
+import { assertCommercialOwner, commercialScope } from './commercial-scope';
+import { calendarDay } from '../application/calendar-day';
 
 @Injectable()
 export class PrismaOrdersRepository implements OrdersRepository {
@@ -30,9 +32,10 @@ export class PrismaOrdersRepository implements OrdersRepository {
   list(actorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const storeIds = await accessibleActiveStoreIds(tx, actorId);
+      const scope = await commercialScope(tx, actorId);
       if (!storeIds.length) return [];
       return tx.salesOrder.findMany({
-        where: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
+        where: { ...scope, lines: { some: {}, every: { storeId: { in: storeIds } } } },
         include: { lines: { orderBy: { id: 'asc' }, include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } }, customer: { select: { name: true } } },
         orderBy: { createdAt: 'desc' },
       });
@@ -43,9 +46,10 @@ export class PrismaOrdersRepository implements OrdersRepository {
   find(id: string, actorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const storeIds = await accessibleActiveStoreIds(tx, actorId);
+      const scope = await commercialScope(tx, actorId);
       if (!storeIds.length) return null;
       return tx.salesOrder.findFirst({
-        where: { id, lines: { some: {}, every: { storeId: { in: storeIds } } } },
+        where: { id, ...scope, lines: { some: {}, every: { storeId: { in: storeIds } } } },
         include: {
           customer: { select: { name: true } },
           lines: { orderBy: { id: 'asc' }, include: { product: { select: { name: true, sku: true } }, store: { select: { name: true } } } },
@@ -66,6 +70,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
       include: { lines: { orderBy: { id: 'asc' } } },
     });
     if (!order) throw new NotFoundException('Commande introuvable.');
+    await assertCommercialOwner(tx, actorId, order.commercialId);
     const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
     await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
 
@@ -116,7 +121,12 @@ export class PrismaOrdersRepository implements OrdersRepository {
         entityType: 'SalesOrder',
         entityId: id,
         ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-        payload: { storeIds, reservedLines: totals.size },
+        payload: {
+          storeIds,
+          reservedLines: totals.size,
+          number: order.number,
+          commercialId: order.commercialId,
+        },
       },
     });
     return updated;
@@ -132,6 +142,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
           include: { lines: { orderBy: { id: 'asc' } }, deliveries: true, payments: true, invoices: true },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
+        await assertCommercialOwner(tx, actorId, order.commercialId);
         const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins de la commande.');
         if (order.status !== 'DRAFT' && order.status !== 'CONFIRMED') {
@@ -213,6 +224,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
             include: { lines: { orderBy: { id: 'asc' } } },
           });
           const order = existing ?? (await this.convertWithin(tx, proformaId, actorId));
+          await assertCommercialOwner(tx, actorId, order.commercialId);
           if (order.status === 'CANCELLED')
             throw new ConflictException('La commande de ce devis a été annulée.');
           if (order.status === 'DRAFT') {
@@ -251,6 +263,11 @@ export class PrismaOrdersRepository implements OrdersRepository {
     const amount = payment.mode === 'FULL' ? order.total : new Prisma.Decimal(payment.amount ?? 0);
     if (payment.mode === 'PARTIAL' && !(amount.greaterThan(0) && amount.lessThan(order.total)))
       throw new ConflictException('La première tranche doit être inférieure au total.');
+    if (payment.mode === 'PARTIAL' && payment.balanceDueAt)
+      await tx.salesOrder.update({
+        where: { id: order.id },
+        data: { paymentDueAt: calendarDay(payment.balanceDueAt, 'evening') },
+      });
     await this.payments.recordWithin(tx, order.id, actorId, {
       amount: amount.toFixed(2),
       method: payment.method,
@@ -265,6 +282,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
       include: { lines: { orderBy: { id: 'asc' } } },
     });
     if (!proforma) throw new NotFoundException('Devis proforma introuvable.');
+    await assertCommercialOwner(tx, actorId, proforma.commercialId);
     const storeIds = [...new Set(proforma.lines.map((line) => line.storeId))];
     await assertActiveStoreAccess(tx, actorId, storeIds, 'Accès insuffisant aux magasins du devis.');
     if (proforma.status !== DocumentStatus.ACCEPTED)
@@ -276,6 +294,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
       data: {
         number: `CMD-${randomUUID().slice(0, 12).toUpperCase()}`,
         customerId: proforma.customerId,
+        commercialId: proforma.commercialId,
         proformaId,
         total: proforma.total,
         lines: {

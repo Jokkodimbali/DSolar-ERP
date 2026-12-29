@@ -47,11 +47,11 @@ export class OrdersController {
     @CurrentUserId() actorId: string,
     @Body() input: ValidateProformaDto,
   ) {
-    const { mode, method, amount, seenLineIds } = input;
+    const { mode, method, amount, balanceDueAt, seenLineIds } = input;
     return this.orders.validate(
       id,
       actorId,
-      mode && method ? { mode, method, amount } : undefined,
+      mode && method ? { mode, method, amount, balanceDueAt } : undefined,
       seenLineIds,
     );
   }

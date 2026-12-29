@@ -3,6 +3,12 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaPaymentsRepository } from './prisma-payments.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('Isolation des paiements par magasin', () => {
   const tx = {
     salesOrder: { findUnique: jest.fn() },

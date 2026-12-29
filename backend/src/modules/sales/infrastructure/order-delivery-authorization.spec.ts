@@ -4,6 +4,12 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaDeliveriesRepository } from './prisma-deliveries.repository';
 import { PrismaOrdersRepository } from './prisma-orders.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('Sécurité des commandes et des livraisons', () => {
   const line = { storeId: 'store-a', productId: 'product', quantity: new Prisma.Decimal(2) };
   const otherLine = { ...line, storeId: 'store-b' };

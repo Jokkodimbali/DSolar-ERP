@@ -5,6 +5,7 @@ import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-a
 import { SalesDocument, SalesDocumentKind, SalesDocumentsPort } from '../application/sales-documents.port';
 import { invoiceCreatorNames } from './invoice-creators';
 import { assertStoredSalesPricing } from './sales-pricing';
+import { commercialScope } from './commercial-scope';
 
 const companySettingsFields = {
   legalName: true,
@@ -115,6 +116,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
   ): Promise<SalesDocument | null> {
     const tx = this.prisma;
     const visibleStoreIds = await accessibleActiveStoreIds(tx, actorId);
+    const owner = await commercialScope(tx, actorId);
     if (!visibleStoreIds.length) return null;
     const scope = {
       lines: {
@@ -124,7 +126,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     };
     if (kind === 'PROFORMA') {
       const item = await tx.proforma.findFirst({
-        where: { id, lines: { some: {}, every: { storeId: { in: visibleStoreIds } } } },
+        where: { id, ...owner, lines: { some: {}, every: { storeId: { in: visibleStoreIds } } } },
         select: {
           number: true,
           status: true,
@@ -162,7 +164,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     if (kind === 'DELIVERY') {
       if (!orderId) return null;
       const item = await tx.deliveryNote.findFirst({
-        where: { id, orderId, order: scope, ...scope },
+        where: { id, orderId, order: { ...scope, ...owner }, ...scope },
         select: {
           number: true,
           status: true,
@@ -197,7 +199,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     if (kind === 'PAYMENT') {
       if (!orderId) return null;
       const item = await tx.payment.findFirst({
-        where: { id, orderId, order: scope },
+        where: { id, orderId, order: { ...scope, ...owner } },
         select: {
           id: true,
           installmentNumber: true,
@@ -232,7 +234,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
     }
     if (kind === 'CREDIT_NOTE') {
       const item = await tx.creditNote.findFirst({
-        where: { id, invoice: { status: 'ISSUED', order: scope } },
+        where: { id, invoice: { ...owner, status: 'ISSUED', order: scope } },
         select: {
           number: true,
           issuedAt: true,
@@ -270,7 +272,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
       };
     }
     const item = await tx.invoice.findFirst({
-      where: { id, order: scope },
+      where: { id, ...owner, order: scope },
       select: {
         number: true,
         status: true,

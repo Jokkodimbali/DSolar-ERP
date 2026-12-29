@@ -35,6 +35,13 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   CUSTOMER_REFUND: ['Remboursement client', 'a remboursé un client'],
   CUSTOMER_CREATED: ['Client créé', 'a créé un client'],
   CUSTOMER_UPDATED: ['Client modifié', 'a modifié un client'],
+  CUSTOMER_COMMERCIAL_ASSIGNED: ['Client attribué', 'a attribué un client à un commercial'],
+  CUSTOMER_REMINDER_CREATED: ['Relance programmée', 'a programmé une relance client'],
+  CUSTOMER_REMINDER_COMPLETED: ['Relance terminée', 'a terminé une relance client'],
+  CUSTOMER_REMINDER_DUE: ['Relance à faire', 'a signalé une relance client à faire'],
+  COMMERCIAL_GOAL_UPDATED: ['Objectifs fixés', 'a fixé les objectifs d’un commercial'],
+  SALES_ORDER_DUE_DATE_UPDATED: ['Échéance fixée', 'a fixé l’échéance de paiement d’une commande'],
+  PAYMENT_OVERDUE: ['Échéance dépassée', 'a signalé une échéance de paiement dépassée'],
   DELIVERY_CANCELLED: ['Bon de livraison annulé', 'a annulé un bon de livraison'],
   DELIVERY_CONFIRMED: ['Bon de livraison confirmé', 'a confirmé un bon de livraison'],
   DELIVERY_CREATED: ['Bon de livraison créé', 'a créé un bon de livraison'],
@@ -163,6 +170,8 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
 
 const entityLabels: Readonly<Record<string, string>> = {
   CASH_TICKET: 'Ticket de caisse',
+  COMMERCIAL_GOAL: 'Objectifs commerciaux',
+  COMMERCIAL_REMINDER: 'Relance client',
   CATALOG_SYNC: 'Synchronisation du catalogue',
   ACCOUNTING: 'Comptabilité',
   COMPANY_SETTINGS: 'Paramètres de l’entreprise',

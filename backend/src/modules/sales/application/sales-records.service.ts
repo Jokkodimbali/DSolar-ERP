@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-access';
 import { SalesDocumentsService } from './sales-documents.service';
+import { commercialScope } from '../infrastructure/commercial-scope';
 
 type ArchiveKind = 'PROFORMA' | 'INVOICE';
 
@@ -52,8 +53,40 @@ export class SalesRecordsService {
       throw new ForbiddenException('Accès aux magasins refusé.');
   }
 
+  private async ownedSource(actorId: string, kind: string, sourceId: string) {
+    const scope = await commercialScope(this.prisma, actorId);
+    if (!scope.commercialId) return;
+    const count =
+      kind === 'PROFORMA'
+        ? await this.prisma.proforma.count({ where: { id: sourceId, ...scope } })
+        : kind === 'ORDER'
+          ? await this.prisma.salesOrder.count({ where: { id: sourceId, ...scope } })
+          : kind === 'INVOICE'
+            ? await this.prisma.invoice.count({ where: { id: sourceId, ...scope } })
+            : kind === 'PAYMENT'
+              ? await this.prisma.payment.count({ where: { id: sourceId, order: scope } })
+              : 0;
+    if (!count) throw new ForbiddenException('Document hors de votre portefeuille.');
+  }
+
+  /** Parmi ces documents, ceux que l’utilisateur a le droit de voir. */
+  private async onlyOwned<T extends { sourceId: string }>(actorId: string, records: T[]): Promise<T[]> {
+    const scope = await commercialScope(this.prisma, actorId);
+    if (!scope.commercialId || !records.length) return records;
+    const id = { in: records.map((record) => record.sourceId) };
+    const found = await Promise.all([
+      this.prisma.proforma.findMany({ where: { id, ...scope }, select: { id: true } }),
+      this.prisma.salesOrder.findMany({ where: { id, ...scope }, select: { id: true } }),
+      this.prisma.invoice.findMany({ where: { id, ...scope }, select: { id: true } }),
+      this.prisma.payment.findMany({ where: { id, order: scope }, select: { id: true } }),
+    ]);
+    const owned = new Set(found.flat().map((document) => document.id));
+    return records.filter((record) => owned.has(record.sourceId));
+  }
+
   /** Le ticket unique d’une vente : la commande, avec les modes de règlement encaissés. */
   async createTicket(orderId: string, actorId: string) {
+    await this.ownedSource(actorId, 'ORDER', orderId);
     const sourceType = 'ORDER';
     const sourceId = orderId;
     const existing = await this.prisma.cashTicket.findUnique({
@@ -203,6 +236,7 @@ export class SalesRecordsService {
   }
 
   async orderTicket(orderId: string, actorId: string) {
+    await this.ownedSource(actorId, 'ORDER', orderId);
     const order = await this.prisma.salesOrder.findFirst({
       where: { id: orderId },
       select: { id: true, status: true },
@@ -213,6 +247,7 @@ export class SalesRecordsService {
 
   /** Ticket de la commande issue d’un devis, créé s’il manque. */
   async proformaTicket(proformaId: string, actorId: string) {
+    await this.ownedSource(actorId, 'PROFORMA', proformaId);
     const order = await this.prisma.salesOrder.findFirst({
       where: { proformaId },
       select: { id: true, status: true },
@@ -235,8 +270,9 @@ export class SalesRecordsService {
       where: { businessDate: day },
       orderBy: { sequence: 'asc' },
     });
-    const visible = records.filter(
-      (record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id)),
+    const visible = await this.onlyOwned(
+      actorId,
+      records.filter((record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id))),
     );
     const cancelled = await this.cancelledSources(visible);
     return visible.map((record) => ({ ...record, cancelled: cancelled.has(record.sourceId) }));
@@ -274,8 +310,9 @@ export class SalesRecordsService {
 
   /** Recrée les tickets manquants des ventes soldées. */
   async syncTickets(actorId: string) {
+    const scope = await commercialScope(this.prisma, actorId);
     const orders = await this.prisma.salesOrder.findMany({
-      where: { paymentStatus: 'PAID', status: { not: 'CANCELLED' } },
+      where: { ...scope, paymentStatus: 'PAID', status: { not: 'CANCELLED' } },
       orderBy: { createdAt: 'asc' },
       select: { id: true },
     });
@@ -300,11 +337,13 @@ export class SalesRecordsService {
   async ticket(id: string, actorId: string) {
     const record = await this.prisma.cashTicket.findUnique({ where: { id } });
     if (!record) throw new NotFoundException('Ticket introuvable.');
+    await this.ownedSource(actorId, record.sourceType, record.sourceId);
     await this.visible(actorId, record.storeIds);
     return record;
   }
 
   async archive(kind: ArchiveKind, sourceId: string, actorId: string) {
+    await this.ownedSource(actorId, kind, sourceId);
     const existing = await this.prisma.archivedSalesPdf.findUnique({
       where: { kind_sourceId: { kind, sourceId } },
     });
@@ -354,15 +393,17 @@ export class SalesRecordsService {
       orderBy: { createdAt: 'desc' },
       select: { id: true, kind: true, number: true, sourceId: true, storeIds: true, createdAt: true },
     });
-    return records.filter(
-      (record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id)),
+    return this.onlyOwned(
+      actorId,
+      records.filter((record) => record.storeIds.length && record.storeIds.every((id) => allowed.has(id))),
     );
   }
 
   async syncArchives(actorId: string) {
+    const scope = await commercialScope(this.prisma, actorId);
     const [proformas, invoices] = await Promise.all([
-      this.prisma.proforma.findMany({ where: { issuedAt: { not: null } }, select: { id: true } }),
-      this.prisma.invoice.findMany({ where: { issuedAt: { not: null } }, select: { id: true } }),
+      this.prisma.proforma.findMany({ where: { ...scope, issuedAt: { not: null } }, select: { id: true } }),
+      this.prisma.invoice.findMany({ where: { ...scope, issuedAt: { not: null } }, select: { id: true } }),
     ]);
     let saved = 0;
     for (const { kind, id } of [
@@ -388,6 +429,7 @@ export class SalesRecordsService {
   async archivedPdf(id: string, actorId: string) {
     const record = await this.prisma.archivedSalesPdf.findUnique({ where: { id } });
     if (!record) throw new NotFoundException('Archive introuvable.');
+    await this.ownedSource(actorId, record.kind, record.sourceId);
     await this.visible(actorId, record.storeIds);
     return {
       content: Buffer.from(record.content),

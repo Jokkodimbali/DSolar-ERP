@@ -26,7 +26,8 @@ DECLARE
     'SupplierReturnCredit','SupplierReturnSerial','LedgerAutomationFailure','AuthRateLimitBucket',
     'SupplierInvoice','SupplierPayment','VatSettlement','VatPayment',
     'LedgerStockPeriodValuation','LedgerStockPeriodValuationLine',
-    'StockOpeningValuationBatch','StockOpeningValuationLine'];
+    'StockOpeningValuationBatch','StockOpeningValuationLine',
+    'CommercialGoal','CommercialReminder'];
 BEGIN
   SELECT * INTO account FROM pg_roles WHERE rolname = runtime;
   IF NOT FOUND OR NOT account.rolcanlogin OR runtime = current_user THEN

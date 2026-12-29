@@ -19,6 +19,8 @@ const BUILT = [
   ),
   'LOW_STOCK',
   'OUT_OF_STOCK',
+  'PAYMENT_OVERDUE',
+  'CUSTOMER_REMINDER_DUE',
 ];
 
 /** Types de mouvement et statuts qui suivent la même convention sans être des actions. */

@@ -15,8 +15,8 @@ export interface CustomerCreationKey {
 }
 export const CUSTOMERS_REPOSITORY = Symbol('CUSTOMERS_REPOSITORY');
 export interface CustomersRepository {
-  list(): Promise<CustomerRecord[]>;
-  find(id: string): Promise<CustomerRecord | null>;
+  list(actorId: string): Promise<CustomerRecord[]>;
+  find(id: string, actorId: string): Promise<CustomerRecord | null>;
   create(input: CustomerInput, actorId: string, operation?: CustomerCreationKey): Promise<CustomerRecord>;
   update(id: string, input: Partial<CustomerInput>, actorId: string): Promise<CustomerRecord>;
 }

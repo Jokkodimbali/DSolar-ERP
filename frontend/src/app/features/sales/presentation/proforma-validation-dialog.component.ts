@@ -46,6 +46,15 @@ import { validationPayment, type ValidationPayment } from '../domain/validation-
               (input)="amount.set($any($event.target).value)"
             />
           </label>
+          <label class="ui-field">
+            Échéance du solde
+            <input
+              type="date"
+              [min]="today"
+              [value]="balanceDueAt()"
+              (input)="balanceDueAt.set($any($event.target).value)"
+            />
+          </label>
         }
         <label class="ui-field">
           Mode de règlement
@@ -73,6 +82,9 @@ export class ProformaValidationDialogComponent {
   readonly cancelled = output<void>();
   readonly mode = signal<'FULL' | 'PARTIAL'>('FULL');
   readonly amount = signal('');
+  readonly today = new Date().toISOString().slice(0, 10);
+  /** Trente jours par défaut ; le vendeur peut la changer ou l’effacer. */
+  readonly balanceDueAt = signal(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
   readonly error = signal('');
   readonly methods = Object.keys(paymentMethods) as PaymentMethod[];
   readonly labels = paymentMethods;
@@ -81,7 +93,9 @@ export class ProformaValidationDialogComponent {
   submit(method: string): void {
     this.error.set('');
     try {
-      this.confirmed.emit(validationPayment(this.mode(), this.total(), this.amount(), method));
+      this.confirmed.emit(
+        validationPayment(this.mode(), this.total(), this.amount(), method, this.balanceDueAt()),
+      );
     } catch (error: unknown) {
       this.error.set(error instanceof Error ? error.message : 'Paiement invalide.');
     }

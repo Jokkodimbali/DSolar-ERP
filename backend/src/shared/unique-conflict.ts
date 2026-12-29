@@ -22,6 +22,9 @@ export function duplicateTaxId(error: unknown): ConflictException | null {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return null;
   const { modelName, target } = (error.meta ?? {}) as { modelName?: string; target?: string | string[] };
   if (!String(target).includes('taxId')) return null;
-  const who = modelName === 'Customer' ? 'client' : 'fournisseur';
-  return new ConflictException(`Un autre ${who} utilise déjà ce NINEA.`);
+  return new ConflictException(
+    modelName === 'Customer'
+      ? 'Un autre client utilise déjà ce NINEA. S’il n’est pas dans votre liste, demandez à l’administrateur de vous l’attribuer.'
+      : 'Un autre fournisseur utilise déjà ce NINEA.',
+  );
 }

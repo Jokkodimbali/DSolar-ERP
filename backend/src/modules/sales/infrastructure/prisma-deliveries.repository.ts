@@ -11,6 +11,7 @@ import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
+import { assertCommercialOwner, commercialScope } from './commercial-scope';
 
 @Injectable()
 export class PrismaDeliveriesRepository implements DeliveriesRepository {
@@ -20,9 +21,10 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) return [];
         return tx.deliveryNote.findMany({
-          where: { orderId, order: { lines: { some: {}, every: { storeId: { in: storeIds } } } } },
+          where: { orderId, order: { ...scope, lines: { some: {}, every: { storeId: { in: storeIds } } } } },
           include: { lines: { orderBy: { id: 'asc' } } },
           orderBy: { number: 'desc' },
         });
@@ -35,12 +37,13 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) return null;
         return tx.deliveryNote.findFirst({
           where: {
             id: deliveryId,
             orderId,
-            order: { lines: { some: {}, every: { storeId: { in: storeIds } } } },
+            order: { ...scope, lines: { some: {}, every: { storeId: { in: storeIds } } } },
           },
           include: { lines: { orderBy: { id: 'asc' } } },
         });
@@ -53,10 +56,12 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
     return this.prisma.$transaction(
       async (tx) => {
         const storeIds = await accessibleActiveStoreIds(tx, actorId);
+        const scope = await commercialScope(tx, actorId);
         if (!storeIds.length) throw new NotFoundException('Commande introuvable ou non autorisée.');
         const order = await tx.salesOrder.findFirst({
           where: {
             id: orderId,
+            ...scope,
             lines: { some: {}, every: { storeId: { in: storeIds } } },
           },
           include: {
@@ -136,6 +141,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
+        await assertCommercialOwner(tx, actorId, order.commercialId);
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         const number = input.operationKey ? 'BL-' + input.operationKey.toUpperCase() : undefined;
@@ -245,6 +251,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
+        await assertCommercialOwner(tx, actorId, order.commercialId);
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         const note = order.deliveries.find((item) => item.id === deliveryId);
@@ -329,6 +336,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           },
         });
         if (!order) throw new NotFoundException('Commande introuvable.');
+        await assertCommercialOwner(tx, actorId, order.commercialId);
         const stores = [...new Set(order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         if (order.status !== 'CONFIRMED' && order.status !== 'PARTIALLY_DELIVERED') {
@@ -414,6 +422,8 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
               orderId,
               storeIds: stores,
               orderStatus: complete ? 'DELIVERED' : 'PARTIALLY_DELIVERED',
+              number: order.number,
+              commercialId: order.commercialId,
             },
           },
         });
@@ -431,6 +441,7 @@ export class PrismaDeliveriesRepository implements DeliveriesRepository {
           include: { order: { include: { lines: { orderBy: { id: 'asc' } } } } },
         });
         if (!note) throw new NotFoundException('Bon de livraison introuvable.');
+        await assertCommercialOwner(tx, actorId, note.order.commercialId);
         const stores = [...new Set(note.order.lines.map((line) => line.storeId))];
         await assertActiveStoreAccess(tx, actorId, stores, 'Accès magasin refusé.');
         if (note.status !== 'DRAFT') throw new ConflictException('Seul un brouillon peut être annulé.');

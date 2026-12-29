@@ -17,4 +17,12 @@ describe('Encaissement à la validation d’un devis', () => {
   it.each(['', '0', '236', '300', 'abc'])('refuse la tranche « %s »', (amount) => {
     expect(() => validationPayment('PARTIAL', '236.00', amount, 'CASH')).toThrow('inférieur au total');
   });
+
+  it('joint l’échéance du solde seulement si elle est choisie', () => {
+    expect(validationPayment('PARTIAL', '100.00', '40', 'CASH', '2027-01-31')).toMatchObject({
+      balanceDueAt: '2027-01-31',
+    });
+    expect(validationPayment('PARTIAL', '100.00', '40', 'CASH')).not.toHaveProperty('balanceDueAt');
+    expect(validationPayment('FULL', '100.00', '', 'CASH', '2027-01-31')).not.toHaveProperty('balanceDueAt');
+  });
 });

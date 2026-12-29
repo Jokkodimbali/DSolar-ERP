@@ -3,6 +3,12 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SalesDocumentsService } from './sales-documents.service';
 import { SalesRecordsService } from './sales-records.service';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('../infrastructure/commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('Tickets de caisse', () => {
   it('repart à 1 le lendemain et réutilise le ticket d’une opération répétée', async () => {
     const storeId = '11111111-1111-4111-8111-111111111111';

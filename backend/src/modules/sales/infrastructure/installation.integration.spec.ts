@@ -51,7 +51,21 @@ integration('Installation saisie par l’administrateur', () => {
         },
       });
       const seller = await prisma.user.create({
-        data: { email: suffix + '-seller@example.test', fullName: 'Commercial CI', passwordHash: 'test' },
+        data: {
+          email: suffix + '-seller@example.test',
+          fullName: 'Commercial CI',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'COMMERCIAL' },
+                  create: { code: 'COMMERCIAL', name: 'Commercial' },
+                },
+              },
+            },
+          },
+        },
       });
       const store = await prisma.store.create({ data: { code: 'INST-' + suffix, name: 'Magasin CI' } });
       await prisma.userStoreAccess.create({ data: { userId: seller.id, storeId: store.id } });
@@ -63,7 +77,9 @@ integration('Installation saisie par l’administrateur', () => {
       const catalogue = new PrismaProductRepository(prisma);
       expect((await catalogue.list()).map((item) => item.id)).not.toContain(INSTALLATION_PRODUCT_ID);
       expect((await catalogue.search({ search: 'Installation' })).items).toHaveLength(0);
-      const customer = await prisma.customer.create({ data: { name: 'Client ' + suffix } });
+      const customer = await prisma.customer.create({
+        data: { name: 'Client ' + suffix, commercialId: seller.id },
+      });
 
       const proformas = new ProformasService(new PrismaProformasRepository(prisma));
       const goods = {

@@ -3,6 +3,12 @@ import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('PrismaProformasRepository status transitions', () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const storeId = '00000000-0000-4000-8000-000000000002';

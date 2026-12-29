@@ -126,6 +126,12 @@ model User {
   notificationReads NotificationRead[]
   stockOpeningImports StockOpeningValuationBatch[]
   uploadedSupplierInvoices SupplierInvoice[]
+  commercialCustomers Customer[] @relation("CustomerCommercial")
+  commercialProformas Proforma[] @relation("ProformaCommercial")
+  commercialOrders SalesOrder[] @relation("OrderCommercial")
+  commercialInvoices Invoice[] @relation("InvoiceCommercial")
+  commercialGoals CommercialGoal[]
+  commercialReminders CommercialReminder[]
 }
 
 model Role {
@@ -501,6 +507,8 @@ model GoodsReceiptLine {
 // Ventes : clients, devis proforma, commandes et livraisons
 model Customer {
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("CustomerCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   name String
   taxId String?
   phone String?
@@ -510,11 +518,15 @@ model Customer {
   proformas Proforma[]
   orders SalesOrder[]
   invoices Invoice[]
+  reminders CommercialReminder[]
+  @@index([commercialId])
 }
 model Proforma {
   companySettingsId String? @db.Uuid
   companySettings CompanySettings? @relation(fields: [companySettingsId], references: [id], onDelete: Restrict)
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("ProformaCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   customer Customer @relation(fields:[customerId],references:[id],onDelete:Restrict)
@@ -525,6 +537,7 @@ model Proforma {
   lines ProformaLine[]
   salesOrders SalesOrder[]
   createdAt DateTime @default(now())
+  @@index([commercialId, createdAt])
 }
 model ProformaLine {
   id String @id @default(uuid()) @db.Uuid
@@ -542,6 +555,8 @@ model ProformaLine {
 model SalesOrder {
   refunds CustomerRefund[]
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("OrderCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   proformaId String? @db.Uuid
@@ -551,12 +566,17 @@ model SalesOrder {
   paymentStatus PaymentStatus @default(UNPAID)
   total Decimal @db.Decimal(18,2)
   amountPaid Decimal @default(0) @db.Decimal(18,2)
+  paymentDueAt DateTime?
+  overdueNotifiedAt DateTime?
   createdAt DateTime @default(now())
   lines SalesOrderLine[]
   deliveries DeliveryNote[]
   payments Payment[]
   invoices Invoice[]
   discounts DiscountApproval[]
+  reminders CommercialReminder[]
+  @@index([commercialId, createdAt])
+  @@index([paymentDueAt])
 }
 model SalesOrderLine {
   id String @id @default(uuid()) @db.Uuid
@@ -599,6 +619,8 @@ model Invoice {
   companySettingsId String? @db.Uuid
   companySettings CompanySettings? @relation(fields: [companySettingsId], references: [id], onDelete: Restrict)
   id String @id @default(uuid()) @db.Uuid
+  commercialId String? @db.Uuid
+  commercial User? @relation("InvoiceCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   number String @unique
   customerId String @db.Uuid
   orderId String? @db.Uuid
@@ -613,6 +635,37 @@ model Invoice {
   creditNotes CreditNote[]
   allocations PaymentAllocation[]
   @@index([status, issuedAt])
+  @@index([commercialId, issuedAt])
+}
+
+model CommercialGoal {
+  id String @id @default(uuid()) @db.Uuid
+  commercialId String @db.Uuid
+  commercial User @relation(fields: [commercialId], references: [id], onDelete: Restrict)
+  month DateTime @db.Date
+  revenueTarget Decimal @default(0) @db.Decimal(18,2)
+  ordersTarget Int @default(0)
+  collectionTarget Decimal @default(0) @db.Decimal(18,2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([commercialId, month])
+}
+
+model CommercialReminder {
+  id String @id @default(uuid()) @db.Uuid
+  commercialId String @db.Uuid
+  commercial User @relation(fields: [commercialId], references: [id], onDelete: Restrict)
+  customerId String @db.Uuid
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  orderId String? @db.Uuid
+  order SalesOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  dueAt DateTime
+  note String @db.VarChar(500)
+  completedAt DateTime?
+  notifiedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([commercialId, dueAt])
+  @@index([customerId])
 }
 model InvoiceLine {
   id String @id @default(uuid()) @db.Uuid

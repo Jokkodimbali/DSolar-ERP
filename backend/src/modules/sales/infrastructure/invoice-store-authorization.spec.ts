@@ -3,6 +3,12 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { PrismaCreditNotesRepository } from './prisma-credit-notes.repository';
 import { PrismaInvoicesRepository } from './prisma-invoices.repository';
 
+// Le portefeuille commercial a ses propres tests : ici, l’acteur voit toutes les ventes.
+jest.mock('./commercial-scope', () => ({
+  commercialScope: () => Promise.resolve({}),
+  assertCommercialOwner: () => Promise.resolve(),
+}));
+
 describe('Autorisation des factures et avoirs', () => {
   const order = {
     status: 'DRAFT',

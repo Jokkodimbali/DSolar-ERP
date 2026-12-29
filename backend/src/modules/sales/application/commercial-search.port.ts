@@ -5,6 +5,8 @@ export type CommercialKind =
 export interface CommercialCriteria extends ListCriteria {
   status?: string;
   customerId?: string;
+  /** Clients d’un commercial donné (administrateur). */
+  commercialId?: string;
   storeId?: string;
   orderId?: string;
   proformaId?: string;

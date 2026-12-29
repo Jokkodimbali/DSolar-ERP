@@ -1,4 +1,4 @@
-app-dashboard-page {
+:is(app-dashboard-page, app-commercial-dashboard-page) {
   display: block;
   min-width: 0;
 }
@@ -130,14 +130,25 @@ app-dashboard-page {
   height: 16px;
 }
 
-app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid {
+app-shell
+  .workspace-main
+  .page
+  :is(app-dashboard-page, app-commercial-dashboard-page)
+  .dashboard-workspace
+  .dashboard-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin: 0;
 }
 
-app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid .ui-kpi {
+app-shell
+  .workspace-main
+  .page
+  :is(app-dashboard-page, app-commercial-dashboard-page)
+  .dashboard-workspace
+  .dashboard-kpi-grid
+  .ui-kpi {
   display: flex;
   align-items: flex-start;
   min-width: 0;
@@ -152,7 +163,7 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
   box-shadow: 0 4px 14px #17343c08;
 }
 
-app-dashboard-page .dashboard-kpi-grid .ui-kpi-icon[data-tone='green'] {
+:is(app-dashboard-page, app-commercial-dashboard-page) .dashboard-kpi-grid .ui-kpi-icon[data-tone='green'] {
   width: 40px;
   height: 40px;
   border-radius: 12px;
@@ -160,24 +171,24 @@ app-dashboard-page .dashboard-kpi-grid .ui-kpi-icon[data-tone='green'] {
   color: var(--brand-teal-dark);
 }
 
-app-dashboard-page .dashboard-kpi-grid .ui-kpi-content {
+:is(app-dashboard-page, app-commercial-dashboard-page) .dashboard-kpi-grid .ui-kpi-content {
   gap: 5px;
 }
 
-app-dashboard-page .dashboard-kpi-grid .ui-kpi-content > span {
+:is(app-dashboard-page, app-commercial-dashboard-page) .dashboard-kpi-grid .ui-kpi-content > span {
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 650;
 }
 
-app-dashboard-page .dashboard-kpi-grid .ui-kpi-content > strong {
+:is(app-dashboard-page, app-commercial-dashboard-page) .dashboard-kpi-grid .ui-kpi-content > strong {
   color: var(--ink);
   font-size: clamp(1.08rem, 1.55vw, 1.42rem);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
 }
 
-app-dashboard-page .dashboard-kpi-grid .ui-kpi-content > small {
+:is(app-dashboard-page, app-commercial-dashboard-page) .dashboard-kpi-grid .ui-kpi-content > small {
   font-size: 0.74rem;
   line-height: 1.35;
 }
@@ -280,7 +291,8 @@ app-dashboard-page .dashboard-workspace .dashboard-primary > app-dashboard-repor
   min-width: 0;
 }
 
-app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-primary .panel {
+app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-primary .panel,
+app-shell .workspace-main .page app-commercial-dashboard-page .dashboard-workspace .panel:not(.ui-confirm) {
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -706,7 +718,12 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid {
+  app-shell
+    .workspace-main
+    .page
+    :is(app-dashboard-page, app-commercial-dashboard-page)
+    .dashboard-workspace
+    .dashboard-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -754,7 +771,13 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
     grid-column: 1 / -1;
   }
 
-  app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid .ui-kpi {
+  app-shell
+    .workspace-main
+    .page
+    :is(app-dashboard-page, app-commercial-dashboard-page)
+    .dashboard-workspace
+    .dashboard-kpi-grid
+    .ui-kpi {
     min-height: 96px;
     padding: 14px;
   }
@@ -767,7 +790,12 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
     flex: 0 0 100%;
   }
 
-  app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid {
+  app-shell
+    .workspace-main
+    .page
+    :is(app-dashboard-page, app-commercial-dashboard-page)
+    .dashboard-workspace
+    .dashboard-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -808,7 +836,12 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
     padding: 10px;
   }
 
-  app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboard-kpi-grid {
+  app-shell
+    .workspace-main
+    .page
+    :is(app-dashboard-page, app-commercial-dashboard-page)
+    .dashboard-workspace
+    .dashboard-kpi-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1024,5 +1057,138 @@ app-shell .workspace-main .page app-dashboard-page .dashboard-workspace .dashboa
 
   .dashboard-primary .period-panel .revenue-column {
     font-size: 0.62rem;
+  }
+}
+
+/* Tableau de bord commercial : mêmes cartes, six indicateurs sur deux lignes. */
+app-shell .workspace-main .page app-commercial-dashboard-page .dashboard-workspace .commercial-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.commercial-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 15px;
+}
+
+.commercial-primary > *,
+app-commercial-team,
+app-commercial-follow-up {
+  display: grid;
+  min-width: 0;
+}
+
+/* Même hauteur que le choix du mois, et assez large pour un nom complet. */
+.dashboard-period > select {
+  width: 210px;
+  max-width: 100%;
+  min-height: 46px;
+}
+
+app-commercial-follow-up {
+  gap: 24px;
+}
+
+.commercial-goals {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.commercial-goal {
+  display: grid;
+  gap: 6px;
+}
+
+.commercial-goal-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.commercial-goal progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #e3ece8;
+}
+
+.commercial-goal progress::-webkit-progress-bar {
+  background: #e3ece8;
+}
+
+.commercial-goal progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #25836c;
+}
+
+.commercial-goal progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #25836c;
+}
+
+.commercial-secondary {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.commercial-late {
+  color: var(--danger, #b42318);
+}
+
+.commercial-reminders {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commercial-reminders li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.commercial-reminders li > div {
+  min-width: 0;
+}
+
+.commercial-reminder-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.commercial-reminders p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .commercial-primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  app-shell .workspace-main .page app-commercial-dashboard-page .dashboard-workspace .commercial-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  app-shell .workspace-main .page app-commercial-dashboard-page .dashboard-workspace .commercial-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .commercial-reminders li {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

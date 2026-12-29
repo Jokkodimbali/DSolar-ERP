@@ -5,6 +5,8 @@ export interface ValidationPayment {
   mode: 'FULL' | 'PARTIAL';
   method: PaymentMethod;
   amount?: string;
+  /** Date promise pour le solde (AAAA-MM-JJ). */
+  balanceDueAt?: string;
 }
 
 export const ORDERS_REPOSITORY = Symbol('ORDERS_REPOSITORY');

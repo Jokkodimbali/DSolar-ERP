@@ -713,6 +713,7 @@ export class SalesDocumentBuilderPage {
             phone: null,
             email: null,
             address: null,
+            commercial: null,
             createdAt: item.createdAt,
           };
     this.editingProforma.set(item);

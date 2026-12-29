@@ -9,6 +9,7 @@ import {
 } from '../application/commercial-search.port';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { invoiceCreatorNames } from './invoice-creators';
+import { commercialScope } from './commercial-scope';
 
 @Injectable()
 export class PrismaCommercialSearchRepository implements CommercialSearchPort {
@@ -19,12 +20,27 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     const search = query.search?.trim();
     const contains = search ? { contains: search, mode: 'insensitive' as const } : undefined;
     const db = this.prisma;
+    const scope = await commercialScope(db, actorId);
     if (kind === 'customers') {
-      const where: Prisma.CustomerWhereInput = contains
-        ? { OR: [{ name: contains }, { taxId: contains }, { email: contains }, { phone: contains }] }
-        : {};
+      const where: Prisma.CustomerWhereInput = {
+        // Le filtre s’ajoute au portefeuille autorisé ; il ne le remplace jamais.
+        AND: [
+          scope,
+          query.status === 'UNASSIGNED' ? { commercialId: null } : {},
+          query.commercialId ? { commercialId: query.commercialId } : {},
+        ],
+        ...(contains
+          ? { OR: [{ name: contains }, { taxId: contains }, { email: contains }, { phone: contains }] }
+          : {}),
+      };
       const [items, total] = await Promise.all([
-        db.customer.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip, take: limit }),
+        db.customer.findMany({
+          where,
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          skip,
+          take: limit,
+          include: { commercial: { select: { id: true, fullName: true } } },
+        }),
         db.customer.count({ where }),
       ]);
       return pageResult(items, total, page, limit);
@@ -72,6 +88,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
             : { status: query.status as DocumentStatus | undefined };
       const where: Prisma.ProformaWhereInput = {
         AND: [
+          scope,
           common,
           status,
           {
@@ -111,6 +128,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     }
     if (kind === 'orders') {
       const where: Prisma.SalesOrderWhereInput = {
+        ...scope,
         ...common,
         ...visible,
         status: query.status as OrderStatus | undefined,
@@ -131,7 +149,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     if (kind === 'deliveries') {
       const where: Prisma.DeliveryNoteWhereInput = {
         orderId: query.orderId,
-        order: { ...visible, customerId: query.customerId },
+        order: { ...scope, ...visible, customerId: query.customerId },
         status: query.status as ReceiptStatus | undefined,
         ...(contains
           ? {
@@ -166,7 +184,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
         : visible;
       const where: Prisma.PaymentWhereInput = {
         orderId: query.orderId,
-        order: { ...orderScope, customerId: query.customerId },
+        order: { ...scope, ...orderScope, customerId: query.customerId },
         ...(query.status ? { reversals: query.status === 'ACTIVE' ? { none: {} } : { some: {} } } : {}),
         ...(contains
           ? {
@@ -206,7 +224,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     if (kind === 'credit-notes') {
       const where: Prisma.CreditNoteWhereInput = {
         invoiceId: query.invoiceId,
-        invoice: { customerId: query.customerId, order: visible },
+        invoice: { ...scope, customerId: query.customerId, order: visible },
         ...(contains
           ? { OR: [{ number: contains }, { reason: contains }, { invoice: { number: contains } }] }
           : {}),
@@ -224,6 +242,7 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
       return pageResult(items, total, page, limit);
     }
     const where: Prisma.InvoiceWhereInput = {
+      ...scope,
       ...common,
       order: visible,
       orderId: query.orderId,

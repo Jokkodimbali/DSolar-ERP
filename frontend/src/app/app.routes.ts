@@ -38,6 +38,14 @@ export const routes: Routes = [
           import('./features/dashboard/presentation/dashboard-section').then((m) => m.DashboardSection),
         children: [
           {
+            path: 'commercial',
+            canActivate: [ordersReadGuard],
+            loadComponent: () =>
+              import('./features/dashboard/presentation/commercial-dashboard.page').then(
+                (m) => m.CommercialDashboardPage,
+              ),
+          },
+          {
             path: '',
             pathMatch: 'full',
             canActivate: [dashboardGuard],

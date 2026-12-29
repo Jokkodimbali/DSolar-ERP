@@ -3,7 +3,7 @@ import { SuccessMessage } from '../../../infrastructure/http/success-message.int
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { AccessGuard, RequirePermissions } from '../../identity/presentation/access.guard';
+import { AccessGuard, RequireAdmin, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
 import { ExpenseCriteria, ExpenseMethod } from '../application/expenses.port';
@@ -78,6 +78,7 @@ class ExpensesReasonDto {
 @ApiTags('Dépenses')
 @ApiBearerAuth()
 @UseGuards(AccessGuard)
+@RequireAdmin()
 @Controller('expenses')
 export class ExpensesController {
   constructor(private readonly service: ExpensesService) {}

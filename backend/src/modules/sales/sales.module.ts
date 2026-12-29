@@ -48,10 +48,14 @@ import { SalesCompanyBrandController } from './presentation/sales-company-brand.
 import { SettingsModule } from '../settings/settings.module';
 import { SalesRecordsService } from './application/sales-records.service';
 import { SalesRecordsController } from './presentation/sales-records.controller';
+import { CommercialWorkspaceController } from './presentation/commercial-workspace.controller';
+import { CommercialWorkspaceService } from './application/commercial-workspace.service';
+import { CommercialAlertsWorker } from './infrastructure/commercial-alerts.worker';
 
 @Module({
   imports: [PrismaModule, IdentityModule, SettingsModule],
   controllers: [
+    CommercialWorkspaceController,
     CommercialSearchController,
     SalesDocumentsController,
     CustomersController,
@@ -66,6 +70,8 @@ import { SalesRecordsController } from './presentation/sales-records.controller'
     SalesRecordsController,
   ],
   providers: [
+    CommercialWorkspaceService,
+    CommercialAlertsWorker,
     CommercialSearchService,
     { provide: COMMERCIAL_SEARCH, useClass: PrismaCommercialSearchRepository },
     SalesDocumentsService,

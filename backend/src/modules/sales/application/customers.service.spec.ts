@@ -56,7 +56,7 @@ describe('CustomersService', () => {
   });
   it('retourne 404 si le client est absent', async () => {
     repository.find.mockResolvedValue(null);
-    await expect(service.get('absent')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.get('absent', 'actor')).rejects.toBeInstanceOf(NotFoundException);
   });
   it('refuse un nom vide à la modification', async () => {
     repository.find.mockResolvedValue({ id: '1', name: 'Client', createdAt: new Date() });
