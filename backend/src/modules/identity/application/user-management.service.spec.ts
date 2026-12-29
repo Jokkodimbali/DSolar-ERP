@@ -35,7 +35,7 @@ describe('UserManagementService', () => {
       service.create({
         email: 'A@EXAMPLE.COM',
         fullName: 'Test',
-        password: 'MotDePasseTresLong',
+        password: 'Baobab-Pluie-Rouge-42',
         roleCodes: ['MAGASINIER'],
         storeIds: [],
       }),
@@ -49,7 +49,7 @@ describe('UserManagementService', () => {
       service.create({
         email: 'a@example.com',
         fullName: 'Test',
-        password: 'MotDePasseTresLong',
+        password: 'Baobab-Pluie-Rouge-42',
         roleCodes: ['INCONNU'],
         storeIds: [],
       }),
@@ -62,7 +62,7 @@ describe('UserManagementService', () => {
       service.create({
         email: 'ancien@example.com',
         fullName: 'Test',
-        password: 'MotDePasseTresLong',
+        password: 'Baobab-Pluie-Rouge-42',
         roleCodes: ['COMMERCIAL'],
         storeIds: [],
       }),
@@ -94,7 +94,7 @@ describe('UserManagementService', () => {
     await service.create({
       email: ' A@EXAMPLE.COM ',
       fullName: ' Awa ',
-      password: 'MotDePasseTresLong',
+      password: 'Baobab-Pluie-Rouge-42',
       roleCodes: ['MAGASINIER'],
       storeIds: [],
     });

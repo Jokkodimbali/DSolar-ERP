@@ -45,6 +45,8 @@ export class LoginRateLimitGuard implements CanActivate {
       const value = body && typeof body === 'object' && 'email' in body ? body.email : undefined;
       const email = typeof value === 'string' ? value.trim().toLowerCase().slice(0, 254) : '';
       await this.consume('login:pair:' + ip + ':' + email, 10);
+      // Plafond par compte : des essais répartis sur plusieurs adresses IP restent limités.
+      await this.consume('login:account:' + email, 60);
     }
     return true;
   }

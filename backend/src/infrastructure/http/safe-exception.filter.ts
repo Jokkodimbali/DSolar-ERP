@@ -62,9 +62,22 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
       else this.adapter.httpAdapter.reply(response, { statusCode: status, message }, status);
       return;
     }
+    // Sous isolation sérialisable, un `SELECT … FOR UPDATE` perdant remonte en P2010 (40001/40P01).
     const conflict =
       exception instanceof Prisma.PrismaClientKnownRequestError &&
-      ['P2002', 'P2003', 'P2034'].includes(exception.code);
+      (['P2002', 'P2003', 'P2034'].includes(exception.code) ||
+        (exception.code === 'P2010' && ['40001', '40P01'].includes(String(exception.meta?.code))));
+    const tooLarge =
+      typeof exception === 'object' &&
+      exception !== null &&
+      'type' in exception &&
+      exception.type === 'entity.too.large';
+    if (tooLarge) {
+      const status = HttpStatus.PAYLOAD_TOO_LARGE;
+      const message = 'Le fichier ou la requête dépasse la taille autorisée.';
+      this.adapter.httpAdapter.reply(response, { statusCode: status, message }, status);
+      return;
+    }
     const connectionError = prismaConnectionErrorCode(exception);
     const status = connectionError
       ? HttpStatus.SERVICE_UNAVAILABLE

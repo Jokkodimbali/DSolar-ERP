@@ -78,6 +78,12 @@ export class PrismaUserRepository implements UserRepository {
       throw error;
     }
   }
+  async recordLogin(userId: string, action: 'SESSION_OPENED' | 'LOGIN_FAILED'): Promise<void> {
+    await this.prisma.auditLog.create({
+      data: { actorId: userId, action, entityType: 'User', entityId: userId },
+    });
+  }
+
   private async load(where: { id?: string; email?: string }): Promise<IdentityUser | null> {
     const u = await this.prisma.user.findFirst({
       where,

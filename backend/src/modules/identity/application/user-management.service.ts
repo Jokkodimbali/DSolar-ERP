@@ -1,3 +1,4 @@
+import { weakPasswordReason } from '../domain/password-policy';
 import {
   BadRequestException,
   ConflictException,
@@ -35,6 +36,8 @@ export class UserManagementService {
     )
       throw new BadRequestException('Le mot de passe doit contenir entre 12 et 1 024 caractères.');
     const email = command.email.trim().toLowerCase();
+    const weak = weakPasswordReason(command.password, { email, fullName: command.fullName });
+    if (weak) throw new BadRequestException(weak);
     if (await this.users.emailExists(email))
       throw new ConflictException('Cette adresse e-mail est déjà utilisée.');
     await this.validateAccess(command.roleCodes, command.storeIds);

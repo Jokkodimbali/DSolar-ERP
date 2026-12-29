@@ -9,6 +9,7 @@ import { frenchValidationErrors } from './infrastructure/http/french-validation'
 import { CostVisibilityInterceptor } from './infrastructure/http/cost-visibility.interceptor';
 import { SuccessMessageInterceptor } from './infrastructure/http/success-message.interceptor';
 import { clientPositionMiddleware } from './infrastructure/http/client-position';
+import { RejectNulPipe } from './infrastructure/http/reject-nul.pipe';
 import { SafeExceptionFilter } from './infrastructure/http/safe-exception.filter';
 import { validatedJwtSecrets } from './modules/identity/infrastructure/jwt-configuration';
 
@@ -27,6 +28,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
+    new RejectNulPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

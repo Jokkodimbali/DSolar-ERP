@@ -8,6 +8,7 @@ describe('AuthUseCases', () => {
     findById: jest.fn(),
     findAccessById: jest.fn(),
     updateProfile: jest.fn(),
+    recordLogin: jest.fn(),
   } as jest.Mocked<UserRepository>;
   const sessions = {
     create: jest.fn(),
@@ -26,6 +27,22 @@ describe('AuthUseCases', () => {
   } as jest.Mocked<TokenService>;
   const useCases = new AuthUseCases(users, sessions, passwords, tokens);
   beforeEach(() => jest.resetAllMocks());
+  it('journalise l’échec sur un compte existant, sans bloquer si le journal est en panne', async () => {
+    users.findByEmail.mockResolvedValue({
+      id: 'u',
+      email: 'a@b.sn',
+      fullName: 'Test',
+      passwordHash: 'hash',
+      status: 'ACTIVE',
+      tokenVersion: 0,
+      permissions: [],
+      storeIds: [],
+    });
+    passwords.verify.mockResolvedValue(false);
+    users.recordLogin.mockRejectedValue(new Error('journal indisponible'));
+    await expect(useCases.login('a@b.sn', 'faux')).rejects.toThrow(UnauthorizedException);
+    expect(users.recordLogin).toHaveBeenCalledWith('u', 'LOGIN_FAILED');
+  });
   it('refuse un utilisateur inconnu', async () => {
     users.findByEmail.mockResolvedValue(null);
     await expect(useCases.login('inconnu@exemple.sn', 'motdepasse')).rejects.toThrow(UnauthorizedException);
@@ -158,11 +175,11 @@ describe('AuthUseCases', () => {
         email: user.email,
         fullName: user.fullName,
         currentPassword: 'old-password',
-        newPassword: 'new-password-long',
-        confirmNewPassword: 'new-password-long',
+        newPassword: 'Baobab-Pluie-Rouge-42',
+        confirmNewPassword: 'Baobab-Pluie-Rouge-42',
       }),
     ).resolves.toMatchObject({ id: 'user-1', email: user.email });
-    expect(passwords.hash).toHaveBeenCalledWith('new-password-long');
+    expect(passwords.hash).toHaveBeenCalledWith('Baobab-Pluie-Rouge-42');
     expect(users.updateProfile).toHaveBeenCalledWith(
       'user-1',
       'current-session',
@@ -191,8 +208,8 @@ describe('AuthUseCases', () => {
         email: 'awa@example.sn',
         fullName: 'Awa Ndiaye',
         currentPassword: 'old-password',
-        newPassword: 'new-password-long',
-        confirmNewPassword: 'different-password',
+        newPassword: 'Baobab-Pluie-Rouge-42',
+        confirmNewPassword: 'Baobab-Pluie-Rouge-43',
       }),
     ).rejects.toThrow('La confirmation du nouveau mot de passe ne correspond pas.');
     expect(passwords.hash).not.toHaveBeenCalled();

@@ -169,6 +169,8 @@ export class PrismaDashboardRepository implements DashboardRepository {
   async recentActivity(limit: number, actorId: string) {
     return this.read(actorId, async (tx) => {
       return tx.auditLog.findMany({
+        // Les connexions restent dans le journal d’audit, pas dans l’activité de l’entreprise.
+        where: { action: { notIn: ['SESSION_OPENED', 'LOGIN_FAILED'] } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
         select: { id: true, action: true, entityType: true, entityId: true, createdAt: true },

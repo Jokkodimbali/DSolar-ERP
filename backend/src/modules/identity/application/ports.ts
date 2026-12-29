@@ -25,6 +25,8 @@ export interface UserRepository {
     passwordHash: string | null,
     changedFields: string[],
   ): Promise<IdentityUser | null>;
+  /** Trace dans le journal d’audit les connexions réussies et les mots de passe refusés. */
+  recordLogin(userId: string, action: 'SESSION_OPENED' | 'LOGIN_FAILED'): Promise<void>;
 }
 export interface SessionRepository {
   create(userId: string, tokenHash: string, expiresAt: Date): Promise<SessionRecord>;

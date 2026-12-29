@@ -354,4 +354,85 @@ integration('Validation d’un devis en une seule opération', () => {
       await prisma.$disconnect();
     }
   });
+
+  it('facture automatiquement la commande dès qu’elle est entièrement payée', async () => {
+    assertLocalIntegrationDatabase(process.env);
+    const prisma = new PrismaService();
+    const suffix = randomUUID().replaceAll('-', '').slice(0, 5).toUpperCase();
+    try {
+      const admin = await prisma.user.create({
+        data: {
+          email: suffix + '-auto@example.test',
+          fullName: 'Admin facture',
+          passwordHash: 'test',
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { code: 'ADMIN' },
+                  create: { code: 'ADMIN', name: 'Administrateur' },
+                },
+              },
+            },
+          },
+        },
+      });
+      const store = await prisma.store.create({ data: { code: 'AUTO-' + suffix, name: 'Magasin auto' } });
+      await prisma.userStoreAccess.create({ data: { userId: admin.id, storeId: store.id } });
+      const product = await prisma.product.create({
+        data: {
+          sku: 'AUTO-' + suffix,
+          name: 'Article auto',
+          isSolarPlant: true,
+          prices: { create: { salePrice: '100.00' } },
+        },
+      });
+      await prisma.storeStock.create({
+        data: { storeId: store.id, productId: product.id, quantity: '10.000' },
+      });
+      const customer = await prisma.customer.create({
+        data: { name: 'Client auto ' + suffix, phone: '+221771234568' },
+      });
+      const proformas = new ProformasService(new PrismaProformasRepository(prisma));
+      const payments = new PrismaPaymentsRepository(prisma);
+      const orders = new PrismaOrdersRepository(prisma);
+      const line = {
+        productId: product.id,
+        storeId: store.id,
+        quantity: 1,
+        unitPrice: 100,
+        discount: 0,
+        taxRate: 18,
+      };
+      const quote = async (n: string) => {
+        await proformas.create({ number: 'PF-' + n, customerId: customer.id, lines: [line] }, admin.id);
+        return prisma.proforma.findUniqueOrThrow({ where: { number: 'PF-' + n } });
+      };
+      const invoicesOf = (orderId: string) => prisma.invoice.findMany({ where: { orderId } });
+      const full = await quote(suffix.slice(0, 4) + 'A');
+      const paid = (await orders.validate(full.id, admin.id, { mode: 'FULL', method: 'CASH' })) as {
+        id: string;
+      };
+      const [invoice, ...others] = await invoicesOf(paid.id);
+      expect(others).toEqual([]);
+      expect(invoice.status).toBe('ISSUED');
+      expect(invoice.number.startsWith('FAC-')).toBe(true);
+      expect(invoice.totalTtc.toFixed(2)).toBe('118.00');
+      const split = await quote(suffix.slice(0, 4) + 'B');
+      const partial = (await orders.validate(split.id, admin.id, {
+        mode: 'PARTIAL',
+        method: 'CASH',
+        amount: '50.00',
+      })) as { id: string };
+      expect(await invoicesOf(partial.id)).toEqual([]);
+      await payments.record(partial.id, admin.id, {
+        amount: '68.00',
+        method: 'CASH',
+        idempotencyKey: randomUUID(),
+      });
+      expect((await invoicesOf(partial.id)).map((item) => item.status)).toEqual(['ISSUED']);
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
 });

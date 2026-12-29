@@ -150,6 +150,8 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   TRANSFER_RECEIVED: ['Transfert réceptionné', 'a réceptionné la totalité d’un transfert'],
   TRANSFER_SHIPPED: ['Transfert expédié', 'a expédié un transfert de stock'],
   USER_ACCESS_CHANGED: ['Accès utilisateur modifiés', 'a modifié les accès d’un utilisateur'],
+  SESSION_OPENED: ['Connexion', 's’est connecté'],
+  LOGIN_FAILED: ['Mot de passe refusé', ': mot de passe refusé à la connexion'],
   USER_CREATED: ['Utilisateur créé', 'a créé un utilisateur'],
   USER_DISABLED: ['Utilisateur désactivé', 'a désactivé un utilisateur'],
   USER_ENABLED: ['Utilisateur réactivé', 'a réactivé un utilisateur'],

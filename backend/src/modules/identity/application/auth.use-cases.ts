@@ -3,10 +3,12 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { IdentityUser, PublicIdentity, toPublicIdentity } from '../domain/identity.types';
+import { weakPasswordReason } from '../domain/password-policy';
 import {
   PASSWORD_SERVICE,
   PasswordService,
@@ -32,6 +34,8 @@ const dummyPasswordHash =
 
 @Injectable()
 export class AuthUseCases {
+  private readonly logger = new Logger(AuthUseCases.name);
+
   constructor(
     @Inject(USER_REPOSITORY) private readonly users: UserRepository,
     @Inject(SESSION_REPOSITORY) private readonly sessions: SessionRepository,
@@ -46,12 +50,26 @@ export class AuthUseCases {
       active && user ? user.passwordHash : dummyPasswordHash,
       password,
     );
-    if (!user || !active || !matches) throw unauthorized();
+    if (!user || !active || !matches) {
+      if (user) await this.journal(user.id, 'LOGIN_FAILED');
+      throw unauthorized();
+    }
     const sid = randomBytes(16).toString('hex');
     // Le refresh est signé avec l'identifiant de session créé en base.
     const expiry = sessionExpiry();
     const session = await this.sessions.create(user.id, sid, expiry);
-    return this.issueTokens(user, session.id, sid);
+    const result = await this.issueTokens(user, session.id, sid);
+    await this.journal(user.id, 'SESSION_OPENED');
+    return result;
+  }
+
+  /** Une panne du journal ne doit ni bloquer une connexion ni révéler l’existence d’un compte. */
+  private async journal(userId: string, action: 'SESSION_OPENED' | 'LOGIN_FAILED'): Promise<void> {
+    try {
+      await this.users.recordLogin(userId, action);
+    } catch {
+      this.logger.error('Connexion non journalisée.');
+    }
   }
 
   async refresh(refreshToken: string): Promise<AuthResult> {
@@ -153,6 +171,8 @@ export class AuthUseCases {
       if (input.newPassword.length < 12) {
         throw new BadRequestException('Le nouveau mot de passe doit contenir au moins 12 caractères.');
       }
+      const weak = weakPasswordReason(input.newPassword, { email, fullName });
+      if (weak) throw new BadRequestException(weak);
       if (await this.passwords.verify(user.passwordHash, input.newPassword)) {
         throw new BadRequestException('Le nouveau mot de passe doit être différent de l’ancien.');
       }
