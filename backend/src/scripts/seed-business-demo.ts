@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
@@ -7,7 +7,6 @@ import { AppModule } from '../app.module';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { ACCOUNTING, AccountingPort } from '../modules/accounting/application/accounting.port';
 import { ExpensesService } from '../modules/expenses/application/expenses.service';
-import { UserManagementService } from '../modules/identity/application/user-management.service';
 import { InventoryService } from '../modules/inventory/application/inventory.service';
 import { TransfersService } from '../modules/inventory/application/transfers.service';
 import { NotificationsService } from '../modules/notifications/application/notifications.service';
@@ -32,6 +31,7 @@ import { TreasuryService } from '../modules/treasury/application/treasury.servic
 import { followClock, installClock, setClock } from './business-demo/clock';
 import { DEMO_PRODUCTS, DemoFamily, DemoProduct, PREFIXES } from './business-demo/products';
 import * as demo from './business-demo/scenario';
+import { ArgonPasswordService } from '../modules/identity/infrastructure/crypto-services';
 
 /*
  * Remplit une base de développement avec trois mois d’activité, en passant par les services de l’application :
@@ -42,6 +42,7 @@ const EMPLOYEES = [
   { fullName: 'Employé 1', email: 'employe1@dsolar.sn' },
   { fullName: 'Employé 2', email: 'employe2@dsolar.sn' },
 ];
+const EMPLOYEE_PASSWORD = 'Password123!';
 const DAY = 86_400_000;
 type Saved = { id: string };
 type Step = { at: number; name: string; run: () => Promise<unknown> };
@@ -59,17 +60,6 @@ function assertDevelopmentDatabase(): void {
     if (!local && !development)
       throw new Error('Remplissage refusé : seule la base de développement DSolar est autorisée.');
   }
-}
-
-/** Mot de passe lisible au téléphone et impossible à deviner. */
-function newPassword(): string {
-  const words =
-    'baobab,lagune,tambour,mangue,pirogue,savane,orage,velours,cactus,falaise,girafe,horizon,jasmin,koala,lanterne,marbre,nuage,olive,papaye,quartz,rivage,safran,tortue,vallon,wagon,zebre,ancre,boussole,corail,dune,ecluse,fougere,galet,hamac,iris,jardin,kiwi,losange,moulin,neige,opale,plume,racine,sable,trefle,usine,vanille,yaourt,argile,bougie,cerise,digue,etoile,flamme,goyave,harpe,indigo,jument,kayak,liane,menthe,nacre,ocean,pelican'.split(
-      ',',
-    );
-  const word = () => words[randomInt(words.length)];
-  const first = word();
-  return `${first[0].toUpperCase()}${first.slice(1)}-${word()}-${word()}-${word()}-${randomInt(100, 1000)}`;
 }
 
 /** PDF d’une page, valide et sans dépendance, joint aux factures fournisseurs. */
@@ -150,18 +140,27 @@ async function seed(app: INestApplicationContext): Promise<void> {
   // Comptes
   setClock(new Date(at(89, 9)));
   const employees: string[] = [];
+  const commercialRole = await prisma.role.findUnique({ where: { code: 'COMMERCIAL' } });
+  if (!commercialRole) throw new Error('Le rôle COMMERCIAL est obligatoire pour le seed des employés.');
+  const employeePasswordHash = await new ArgonPasswordService().hash(EMPLOYEE_PASSWORD);
   for (const employee of EMPLOYEES) {
-    const existing = await prisma.user.findUnique({ where: { email: employee.email } });
-    if (existing) {
-      employees.push(existing.id);
-      continue;
-    }
-    const password = newPassword();
-    const created = await app
-      .get(UserManagementService)
-      .create({ ...employee, password, roleCodes: ['COMMERCIAL'], storeIds: [] }, adminId);
-    employees.push(created.id);
-    process.stdout.write(`Compte créé : ${employee.fullName} — ${employee.email} — ${password}\n`);
+    const account = await prisma.user.upsert({
+      where: { email: employee.email },
+      create: {
+        email: employee.email,
+        fullName: employee.fullName,
+        passwordHash: employeePasswordHash,
+        roles: { create: [{ roleId: commercialRole.id }] },
+      },
+      update: { passwordHash: employeePasswordHash },
+    });
+    await prisma.userRole.upsert({
+      where: { userId_roleId: { userId: account.id, roleId: commercialRole.id } },
+      create: { userId: account.id, roleId: commercialRole.id },
+      update: {},
+    });
+    employees.push(account.id);
+    process.stdout.write(`Compte employé : ${employee.fullName} — ${employee.email} — ${EMPLOYEE_PASSWORD}\n`);
   }
 
   // Catalogue : sections agricole, plomberie et électricité uniquement

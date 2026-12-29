@@ -12,8 +12,8 @@ Comptes de démonstration :
 
 | Rôle           | E-mail                      | Mot de passe initial |
 | -------------- | --------------------------- | -------------------- |
-| Administrateur | `demo.admin@dsolar.sn`      | `Demo1234!`          |
-| Magasinier     | `demo.magasinier@dsolar.sn` | `Demo1234!`          |
+| Administrateur | `demo.admin@dsolar.sn`      | `Password123!`       |
+| Magasinier     | `demo.magasinier@dsolar.sn` | `Password123!`       |
 
 Le rôle COMMERCIAL existe grâce à la migration `20270102`, mais le seed ne crée aucun compte commercial : en créer un depuis l'écran Utilisateurs.
 
@@ -29,7 +29,7 @@ npm run seed:business-demo
 
 Ce second script remplit une base **déjà utilisée** (un administrateur, deux magasins actifs, une TVA à 18 %) avec environ trois mois d’activité jusqu’à aujourd’hui. Il passe par les services de l’application : stocks, factures, tickets, caisse, comptabilité et journal d’audit suivent les mêmes règles que les écrans.
 
-- **Comptes** : `employe1@dsolar.sn` et `employe2@dsolar.sn` (rôle COMMERCIAL). Leurs mots de passe sont tirés au hasard et affichés **une seule fois**, à la création ; ils ne sont écrits nulle part. Un compte existant n’est pas modifié.
+- **Comptes** : `employe1@dsolar.sn` et `employe2@dsolar.sn` (rôle COMMERCIAL), avec le mot de passe `Password123!`. Les comptes existants ont leur mot de passe réinitialisé lors du seed.
 - **Produits** : matériel agricole, plomberie et électricité, tous types confondus. Aucun produit solaire n’est créé, modifié, vendu ni déplacé.
 - **Activité** : fournisseurs, commandes, réceptions, factures et règlements fournisseurs, un retour fournisseur, clients des deux employés, devis dans tous les états, ventes payées en une ou deux fois, livraisons, retours clients, transferts, un ajustement, dépenses, encaissements du jour dans la caisse ouverte, objectifs et relances.
 - **Pas d’inventaire physique** : un inventaire porte sur tout le magasin, produits solaires compris.
