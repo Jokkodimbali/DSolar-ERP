@@ -1459,7 +1459,7 @@ export class SalesDocumentBuilderPage {
       };
       this.busy.set(true);
       this.proformas
-        .update(edit.id, input)
+        .update(item, input)
         .pipe(
           takeUntilDestroyed(this.destroy),
           finalize(() => this.busy.set(false)),

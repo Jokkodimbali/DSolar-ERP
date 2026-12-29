@@ -4,6 +4,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } fro
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -64,6 +65,15 @@ class ProformasCreateProformaDto {
   @SwaggerField({ type: () => [ProformasProformaLineDto], minItems: 1 })
   lines!: ProformasProformaLineDto[];
 }
+class ProformasUpdateProformaDto extends ProformasCreateProformaDto {
+  /** Lignes affichées à l’écran : refuse l’action si un collègue a modifié le devis depuis. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID(undefined, { each: true })
+  @SwaggerField({ required: false, type: [String], format: 'uuid' })
+  seenLineIds?: string[];
+}
 @ApiTags('Devis proforma')
 @ApiBearerAuth()
 @UseGuards(AccessGuard)
@@ -98,7 +108,7 @@ export class ProformasController {
   @SuccessMessage('Devis proforma mis à jour.')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ProformasCreateProformaDto,
+    @Body() dto: ProformasUpdateProformaDto,
     @CurrentUserId() actorId: string,
   ) {
     return this.proformas.update(id, dto, actorId);

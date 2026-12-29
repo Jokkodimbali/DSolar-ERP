@@ -965,7 +965,7 @@ const electricityFields: ProductAttributeField[] = [
       'electricity_phases',
       'Nombre de phases',
       'Sélectionnez le réseau',
-      familyType('electricity_product_type', ['breaker', 'luminaire']),
+      familyType('electricity_product_type', ['breaker']),
     ),
     options: phases,
   },

@@ -58,7 +58,7 @@ Références : [SettingsModule](../src/modules/settings/settings.module.ts), [po
 
 ## 5. Persistence et transactions
 
-`PrismaService` centralise le client et son cycle de vie. Les lectures complexes emploient notamment RepeatableRead pour produire une page et son total cohérents ; les écritures sensibles emploient notamment Serializable, verrous SQL et contraintes d'intégrité. Le choix d'isolation est propre à chaque cas. Une transaction doit englober le changement métier et son audit lorsqu'ils sont indissociables. Les conflits de concurrence doivent être traités explicitement ; ne pas relancer aveuglément une mutation sans clé d'idempotence.
+`PrismaService` centralise le client et son cycle de vie. Les lectures complexes emploient notamment RepeatableRead pour produire une page et son total cohérents ; les ventes courantes emploient ReadCommitted avec verrous explicites, les autres écritures sensibles Serializable, verrous SQL et contraintes d'intégrité. Le choix d'isolation est propre à chaque cas. Une transaction doit englober le changement métier et son audit lorsqu'ils sont indissociables. Les conflits de concurrence doivent être traités explicitement ; ne pas relancer aveuglément une mutation sans clé d'idempotence.
 
 Les données monétaires utilisent Decimal en base et des chaînes décimales / BigInt dans les calculs sensibles. Le frontend ne constitue pas une autorité de calcul. Les documents émis, écritures et mouvements historiques doivent être conservés ; les corrections passent par transitions ou contrepassations.
 

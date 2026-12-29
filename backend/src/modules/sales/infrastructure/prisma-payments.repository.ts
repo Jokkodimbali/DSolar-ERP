@@ -3,11 +3,12 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { assertActiveStoreAccess } from '../../../infrastructure/prisma/store-access';
-import { enterCashPayment } from '../../treasury/infrastructure/cash-payment-entry';
+import { enterCashPayment, lockCashSession } from '../../treasury/infrastructure/cash-payment-entry';
 import { invoiceSettledOrder } from './order-invoicing';
 import { reverseReconciledCashPayment } from '../../treasury/infrastructure/cash-payment-reversal';
 import { summarizeOrderPayments } from '../domain/order-payment-summary';
 import { PaymentsRepository, RecordPaymentInput } from '../application/payments.port';
+import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 
 @Injectable()
@@ -139,9 +140,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
 
   async record(orderId: string, actorId: string, input: RecordPaymentInput) {
     return retryWriteConflict(() =>
-      this.prisma.$transaction((tx) => this.recordWithin(tx, orderId, actorId, input), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      }),
+      this.prisma.$transaction((tx) => this.recordWithin(tx, orderId, actorId, input), SALES_TRANSACTION),
     );
   }
 
@@ -189,8 +188,12 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
     }
     // Reversed installments retain their unique installment number: do not reuse slots silently.
     const activePayments = order.payments.filter((payment) => !payment.reversals?.length);
-    if (activePayments.length >= 2) {
-      throw new ConflictException('Deux encaissements actifs maximum par commande.');
+    if (order.paymentStatus === 'PAID' || activePayments.length >= 2) {
+      throw new ConflictException(
+        order.paymentStatus === 'PAID'
+          ? 'Cette commande est déjà entièrement réglée.'
+          : 'Deux encaissements actifs maximum par commande.',
+      );
     }
     const credited = await this.credited(tx, orderId);
     const snapshot = summarizeOrderPayments({
@@ -224,6 +227,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
       );
     }
     const nextPaid = order.amountPaid.plus(amount);
+    const cashSessionId = await lockCashSession(tx, input.method, stores);
     const payment = await tx.payment.create({
       data: {
         orderId,
@@ -252,7 +256,7 @@ export class PrismaPaymentsRepository implements PaymentsRepository {
         payload: { orderId, storeIds: stores, amount: amount.toString(), method: input.method },
       },
     });
-    await enterCashPayment(tx, payment, stores, actorId);
+    if (cashSessionId) await enterCashPayment(tx, cashSessionId, payment, stores[0]!, actorId);
     if (nextPaid.plus(credited).gte(order.total)) await invoiceSettledOrder(tx, orderId, actorId);
     return payment;
   }

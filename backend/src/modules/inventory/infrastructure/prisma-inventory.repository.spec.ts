@@ -92,7 +92,7 @@ describe('Protection des ajustements manuels', () => {
     expect(tx.stockMovement.create).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
     expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
       maxWait: 10000,
       timeout: 30000,
     });

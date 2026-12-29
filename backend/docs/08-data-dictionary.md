@@ -1,6 +1,6 @@
 # Base de données — dictionnaire Prisma
 
-Référence : [schema.prisma](../prisma/schema.prisma). 80 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
+Référence : [schema.prisma](../prisma/schema.prisma). 81 modèles et 15 énumérations. Les définitions suivantes sont extraites du schéma Prisma versionné, pas d'une introspection de Neon : en cas d'écart, le schéma et les migrations priment. Les migrations complètent ces déclarations par des contraintes et déclencheurs SQL.
 
 Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque famille de produits (solaire, agricole, plomberie, électricité) ; ajouter une clé n'exige pas de migration.
 
@@ -67,6 +67,7 @@ Le champ `Product.attributes` (JSON) porte la fiche technique propre à chaque f
 | Modèle              | Responsabilité                             |
 | ------------------- | ------------------------------------------ |
 | `Customer`          | Client                                     |
+| `CustomerRefund`    | Remboursement après un retour client       |
 | `Proforma`          | Devis proforma                             |
 | `ProformaLine`      | Ligne de devis                             |
 | `SalesOrder`        | Commande client                            |
@@ -743,6 +744,26 @@ model Customer {
   proformas Proforma[]
   orders SalesOrder[]
   invoices Invoice[]
+}
+```
+
+### CustomerRefund
+
+```prisma
+model CustomerRefund {
+  id String @id @default(uuid()) @db.Uuid
+  creditNoteId String @unique @db.Uuid
+  creditNote CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
+  orderId String @db.Uuid
+  order SalesOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(18,2)
+  method PaymentMethod
+  cashMovementId String? @unique @db.Uuid
+  cashMovement CashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+  refundedById String @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([orderId])
+  @@index([createdAt])
 }
 ```
 
@@ -1557,6 +1578,7 @@ model CreditNoteLine {
   invoiceLine InvoiceLine @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict)
   netAmount Decimal @db.Decimal(18,2)
   taxAmount Decimal @db.Decimal(18,2)
+  quantity Decimal? @db.Decimal(18,3)
   @@unique([creditNoteId, invoiceLineId])
   @@index([invoiceLineId])
 }
@@ -1940,3 +1962,5 @@ Les fichiers SQL sont la source de vérité des contraintes supplémentaires. Ne
 - [20270108_product_families](../prisma/migrations/20270108_product_families/migration.sql)
 - [20270109_product_technical_attributes](../prisma/migrations/20270109_product_technical_attributes/migration.sql)
 - [20270110_unique_tax_id](../prisma/migrations/20270110_unique_tax_id/migration.sql)
+- [20270111_fix_unique_tax_id_whitespace](../prisma/migrations/20270111_fix_unique_tax_id_whitespace/migration.sql)
+- [20270112_customer_returns](../prisma/migrations/20270112_customer_returns/migration.sql)

@@ -1,3 +1,4 @@
+import { isWriteConflict, retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MovementType, Prisma, TransferStatus } from '@prisma/client';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
@@ -50,6 +51,8 @@ export class PrismaTransfersRepository implements TransferRepository {
     actorId: string,
     scope: 'origin' | 'destination' | 'both' = 'both',
   ) {
+    // Deux personnes sur le même transfert passent l’une après l’autre.
+    await tx.$queryRaw`SELECT id FROM "StockTransfer" WHERE id = ${id}::uuid FOR UPDATE`;
     const transfer = await tx.stockTransfer.findUnique({ where: { id }, include: { lines: true } });
     if (!transfer) throw new NotFoundException('Transfert introuvable.');
     if (scope !== 'destination') await this.access(tx, transfer.originId, actorId);
@@ -57,23 +60,19 @@ export class PrismaTransfersRepository implements TransferRepository {
     return transfer;
   }
   private async atomic<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        return await this.prisma.$transaction(fn, {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-          timeout: 15000,
-        });
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034' && attempt < 2)
-          continue;
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-          throw new ConflictException('Référence déjà utilisée ou conflit d’unicité.');
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
-          throw new ConflictException('Conflit concurrent, veuillez réessayer.');
-        throw error;
-      }
+    try {
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(fn, {
+          // Une vente en cours est attendue, pas rejetée : la cohérence vient des verrous.
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Référence déjà utilisée ou conflit d’unicité.');
+      if (isWriteConflict(error)) throw new ConflictException('Conflit concurrent, veuillez réessayer.');
+      throw error;
     }
-    throw new ConflictException('Conflit concurrent.');
   }
   private audit(
     tx: Prisma.TransactionClient,
@@ -277,7 +276,8 @@ export class PrismaTransfersRepository implements TransferRepository {
           },
           update: {},
         });
-        // The update and reservation check are in one serializable transaction; rollback is atomic.
+        // Le verrou garantit que la quantité contrôlée est bien celle qui est retirée.
+        await tx.$queryRaw`SELECT "storeId" FROM "StoreStock" WHERE "storeId" = ${transfer.originId}::uuid AND "productId" = ${line.productId}::uuid FOR UPDATE`;
         const current = await tx.storeStock.findUniqueOrThrow({
           where: { storeId_productId: { storeId: transfer.originId, productId: line.productId } },
         });

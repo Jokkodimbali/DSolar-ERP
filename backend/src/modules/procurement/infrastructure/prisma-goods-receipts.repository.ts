@@ -1,3 +1,4 @@
+import { isWriteConflict, retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma, ReceiptStatus } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -95,67 +96,69 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
 
   async create(input: CreateReceiptInput, actorId: string) {
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          await this.authorize(tx, input.storeId, actorId);
-          const order = await tx.purchaseOrder.findUnique({
-            where: { id: input.purchaseOrderId },
-            include: { lines: true },
-          });
-          if (
-            !order ||
-            (order.status !== OrderStatus.CONFIRMED && order.status !== OrderStatus.PARTIALLY_DELIVERED)
-          )
-            throw new ConflictException('Commande fournisseur non confirmée.');
-          if (!input.lines.length || input.lines.length > 100)
-            throw new ConflictException('Une réception doit contenir entre 1 et 100 lignes.');
-          if (
-            input.lines.some(
-              (line) =>
-                !validWholeQuantityNumber(line.quantity) ||
-                !Number.isFinite(line.unitCost) ||
-                line.unitCost < 0 ||
-                !/^\d+(?:\.\d{1,2})?$/.test(String(line.unitCost)),
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            await this.authorize(tx, input.storeId, actorId);
+            const order = await tx.purchaseOrder.findUnique({
+              where: { id: input.purchaseOrderId },
+              include: { lines: true },
+            });
+            if (
+              !order ||
+              (order.status !== OrderStatus.CONFIRMED && order.status !== OrderStatus.PARTIALLY_DELIVERED)
             )
-          )
-            throw new ConflictException('Quantité ou coût unitaire invalide.');
-          const receiptProducts = input.lines.map((line) => line.productId);
-          if (new Set(receiptProducts).size !== receiptProducts.length)
-            throw new ConflictException('Produit présent plusieurs fois dans la réception.');
-          const products = new Set(order.lines.map((line) => line.productId));
-          if (input.lines.some((line) => !products.has(line.productId)))
-            throw new ConflictException('Produit absent de la commande.');
-          const remaining = await this.remainingQuantities(tx, order);
-          if (input.lines.some((line) => remaining.get(line.productId)?.lt(line.quantity) ?? true))
-            throw new ConflictException('Quantité supérieure au reste à recevoir de la commande.');
-          const created = await tx.goodsReceipt.create({
-            data: {
-              number: input.number,
-              storeId: input.storeId,
-              purchaseOrderId: input.purchaseOrderId,
-              lines: {
-                create: input.lines.map((line) => ({
-                  productId: line.productId,
-                  quantity: new Prisma.Decimal(line.quantity),
-                  unitCost: new Prisma.Decimal(line.unitCost),
-                })),
+              throw new ConflictException('Commande fournisseur non confirmée.');
+            if (!input.lines.length || input.lines.length > 100)
+              throw new ConflictException('Une réception doit contenir entre 1 et 100 lignes.');
+            if (
+              input.lines.some(
+                (line) =>
+                  !validWholeQuantityNumber(line.quantity) ||
+                  !Number.isFinite(line.unitCost) ||
+                  line.unitCost < 0 ||
+                  !/^\d+(?:\.\d{1,2})?$/.test(String(line.unitCost)),
+              )
+            )
+              throw new ConflictException('Quantité ou coût unitaire invalide.');
+            const receiptProducts = input.lines.map((line) => line.productId);
+            if (new Set(receiptProducts).size !== receiptProducts.length)
+              throw new ConflictException('Produit présent plusieurs fois dans la réception.');
+            const products = new Set(order.lines.map((line) => line.productId));
+            if (input.lines.some((line) => !products.has(line.productId)))
+              throw new ConflictException('Produit absent de la commande.');
+            const remaining = await this.remainingQuantities(tx, order);
+            if (input.lines.some((line) => remaining.get(line.productId)?.lt(line.quantity) ?? true))
+              throw new ConflictException('Quantité supérieure au reste à recevoir de la commande.');
+            const created = await tx.goodsReceipt.create({
+              data: {
+                number: input.number,
+                storeId: input.storeId,
+                purchaseOrderId: input.purchaseOrderId,
+                lines: {
+                  create: input.lines.map((line) => ({
+                    productId: line.productId,
+                    quantity: new Prisma.Decimal(line.quantity),
+                    unitCost: new Prisma.Decimal(line.unitCost),
+                  })),
+                },
               },
-            },
-            include: { lines: true },
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              action: 'GOODS_RECEIPT_CREATED',
-              entityType: 'GoodsReceipt',
-              entityId: created.id,
-              storeId: input.storeId,
-              payload: { purchaseOrderId: input.purchaseOrderId, lineCount: created.lines.length },
-            },
-          });
-          return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 },
+              include: { lines: true },
+            });
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'GOODS_RECEIPT_CREATED',
+                entityType: 'GoodsReceipt',
+                entityId: created.id,
+                storeId: input.storeId,
+                payload: { purchaseOrderId: input.purchaseOrderId, lineCount: created.lines.length },
+              },
+            });
+            return created;
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 },
+        ),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -168,9 +171,9 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
     }
   }
   async cancel(id: string, actorId: string) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        return await this.prisma.$transaction(
+    try {
+      return await retryWriteConflict(() =>
+        this.prisma.$transaction(
           async (tx) => {
             const receipt = await tx.goodsReceipt.findUnique({ where: { id } });
             if (!receipt) throw new NotFoundException('Réception introuvable.');
@@ -194,33 +197,25 @@ export class PrismaGoodsReceiptsRepository implements GoodsReceiptsRepository {
             return tx.goodsReceipt.findUnique({ where: { id }, include: { lines: true } });
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 },
-        );
-      } catch (error: unknown) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
-          if (attempt < 2) continue;
-          throw new ConflictException('Conflit concurrent lors de l’annulation. Réessayez.');
-        }
-        throw error;
-      }
+        ),
+      );
+    } catch (error: unknown) {
+      if (isWriteConflict(error))
+        throw new ConflictException('Conflit concurrent lors de l’annulation. Réessayez.');
+      throw error;
     }
-    throw new ConflictException('Conflit concurrent lors de l’annulation. Réessayez.');
   }
 
   async confirm(id: string, actorId: string) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        return await this.confirmOnce(id, actorId);
-      } catch (error: unknown) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
-          if (attempt < 2) continue;
-          throw new ConflictException('Conflit concurrent lors de la confirmation. Réessayez.');
-        }
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-          throw new ConflictException('Réception ou mouvement déjà enregistré.');
-        throw error;
-      }
+    try {
+      return await retryWriteConflict(() => this.confirmOnce(id, actorId));
+    } catch (error: unknown) {
+      if (isWriteConflict(error))
+        throw new ConflictException('Conflit concurrent lors de la confirmation. Réessayez.');
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Réception ou mouvement déjà enregistré.');
+      throw error;
     }
-    throw new ConflictException('Conflit concurrent lors de la confirmation. Réessayez.');
   }
 
   private confirmOnce(id: string, actorId: string) {

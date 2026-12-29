@@ -1,3 +1,4 @@
+import { isWriteConflict } from '../prisma/retry-write-conflict';
 import { ArgumentsHost, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
@@ -62,11 +63,10 @@ export class SafeExceptionFilter extends BaseExceptionFilter {
       else this.adapter.httpAdapter.reply(response, { statusCode: status, message }, status);
       return;
     }
-    // Sous isolation sérialisable, un `SELECT … FOR UPDATE` perdant remonte en P2010 (40001/40P01).
     const conflict =
-      exception instanceof Prisma.PrismaClientKnownRequestError &&
-      (['P2002', 'P2003', 'P2034'].includes(exception.code) ||
-        (exception.code === 'P2010' && ['40001', '40P01'].includes(String(exception.meta?.code))));
+      isWriteConflict(exception) ||
+      (exception instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2002', 'P2003'].includes(exception.code));
     const tooLarge =
       typeof exception === 'object' &&
       exception !== null &&

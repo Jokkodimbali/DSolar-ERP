@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { lockSession } from './cash-drawer-movement';
 
 /** Participe à la transaction sérialisable de contrepassation commerciale. */
 export async function reverseReconciledCashPayment(
@@ -23,6 +24,7 @@ export async function reverseReconciledCashPayment(
   if (!session) {
     throw new ConflictException('Ouvrir une session sur la caisse d’origine avant le remboursement.');
   }
+  await lockSession(tx, session.id);
   const totals = await tx.cashMovement.aggregate({
     where: { sessionId: session.id },
     _sum: { amount: true },

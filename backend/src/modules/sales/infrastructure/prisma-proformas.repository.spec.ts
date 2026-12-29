@@ -88,7 +88,7 @@ describe('PrismaProformasRepository status transitions', () => {
       }),
     });
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
     });
   });
 

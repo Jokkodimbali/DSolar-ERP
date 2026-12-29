@@ -244,6 +244,19 @@ describe('Cohérence des échecs de comptabilisation automatique', () => {
     expect(tx.ledgerAutomationFailure.upsert).not.toHaveBeenCalled();
   });
 
+  it('laisse au cycle suivant une pièce croisée par une vente, sans la signaler en échec', async () => {
+    jest.useFakeTimers({ advanceTimers: 50 });
+    const crossed = new Prisma.PrismaClientKnownRequestError('conflit', {
+      code: 'P2010',
+      clientVersion: 'test',
+      meta: { code: '40001' },
+    });
+    tx.ledgerEntry.findUnique.mockRejectedValue(crossed);
+    await expect(repo.runAutomaticCycle()).resolves.toEqual({ processed: 0, failed: 0 });
+    expect(tx.ledgerAutomationFailure.upsert).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
   it('enregistre un échec réel dans une transaction sérialisable sans détail technique', async () => {
     jest.spyOn(repo, 'postSource').mockRejectedValue(new Error('secret technique'));
     await repo.runAutomaticCycle();

@@ -113,9 +113,15 @@ export async function createInvoiceWithin(tx: Prisma.TransactionClient, orderId:
   return invoice;
 }
 
+/** Verrouille la commande puis la facture, dans le même ordre qu’un encaissement. */
+export async function lockInvoice(tx: Prisma.TransactionClient, id: string): Promise<void> {
+  await tx.$queryRaw`SELECT o.id FROM "SalesOrder" o JOIN "Invoice" i ON i."orderId" = o.id WHERE i.id = ${id}::uuid FOR UPDATE OF o`;
+  await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
 /** Émission : numéro définitif et journal, dans la transaction de l’appelant. */
 export async function issueInvoiceWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
-  await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${id}::uuid FOR UPDATE`;
+  await lockInvoice(tx, id);
   const invoice = await tx.invoice.findUnique({
     where: { id },
     include: {

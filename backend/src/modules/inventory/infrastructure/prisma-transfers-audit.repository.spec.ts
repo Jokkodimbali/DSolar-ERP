@@ -14,6 +14,7 @@ describe('PrismaTransfersRepository audit', () => {
     user: { findUnique: jest.fn() },
     store: { findUnique: jest.fn() },
     userStoreAccess: { findUnique: jest.fn() },
+    $queryRaw: jest.fn(),
     stockTransfer: { findUnique: jest.fn(), update: jest.fn() },
     stockTransferEvent: { create: jest.fn(), findUnique: jest.fn() },
     auditLog: { create: jest.fn() },
@@ -63,13 +64,13 @@ describe('PrismaTransfersRepository audit', () => {
     });
   });
 
-  it('conserve la transaction sérialisable pour les événements', async () => {
+  it('écrit les événements dans la même transaction, sous verrou', async () => {
     tx.stockTransfer.update.mockResolvedValue({ ...transfer, status: 'APPROVED' });
     await repository.approve('transfer-id', 'admin-id');
     expect(prisma.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
       expect.objectContaining({
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
       }),
     );
   });

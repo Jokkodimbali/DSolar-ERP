@@ -182,7 +182,10 @@ export class ProformaApi {
   /** Accepte le devis, crée la commande et réserve le stock : tout ou rien, côté serveur. */
   validate(source: Proforma, payment?: ValidationPayment) {
     return this.http
-      .post<unknown>(apiPath('/sales-orders/validate-proforma/' + storeId(source.id)), payment ?? {})
+      .post<unknown>(apiPath('/sales-orders/validate-proforma/' + storeId(source.id)), {
+        ...payment,
+        seenLineIds: source.lines.map((line) => line.id),
+      })
       .pipe(map((value) => parseConvertedOrder(value, { ...source, status: 'ACCEPTED' })));
   }
 
@@ -204,8 +207,11 @@ export class ProformaApi {
     );
   }
 
-  update(id: string, input: ProformaInput & { number?: string }) {
-    return this.http.put<unknown>(apiPath('/proformas/' + storeId(id)), input).pipe(
+  /** `source` est la version affichée : le serveur refuse d’écraser celle d’un collègue. */
+  update(source: Proforma, input: ProformaInput & { number?: string }) {
+    const id = source.id;
+    const seenLineIds = source.lines.map((line) => line.id);
+    return this.http.put<unknown>(apiPath('/proformas/' + storeId(id)), { ...input, seenLineIds }).pipe(
       map(parseProforma),
       map((item) => {
         if (

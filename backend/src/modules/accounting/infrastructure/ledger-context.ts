@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { isWriteConflict, retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 import { calendarDate } from '../domain/ledger-policy';
 
 export const DEFAULT_TIME_ZONE = 'Africa/Dakar';
@@ -57,6 +58,9 @@ export function findAutomationActor(prisma: PrismaService) {
   });
 }
 
+/** Écriture croisée par une vente : rien n’est enregistré, il suffit de recommencer plus tard. */
+export class AccountingWriteConflict extends ConflictException {}
+
 /**
  * Exécute un travail comptable dans une transaction sérialisable réservée aux administrateurs actifs,
  * avec nouvelle tentative sur conflit de sérialisation.
@@ -66,9 +70,9 @@ export async function runAccountingTransaction<T>(
   actor: string,
   work: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      return await prisma.$transaction(
+  try {
+    return await retryWriteConflict(() =>
+      prisma.$transaction(
         async (tx) => {
           const user = await tx.user.findFirst({
             where: { id: actor, status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN' } } } },
@@ -77,19 +81,13 @@ export async function runAccountingTransaction<T>(
           return work(tx);
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 },
-      );
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034' && attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
-        continue;
-      }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        ['P2002', 'P2003', 'P2034'].includes(error.code)
-      )
-        throw new ConflictException('Opération concurrente, référence invalide ou doublon.');
-      throw error;
-    }
+      ),
+    );
+  } catch (error) {
+    if (isWriteConflict(error))
+      throw new AccountingWriteConflict('Opération concurrente, veuillez réessayer.');
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2003'].includes(error.code))
+      throw new ConflictException('Opération concurrente, référence invalide ou doublon.');
+    throw error;
   }
-  throw new ConflictException('Opération concurrente, veuillez réessayer.');
 }

@@ -712,11 +712,13 @@ cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string)
 
 [Controller source](../src/modules/sales/presentation/credit-notes.controller.ts).
 
-| Méthode | Route                                              | Accès déclaré | Handler   |
-| ------- | -------------------------------------------------- | ------------- | --------- |
-| GET     | `/api/v1/invoices/:invoiceId/credit-notes`         | sales.read    | `list`    |
-| POST    | `/api/v1/invoices/:invoiceId/credit-notes/preview` | sales.manage  | `preview` |
-| POST    | `/api/v1/invoices/:invoiceId/credit-notes`         | sales.manage  | `issue`   |
+| Méthode | Route                                                      | Accès déclaré                 | Handler          |
+| ------- | ---------------------------------------------------------- | ----------------------------- | ---------------- |
+| GET     | `/api/v1/invoices/:invoiceId/credit-notes`                 | sales.read                    | `list`           |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes/preview`         | sales.manage                  | `preview`        |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes`                 | sales.manage                  | `issue`          |
+| GET     | `/api/v1/invoices/:invoiceId/credit-notes/returns/options` | sales.manage (administrateur) | `returnOptions`  |
+| POST    | `/api/v1/invoices/:invoiceId/credit-notes/returns`         | sales.manage (administrateur) | `customerReturn` |
 
 ```typescript
 list(@Param('invoiceId', ParseUUIDPipe) invoiceId: string, @CurrentUserId() actorId: string)

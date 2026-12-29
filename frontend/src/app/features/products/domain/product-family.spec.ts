@@ -186,3 +186,12 @@ describe('sections du catalogue', () => {
     }
   });
 });
+
+describe('champs électriques par type', () => {
+  it('ne demande le nombre de phases que pour un disjoncteur', () => {
+    const phases = PRODUCT_FAMILIES.electricity.attributes.find(
+      (field) => field.key === 'electricity_phases',
+    );
+    expect(phases?.visibleWhen?.values).toEqual(['breaker']);
+  });
+});

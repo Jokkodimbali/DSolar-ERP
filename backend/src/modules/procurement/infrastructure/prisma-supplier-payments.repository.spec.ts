@@ -33,6 +33,7 @@ function setup(options: { paid?: number; opening?: number } = {}) {
     supplierReturnCredit: {
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null, taxAmount: null } }),
     },
+    $queryRaw: jest.fn(),
     cashSession: {
       findFirst: jest.fn().mockResolvedValue({
         id: sessionId,

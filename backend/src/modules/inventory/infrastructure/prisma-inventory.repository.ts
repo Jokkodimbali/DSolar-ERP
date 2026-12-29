@@ -380,6 +380,8 @@ export class PrismaInventoryRepository implements InventoryRepository {
               },
               update: {},
             });
+            // Une vente en cours sur cet article passe d’abord ; la quantité lue ensuite est la bonne.
+            await tx.$queryRaw`SELECT "storeId" FROM "StoreStock" WHERE "storeId" = ${storeId}::uuid AND "productId" = ${productId}::uuid FOR UPDATE`;
             const current =
               command.direction === 'OUT'
                 ? await tx.storeStock.findUniqueOrThrow({
@@ -441,7 +443,7 @@ export class PrismaInventoryRepository implements InventoryRepository {
             return this.format(storeId, productId, updated.quantity, updated.reserved);
           },
           {
-            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
             // Stock movements trigger accounting-period locking in PostgreSQL. Allow
             // enough time for that lock and for remote database round trips to finish.
             maxWait: 10000,

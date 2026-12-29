@@ -43,8 +43,10 @@ const order = {
 
 function setup() {
   const calls: string[] = [];
+  const bodies: unknown[] = [];
   const http = {
-    post: (url: string) => {
+    post: (url: string, body: unknown) => {
+      bodies.push(body);
       calls.push(url.slice(url.indexOf('/sales-orders')));
       return of(order);
     },
@@ -58,7 +60,7 @@ function setup() {
       { provide: ProductsApi, useValue: {} },
     ],
   }).get(ProformaApi);
-  return { api, calls };
+  return { api, calls, bodies };
 }
 
 describe('Validation d’un devis en une seule action', () => {
@@ -67,6 +69,12 @@ describe('Validation d’un devis en une seule action', () => {
     const result = await firstValueFrom(api.validate(parseProforma(quote(status))));
     expect(result).toEqual({ id: orderId, number: 'CMD-1' });
     expect(calls).toEqual(['/sales-orders/validate-proforma/' + id]);
+  });
+
+  it('indique la version du devis affichée au vendeur', async () => {
+    const { api, bodies } = setup();
+    await firstValueFrom(api.validate(parseProforma(quote('DRAFT')), { mode: 'FULL', method: 'CASH' }));
+    expect(bodies).toEqual([{ mode: 'FULL', method: 'CASH', seenLineIds: [id] }]);
   });
 
   it('n’est pas proposée pour un devis annulé, expiré ou dépassé', () => {

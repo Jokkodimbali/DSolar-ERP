@@ -52,7 +52,7 @@ describe('OrdersService', () => {
 
   it('transmet le devis et l’identité à la validation', async () => {
     repository.validate.mockResolvedValue({ id: 'order-id' });
-    await service.validate('proforma-id', 'actor-id');
-    expect(repository.validate).toHaveBeenCalledWith('proforma-id', 'actor-id', undefined);
+    await service.validate('proforma-id', 'actor-id', undefined, ['ligne-vue']);
+    expect(repository.validate).toHaveBeenCalledWith('proforma-id', 'actor-id', undefined, ['ligne-vue']);
   });
 });

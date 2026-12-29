@@ -12,6 +12,8 @@ import { inEntryOrder } from '../domain/line-order';
 import { goodsLines } from '../domain/installation';
 import { PrismaProformasRepository } from './prisma-proformas.repository';
 import { PrismaPaymentsRepository } from './prisma-payments.repository';
+import { assertProformaAsSeen, assertValidatedBySameSeller } from './proforma-teamwork';
+import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 
 @Injectable()
@@ -54,9 +56,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
 
   // prettier-ignore
   async confirm(id: string, actorId: string) {
-    return retryWriteConflict(() => this.prisma.$transaction((tx) => this.confirmWithin(tx, id, actorId), {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    }));
+    return retryWriteConflict(() => this.prisma.$transaction((tx) => this.confirmWithin(tx, id, actorId), SALES_TRANSACTION));
   }
 
   private async confirmWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
@@ -183,16 +183,14 @@ export class PrismaOrdersRepository implements OrdersRepository {
         });
         return updated;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      SALES_TRANSACTION,
     ));
   }
 
   // prettier-ignore
   async convert(proformaId: string, actorId: string) {
     try {
-      return await retryWriteConflict(() => this.prisma.$transaction((tx) => this.convertWithin(tx, proformaId, actorId), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      }));
+      return await retryWriteConflict(() => this.prisma.$transaction((tx) => this.convertWithin(tx, proformaId, actorId), SALES_TRANSACTION));
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
         throw new ConflictException('Devis déjà converti ou numéro de commande déjà utilisé.');
@@ -204,39 +202,38 @@ export class PrismaOrdersRepository implements OrdersRepository {
    * Accepte le devis, crée sa commande et réserve le stock en une seule transaction :
    * si le stock manque, rien n’est modifié. Peut être relancé sans doublon.
    */
-  async validate(proformaId: string, actorId: string, payment?: ValidationPayment) {
+  async validate(proformaId: string, actorId: string, payment?: ValidationPayment, seenLineIds?: string[]) {
     try {
       return await retryWriteConflict(() =>
-        this.prisma.$transaction(
-          async (tx) => {
-            await this.proformas.approveWithin(tx, proformaId, actorId);
-            const existing = await tx.salesOrder.findFirst({
-              where: { proformaId },
+        this.prisma.$transaction(async (tx) => {
+          await this.proformas.approveWithin(tx, proformaId, actorId);
+          await assertProformaAsSeen(tx, proformaId, seenLineIds);
+          const existing = await tx.salesOrder.findFirst({
+            where: { proformaId },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          const order = existing ?? (await this.convertWithin(tx, proformaId, actorId));
+          if (order.status === 'CANCELLED')
+            throw new ConflictException('La commande de ce devis a été annulée.');
+          if (order.status === 'DRAFT') {
+            const confirmed = await this.confirmWithin(tx, order.id, actorId);
+            if (!payment) return confirmed;
+            await this.collectWithin(tx, confirmed, actorId, payment);
+            return tx.salesOrder.findUniqueOrThrow({
+              where: { id: order.id },
               include: { lines: { orderBy: { id: 'asc' } } },
             });
-            const order = existing ?? (await this.convertWithin(tx, proformaId, actorId));
-            if (order.status === 'CANCELLED')
-              throw new ConflictException('La commande de ce devis a été annulée.');
-            if (order.status === 'DRAFT') {
-              const confirmed = await this.confirmWithin(tx, order.id, actorId);
-              if (!payment) return confirmed;
-              await this.collectWithin(tx, confirmed, actorId, payment);
-              return tx.salesOrder.findUniqueOrThrow({
-                where: { id: order.id },
-                include: { lines: { orderBy: { id: 'asc' } } },
-              });
-            }
-            const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
-            await assertActiveStoreAccess(
-              tx,
-              actorId,
-              storeIds,
-              'Accès insuffisant aux magasins de la commande.',
-            );
-            return order;
-          },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-        ),
+          }
+          const storeIds = [...new Set(order.lines.map((line) => line.storeId))];
+          await assertActiveStoreAccess(
+            tx,
+            actorId,
+            storeIds,
+            'Accès insuffisant aux magasins de la commande.',
+          );
+          if (payment) await assertValidatedBySameSeller(tx, order.id, actorId);
+          return order;
+        }, SALES_TRANSACTION),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')

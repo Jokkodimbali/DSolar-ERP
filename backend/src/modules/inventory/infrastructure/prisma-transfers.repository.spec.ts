@@ -30,6 +30,7 @@ describe('PrismaTransfersRepository receipt validation', () => {
     { received: '0', damaged: '0', missing: '0' },
   ])('refuse les quantités invalides sans toucher au stock (%j)', async (quantities) => {
     const tx = {
+      $queryRaw: jest.fn(),
       stockTransfer: { findUnique: jest.fn().mockResolvedValue(transfer), update: jest.fn() },
       user: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE', roles: [] }) },
       store: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }) },
@@ -59,6 +60,7 @@ describe('PrismaTransfersRepository receipt validation', () => {
 
   function fixture(overrides: Partial<typeof transfer> = {}) {
     const tx = {
+      $queryRaw: jest.fn(),
       stockTransfer: {
         findUnique: jest.fn().mockResolvedValue({ ...transfer, ...overrides }),
         update: jest.fn(),
@@ -151,6 +153,7 @@ describe('PrismaTransfersRepository transfer detail pagination', () => {
     };
     const events = [{ id: 'event-id', action: 'RECEIPT', createdAt: new Date('2026-12-03T10:00:00Z') }];
     const tx = {
+      $queryRaw: jest.fn(),
       stockTransfer: { findFirst: jest.fn().mockResolvedValue(transfer) },
       stockTransferEvent: {
         count: jest.fn().mockResolvedValue(45),
@@ -207,6 +210,7 @@ describe('PrismaTransfersRepository transfer stock validation', () => {
           },
         ]),
       },
+      $queryRaw: jest.fn(),
       stockTransfer: {
         create: jest.fn().mockResolvedValue({ id: 'transfer-id', lines: [{ id: 'line-id' }] }),
       },

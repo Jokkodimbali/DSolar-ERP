@@ -9,6 +9,8 @@ import { assertCataloguePrices } from '../domain/catalogue-price';
 import { newProformaReference } from '../domain/proforma-reference';
 import { goodsLines, INSTALLATION_PRODUCT_ID, isInstallation } from '../domain/installation';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
+import { assertProformaAsSeen } from './proforma-teamwork';
+import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
 
 @Injectable()
@@ -206,78 +208,75 @@ export class PrismaProformasRepository implements ProformasRepository {
     this.assertGoodsOnly(input);
     try {
       return await retryWriteConflict(() =>
-        this.prisma.$transaction(
-          async (tx) => {
-            const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
-            if (!customer) throw new NotFoundException('Client introuvable.');
-            if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
-              throw new ConflictException('La date d’expiration doit être future.');
-            const products = await tx.product.findMany({
-              where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
-              select: {
-                id: true,
-                isSolarPlant: true,
-                taxRegimeId: true,
-                taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
-              },
-            });
-            if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
-              throw new ConflictException('Produit inexistant ou inactif.');
-            const companySettings = await tx.companySettings.findFirst({
-              orderBy: { revision: 'desc' },
-              select: { defaultTaxRate: true },
-            });
-            this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
-            await this.validateCataloguePrices(tx, input.lines);
-            const stores = await tx.store.findMany({
-              where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
-              select: { id: true },
-            });
-            if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
-              throw new ConflictException('Magasin inexistant ou inactif.');
-            await this.assertAccess(
-              tx,
-              input.lines.map((line) => line.storeId),
+        this.prisma.$transaction(async (tx) => {
+          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+          if (!customer) throw new NotFoundException('Client introuvable.');
+          if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
+            throw new ConflictException('La date d’expiration doit être future.');
+          const products = await tx.product.findMany({
+            where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
+            select: {
+              id: true,
+              isSolarPlant: true,
+              taxRegimeId: true,
+              taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+            },
+          });
+          if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
+            throw new ConflictException('Produit inexistant ou inactif.');
+          const companySettings = await tx.companySettings.findFirst({
+            orderBy: { revision: 'desc' },
+            select: { defaultTaxRate: true },
+          });
+          this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
+          await this.validateCataloguePrices(tx, input.lines);
+          const stores = await tx.store.findMany({
+            where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
+            select: { id: true },
+          });
+          if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
+            throw new ConflictException('Magasin inexistant ou inactif.');
+          await this.assertAccess(
+            tx,
+            input.lines.map((line) => line.storeId),
+            actorId,
+          );
+          const { lines, total, installation } = await this.pricedLines(tx, input, actorId, null, []);
+          const created = await tx.proforma.create({
+            data: {
+              number: input.number ?? newProformaReference(),
+              customerId: input.customerId,
+              total,
+              ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
+              lines: { create: lines },
+            },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          const storeIds = [...new Set(lines.map((line) => line.storeId))];
+          await tx.auditLog.create({
+            data: {
               actorId,
-            );
-            const { lines, total, installation } = await this.pricedLines(tx, input, actorId, null, []);
-            const created = await tx.proforma.create({
-              data: {
-                number: input.number ?? newProformaReference(),
+              action: 'PROFORMA_CREATED',
+              entityType: 'Proforma',
+              entityId: created.id,
+              ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+              payload: {
+                storeIds,
                 customerId: input.customerId,
-                total,
-                ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
-                lines: { create: lines },
+                lineCount: lines.length,
+                installation,
+                discounts: lines
+                  .filter((line) => line.discount.gt(0))
+                  .map((line) => ({
+                    productId: line.productId,
+                    storeId: line.storeId,
+                    amount: line.discount.toFixed(2),
+                  })),
               },
-              include: { lines: { orderBy: { id: 'asc' } } },
-            });
-            const storeIds = [...new Set(lines.map((line) => line.storeId))];
-            await tx.auditLog.create({
-              data: {
-                actorId,
-                action: 'PROFORMA_CREATED',
-                entityType: 'Proforma',
-                entityId: created.id,
-                ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-                payload: {
-                  storeIds,
-                  customerId: input.customerId,
-                  lineCount: lines.length,
-                  installation,
-                  discounts: lines
-                    .filter((line) => line.discount.gt(0))
-                    .map((line) => ({
-                      productId: line.productId,
-                      storeId: line.storeId,
-                      amount: line.discount.toFixed(2),
-                    })),
-                },
-              },
-            });
-            return created;
-          },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-        ),
+            },
+          });
+          return created;
+        }, SALES_TRANSACTION),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
@@ -287,9 +286,7 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
   async issue(id: string, actorId: string) {
     return retryWriteConflict(() =>
-      this.prisma.$transaction((tx) => this.issueWithin(tx, id, actorId), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      }),
+      this.prisma.$transaction((tx) => this.issueWithin(tx, id, actorId), SALES_TRANSACTION),
     );
   }
 
@@ -327,102 +324,100 @@ export class PrismaProformasRepository implements ProformasRepository {
     this.assertGoodsOnly(input);
     try {
       return await retryWriteConflict(() =>
-        this.prisma.$transaction(
-          async (tx) => {
-            await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
-            const existing = await tx.proforma.findUnique({ where: { id } });
-            if (!existing) throw new NotFoundException('Devis introuvable.');
-            const currentLines = await tx.proformaLine.findMany({
-              where: { proformaId: id },
-              select: { storeId: true, productId: true, unitPrice: true, quantity: true, discount: true },
-            });
-            await this.assertAccess(
-              tx,
-              currentLines.map((line) => line.storeId),
+        this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
+          const existing = await tx.proforma.findUnique({ where: { id } });
+          if (!existing) throw new NotFoundException('Devis introuvable.');
+          const currentLines = await tx.proformaLine.findMany({
+            where: { proformaId: id },
+            select: { storeId: true, productId: true, unitPrice: true, quantity: true, discount: true },
+          });
+          await this.assertAccess(
+            tx,
+            currentLines.map((line) => line.storeId),
+            actorId,
+          );
+          await this.assertAccess(
+            tx,
+            input.lines.map((line) => line.storeId),
+            actorId,
+          );
+          if (existing.status !== DocumentStatus.DRAFT)
+            throw new ConflictException('Seul un brouillon est modifiable.');
+          await assertProformaAsSeen(tx, id, input.seenLineIds);
+          const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+          if (!customer) throw new NotFoundException('Client introuvable.');
+          if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
+            throw new ConflictException('La date d’expiration doit être future.');
+          const products = await tx.product.findMany({
+            where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
+            select: {
+              id: true,
+              isSolarPlant: true,
+              taxRegimeId: true,
+              taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
+            },
+          });
+          if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
+            throw new ConflictException('Produit inexistant ou inactif.');
+          const companySettings = await tx.companySettings.findFirst({
+            orderBy: { revision: 'desc' },
+            select: { defaultTaxRate: true },
+          });
+          this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
+          await this.validateCataloguePrices(tx, input.lines);
+          const stores = await tx.store.findMany({
+            where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
+            select: { id: true },
+          });
+          if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
+            throw new ConflictException('Magasin inexistant ou inactif.');
+          const { lines, total, installation } = await this.pricedLines(
+            tx,
+            input,
+            actorId,
+            currentLines.find(isInstallation)?.unitPrice ?? null,
+            currentLines,
+          );
+          await tx.proformaLine.deleteMany({ where: { proformaId: id } });
+          const updated = await tx.proforma.update({
+            where: { id },
+            data: {
+              number: input.number ?? existing.number,
+              customerId: input.customerId,
+              expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+              total,
+              lines: { create: lines },
+            },
+            include: { lines: { orderBy: { id: 'asc' } } },
+          });
+          const storeIds = [
+            ...new Set([...currentLines.map((line) => line.storeId), ...lines.map((line) => line.storeId)]),
+          ];
+          await tx.auditLog.create({
+            data: {
               actorId,
-            );
-            await this.assertAccess(
-              tx,
-              input.lines.map((line) => line.storeId),
-              actorId,
-            );
-            if (existing.status !== DocumentStatus.DRAFT)
-              throw new ConflictException('Seul un brouillon est modifiable.');
-            const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
-            if (!customer) throw new NotFoundException('Client introuvable.');
-            if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
-              throw new ConflictException('La date d’expiration doit être future.');
-            const products = await tx.product.findMany({
-              where: { id: { in: input.lines.map((line) => line.productId) }, active: true },
-              select: {
-                id: true,
-                isSolarPlant: true,
-                taxRegimeId: true,
-                taxRegime: { select: { rate: true, validFrom: true, validTo: true } },
-              },
-            });
-            if (products.length !== new Set(input.lines.map((line) => line.productId)).size)
-              throw new ConflictException('Produit inexistant ou inactif.');
-            const companySettings = await tx.companySettings.findFirst({
-              orderBy: { revision: 'desc' },
-              select: { defaultTaxRate: true },
-            });
-            this.validateTaxRates(input.lines, products, companySettings?.defaultTaxRate ?? null);
-            await this.validateCataloguePrices(tx, input.lines);
-            const stores = await tx.store.findMany({
-              where: { id: { in: input.lines.map((line) => line.storeId) }, status: 'ACTIVE' },
-              select: { id: true },
-            });
-            if (stores.length !== new Set(input.lines.map((line) => line.storeId)).size)
-              throw new ConflictException('Magasin inexistant ou inactif.');
-            const { lines, total, installation } = await this.pricedLines(
-              tx,
-              input,
-              actorId,
-              currentLines.find(isInstallation)?.unitPrice ?? null,
-              currentLines,
-            );
-            await tx.proformaLine.deleteMany({ where: { proformaId: id } });
-            const updated = await tx.proforma.update({
-              where: { id },
-              data: {
-                number: input.number ?? existing.number,
+              action: 'PROFORMA_UPDATED',
+              entityType: 'Proforma',
+              entityId: id,
+              ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
+              payload: {
+                storeIds,
                 customerId: input.customerId,
-                expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-                total,
-                lines: { create: lines },
+                lineCount: lines.length,
+                installation,
+                discounts: lines
+                  .filter((line) => line.discount.gt(0))
+                  .map((line) => ({
+                    productId: line.productId,
+                    storeId: line.storeId,
+                    amount: line.discount.toFixed(2),
+                  })),
               },
-              include: { lines: { orderBy: { id: 'asc' } } },
-            });
-            const storeIds = [
-              ...new Set([...currentLines.map((line) => line.storeId), ...lines.map((line) => line.storeId)]),
-            ];
-            await tx.auditLog.create({
-              data: {
-                actorId,
-                action: 'PROFORMA_UPDATED',
-                entityType: 'Proforma',
-                entityId: id,
-                ...(storeIds.length === 1 ? { storeId: storeIds[0] } : {}),
-                payload: {
-                  storeIds,
-                  customerId: input.customerId,
-                  lineCount: lines.length,
-                  installation,
-                  discounts: lines
-                    .filter((line) => line.discount.gt(0))
-                    .map((line) => ({
-                      productId: line.productId,
-                      storeId: line.storeId,
-                      amount: line.discount.toFixed(2),
-                    })),
-                },
-              },
-            });
-            return updated;
-          },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-        ),
+            },
+          });
+          return updated;
+        }, SALES_TRANSACTION),
       );
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
@@ -432,9 +427,7 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
   async transition(id: string, from: string, to: 'ACCEPTED' | 'CANCELLED' | 'EXPIRED', actorId: string) {
     return retryWriteConflict(() =>
-      this.prisma.$transaction((tx) => this.transitionWithin(tx, id, from, to, actorId), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      }),
+      this.prisma.$transaction((tx) => this.transitionWithin(tx, id, from, to, actorId), SALES_TRANSACTION),
     );
   }
 

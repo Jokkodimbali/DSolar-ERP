@@ -32,8 +32,8 @@ export class OrdersService {
     return this.orders.convert(proformaId, actorId);
   }
 
-  async validate(proformaId: string, actorId: string, payment?: ValidationPayment) {
-    const order = (await this.orders.validate(proformaId, actorId, payment)) as { id: string };
+  async validate(proformaId: string, actorId: string, payment?: ValidationPayment, seenLineIds?: string[]) {
+    const order = (await this.orders.validate(proformaId, actorId, payment, seenLineIds)) as { id: string };
     await bestEffort(
       this.records?.archive('PROFORMA', proformaId, actorId),
       `Archive PDF du devis ${proformaId}`,

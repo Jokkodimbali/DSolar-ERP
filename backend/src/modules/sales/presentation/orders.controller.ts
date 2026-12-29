@@ -47,8 +47,13 @@ export class OrdersController {
     @CurrentUserId() actorId: string,
     @Body() input: ValidateProformaDto,
   ) {
-    const { mode, method, amount } = input;
-    return this.orders.validate(id, actorId, mode && method ? { mode, method, amount } : undefined);
+    const { mode, method, amount, seenLineIds } = input;
+    return this.orders.validate(
+      id,
+      actorId,
+      mode && method ? { mode, method, amount } : undefined,
+      seenLineIds,
+    );
   }
 
   @Post('from-proforma/:id')

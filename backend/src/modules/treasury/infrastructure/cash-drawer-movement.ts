@@ -12,8 +12,17 @@ export interface CashDrawerMovement {
   reversalOfId?: string;
 }
 
+/**
+ * À appeler avant de lire le solde d'une session pour y écrire : entrées, sorties et clôture passent
+ * l'une après l'autre, donc aucune ne calcule un solde périmé.
+ */
+export async function lockSession(tx: Prisma.TransactionClient, sessionId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "CashSession" WHERE id = ${sessionId}::uuid FOR UPDATE`;
+}
+
 /** Entrée ou sortie d'espèces d'une session ouverte, sans jamais passer en négatif. */
 export async function recordDrawerMovement(tx: Prisma.TransactionClient, input: CashDrawerMovement) {
+  await lockSession(tx, input.sessionId);
   const session = await tx.cashSession.findFirst({
     where: {
       id: input.sessionId,

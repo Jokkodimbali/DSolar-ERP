@@ -5,9 +5,13 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult, type ListCriteria } from '../../../shared/pagination';
 import { TreasuryPort } from '../application/treasury.port';
+import { lockSession } from './cash-drawer-movement';
 import { validCashAmount } from '../domain/cash-amount';
 import { conflictMessage } from '../../../shared/unique-conflict';
 import { francs } from '../../../shared/french-money';
+
+/** Sous le verrou de la session, attendre une vente en cours plutôt qu’être rejeté par elle. */
+const WAIT_FOR_SALES = Prisma.TransactionIsolationLevel.ReadCommitted;
 
 @Injectable()
 export class TreasuryRepository implements TreasuryPort {
@@ -20,7 +24,11 @@ export class TreasuryRepository implements TreasuryPort {
     if (!user) throw new ForbiddenException('Accès trésorerie interdit.');
   }
 
-  private async transaction<T>(actor: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
+  private async transaction<T>(
+    actor: string,
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+    isolationLevel: Prisma.TransactionIsolationLevel = Prisma.TransactionIsolationLevel.Serializable,
+  ) {
     try {
       return await retryWriteConflict(() =>
         this.prisma.$transaction(
@@ -28,7 +36,7 @@ export class TreasuryRepository implements TreasuryPort {
             await this.admin(tx, actor);
             return work(tx);
           },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          { isolationLevel },
         ),
       );
     } catch (error) {
@@ -219,6 +227,7 @@ export class TreasuryRepository implements TreasuryPort {
   }
 
   private async session(tx: Prisma.TransactionClient, id: string, requireOpen = true) {
+    if (requireOpen) await lockSession(tx, id);
     const session = await tx.cashSession.findUnique({
       where: { id },
       include: { register: { include: { store: true } } },
@@ -243,51 +252,55 @@ export class TreasuryRepository implements TreasuryPort {
   }
 
   move(id: string, amount: string, reason: string, key: string, actor: string) {
-    return this.transaction(actor, async (tx) => {
-      if (!validCashAmount(amount, true, false))
-        throw new ConflictException('Montant du mouvement invalide.');
-      const value = new Prisma.Decimal(amount);
-      const existing = await tx.cashMovement.findUnique({
-        where: { operationKey: key },
-        include: {
-          expensePayment: true,
-          expenseRefund: true,
-          supplierPayment: true,
-          supplierPaymentReversal: true,
-        },
-      });
-      if (existing) {
-        if (
-          existing.sessionId !== id ||
-          !existing.amount.eq(value) ||
-          existing.reason !== reason ||
-          existing.actorId !== actor ||
-          existing.transferKey ||
-          existing.reversalOfId ||
-          existing.paymentId ||
-          existing.expensePayment ||
-          existing.expenseRefund ||
-          existing.supplierPayment ||
-          existing.supplierPaymentReversal
-        )
-          throw new ConflictException('Clé opération déjà utilisée.');
-        const {
-          expensePayment: _payment,
-          expenseRefund: _refund,
-          supplierPayment: _supplierPayment,
-          supplierPaymentReversal: _supplierReversal,
-          ...movement
-        } = existing;
-        return movement;
-      }
-      const session = await this.session(tx, id);
-      this.checkBalance(await this.balance(tx, id, session.opening), value);
-      const result = await tx.cashMovement.create({
-        data: { sessionId: id, amount: value, reason, operationKey: key, actorId: actor },
-      });
-      await this.audit(tx, actor, session.register.storeId, 'CASH_MOVEMENT_CREATED', result.id);
-      return result;
-    });
+    return this.transaction(
+      actor,
+      async (tx) => {
+        if (!validCashAmount(amount, true, false))
+          throw new ConflictException('Montant du mouvement invalide.');
+        const value = new Prisma.Decimal(amount);
+        const existing = await tx.cashMovement.findUnique({
+          where: { operationKey: key },
+          include: {
+            expensePayment: true,
+            expenseRefund: true,
+            supplierPayment: true,
+            supplierPaymentReversal: true,
+          },
+        });
+        if (existing) {
+          if (
+            existing.sessionId !== id ||
+            !existing.amount.eq(value) ||
+            existing.reason !== reason ||
+            existing.actorId !== actor ||
+            existing.transferKey ||
+            existing.reversalOfId ||
+            existing.paymentId ||
+            existing.expensePayment ||
+            existing.expenseRefund ||
+            existing.supplierPayment ||
+            existing.supplierPaymentReversal
+          )
+            throw new ConflictException('Clé opération déjà utilisée.');
+          const {
+            expensePayment: _payment,
+            expenseRefund: _refund,
+            supplierPayment: _supplierPayment,
+            supplierPaymentReversal: _supplierReversal,
+            ...movement
+          } = existing;
+          return movement;
+        }
+        const session = await this.session(tx, id);
+        this.checkBalance(await this.balance(tx, id, session.opening), value);
+        const result = await tx.cashMovement.create({
+          data: { sessionId: id, amount: value, reason, operationKey: key, actorId: actor },
+        });
+        await this.audit(tx, actor, session.register.storeId, 'CASH_MOVEMENT_CREATED', result.id);
+        return result;
+      },
+      WAIT_FOR_SALES,
+    );
   }
 
   transfer(from: string, to: string, amount: string, key: string, actor: string) {
@@ -464,16 +477,20 @@ export class TreasuryRepository implements TreasuryPort {
   }
 
   close(id: string, counted: string, actor: string) {
-    return this.transaction(actor, async (tx) => {
-      if (!validCashAmount(counted)) throw new ConflictException('Montant compté invalide.');
-      const session = await this.session(tx, id);
-      const expected = await this.balance(tx, id, session.opening);
-      const result = await tx.cashSession.update({
-        where: { id },
-        data: { counted, expected, closedAt: new Date(), closedBy: actor },
-      });
-      await this.audit(tx, actor, session.register.storeId, 'CASH_SESSION_CLOSED', id);
-      return { ...result, difference: new Prisma.Decimal(counted).minus(expected) };
-    });
+    return this.transaction(
+      actor,
+      async (tx) => {
+        if (!validCashAmount(counted)) throw new ConflictException('Montant compté invalide.');
+        const session = await this.session(tx, id);
+        const expected = await this.balance(tx, id, session.opening);
+        const result = await tx.cashSession.update({
+          where: { id },
+          data: { counted, expected, closedAt: new Date(), closedBy: actor },
+        });
+        await this.audit(tx, actor, session.register.storeId, 'CASH_SESSION_CLOSED', id);
+        return { ...result, difference: new Prisma.Decimal(counted).minus(expected) };
+      },
+      WAIT_FOR_SALES,
+    );
   }
 }

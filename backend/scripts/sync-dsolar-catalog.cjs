@@ -406,13 +406,17 @@ async function uploadProductImage(imageBytes, mimeType, signature) {
       const responseText = await readResponseText(response, 1_000_000);
       if (!response.ok) throw new HttpError(response.status, `Cloudinary HTTP ${response.status}.`);
       const value = JSON.parse(responseText);
-      const photoUrl = new URL(value.secure_url);
-      if (photoUrl.protocol !== 'https:' || photoUrl.hostname !== 'res.cloudinary.com') {
-        throw new Error('Cloudinary a renvoyé une URL photo non autorisée.');
-      }
+      if (!value || value.resource_type !== 'image' || value.type !== 'upload')
+        throw new Error('Cloudinary a renvoyé une ressource photo inattendue.');
       if (value.public_id !== publicId)
         throw new Error('Cloudinary n’a pas conservé l’identifiant photo stable.');
-      return { imageUrl: photoUrl.toString(), publicId };
+      const imageUrl = validateCloudinaryDeliveryUrl(value.secure_url, {
+        cloudName,
+        publicId,
+        version: value.version,
+        mimeType,
+      });
+      return { imageUrl, publicId };
     } catch (error) {
       lastError = error;
       if (attempt === attempts || !isRetryable(error)) break;
@@ -420,6 +424,39 @@ async function uploadProductImage(imageBytes, mimeType, signature) {
     }
   }
   throw lastError;
+}
+
+function validateCloudinaryDeliveryUrl(value, { cloudName, publicId, version, mimeType }) {
+  const allowedFormats = mimeType === 'image/png' ? ['png'] : mimeType === 'image/jpeg' ? ['jpg', 'jpeg'] : [];
+  if (
+    !/^[a-zA-Z0-9_-]+$/.test(cloudName) ||
+    !/^erp-products\/erp-product-[a-zA-Z0-9_-]+$/.test(publicId) ||
+    !allowedFormats.length ||
+    !Number.isSafeInteger(version) ||
+    version < 1
+  ) {
+    throw new Error('Métadonnées Cloudinary invalides pour l’URL photo.');
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Cloudinary a renvoyé une URL photo invalide.');
+  }
+  const expectedPaths = allowedFormats.map(
+    (format) => `/${cloudName}/image/upload/v${version}/${publicId}.${format}`,
+  );
+  if (
+    url.origin !== 'https://res.cloudinary.com' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !expectedPaths.includes(url.pathname)
+  ) {
+    throw new Error('Cloudinary a renvoyé une URL photo non autorisée.');
+  }
+  return url.toString();
 }
 
 async function readProducts(prisma, now = new Date()) {

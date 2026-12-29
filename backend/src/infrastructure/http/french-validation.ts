@@ -55,6 +55,7 @@ const labels: Record<string, string> = {
   idempotencyKey: 'identifiant de l’opération',
   operationKey: 'identifiant de l’opération',
   expiresAt: 'date d’expiration',
+  seenLineIds: 'version du devis affichée',
   from: 'date de début',
   to: 'date de fin',
   originId: 'magasin source',

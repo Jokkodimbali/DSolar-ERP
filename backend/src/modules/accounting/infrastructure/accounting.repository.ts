@@ -21,6 +21,7 @@ import { loadAccountingExportData, loadAccountingWorkspace } from './accounting-
 import { statementsForPeriod, trialBalanceForPeriod } from './financial-statements-snapshot';
 import { LEDGER_AUTOMATION_BATCH_SIZE } from './ledger-automation.policy';
 import {
+  AccountingWriteConflict,
   auditAccounting,
   companyToday,
   DEFAULT_TIME_ZONE,
@@ -444,6 +445,8 @@ export class AccountingRepository implements AccountingPort {
         });
         processed++;
       } catch (error) {
+        // Reprise au prochain cycle : ce n’est pas une pièce à régulariser.
+        if (error instanceof AccountingWriteConflict) continue;
         failed++;
         await this.recordAutomationFailure(item, error);
       }

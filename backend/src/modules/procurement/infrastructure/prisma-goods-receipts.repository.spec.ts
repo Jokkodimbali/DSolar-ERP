@@ -144,12 +144,12 @@ describe('PrismaGoodsReceiptsRepository.confirm', () => {
   });
 
   // prettier-ignore
-  it('limite à trois les tentatives d’annulation concurrente', async () => {
+  it('limite à six les tentatives d’annulation concurrente', async () => {
     const conflict = new Prisma.PrismaClientKnownRequestError('Serialization conflict', { code: 'P2034', clientVersion: '6.19.3' });
     const prisma = { $transaction: jest.fn().mockRejectedValue(conflict) } as unknown as PrismaService;
     const repository = new PrismaGoodsReceiptsRepository(prisma);
     await expect(repository.cancel('receipt-id', 'actor-id')).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(6);
   });
 
   it('refuse une annulation sans accès au magasin', async () => {
@@ -829,6 +829,6 @@ describe('PrismaGoodsReceiptsRepository.confirm', () => {
     const repository = new PrismaGoodsReceiptsRepository(prisma);
 
     await expect(repository.confirm('receipt-id', 'actor-id')).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(6);
   });
 });
