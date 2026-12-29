@@ -27,6 +27,9 @@ export class ProfilePage {
   readonly error = signal('');
   readonly success = signal('');
   readonly passwordError = signal('');
+  readonly showCurrentPassword = signal(false);
+  readonly showNewPassword = signal(false);
+  readonly showConfirmNewPassword = signal(false);
   readonly form = new FormGroup({
     fullName: new FormControl('', {
       nonNullable: true,

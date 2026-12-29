@@ -45,7 +45,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (reference of referencesFor(group.kind); track reference.id) {
+              @for (reference of pagedReferencesFor(group.kind); track reference.id) {
                 <tr>
                   <td>{{ reference.name }}</td>
                   <td>{{ referenceCode(reference.code) }}</td>
@@ -87,6 +87,14 @@
             </tbody>
           </table>
         </div>
+        @if (referencesFor(group.kind).length > referencePageSize) {
+          <app-pagination
+            [page]="referencePageFor(group.kind)"
+            [pages]="referencePageCount(group.kind)"
+            [disabled]="loading() || busy()"
+            (change)="setReferencePage(group.kind, $event)"
+          />
+        }
       </section>
     }
   </div>
