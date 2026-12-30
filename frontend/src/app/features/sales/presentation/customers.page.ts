@@ -119,6 +119,13 @@ export class CustomersPage {
     }
   }
 
+  /** Un commercial vend à tout client, mais ne modifie que les fiches dont il est responsable. */
+  canEdit(customer: Customer): boolean {
+    return (
+      this.session.can('sales.manage') && (this.admin || customer.commercial?.id === this.session.user()?.id)
+    );
+  }
+
   load(page = this.result()?.page ?? 1): void {
     if (this.loading() || this.busy() || !this.session.can('sales.read') || page < 1) return;
     this.loading.set(true);

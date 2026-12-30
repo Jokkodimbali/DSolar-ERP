@@ -19,7 +19,7 @@ import {
 } from 'rxjs';
 import { AutoFilterSubmitDirective } from '../../../shared/ui/auto-filter-submit.directive';
 import { isRecord } from '../../../core/api/api-contract';
-import { errorMessage, isRefused } from '../../../core/api/http-error';
+import { errorMessage, isConflict, isRefused } from '../../../core/api/http-error';
 import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { PaginationComponent } from '../../../shared/ui/pagination.component';
 import { NumericInputDirective } from '../../../shared/ui/numeric-input.directive';
@@ -30,6 +30,7 @@ import {
   customerInput,
   parseCustomer,
   type Customer,
+  type CustomerInput,
   type PendingCustomer,
 } from '../domain/customer.contract';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
@@ -1018,16 +1019,18 @@ export class SalesDocumentBuilderPage {
     this.error.set('');
     this.selectedCustomer.set(null);
     this.form.controls.customerId.setValue('');
-    if (mode === 'new' && !this.pendingCustomer()) {
+    const name = this.customerQuery().trim();
+    // Une saisie déjà commencée pour ce nom est conservée.
+    if (mode === 'new' && !this.pendingCustomer() && name !== this.manualCustomerForm.value.name?.trim()) {
       this.manualCustomerForm.reset({
-        name: this.customerQuery().trim(),
+        name,
         taxId: '',
         phone: '',
         email: '',
         address: '',
       });
-      this.customerResults.set([]);
     }
+    if (mode === 'new') this.customerResults.set([]);
     this.persistSalesDocumentDraft();
   }
 
@@ -1570,8 +1573,35 @@ export class SalesDocumentBuilderPage {
           if (isRefused(error)) {
             this.storage.removePendingCustomer(key);
             this.pendingCustomer.set(null);
+            if (isConflict(error)) this.proposeRegisteredCustomers(pending.input);
             this.error.set(errorMessage(error));
           } else this.error.set(errorMessage(error) + ' Réessayez avec les mêmes coordonnées.');
+        },
+      });
+  }
+
+  /** Le client existe déjà : affiche sa fiche dans les résultats, à choisir en un clic. */
+  private proposeRegisteredCustomers(input: CustomerInput): void {
+    this.setCustomerMode('existing');
+    this.customerQuery.set(input.name);
+    const request = ++this.customerSearchRequest;
+    this.customerLoading.set(true);
+    this.customersApi
+      .alreadyRegistered(input)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          if (request === this.customerSearchRequest) this.customerLoading.set(false);
+        }),
+      )
+      .subscribe({
+        next: (customers) => {
+          if (request !== this.customerSearchRequest) return;
+          this.customerPage.set({ page: 1, pages: 1 });
+          this.customerResults.set(customers);
+        },
+        error: () => {
+          // Le message de doublon reste affiché ; la recherche manuelle est disponible.
         },
       });
   }

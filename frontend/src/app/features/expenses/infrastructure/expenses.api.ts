@@ -7,11 +7,13 @@ import {
   category,
   parseCategories,
   parseExpensePage,
+  parseExpenseProofs,
   parseExpenseSummary,
   parseOpenCashSessions,
   verifyCreatedExpense,
   verifyExpenseAction,
   type Expense,
+  type ExpenseProof,
   type ExpenseAction,
   type ExpensePayment,
   type NewExpense,
@@ -51,8 +53,26 @@ export class ExpensesApi {
   openSessions() {
     return this.http.get<unknown>(apiPath('/treasury/registers')).pipe(map(parseOpenCashSessions));
   }
-  create(input: NewExpense) {
-    return this.http.post<unknown>(this.base, input).pipe(map((value) => verifyCreatedExpense(value, input)));
+  create(input: NewExpense, proof?: File | null) {
+    if (!proof)
+      return this.http
+        .post<unknown>(this.base, input)
+        .pipe(map((value) => verifyCreatedExpense(value, input)));
+
+    const body = new FormData();
+    for (const [key, value] of Object.entries(input) as [string, string | undefined][])
+      if (value !== undefined) body.append(key, value);
+    body.append('proof', proof, proof.name);
+    return this.http.post<unknown>(this.base, body).pipe(map((value) => verifyCreatedExpense(value, input)));
+  }
+  proofs(expenseId: string) {
+    return this.http.get<unknown>(`${this.base}/${storeId(expenseId)}/proofs`).pipe(map(parseExpenseProofs));
+  }
+  downloadProof(expenseId: string, proof: ExpenseProof) {
+    if (proof.expenseId !== storeId(expenseId)) throw new Error('Justificatif associé à une autre dépense.');
+    return this.http.get(`${this.base}/${storeId(expenseId)}/proofs/${storeId(proof.id)}/download`, {
+      responseType: 'blob',
+    });
   }
   action(
     expense: Expense,

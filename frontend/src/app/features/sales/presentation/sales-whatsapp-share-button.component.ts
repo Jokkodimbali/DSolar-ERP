@@ -1,8 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { errorMessage } from '../../../core/api/http-error';
-import { FeedbackComponent } from '../../../shared/ui/feedback.component';
 import { UiIconComponent } from '../../../shared/ui/ui-icon.component';
 import { SessionService } from '../../auth/application/session.service';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
@@ -11,7 +10,7 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
 
 @Component({
   selector: 'app-sales-whatsapp-share-button',
-  imports: [FeedbackComponent, UiIconComponent],
+  imports: [UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -35,7 +34,6 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
     @if (notice()) {
       <p class="whatsapp-share-note" [class.sr-only]="compact()" role="status">{{ notice() }}</p>
     }
-    <app-feedback [message]="error()" kind="error" />
   `,
 })
 export class SalesWhatsAppShareButtonComponent {
@@ -46,8 +44,8 @@ export class SalesWhatsAppShareButtonComponent {
   readonly total = input('');
   readonly companyName = input('');
   readonly compact = input(false);
+  readonly feedbackMessage = output<string>();
   readonly busy = signal(false);
-  readonly error = signal('');
   readonly notice = signal('');
   readonly session = inject(SessionService);
   private readonly api = inject(SalesDocumentsApi);
@@ -60,14 +58,16 @@ export class SalesWhatsAppShareButtonComponent {
 
   share(): void {
     if (this.busy() || !this.session.can('sales.read')) return;
+    this.feedbackMessage.emit('');
     const chatWindow = this.openWhatsAppChat();
     if (!chatWindow) {
-      this.error.set('Le navigateur a bloqué WhatsApp. Autorisez les fenêtres surgissantes puis réessayez.');
+      this.feedbackMessage.emit(
+        'Le navigateur a bloqué WhatsApp. Autorisez les fenêtres surgissantes puis réessayez.',
+      );
       return;
     }
 
     this.busy.set(true);
-    this.error.set('');
     this.notice.set('');
     const document = this.document();
     const sessionVersion = this.session.sessionVersion();
@@ -93,14 +93,14 @@ export class SalesWhatsAppShareButtonComponent {
                 ' avec le message prêt. Joignez le PDF téléchargé avant de l’envoyer.',
             );
           } catch {
-            this.error.set(
+            this.feedbackMessage.emit(
               'WhatsApp est ouvert, mais le PDF n’a pas pu être téléchargé. Téléchargez-le depuis le devis.',
             );
           }
           this.busy.set(false);
         },
         error: (error: unknown) => {
-          this.error.set(errorMessage(error));
+          this.feedbackMessage.emit(errorMessage(error));
           this.busy.set(false);
         },
       });

@@ -18,7 +18,7 @@ describe('duplicateTaxId', () => {
     expect(error).toBeInstanceOf(ConflictException);
     expect(error?.message).toBe('Un autre fournisseur utilise déjà ce NINEA.');
     expect(duplicateTaxId(p2002('Customer', target))?.message).toBe(
-      'Un autre client utilise déjà ce NINEA. S’il n’est pas dans votre liste, demandez à l’administrateur de vous l’attribuer.',
+      'Un autre client utilise déjà ce NINEA. Recherchez ce NINEA pour retrouver sa fiche.',
     );
   });
 

@@ -126,6 +126,7 @@ model User {
   notificationReads NotificationRead[]
   stockOpeningImports StockOpeningValuationBatch[]
   uploadedSupplierInvoices SupplierInvoice[]
+  uploadedExpenseProofs ExpenseProof[]
   commercialCustomers Customer[] @relation("CustomerCommercial")
   commercialProformas Proforma[] @relation("ProformaCommercial")
   commercialOrders SalesOrder[] @relation("OrderCommercial")
@@ -911,6 +912,23 @@ model Expense {
   @@index([status, paidAt])
   @@index([status, endedAt])
   taxAmount Decimal @default(0) @db.Decimal(18,2)
+  proofs ExpenseProof[]
+}
+
+model ExpenseProof {
+  id String @id @default(uuid()) @db.Uuid
+  expenseId String @db.Uuid
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  fileName String @db.VarChar(255)
+  mimeType String @db.VarChar(50)
+  sizeBytes Int
+  sha256 String @db.Char(64)
+  data Bytes
+  uploadedBy String @db.Uuid
+  uploader User @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  uploadedAt DateTime @default(now())
+  @@unique([expenseId, sha256])
+  @@index([expenseId, uploadedAt, id])
 }
 
 enum SupplierReturnStatus {

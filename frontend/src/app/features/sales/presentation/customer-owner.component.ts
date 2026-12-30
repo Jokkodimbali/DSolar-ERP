@@ -35,8 +35,8 @@ import type { Customer } from '../domain/customer.contract';
       <button type="submit" class="primary" [disabled]="busy()">Attribuer</button>
     </form>
     <p class="muted small">
-      Les devis et les commandes en cours suivent le client. Les ventes déjà payées restent au commercial qui
-      les a faites.
+      Les devis et les commandes en cours de l’ancien responsable suivent le client. Les ventes déjà payées et
+      celles des autres commerciaux restent à ceux qui les ont faites.
     </p>
     <app-feedback [message]="error()" kind="error" />
   `,

@@ -160,7 +160,9 @@ async function seed(app: INestApplicationContext): Promise<void> {
       update: {},
     });
     employees.push(account.id);
-    process.stdout.write(`Compte employé : ${employee.fullName} — ${employee.email} — ${EMPLOYEE_PASSWORD}\n`);
+    process.stdout.write(
+      `Compte employé : ${employee.fullName} — ${employee.email} — ${EMPLOYEE_PASSWORD}\n`,
+    );
   }
 
   // Catalogue : sections agricole, plomberie et électricité uniquement

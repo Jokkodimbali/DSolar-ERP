@@ -20,7 +20,7 @@ function cents(value: string): bigint {
 
 /**
  * Le vendeur ne peut pas vendre sous le prix catalogue en vigueur.
- * Seule la remise, réservée aux centrales solaires, peut réduire le montant d'une ligne.
+ * Seule la remise, accordée par l'administrateur, peut réduire le montant d'une ligne.
  */
 export function assertCataloguePrices(lines: CataloguePriceLine[], products: CatalogueProduct[]): void {
   const byId = new Map(products.map((product) => [product.id, product]));

@@ -49,7 +49,11 @@
     </div>
     }
   </dl>
-  @if (admin) {
+  @if (!admin && !canEdit(customer)) {
+  <p class="muted small">
+    Vous pouvez faire un devis à ce client. Sa fiche est modifiée par son commercial ou par l’administrateur.
+  </p>
+  } @if (admin) {
   <app-customer-owner [customer]="customer" [commercials]="commercials()" (assigned)="assigned(customer)" />
   }
 </section>
@@ -156,7 +160,9 @@
       Actualiser
     </button>
   </form>
-  @if (result(); as data) { @if (loading()) {
+  @if (!admin) {
+  <p class="muted small">La recherche trouve aussi les clients enregistrés par vos collègues.</p>
+  } @if (result(); as data) { @if (loading()) {
   <p class="sales-refresh-status" role="status">Mise à jour des clients…</p>
   }
   <div class="list-summary">
@@ -198,7 +204,7 @@
               >
                 <app-ui-icon name="eye" /> Détails
               </button>
-              @if (session.can('sales.manage')) {
+              @if (canEdit(customer)) {
               <button
                 type="button"
                 class="secondary table-action table-action--edit table-action--icon"

@@ -1,5 +1,6 @@
 import { ApplicationDatePipe } from '../../../shared/ui/application-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, finalize, forkJoin, Subject, type Subscription } from 'rxjs';
@@ -22,6 +23,7 @@ import {
   cents,
   parseNewExpense,
   type Expense,
+  type ExpenseProof,
   type ExpenseStatus,
   type ExpenseAction,
   type ExpensePayment,
@@ -60,6 +62,7 @@ export class ExpensesPage {
   private readonly storesApi = inject(StoresApi);
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
+  private readonly dom = inject(DOCUMENT);
   readonly stores = signal<ReturnType<typeof parseStores>>([]);
   readonly categories = signal<ReturnType<typeof parseCategories>>([]);
   readonly result = signal<ReturnType<typeof parseExpensePage> | null>(null);
@@ -69,6 +72,11 @@ export class ExpensesPage {
   readonly query = signal('');
   readonly filterStatus = signal('');
   readonly selected = signal<Expense | null>(null);
+  readonly proofs = signal<ExpenseProof[]>([]);
+  readonly proofLoading = signal(false);
+  readonly proofDownloading = signal('');
+  readonly proofFile = signal<File | null>(null);
+  readonly pendingProof = signal<File | null>(null);
   readonly paymentFormOpen = signal(false);
   readonly endFormOpen = signal(false);
   readonly creationKind = signal<'expense' | null>(null);
@@ -93,6 +101,8 @@ export class ExpensesPage {
   readonly activeStores = computed(() => this.stores().filter((store) => store.status === 'ACTIVE'));
   private readonly searchInput = new Subject<void>();
   private resultsRequest?: Subscription;
+  private proofRequest?: Subscription;
+  private proofRequestId = 0;
   private summaryRequest?: Subscription;
   private resultsRequestId = 0;
   private summaryRequestId = 0;
@@ -234,7 +244,14 @@ export class ExpensesPage {
   cashSessions(expense: Expense) {
     return this.sessions().filter((item) => item.storeId === expense.storeId);
   }
-  save(storeId: string, categoryId: string, description: string, amount: string, taxAmount: string): void {
+  save(
+    storeId: string,
+    categoryId: string,
+    description: string,
+    amount: string,
+    taxAmount: string,
+    proofFile: File | null,
+  ): void {
     if (
       !this.allowed() ||
       !this.ready() ||
@@ -262,6 +279,7 @@ export class ExpensesPage {
         operationKey: crypto.randomUUID(),
       });
       if (!this.storage) throw new Error('Session indisponible.');
+      this.pendingProof.set(proofFile);
       sessionStorage.setItem(this.storage, JSON.stringify(input));
       this.pending.set(input);
       this.creationKind.set(null);
@@ -276,7 +294,7 @@ export class ExpensesPage {
     this.busy.set(true);
     this.error.set('');
     this.api
-      .create(input)
+      .create(input, this.pendingProof())
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () => {
@@ -284,6 +302,8 @@ export class ExpensesPage {
           try {
             if (this.storage) sessionStorage.removeItem(this.storage);
             this.pending.set(null);
+            this.pendingProof.set(null);
+            this.proofFile.set(null);
             this.success.set('Dépense enregistrée et vérifiée.');
             this.load();
           } catch {
@@ -292,7 +312,7 @@ export class ExpensesPage {
         },
         error: (error: unknown) => {
           this.busy.set(false);
-          if (error instanceof HttpErrorResponse && error.status === 400) {
+          if (error instanceof HttpErrorResponse && error.status === 400 && !this.pendingProof()) {
             try {
               if (this.storage) sessionStorage.removeItem(this.storage);
               this.pending.set(null);
@@ -310,14 +330,122 @@ export class ExpensesPage {
     this.paymentFormOpen.set(false);
     this.endFormOpen.set(false);
     this.mode.set('CASH');
+    this.error.set('');
     this.selected.set(expense);
+    this.loadProofs(expense.id);
   }
 
   closeDetails(): void {
     if (this.busy() || this.confirmation()) return;
     this.paymentFormOpen.set(false);
     this.endFormOpen.set(false);
+    this.proofRequestId++;
+    this.proofRequest?.unsubscribe();
+    this.proofs.set([]);
     this.selected.set(null);
+  }
+
+  selectProof(input: HTMLInputElement, pending = false): void {
+    const file = input.files?.item(0) ?? null;
+    if (!file) {
+      if (pending) this.pendingProof.set(null);
+      else this.proofFile.set(null);
+      return;
+    }
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/octet-stream',
+    ];
+    if (file.size > 8 * 1024 * 1024) {
+      this.error.set('Le justificatif ne doit pas dépasser 8 Mo.');
+      if (pending) this.pendingProof.set(null);
+      else this.proofFile.set(null);
+      input.value = '';
+      return;
+    }
+    if (!allowedExtensions.includes(extension) || (file.type && !allowedTypes.includes(file.type))) {
+      this.error.set('Choisissez un justificatif PDF, JPEG, PNG ou WebP.');
+      if (pending) this.pendingProof.set(null);
+      else this.proofFile.set(null);
+      input.value = '';
+      return;
+    }
+    this.error.set('');
+    if (pending) this.pendingProof.set(file);
+    else this.proofFile.set(file);
+  }
+
+  proofSize(sizeBytes: number): string {
+    return sizeBytes < 1024 * 1024
+      ? `${Math.max(1, Math.round(sizeBytes / 1024))} Ko`
+      : `${(sizeBytes / (1024 * 1024)).toFixed(1)} Mo`;
+  }
+
+  private loadProofs(expenseId: string): void {
+    const requestId = ++this.proofRequestId;
+    this.proofRequest?.unsubscribe();
+    this.proofLoading.set(true);
+    this.proofs.set([]);
+    this.proofRequest = this.api
+      .proofs(expenseId)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          if (requestId === this.proofRequestId) this.proofLoading.set(false);
+        }),
+      )
+      .subscribe({
+        next: (proofs) => {
+          if (requestId === this.proofRequestId && this.selected()?.id === expenseId) this.proofs.set(proofs);
+        },
+        error: (error: unknown) => {
+          if (requestId === this.proofRequestId && this.selected()?.id === expenseId)
+            this.error.set(errorMessage(error));
+        },
+      });
+  }
+
+  closeCreateExpense(): void {
+    if (this.busy()) return;
+    this.creationKind.set(null);
+    this.proofFile.set(null);
+    this.error.set('');
+  }
+
+  downloadProof(proof: ExpenseProof): void {
+    const expense = this.selected();
+    if (!expense || proof.expenseId !== expense.id || this.proofDownloading()) return;
+    this.error.set('');
+    this.proofDownloading.set(proof.id);
+    this.api
+      .downloadProof(expense.id, proof)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.proofDownloading.set('')),
+      )
+      .subscribe({
+        next: (blob) => {
+          if (this.selected()?.id !== expense.id) return;
+          try {
+            const url = URL.createObjectURL(blob);
+            const anchor = this.dom.createElement('a');
+            anchor.href = url;
+            anchor.download = proof.fileName.replace(/[\\/:*?"<>|]/g, '_');
+            this.dom.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch {
+            this.error.set('Impossible de télécharger le justificatif.');
+          }
+        },
+        error: (error: unknown) => this.error.set(errorMessage(error)),
+      });
   }
 
   submitPayment(mode: string, sessionId: string, reference: string): void {

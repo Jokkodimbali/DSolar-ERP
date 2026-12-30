@@ -204,8 +204,9 @@ export class CommercialWorkspaceService {
   }
 
   /**
-   * Confie un client à un commercial. Ses devis et commandes en cours, avec leurs factures, le suivent ;
-   * une vente soldée reste à celui qui l’a faite. Ce qui n’avait pas de responsable est attribué aussi.
+   * Confie un client à un commercial. Les devis et commandes en cours de l’ancien responsable, avec leurs
+   * factures, le suivent, ainsi que ceux d’un commercial désactivé et ceux sans vendeur. Une vente soldée, ou
+   * faite par un autre commercial actif, reste à celui qui l’a faite.
    */
   async assignCustomer(actorId: string, customerId: string, commercialId: string) {
     await this.assertAdmin(actorId);
@@ -220,6 +221,12 @@ export class CommercialWorkspaceService {
         await tx.$queryRaw`SELECT id FROM "SalesOrder" WHERE "customerId" = ${customerId}::uuid ORDER BY id FOR NO KEY UPDATE`;
         const data = { commercialId };
         await tx.customer.update({ where: { id: customerId }, data });
+        const followed = {
+          OR: [
+            { commercialId: customer.commercialId },
+            { commercial: { is: { status: 'DISABLED' as const } } },
+          ],
+        };
         const openOrder: Prisma.SalesOrderWhereInput = {
           paymentStatus: { not: 'PAID' },
           status: { not: 'CANCELLED' },
@@ -229,21 +236,31 @@ export class CommercialWorkspaceService {
             customerId,
             OR: [
               { commercialId: null },
-              { status: { in: ['DRAFT', 'ISSUED'] } },
-              { salesOrders: { some: openOrder } },
+              { AND: [followed, { status: { in: ['DRAFT', 'ISSUED'] } }] },
+              { AND: [followed, { salesOrders: { some: openOrder } }] },
             ],
           },
           data,
         });
         await tx.salesOrder.updateMany({
-          where: { customerId, OR: [{ commercialId: null }, openOrder] },
+          where: { customerId, OR: [{ commercialId: null }, { AND: [followed, openOrder] }] },
           data,
         });
         await tx.invoice.updateMany({
           where: { customerId, OR: [{ commercialId: null }, { order: { commercialId } }] },
           data,
         });
-        await tx.commercialReminder.updateMany({ where: { customerId, completedAt: null }, data });
+        await tx.commercialReminder.updateMany({
+          where: {
+            customerId,
+            completedAt: null,
+            OR: [
+              ...(customer.commercialId ? [{ commercialId: customer.commercialId }] : []),
+              { commercial: { is: { status: 'DISABLED' } } },
+            ],
+          },
+          data,
+        });
         if (customer.commercialId !== commercialId)
           await tx.auditLog.create({
             data: {
@@ -277,19 +294,19 @@ export class CommercialWorkspaceService {
     return this.prisma.$transaction(async (tx) => {
       const customer = await lockCustomer(tx, customerId);
       if (!customer) throw new NotFoundException('Client introuvable.');
-      await assertCommercialOwner(tx, actorId, customer.commercialId);
-      if (!customer.commercialId)
-        throw new BadRequestException('Attribuez d’abord ce client à un commercial.');
-      if (orderId) {
-        const order = await tx.salesOrder.findUnique({
-          where: { id: orderId },
-          select: { customerId: true, commercialId: true },
-        });
-        if (order?.customerId !== customerId || order.commercialId !== customer.commercialId)
-          throw new BadRequestException('Cette commande n’appartient pas à ce client.');
-      }
+      const scope = await commercialScope(tx, actorId);
+      const order = orderId
+        ? await tx.salesOrder.findFirst({
+            where: { id: orderId, customerId, ...scope },
+            select: { commercialId: true },
+          })
+        : null;
+      if (orderId && !order) throw new BadRequestException('Cette commande n’appartient pas à ce client.');
+      // La relance revient au commercial qui l’écrit, sinon au vendeur de la commande ou au responsable du client.
+      const commercialId = scope.commercialId ?? order?.commercialId ?? customer.commercialId;
+      if (!commercialId) throw new BadRequestException('Attribuez d’abord ce client à un commercial.');
       const reminder = await tx.commercialReminder.create({
-        data: { commercialId: customer.commercialId, customerId, orderId, dueAt, note },
+        data: { commercialId, customerId, orderId, dueAt, note },
       });
       await tx.auditLog.create({
         data: {

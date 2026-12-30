@@ -123,6 +123,21 @@
       </div>
     </div>
     <p>{{ input.description }} — {{ money(input.amount) }}</p>
+    <label class="ui-field finance-pending-proof-field">
+      Justificatif à joindre (facultatif)
+      <input
+        #pendingProofInput
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+        (change)="selectProof(pendingProofInput, true)"
+      />
+      <small class="muted">PDF, JPEG, PNG ou WebP · 8 Mo maximum.</small>
+      @if (pendingProof(); as proof) {
+      <small class="finance-proof-selected" role="status"
+        >{{ proof.name }} · {{ proofSize(proof.size) }}</small
+      >
+      }
+    </label>
     <button type="button" class="primary" [disabled]="busy() || loading() || blocked()" (click)="resume()">
       Reprendre la dépense
     </button>
@@ -185,12 +200,12 @@
     </section>
   </details>
   } @if (ready() && allowed() && !pending() && !blocked() && !selected() && creationKind() === 'expense') {
-  <app-modal label="Nouvelle dépense" (closed)="creationKind.set(null)">
+  <app-modal label="Nouvelle dépense" (closed)="closeCreateExpense()">
     <section class="accounting-panel finance-panel">
       <h2>Enregistrer une dépense</h2>
       <form
         class="ui-form-grid finance-form"
-        (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value, tax.value)"
+        (submit)="$event.preventDefault(); save(store.value, category.value, description.value, amount.value, tax.value, proofFile())"
       >
         <label class="ui-field"
           >Magasin<select #store required>
@@ -215,11 +230,26 @@
         <label class="ui-field"
           >Dont TVA déductible (FCFA, facultatif)<input #tax inputmode="decimal" maxlength="19"
         /></label>
+        <label class="ui-field ui-form-span">
+          Justificatif PDF ou image (facultatif)
+          <input
+            #proofInput
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+            (change)="selectProof(proofInput)"
+          />
+          <small class="muted">PDF, JPEG, PNG ou WebP · 8 Mo maximum.</small>
+          @if (proofFile(); as file) {
+          <small class="finance-proof-selected" role="status"
+            >{{ file.name }} · {{ proofSize(file.size) }}</small
+          >
+          }
+        </label>
         <div class="ui-actions ui-form-span">
           <button class="primary" type="submit" [disabled]="busy() || !!confirmation()">
             Enregistrer la dépense
           </button>
-          <button class="secondary" type="button" [disabled]="busy()" (click)="creationKind.set(null)">
+          <button class="secondary" type="button" [disabled]="busy()" (click)="closeCreateExpense()">
             Annuler
           </button>
         </div>
@@ -295,6 +325,47 @@
         <dd>{{ expense.endedAt ? (expense.endedAt | appDate:'dd/MM/yyyy HH:mm') : '—' }}</dd>
       </div>
     </dl>
+    <section class="finance-proof-panel" aria-labelledby="finance-proof-title">
+      <div class="finance-proof-heading">
+        <div>
+          <span class="accounting-section-label">PIÈCES JUSTIFICATIVES</span>
+          <h3 id="finance-proof-title">Justificatifs de la dépense</h3>
+          <p>Les documents joints restent privés et se téléchargent uniquement depuis votre session.</p>
+        </div>
+        <span class="accounting-state-pill"
+          >{{ proofs().length }} {{ proofs().length | plural:'fichier joint':'fichiers joints' }}</span
+        >
+      </div>
+      @if (proofLoading()) {
+      <p role="status" class="muted">Chargement des justificatifs…</p>
+      } @else if (proofs().length) {
+      <div class="finance-proof-list">
+        @for (proof of proofs(); track proof.id) {
+        <article class="finance-proof-item">
+          <div class="finance-proof-file-icon" aria-hidden="true"><app-ui-icon name="invoice" /></div>
+          <div class="finance-proof-file-copy">
+            <strong>{{ proof.fileName }}</strong>
+            <small
+              >{{ proofSize(proof.sizeBytes) }} · Ajouté le {{ proof.uploadedAt | appDate:'dd/MM/yyyy HH:mm'
+              }}</small
+            >
+          </div>
+          <button
+            class="secondary table-action table-action--view"
+            type="button"
+            [disabled]="!!proofDownloading()"
+            (click)="downloadProof(proof)"
+          >
+            <app-ui-icon name="download" />
+            {{ proofDownloading() === proof.id ? 'Téléchargement…' : 'Télécharger' }}
+          </button>
+        </article>
+        }
+      </div>
+      } @else {
+      <p class="finance-proof-empty">Aucun justificatif n’a été joint à cette dépense.</p>
+      }
+    </section>
     @if (allowed() && !pending()) {
     <div class="finance-action-toolbar" role="group" aria-label="Actions sur la dépense">
       <div>

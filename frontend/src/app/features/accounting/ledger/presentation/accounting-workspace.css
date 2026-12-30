@@ -1103,6 +1103,103 @@
   min-height: 42px;
 }
 
+.finance-proof-panel {
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid #dce8e3;
+  border-radius: 14px;
+  background: #fbfdfc;
+}
+
+.finance-proof-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.finance-proof-heading h3 {
+  margin: 0;
+  color: var(--accounting-ink);
+  font-size: 0.98rem;
+}
+
+.finance-proof-heading p,
+.finance-proof-empty {
+  margin: 5px 0 0;
+  color: var(--accounting-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.finance-proof-list {
+  display: grid;
+  gap: 8px;
+}
+
+.finance-proof-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #e3ece8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.finance-proof-file-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 1px solid #cfe2d9;
+  border-radius: 10px;
+  background: #f1f8f4;
+  color: #2c7665;
+}
+
+.finance-proof-file-icon app-ui-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.finance-proof-file-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+
+.finance-proof-file-copy strong {
+  overflow-wrap: anywhere;
+  color: var(--accounting-ink);
+  font-size: 0.78rem;
+}
+
+.finance-proof-file-copy small,
+.finance-proof-selected {
+  color: var(--accounting-ink-soft);
+  font-size: 0.7rem;
+}
+
+.finance-proof-item button {
+  flex: 0 0 auto;
+}
+
+.finance-pending-proof-field {
+  max-width: 520px;
+  margin-bottom: 12px;
+}
+
+.finance-proof-selected {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
 .finance-action-danger {
   border-color: #e6c8c4;
   background: #fff2f0;
@@ -1152,6 +1249,17 @@
     flex-basis: auto;
   }
   .finance-action-toolbar button {
+    width: 100%;
+  }
+  .finance-proof-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .finance-proof-item {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .finance-proof-item button {
     width: 100%;
   }
 }

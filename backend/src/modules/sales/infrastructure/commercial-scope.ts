@@ -4,7 +4,10 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
 type Database = Prisma.TransactionClient | PrismaService;
 
-/** Le magasin donne accès au stock ; il ne donne jamais accès au portefeuille d'un collègue. */
+/**
+ * Ventes visibles : toutes pour l’administrateur, les siennes pour un commercial.
+ * Les clients sont communs à l’équipe ; une vente appartient au commercial qui la fait.
+ */
 export async function commercialScope(db: Database, actorId: string): Promise<{ commercialId?: string }> {
   const actor = await db.user.findUnique({
     where: { id: actorId },
@@ -26,6 +29,14 @@ export async function assertCommercialOwner(
   const scope = await commercialScope(db, actorId);
   if (scope.commercialId && scope.commercialId !== ownerId)
     throw new ForbiddenException('Cette opération appartient à un autre portefeuille commercial.');
+}
+
+type Owned = { commercialId: string | null; commercial?: { id: string; fullName: string } | null };
+
+/** Un commercial voit les coordonnées de tous les clients, jamais quel collègue les suit. */
+export function hideOwner<T extends Owned>(customer: T, scope: { commercialId?: string }): T {
+  if (!scope.commercialId || customer.commercialId === scope.commercialId) return customer;
+  return { ...customer, commercialId: null, commercial: null };
 }
 
 /**

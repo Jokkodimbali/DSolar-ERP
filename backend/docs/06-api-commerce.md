@@ -574,7 +574,7 @@ class CommercialSearchCommercialQueryDto extends PageQueryDto {
 }
 ```
 
-Un commercial ne reçoit que son portefeuille, quels que soient les filtres. Pour les clients seulement, l'administrateur peut filtrer par responsable avec `commercialId`, ou demander les clients sans responsable avec `status=UNASSIGNED`.
+Un commercial ne reçoit que ses propres ventes, quels que soient les filtres. Pour les clients, `search` parcourt toutes les fiches de l'équipe, avec `commercial` à `null` pour celles qu'il ne suit pas ; sans `search`, il reçoit ses clients et ceux à qui il a fait un devis. La recherche ignore accents, casse, ordre des mots, espaces et indicatif 221. Pour les clients seulement, l'administrateur peut filtrer par responsable avec `commercialId`, ou demander les clients sans responsable avec `status=UNASSIGNED`.
 
 ## commercial-workspace
 

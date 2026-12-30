@@ -83,11 +83,18 @@ import {
 } from '../../procurement/domain/purchase-order.contract';
 
 // Ce test Vitest s’exécute exclusivement dans Node.js.
-declare const process: { readonly env: { readonly DSOLAR_AUTH_INTEGRATION?: string } };
+declare const process: {
+  readonly env: {
+    readonly DSOLAR_AUTH_INTEGRATION?: string;
+    readonly ADMIN_EMAIL?: string;
+    readonly ADMIN_PASSWORD?: string;
+  };
+};
 
 const base = 'http://127.0.0.1:3100';
-const email = 'auth-ci@example.test';
-const password = 'Dsolar-CI-local-only-2026';
+// Compte créé par la CI avec ces mêmes variables (validation.yml).
+const email = process.env['ADMIN_EMAIL'] ?? '';
+const password = process.env['ADMIN_PASSWORD'] ?? '';
 
 async function request(
   path: string,
@@ -689,11 +696,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           taxRate: '18',
         },
       ]);
-      const invalidDiscount = {
+      const excessiveDiscount = {
         ...input,
-        lines: input.lines.map((line) => ({ ...line, discount: 10 })),
+        lines: input.lines.map((line) => ({ ...line, discount: 10000 })),
       };
-      expect((await request('/proformas', 'POST', invalidDiscount, token)).status).toBe(409);
+      expect((await request('/proformas', 'POST', excessiveDiscount, token)).status).toBe(400);
       const uniqueInput = { ...input, number: 'PF-CI001' };
       const result = await request('/proformas', 'POST', uniqueInput, token);
       expect(result.status).toBe(201);

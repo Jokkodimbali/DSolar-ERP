@@ -60,6 +60,7 @@
           [companyName]="company().tradeName || company().legalName || 'L’équipe commerciale'"
           [recipientName]="selectedCustomer()?.name || manualCustomerForm.controls.name.value"
           [recipientPhone]="selectedCustomer()?.phone || manualCustomerForm.controls.phone.value || null"
+          (feedbackMessage)="error.set($event)"
         />
         } } @if (!edit() && !prefilledFromCatalogue()) {
         <button class="secondary" type="button" [disabled]="busy()" (click)="startAnotherDocument()">

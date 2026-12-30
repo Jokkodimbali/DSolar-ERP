@@ -8,7 +8,7 @@
 >
   <app-status-badge headingBadge [status]="item.status" [label]="labels[item.status]" />
   @if (item.ticketReady) {
-  <app-proforma-ticket-button [sourceId]="item.id" />
+  <app-proforma-ticket-button [sourceId]="item.id" (feedbackMessage)="error.set($event)" />
   }
   <app-sales-document-button
     [document]="{ kind: 'proforma', id: item.id }"
@@ -28,6 +28,7 @@
     [companyName]="preferences.companyBrand().tradeName || preferences.companyBrand().legalName || 'L’équipe commerciale'"
     [recipientName]="customerNames()[item.customerId] || item.customerName || item.customerId"
     [recipientPhone]="item.customerPhone || customerDetails()[item.customerId]?.phone || null"
+    (feedbackMessage)="error.set($event)"
   />
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
@@ -252,7 +253,11 @@
                 <app-ui-icon [name]="action === 'cancel' ? 'trash' : 'check'" /> {{ actionLabels[action] }}
               </button>
               } } @if (item.ticketReady) {
-              <app-proforma-ticket-button [compact]="true" [sourceId]="item.id" />
+              <app-proforma-ticket-button
+                [compact]="true"
+                [sourceId]="item.id"
+                (feedbackMessage)="error.set($event)"
+              />
               }
               <app-sales-whatsapp-share-button
                 [compact]="true"
@@ -262,6 +267,7 @@
                 [companyName]="preferences.companyBrand().tradeName || preferences.companyBrand().legalName || 'L’équipe commerciale'"
                 [recipientName]="customerNames()[item.customerId] || item.customerName || item.customerId"
                 [recipientPhone]="item.customerPhone || customerDetails()[item.customerId]?.phone || null"
+                (feedbackMessage)="error.set($event)"
               />
               <app-sales-document-button
                 [compact]="true"

@@ -517,7 +517,7 @@
 }
 
 .products-card app-product-thumbnail {
-  --product-thumbnail-size: 44px;
+  --product-thumbnail-size: 64px;
   --product-thumbnail-border: #f0d5de;
   --product-thumbnail-radius: 12px;
   --product-thumbnail-background: #fff7fa;

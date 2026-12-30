@@ -24,7 +24,7 @@ export function duplicateTaxId(error: unknown): ConflictException | null {
   if (!String(target).includes('taxId')) return null;
   return new ConflictException(
     modelName === 'Customer'
-      ? 'Un autre client utilise déjà ce NINEA. S’il n’est pas dans votre liste, demandez à l’administrateur de vous l’attribuer.'
+      ? 'Un autre client utilise déjà ce NINEA. Recherchez ce NINEA pour retrouver sa fiche.'
       : 'Un autre fournisseur utilise déjà ce NINEA.',
   );
 }

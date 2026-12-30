@@ -165,8 +165,11 @@ test('remplace une photo sur un identifiant Cloudinary stable signé', async () 
     uploadedForm = init.body;
     return new Response(
       JSON.stringify({
-        secure_url: 'https://res.cloudinary.com/demo/image/upload/erp-products/erp-product-id.jpg',
+        secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/erp-products/erp-product-id.jpg',
         public_id: 'erp-products/erp-product-id',
+        resource_type: 'image',
+        type: 'upload',
+        version: 1,
       }),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
