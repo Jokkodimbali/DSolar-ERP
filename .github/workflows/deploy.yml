@@ -13,11 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: backend-${{ github.sha }}
           path: release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: frontend-${{ github.sha }}
           path: release
@@ -35,7 +35,7 @@ jobs:
           sha256sum COMMIT backend.tar.gz frontend.tar.gz > SHA256SUMS
           sha256sum --check SHA256SUMS
           tar -czf "$RUNNER_TEMP/dsolar-release.tar.gz" COMMIT SHA256SUMS backend.tar.gz frontend.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: dsolar-release-${{ github.sha }}
           path: ${{ runner.temp }}/dsolar-release.tar.gz
@@ -53,7 +53,7 @@ jobs:
       group: dsolar-production
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: dsolar-release-${{ github.sha }}
           path: release

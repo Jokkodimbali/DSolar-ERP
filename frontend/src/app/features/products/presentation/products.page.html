@@ -340,7 +340,12 @@
               <span>{{ isSelectedForAssignment(product.id) ? 'Sélectionné' : 'Sélectionner' }}</span>
             </label>
             }
-            <app-product-thumbnail [productId]="product.id" [revision]="photoVersion()" />
+            <app-product-thumbnail
+              [productId]="product.id"
+              [revision]="photoVersion()"
+              [previewable]="true"
+              [previewLabel]="product.name"
+            />
             <div class="products-product-name">
               <strong>{{ product.name }}</strong>
               <span class="products-product-sku">{{ product.sku }}</span>

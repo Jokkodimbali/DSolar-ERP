@@ -118,6 +118,43 @@ export function parseExpense(value: unknown) {
   };
 }
 export type Expense = ReturnType<typeof parseExpense>;
+
+export type ExpenseProofMimeType = 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+export interface ExpenseProof {
+  id: string;
+  expenseId: string;
+  fileName: string;
+  mimeType: ExpenseProofMimeType;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+export function parseExpenseProofs(value: unknown): ExpenseProof[] {
+  const result = array(value).map((raw) => {
+    const row = record(raw);
+    const mimeType = row['mimeType'];
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(String(mimeType)))
+      return invalid();
+    const sizeBytes = row['sizeBytes'];
+    if (
+      typeof sizeBytes !== 'number' ||
+      !Number.isSafeInteger(sizeBytes) ||
+      sizeBytes < 12 ||
+      sizeBytes > 8 * 1024 * 1024
+    )
+      return invalid();
+    return {
+      id: storeId(row['id']),
+      expenseId: storeId(row['expenseId']),
+      fileName: text(row['fileName'], 255),
+      mimeType: mimeType as ExpenseProofMimeType,
+      sizeBytes,
+      uploadedAt: date(row['uploadedAt']),
+    };
+  });
+  return unique(result);
+}
+
 export function parseExpensePage(value: unknown) {
   const result = parsePage(value, parseExpense);
   if (

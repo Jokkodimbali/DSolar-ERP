@@ -1,5 +1,13 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EXPENSES, ExpenseCriteria, ExpensePayment, ExpensesPort, NewExpense } from './expenses.port';
+import { validateExpenseProofFile, type UploadedExpenseProof } from './expense-proof-validation';
 
 @Injectable()
 export class ExpensesService {
@@ -31,15 +39,25 @@ export class ExpensesService {
     return this.repository.search(actor, query);
   }
 
-  create(input: NewExpense, actor: string) {
+  create(input: NewExpense, actor: string, proofFile?: UploadedExpenseProof) {
     if (!/^\d{1,16}(\.\d{1,2})?$/.test(input.amount) || Number(input.amount) <= 0)
       throw new BadRequestException('Montant invalide.');
     const taxAmount = input.taxAmount?.trim() || '0';
     if (!/^\d{1,16}(\.\d{1,2})?$/.test(taxAmount) || Number(taxAmount) >= Number(input.amount))
       throw new BadRequestException('La TVA doit être inférieure au montant TTC de la dépense.');
+    const proof = proofFile ? validateExpenseProofFile(proofFile) : null;
     return this.repository.create(
       { ...input, taxAmount, description: this.required(input.description, 500) },
       actor,
+      proof
+        ? {
+            fileName: proof.fileName,
+            mimeType: proof.mimeType,
+            sizeBytes: proof.sizeBytes,
+            sha256: createHash('sha256').update(proof.data).digest('hex'),
+            data: proof.data,
+          }
+        : undefined,
     );
   }
 
@@ -66,5 +84,19 @@ export class ExpensesService {
 
   summary(actor: string, storeId?: string) {
     return this.repository.summary(actor, storeId);
+  }
+
+  proofs(expenseId: string, actor: string) {
+    return this.repository.proofs(expenseId, actor);
+  }
+
+  async downloadProof(expenseId: string, proofId: string, actor: string) {
+    const proof = await this.repository.proofForDownload(expenseId, proofId, actor);
+    if (!proof) throw new NotFoundException('Justificatif de dépense introuvable.');
+    const data = Buffer.from(proof.data);
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    if (data.length !== proof.sizeBytes || sha256 !== proof.sha256)
+      throw new InternalServerErrorException('L’intégrité de ce justificatif ne peut pas être vérifiée.');
+    return { ...proof, data };
   }
 }

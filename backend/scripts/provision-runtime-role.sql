@@ -14,7 +14,7 @@ DECLARE
     'LedgerBankAccount','LedgerBankStatement','LedgerBankLine'
   ];
   append_tables text[] := ARRAY['AuditLog','StockMovement','StockTransferEvent','LedgerLine','CreditNoteLine','CompanySettings','NotificationRead','ImageAsset',
-    'CashTicket','ArchivedSalesPdf'];
+    'CashTicket','ArchivedSalesPdf','ExpenseProof'];
   update_tables text[] := ARRAY['LedgerAccount','LedgerJournal','LedgerPeriod','LedgerEntry','LedgerPostingRule',
     'LedgerAccountClassification','LedgerAutomation','StockAlertState','CustomerRefund'];
   business_tables text[] := ARRAY[

@@ -1,13 +1,34 @@
-import { ApiProperty as SwaggerField } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiProduces, ApiProperty as SwaggerField } from '@nestjs/swagger';
 import { SuccessMessage } from '../../../infrastructure/http/success-message.interceptor';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AccessGuard, RequireAdmin, RequirePermissions } from '../../identity/presentation/access.guard';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { PageQueryDto } from '../../../infrastructure/http/page-query.dto';
 import { ExpenseCriteria, ExpenseMethod } from '../application/expenses.port';
 import { ExpensesService } from '../application/expenses.service';
+import {
+  MAX_EXPENSE_PROOF_BYTES,
+  type ExpenseProofMimeType,
+  type UploadedExpenseProof,
+} from '../application/expense-proof-validation';
 
 class ExpensesSearchDto extends PageQueryDto {
   @IsOptional()
@@ -75,6 +96,14 @@ class ExpensesReasonDto {
   reason!: string;
 }
 
+const proofUploadLimits = { limits: { fileSize: MAX_EXPENSE_PROOF_BYTES, files: 1, fields: 6, parts: 7 } };
+const proofExtensions: Record<ExpenseProofMimeType, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
 @ApiTags('Dépenses')
 @ApiBearerAuth()
 @UseGuards(AccessGuard)
@@ -133,9 +162,60 @@ export class ExpensesController {
 
   @Post()
   @RequirePermissions('sales.manage')
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['storeId', 'categoryId', 'description', 'amount', 'operationKey'],
+      properties: {
+        storeId: { type: 'string', format: 'uuid' },
+        categoryId: { type: 'string', format: 'uuid' },
+        description: { type: 'string', maxLength: 500 },
+        amount: { type: 'string', maxLength: 19 },
+        taxAmount: { type: 'string', maxLength: 19 },
+        operationKey: { type: 'string', format: 'uuid' },
+        proof: {
+          type: 'string',
+          format: 'binary',
+          description: 'PDF ou image JPEG, PNG ou WebP (8 Mo maximum).',
+        },
+      },
+    },
+  })
+  @UseInterceptors(FileInterceptor('proof', proofUploadLimits))
   @SuccessMessage('Dépense enregistrée.')
-  create(@Body() dto: ExpensesExpenseDto, @CurrentUserId() actor: string) {
-    return this.service.create(dto, actor);
+  create(
+    @Body() dto: ExpensesExpenseDto,
+    @CurrentUserId() actor: string,
+    @UploadedFile() proof?: UploadedExpenseProof,
+  ) {
+    return this.service.create(dto, actor, proof);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Get(':id/proofs')
+  @RequirePermissions('sales.read')
+  listProofs(@Param('id', ParseUUIDPipe) expenseId: string, @CurrentUserId() actor: string) {
+    return this.service.proofs(expenseId, actor);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Get(':id/proofs/:proofId/download')
+  @RequirePermissions('sales.read')
+  @ApiProduces('application/pdf', 'image/jpeg', 'image/png', 'image/webp')
+  async downloadProof(
+    @Param('id', ParseUUIDPipe) expenseId: string,
+    @Param('proofId', ParseUUIDPipe) proofId: string,
+    @CurrentUserId() actor: string,
+  ) {
+    const proof = await this.service.downloadProof(expenseId, proofId, actor);
+    if (!proof.data.length) throw new BadRequestException('Justificatif de dépense vide.');
+    const filename = `justificatif-depense-${proof.id}.${proofExtensions[proof.mimeType]}`;
+    return new StreamableFile(proof.data, {
+      type: proof.mimeType,
+      disposition: `attachment; filename="${filename}"`,
+    });
   }
 
   @Post(':id/approve')

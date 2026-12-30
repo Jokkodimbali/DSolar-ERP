@@ -52,6 +52,8 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   EXPENSE_CATEGORY_UPDATED: ['Catégorie de dépense modifiée', 'a modifié une catégorie de dépense'],
   EXPENSE_CREATED: ['Dépense créée', 'a créé une dépense'],
   EXPENSE_PAID: ['Dépense réglée', 'a réglé une dépense'],
+  EXPENSE_PROOF_DOWNLOADED: ['Justificatif téléchargé', 'a téléchargé un justificatif de dépense'],
+  EXPENSE_PROOF_UPLOADED: ['Justificatif ajouté', 'a ajouté un justificatif de dépense'],
   EXPENSE_REFUNDED: ['Dépense remboursée', 'a remboursé une dépense'],
   GOODS_RECEIPT_CANCELLED: ['Réception fournisseur annulée', 'a annulé une réception fournisseur'],
   GOODS_RECEIPT_CONFIRMED: ['Réception fournisseur confirmée', 'a confirmé une réception fournisseur'],

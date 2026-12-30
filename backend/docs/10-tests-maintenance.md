@@ -26,15 +26,15 @@ Jest exécute les fichiers .spec.ts situés sous src/. Les tests conditionnels P
 
 Trois workflows existent dans [.github/workflows](../../.github/workflows) : [ci.yml](../../.github/workflows/ci.yml) (point d'entrée : appelle la validation, puis une porte de qualité et la publication), [validation.yml](../../.github/workflows/validation.yml) (les contrôles) et [deploy.yml](../../.github/workflows/deploy.yml) (paquet de déploiement et mise en production par SSH). `validation.yml` comporte cinq jobs :
 
-| Job                          | Contenu                                                                                             |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| backend-quality              | Génération/validation Prisma, TypeScript, ESLint, Jest, compilation, garde de base locale, Prettier |
-| backend-dependency-security  | Installation sans scripts, npm audit des dépendances de production au seuil high                    |
-| backend-postgres-integration | Service PostgreSQL 16 éphémère, migrations, smoke, intégrations métier et contrôles de rôle SQL     |
-| frontend-quality             | Typage, ESLint, Prettier, tests Vitest et compilation Angular                                       |
-| api-contract-integration     | Contrats d'authentification du frontend confrontés au vrai backend sur PostgreSQL éphémère          |
+| Job                          | Contenu                                                                                                                           |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| backend-quality              | Génération/validation Prisma, TypeScript, ESLint, Jest, compilation, garde de base locale, synchronisation du catalogue, Prettier |
+| backend-dependency-security  | Installation sans scripts, npm audit des dépendances de production au seuil high                                                  |
+| backend-postgres-integration | Service PostgreSQL 16 éphémère, migrations, smoke, intégrations métier et contrôles de rôle SQL                                   |
+| frontend-quality             | Typage, ESLint, Prettier, tests Vitest et compilation Angular                                                                     |
+| api-contract-integration     | Contrats d'authentification du frontend confrontés au vrai backend sur PostgreSQL éphémère                                        |
 
-Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin et par portefeuille commercial, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
+Tous les fichiers `*.integration.spec.ts` sont lancés automatiquement : un nouveau test ne demande aucun changement du workflow. Les tests d'intégration couvrent parcours commercial avec avoirs et deux tranches, isolation par magasin et par portefeuille commercial, trésorerie, dépenses, retours fournisseurs, comptabilité automatique, limitation des requêtes d'authentification, paramètres et notifications. Le job provisionne un rôle runtime restreint et vérifie le refus d'un propriétaire ou d'un rôle dont les droits ont dérivé.
 
 Les tests HTTP sur notifications et images se trouvent dans [new-endpoints.spec.ts](../src/infrastructure/http/new-endpoints.spec.ts). Ils utilisent NestJS et des doubles des ports ; ils ne remplacent pas des tests de bout en bout sur une base réelle de préproduction.
 

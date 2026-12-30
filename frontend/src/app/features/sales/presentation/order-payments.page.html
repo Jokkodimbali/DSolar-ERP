@@ -21,7 +21,7 @@
     <app-ui-icon name="refresh" />
   </button>
   @if (summary() && +summary()!.remaining === 0) {
-  <app-proforma-ticket-button source="order" [sourceId]="orderId()" />
+  <app-proforma-ticket-button source="order" [sourceId]="orderId()" (feedbackMessage)="error.set($event)" />
   }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />

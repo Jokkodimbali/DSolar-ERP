@@ -83,11 +83,18 @@ import {
 } from '../../procurement/domain/purchase-order.contract';
 
 // Ce test Vitest s’exécute exclusivement dans Node.js.
-declare const process: { readonly env: { readonly DSOLAR_AUTH_INTEGRATION?: string } };
+declare const process: {
+  readonly env: {
+    readonly DSOLAR_AUTH_INTEGRATION?: string;
+    readonly ADMIN_EMAIL?: string;
+    readonly ADMIN_PASSWORD?: string;
+  };
+};
 
 const base = 'http://127.0.0.1:3100';
-const email = 'auth-ci@example.test';
-const password = 'Dsolar-CI-local-only-2026';
+// Compte créé par la CI avec ces mêmes variables (validation.yml).
+const email = process.env['ADMIN_EMAIL'] ?? '';
+const password = process.env['ADMIN_PASSWORD'] ?? '';
 
 async function request(
   path: string,

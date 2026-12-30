@@ -3,10 +3,29 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult } from '../../../shared/pagination';
-import { ExpenseCriteria, ExpensePayment, ExpensesPort, NewExpense } from '../application/expenses.port';
+import {
+  ExpenseCriteria,
+  ExpensePayment,
+  ExpenseProofCreateInput,
+  ExpenseProofFile,
+  ExpenseProofMetadata,
+  ExpensesPort,
+  NewExpense,
+} from '../application/expenses.port';
 import { validCashAmount } from '../../treasury/domain/cash-amount';
 import { recordDrawerMovement } from '../../treasury/infrastructure/cash-drawer-movement';
 import { conflictMessage } from '../../../shared/unique-conflict';
+
+const expenseProofMetadata = {
+  id: true,
+  expenseId: true,
+  fileName: true,
+  mimeType: true,
+  sizeBytes: true,
+  uploadedAt: true,
+} satisfies Prisma.ExpenseProofSelect;
+
+type ExpenseProofMetadataRow = Prisma.ExpenseProofGetPayload<{ select: typeof expenseProofMetadata }>;
 
 @Injectable()
 export class ExpensesRepository implements ExpensesPort {
@@ -41,6 +60,10 @@ export class ExpensesRepository implements ExpensesPort {
     storeId?: string,
   ) {
     await tx.auditLog.create({ data: { actorId, action, entityId, storeId, entityType: 'Expense' } });
+  }
+
+  private proofMetadata(row: ExpenseProofMetadataRow): ExpenseProofMetadata {
+    return { ...row, mimeType: row.mimeType as ExpenseProofMetadata['mimeType'] };
   }
 
   categories(actor: string) {
@@ -109,7 +132,43 @@ export class ExpensesRepository implements ExpensesPort {
     });
   }
 
-  create(input: NewExpense, actor: string) {
+  private async attachProof(
+    tx: Prisma.TransactionClient,
+    expenseId: string,
+    storeId: string,
+    actor: string,
+    proof: ExpenseProofCreateInput,
+  ): Promise<void> {
+    const existing = await tx.expenseProof.findUnique({
+      where: { expenseId_sha256: { expenseId, sha256: proof.sha256 } },
+      select: { id: true },
+    });
+    if (existing) return;
+    const row = await tx.expenseProof.create({
+      data: {
+        expenseId,
+        uploadedBy: actor,
+        fileName: proof.fileName,
+        mimeType: proof.mimeType,
+        sizeBytes: proof.sizeBytes,
+        sha256: proof.sha256,
+        data: new Uint8Array(proof.data),
+      },
+      select: expenseProofMetadata,
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: actor,
+        storeId,
+        action: 'EXPENSE_PROOF_UPLOADED',
+        entityType: 'Expense',
+        entityId: expenseId,
+        payload: { proofId: row.id, fileName: row.fileName, sizeBytes: row.sizeBytes },
+      },
+    });
+  }
+
+  create(input: NewExpense, actor: string, proof?: ExpenseProofCreateInput) {
     return this.transaction(actor, async (tx) => {
       if (!validCashAmount(input.amount, false, false))
         throw new ConflictException('Montant de dépense invalide.');
@@ -124,6 +183,7 @@ export class ExpensesRepository implements ExpensesPort {
           !existing.taxAmount.eq(input.taxAmount ?? 0)
         )
           throw new ConflictException('Clé opération déjà utilisée.');
+        if (proof) await this.attachProof(tx, existing.id, existing.storeId, actor, proof);
         return existing;
       }
       const store = await tx.store.findFirst({ where: { id: input.storeId, status: 'ACTIVE' } });
@@ -131,6 +191,7 @@ export class ExpensesRepository implements ExpensesPort {
       if (!store || !category) throw new NotFoundException('Magasin actif ou catégorie introuvable.');
       const expense = await tx.expense.create({ data: { ...input, createdBy: actor } });
       await this.audit(tx, actor, 'EXPENSE_CREATED', expense.id, expense.storeId);
+      if (proof) await this.attachProof(tx, expense.id, expense.storeId, actor, proof);
       return expense;
     });
   }
@@ -272,5 +333,48 @@ export class ExpensesRepository implements ExpensesPort {
         _count: true,
       }),
     );
+  }
+
+  proofs(expenseId: string, actor: string): Promise<ExpenseProofMetadata[]> {
+    return this.transaction(actor, async (tx) => {
+      const expense = await tx.expense.findUnique({ where: { id: expenseId }, select: { id: true } });
+      if (!expense) throw new NotFoundException('Dépense introuvable.');
+      const rows = await tx.expenseProof.findMany({
+        where: { expenseId },
+        select: expenseProofMetadata,
+        orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
+      });
+      return rows.map((row) => this.proofMetadata(row));
+    });
+  }
+
+  proofForDownload(expenseId: string, proofId: string, actor: string): Promise<ExpenseProofFile | null> {
+    return this.transaction(actor, async (tx) => {
+      const row = await tx.expenseProof.findFirst({
+        where: { id: proofId, expenseId },
+        include: { expense: { select: { storeId: true } } },
+      });
+      if (!row) return null;
+      await tx.auditLog.create({
+        data: {
+          actorId: actor,
+          storeId: row.expense.storeId,
+          action: 'EXPENSE_PROOF_DOWNLOADED',
+          entityType: 'Expense',
+          entityId: expenseId,
+          payload: { proofId: row.id, fileName: row.fileName, sizeBytes: row.sizeBytes },
+        },
+      });
+      return {
+        id: row.id,
+        expenseId: row.expenseId,
+        fileName: row.fileName,
+        mimeType: row.mimeType as ExpenseProofFile['mimeType'],
+        sizeBytes: row.sizeBytes,
+        sha256: row.sha256,
+        uploadedAt: row.uploadedAt,
+        data: row.data,
+      };
+    });
   }
 }

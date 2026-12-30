@@ -4,7 +4,7 @@ Ce document décrit les automatisations réellement définies dans `.github/work
 
 ## Déclenchements et parcours
 
-Le workflow [ci.yml](workflows/ci.yml) démarre lors d’un push sur `main` ou `dev`, d’une pull request vers ces branches ou d’un lancement manuel depuis GitHub Actions. Les validations et la création des livrables s’exécutent sur ces événements. Le job `Contrôle qualité global` échoue si les validations ne réussissent pas.
+Le workflow [ci.yml](workflows/ci.yml) démarre lors d’un push sur `main` ou `dev`, d’une pull request vers ces branches ou d’un lancement manuel depuis GitHub Actions. Les validations et la création des livrables s’exécutent sur ces événements. Le job `Résultat global des validations` échoue si les validations ne réussissent pas.
 
 La validation appelle [validation.yml](workflows/validation.yml), qui n’a pas de déclencheur autonome. Après le contrôle global, [deploy.yml](workflows/deploy.yml) assemble les artefacts du même commit. Une validation réussie produit donc un livrable ; elle ne met pas automatiquement l’application en production.
 
@@ -38,7 +38,7 @@ Le job de production de `deploy.yml` ne s’exécute que si toutes les validatio
 
 Ce chemin est un déploiement **SSH vers un serveur/VPS**. Il nécessite les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` et `DEPLOY_KNOWN_HOSTS`, ainsi que l’adaptateur `/usr/local/bin/dsolar-deploy` sur le serveur. L’adaptateur doit vérifier les sommes, activer la version et renvoyer exactement le SHA déployé. Ce job ne déploie pas sur Render ni sur Vercel. Ne pas activer `deploy_production` pour publier sur ces plateformes.
 
-Les approbateurs, les restrictions de branche de l’environnement `production`, les règles de protection de `main` et `dev`, ainsi que les statuts exigés pour fusionner une pull request se règlent dans les paramètres GitHub ; leur présence n’est pas garantie par les fichiers YAML. Pour protéger les branches, exiger une pull request et le statut `Contrôle qualité global`, après avoir confirmé le nom affiché par GitHub Actions.
+Les approbateurs, les restrictions de branche de l’environnement `production`, les règles de protection de `main` et `dev`, ainsi que les statuts exigés pour fusionner une pull request se règlent dans les paramètres GitHub ; leur présence n’est pas garantie par les fichiers YAML. Pour protéger les branches, exiger une pull request et le statut `Résultat global des validations`, après avoir confirmé le nom affiché par GitHub Actions.
 
 ## Render et Vercel
 

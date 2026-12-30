@@ -36,7 +36,7 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(257);
+    expect(operations).toHaveLength(259);
     expect(doc.paths['/api/v1/accounting/vat/monthly']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-records/tickets']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-records/archives/{id}/pdf']?.get).toBeDefined();
@@ -54,6 +54,8 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
     expect(doc.paths['/api/v1/suppliers/{id}/invoices/{invoiceId}/download']?.get).toBeDefined();
     expect(doc.paths['/api/v1/suppliers/{id}/invoices/{invoiceId}/preview']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-orders/{orderId}/deliveries/{deliveryId}']?.put).toBeDefined();
+    expect(doc.paths['/api/v1/expenses/{id}/proofs']?.get).toBeDefined();
+    expect(doc.paths['/api/v1/expenses/{id}/proofs/{proofId}/download']?.get).toBeDefined();
     expect(doc.paths['/api/v1/accounting/entries']?.post).toBeUndefined();
     expect(doc.paths['/api/v1/accounting/stock/opening-valuation']?.post).toBeDefined();
     expect(doc.paths['/api/v1/inventory/counts/{id}/export/pdf']?.get).toBeDefined();
