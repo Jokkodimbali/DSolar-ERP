@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { map } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 import { apiPath } from '../../../core/api/api-contract';
 import { storeId } from '../../stores/domain/store.contract';
 import {
@@ -23,6 +23,16 @@ export class CustomersApi {
         params: { page, limit: 10, search, ...filter },
       })
       .pipe(map(parseCustomerPage));
+  }
+
+  /** Fiches existantes qui correspondent à une saisie refusée comme doublon, la plus sûre d’abord. */
+  alreadyRegistered(input: CustomerInput) {
+    const texts = [input.phone, input.email, input.taxId, input.name].filter((text) => !!text) as string[];
+    return forkJoin(texts.map((text) => this.search(1, text.slice(0, 120)))).pipe(
+      map((pages) => [
+        ...new Map(pages.flatMap((page) => page.items).map((customer) => [customer.id, customer])).values(),
+      ]),
+    );
   }
 
   get(id: string) {

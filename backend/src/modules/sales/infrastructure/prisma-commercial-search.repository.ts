@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DocumentStatus, InvoiceStatus, OrderStatus, Prisma, ReceiptStatus } from '@prisma/client';
+import { Customer, DocumentStatus, InvoiceStatus, OrderStatus, Prisma, ReceiptStatus } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { pageBounds, pageResult } from '../../../shared/pagination';
 import {
@@ -9,7 +9,8 @@ import {
 } from '../application/commercial-search.port';
 import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { invoiceCreatorNames } from './invoice-creators';
-import { commercialScope } from './commercial-scope';
+import { commercialScope, hideOwner } from './commercial-scope';
+import { customerMatches } from './customer-duplicate';
 
 @Injectable()
 export class PrismaCommercialSearchRepository implements CommercialSearchPort {
@@ -22,27 +23,36 @@ export class PrismaCommercialSearchRepository implements CommercialSearchPort {
     const db = this.prisma;
     const scope = await commercialScope(db, actorId);
     if (kind === 'customers') {
-      const where: Prisma.CustomerWhereInput = {
-        // Le filtre s’ajoute au portefeuille autorisé ; il ne le remplace jamais.
-        AND: [
-          scope,
-          query.status === 'UNASSIGNED' ? { commercialId: null } : {},
-          query.commercialId ? { commercialId: query.commercialId } : {},
-        ],
-        ...(contains
-          ? { OR: [{ name: contains }, { taxId: contains }, { email: contains }, { phone: contains }] }
-          : {}),
-      };
-      const [items, total] = await Promise.all([
-        db.customer.findMany({
-          where,
-          orderBy: [{ name: 'asc' }, { id: 'asc' }],
-          skip,
-          take: limit,
-          include: { commercial: { select: { id: true, fullName: true } } },
-        }),
-        db.customer.count({ where }),
+      const conditions: Prisma.Sql[] = [Prisma.sql`TRUE`];
+      if (search) conditions.push(customerMatches(search));
+      if (query.status === 'UNASSIGNED') conditions.push(Prisma.sql`c."commercialId" IS NULL`);
+      if (query.commercialId) conditions.push(Prisma.sql`c."commercialId" = ${query.commercialId}::uuid`);
+      if (scope.commercialId) {
+        const own = Prisma.sql`c."commercialId" = ${actorId}::uuid`;
+        // Filtrer par responsable ne révèle rien ; chercher un client précis le trouve chez toute l’équipe.
+        if (query.status || query.commercialId) conditions.push(own);
+        else if (!search)
+          conditions.push(Prisma.sql`(${own} OR EXISTS (
+            SELECT 1 FROM "Proforma" p WHERE p."customerId" = c.id AND p."commercialId" = ${actorId}::uuid))`);
+      }
+      const where = Prisma.join(conditions, ' AND ');
+      const [rows, [{ total }]] = await Promise.all([
+        db.$queryRaw<Array<Customer & { ownerName: string | null }>>`
+          SELECT c.*, u."fullName" AS "ownerName" FROM "Customer" c LEFT JOIN "User" u ON u.id = c."commercialId"
+          WHERE ${where} ORDER BY c.name, c.id LIMIT ${limit} OFFSET ${skip}`,
+        db.$queryRaw<[{ total: number }]>`SELECT count(*)::int AS total FROM "Customer" c WHERE ${where}`,
       ]);
+      const items = rows.map(({ ownerName, ...customer }) =>
+        hideOwner(
+          {
+            ...customer,
+            commercial: customer.commercialId
+              ? { id: customer.commercialId, fullName: ownerName ?? '' }
+              : null,
+          },
+          scope,
+        ),
+      );
       return pageResult(items, total, page, limit);
     }
     const seesAllStores = await db.user.findFirst({

@@ -214,7 +214,8 @@ export class PrismaProformasRepository implements ProformasRepository {
         this.prisma.$transaction(async (tx) => {
           const customer = await lockCustomer(tx, input.customerId);
           if (!customer) throw new NotFoundException('Client introuvable.');
-          await assertCommercialOwner(tx, actorId, customer.commercialId);
+          // Le devis est à celui qui le fait ; l’administrateur le fait pour le responsable du client.
+          const seller = await commercialScope(tx, actorId);
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');
           const products = await tx.product.findMany({
@@ -250,7 +251,7 @@ export class PrismaProformasRepository implements ProformasRepository {
             data: {
               number: input.number ?? newProformaReference(),
               customerId: input.customerId,
-              commercialId: customer.commercialId,
+              commercialId: seller.commercialId ?? customer.commercialId,
               total,
               ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
               lines: { create: lines },
@@ -352,13 +353,12 @@ export class PrismaProformasRepository implements ProformasRepository {
           if (existing.status !== DocumentStatus.DRAFT)
             throw new ConflictException('Seul un brouillon est modifiable.');
           await assertProformaAsSeen(tx, id, input.seenLineIds);
-          // Le devis ne change de responsable que s’il change de client.
+          // Un devis garde son vendeur ; s’il n’en a pas, il prend le responsable du nouveau client.
           let ownerId = existing.commercialId;
           if (input.customerId !== existing.customerId) {
             const customer = await lockCustomer(tx, input.customerId);
             if (!customer) throw new NotFoundException('Client introuvable.');
-            ownerId = customer.commercialId;
-            await assertCommercialOwner(tx, actorId, ownerId);
+            ownerId ??= customer.commercialId;
           }
           if (input.expiresAt && new Date(input.expiresAt).getTime() <= Date.now())
             throw new ConflictException('La date d’expiration doit être future.');

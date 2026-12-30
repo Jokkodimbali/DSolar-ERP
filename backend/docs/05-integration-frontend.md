@@ -56,7 +56,7 @@ Les notifications ajoutent enabled et unread ; leur limite par défaut est 50. L
 Exemples de listes :
 
 - GET /products/search?page=1&limit=25&search=panneau&active=true (le paramètre `family=solar|agricultural|plumbing|electricity` filtre par section ; `POST /products/commercial-options` renvoie les options commerciales d'un produit, dont sa `family`)
-- GET /customers/search?page=1&limit=25&search=client (administrateur : `commercialId=<uuid>` pour un responsable, `status=UNASSIGNED` pour les clients sans commercial)
+- GET /customers/search?page=1&limit=25&search=client (tous les clients de l'équipe quand `search` est rempli ; administrateur : `commercialId=<uuid>` pour un responsable, `status=UNASSIGNED` pour les clients sans commercial)
 - GET /commercial/dashboard?month=2027-01 (indicateurs, objectifs, créances et relances ; `commercialId=<uuid>` pour l'administrateur)
 - GET /sales-orders/search?page=1&limit=25&status=CONFIRMED
 - GET /purchase-orders/search?page=1&limit=25&outstanding=true

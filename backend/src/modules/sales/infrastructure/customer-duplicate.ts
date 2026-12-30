@@ -12,6 +12,39 @@ const phoneKey = (value: Prisma.Sql) =>
   Prisma.sql`regexp_replace(regexp_replace(${value}, '\\D', '', 'g'), '^(00)?221(\\d{9})$', '\\2')`;
 
 /**
+ * Condition SQL de recherche sur « Customer » c, avec les mêmes tolérances que le contrôle des doublons :
+ * un client refusé comme déjà existant est toujours trouvable. Les mots du nom viennent dans n’importe quel ordre.
+ */
+export function customerMatches(search: string): Prisma.Sql {
+  const text = search.toLowerCase();
+  const words = text
+    .split(/\s+/)
+    .map((word) => word.normalize('NFD').replace(/[^a-z0-9]/g, ''))
+    .filter(Boolean);
+  const phone = /^[+\d\s().-]+$/.test(search)
+    ? search
+        .replace(/^\s*(?:\+|00)\s*221/, '')
+        .replace(/\D/g, '')
+        .replace(/^221(?=\d{9}$)/, '')
+    : '';
+  const taxId = search.replace(/\s/g, '').toUpperCase();
+  const conditions = [
+    Prisma.sql`position(${text} in lower(c.name)) > 0`,
+    Prisma.sql`position(${text} in lower(c.email)) > 0`,
+    Prisma.sql`position(${taxId} in upper(regexp_replace(c."taxId", '\\s', '', 'g'))) > 0`,
+  ];
+  if (words.length)
+    conditions.push(
+      Prisma.sql`(${Prisma.join(
+        words.map((word) => Prisma.sql`position(${word} in ${nameKey(Prisma.sql`c.name`)}) > 0`),
+        ' AND ',
+      )})`,
+    );
+  if (phone) conditions.push(Prisma.sql`position(${phone} in ${phoneKey(Prisma.sql`c.phone`)}) > 0`);
+  return Prisma.sql`(${Prisma.join(conditions, ' OR ')})`;
+}
+
+/**
  * Refuse un client déjà enregistré, y compris dans le portefeuille d’un collègue : même téléphone, même
  * e-mail, ou même nom quand le téléphone ne permet pas de distinguer deux personnes.
  * Le verrou couvre deux créations simultanées ; il est rendu à la fin de la transaction.
@@ -19,7 +52,6 @@ const phoneKey = (value: Prisma.Sql) =>
 export async function assertNewCustomer(
   tx: Prisma.TransactionClient,
   input: Identity,
-  scope: { commercialId?: string },
   current?: { id: string } & Identity,
 ): Promise<void> {
   const name = input.name === current?.name ? null : input.name;
@@ -27,8 +59,8 @@ export async function assertNewCustomer(
   const email = input.email && input.email !== current?.email ? input.email : null;
   if (!name && !phone && !email) return;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('customer-identity'))`;
-  const [existing] = await tx.$queryRaw<Array<{ name: string; commercialId: string | null }>>(Prisma.sql`
-    SELECT name, "commercialId" FROM "Customer"
+  const [existing] = await tx.$queryRaw<Array<{ name: string }>>(Prisma.sql`
+    SELECT name FROM "Customer"
     WHERE (${current?.id ?? null}::uuid IS NULL OR id <> ${current?.id ?? null}::uuid) AND (
       (length(${phoneKey(Prisma.sql`${phone}::text`)}) >= 6
         AND ${phoneKey(Prisma.sql`phone`)} = ${phoneKey(Prisma.sql`${phone}::text`)})
@@ -39,8 +71,6 @@ export async function assertNewCustomer(
     ) LIMIT 1`);
   if (!existing) return;
   throw new ConflictException(
-    !scope.commercialId || existing.commercialId === scope.commercialId
-      ? `Ce client existe déjà : ${existing.name}. Utilisez sa fiche. S’il s’agit d’une autre personne, chaque fiche doit avoir son propre téléphone et son propre e-mail.`
-      : 'Ce client est déjà enregistré, mais pas dans votre portefeuille : demandez à l’administrateur de vous l’attribuer.',
+    `Ce client existe déjà : ${existing.name}. Recherchez-le et utilisez sa fiche. S’il s’agit d’une autre personne, chaque fiche doit avoir son propre téléphone et son propre e-mail.`,
   );
 }
