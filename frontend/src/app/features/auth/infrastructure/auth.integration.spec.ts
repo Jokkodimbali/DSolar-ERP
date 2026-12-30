@@ -696,11 +696,11 @@ describe.skipIf(process.env.DSOLAR_AUTH_INTEGRATION !== '1')('Contrat HTTP NestJ
           taxRate: '18',
         },
       ]);
-      const invalidDiscount = {
+      const excessiveDiscount = {
         ...input,
-        lines: input.lines.map((line) => ({ ...line, discount: 10 })),
+        lines: input.lines.map((line) => ({ ...line, discount: 10000 })),
       };
-      expect((await request('/proformas', 'POST', invalidDiscount, token)).status).toBe(409);
+      expect((await request('/proformas', 'POST', excessiveDiscount, token)).status).toBe(400);
       const uniqueInput = { ...input, number: 'PF-CI001' };
       const result = await request('/proformas', 'POST', uniqueInput, token);
       expect(result.status).toBe(201);
