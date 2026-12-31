@@ -17,6 +17,8 @@ const SITE_LOGIN_TIMEOUT_MS = 90_000;
 const PAGE_SIZE = 100;
 // Keep the publisher aligned with the ERP media upload boundary (2 MiB).
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+// Aligné sur la limite des fiches techniques de l’ERP (4 Mio).
+const MAX_SHEET_BYTES = 4 * 1024 * 1024;
 const MAX_SITE_PRICE_CENTS = 999_999_999_999n;
 const MAX_SITE_STOCK = 2_147_483_647n;
 const ACCESSIBLE_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png']);
@@ -133,8 +135,7 @@ function familyForProduct(product, categories) {
     .toLowerCase();
   if (/(agric|agro|irrig|semence|engrais|tracteur|motopompe|elevage|jardin)/.test(label))
     return 'agricultural';
-  if (/(plomb|sanitaire|robinet|tuyau|raccord|canalisation|lavabo|douche)/.test(label))
-    return 'plumbing';
+  if (/(plomb|sanitaire|robinet|tuyau|raccord|canalisation|lavabo|douche)/.test(label)) return 'plumbing';
   if (/(electric|cable|wire|disjonct|breaker|interrupteur|prise|ampoule|luminaire|eclairage)/.test(label))
     return 'electricity';
   return 'solar';
@@ -218,7 +219,8 @@ function buildSiteProduct(product, defaultTaxRate, now = new Date()) {
     },
     taxRate: effectiveTaxRate,
     priceHt: price?.salePrice?.toFixed?.(2) ?? product.prices?.[0]?.salePrice?.toFixed?.(2) ?? '0.00',
-    image: product.imageAssets?.[0] ?? null,
+    image: product.imageAssets?.find((asset) => asset.kind !== 'PRODUCT_SHEET') ?? null,
+    sheet: product.imageAssets?.find((asset) => asset.kind === 'PRODUCT_SHEET') ?? null,
     sku: product.sku,
   };
 }
@@ -354,7 +356,7 @@ function createSiteClient({ baseUrl, email, password }) {
       if (response.ready !== true || response.version !== 1) {
         throw new Error('Version de synchronisation ERP du site incompatible; aucune écriture effectuée.');
       }
-      return { acceptsTaxRate: response.taxRate === true };
+      return { acceptsTaxRate: response.taxRate === true, acceptsSheets: response.sheets === true };
     },
     upsertProduct(id, payload) {
       return call(`/products/integrations/erp/${encodeURIComponent(id)}`, 'PUT', payload);
@@ -362,14 +364,21 @@ function createSiteClient({ baseUrl, email, password }) {
     signProductImage(id) {
       return call(`/cloudinary/signature/erp-product/${encodeURIComponent(id)}`, 'GET');
     },
+    signProductSheet(id) {
+      return call(`/cloudinary/signature/erp-sheet/${encodeURIComponent(id)}`, 'GET');
+    },
   };
 }
 
 async function uploadProductImage(imageBytes, mimeType, signature) {
-  if (!ACCESSIBLE_IMAGE_MIME_TYPES.has(mimeType))
+  const isSheet = mimeType === 'application/pdf';
+  if (!isSheet && !ACCESSIBLE_IMAGE_MIME_TYPES.has(mimeType))
     throw new Error(`Format photo non pris en charge: ${mimeType}.`);
-  if (!Buffer.isBuffer(imageBytes) || imageBytes.length === 0 || imageBytes.length > MAX_PHOTO_BYTES) {
-    throw new Error('Photo absente ou supérieure à 2 Mio.');
+  const maxBytes = isSheet ? MAX_SHEET_BYTES : MAX_PHOTO_BYTES;
+  if (!Buffer.isBuffer(imageBytes) || imageBytes.length === 0 || imageBytes.length > maxBytes) {
+    throw new Error(
+      `${isSheet ? 'Document PDF absent ou supérieur' : 'Photo absente ou supérieure'} à ${maxBytes / 1024 / 1024} Mio.`,
+    );
   }
   const cloudName = String(signature.cloudName ?? '');
   const apiKey = String(signature.apiKey ?? '');
@@ -391,7 +400,7 @@ async function uploadProductImage(imageBytes, mimeType, signature) {
       form.append(
         'file',
         new Blob([imageBytes], { type: mimeType }),
-        mimeType === 'image/png' ? 'product.png' : 'product.jpg',
+        isSheet ? 'fiche.pdf' : mimeType === 'image/png' ? 'product.png' : 'product.jpg',
       );
       form.append('api_key', apiKey);
       form.append('timestamp', String(signature.timestamp));
@@ -432,10 +441,19 @@ async function uploadProductImage(imageBytes, mimeType, signature) {
 }
 
 function validateCloudinaryDeliveryUrl(value, { cloudName, publicId, version, mimeType }) {
-  const allowedFormats = mimeType === 'image/png' ? ['png'] : mimeType === 'image/jpeg' ? ['jpg', 'jpeg'] : [];
+  const allowedFormats =
+    {
+      'image/png': ['png'],
+      'image/jpeg': ['jpg', 'jpeg'],
+      'application/pdf': ['pdf'],
+    }[mimeType] ?? [];
+  const expectedId =
+    mimeType === 'application/pdf'
+      ? /^erp-sheets\/erp-sheet-[a-zA-Z0-9_-]+$/
+      : /^erp-products\/erp-product-[a-zA-Z0-9_-]+$/;
   if (
     !/^[a-zA-Z0-9_-]+$/.test(cloudName) ||
-    !/^erp-products\/erp-product-[a-zA-Z0-9_-]+$/.test(publicId) ||
+    !expectedId.test(publicId) ||
     !allowedFormats.length ||
     !Number.isSafeInteger(version) ||
     version < 1
@@ -495,10 +513,9 @@ async function readProducts(prisma, now = new Date()) {
           },
         },
         imageAssets: {
-          where: { kind: 'PRODUCT_PHOTO' },
+          where: { kind: { in: ['PRODUCT_PHOTO', 'PRODUCT_SHEET'] } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 1,
-          select: { id: true, mimeType: true },
+          select: { id: true, kind: true, mimeType: true },
         },
       },
     });
@@ -581,7 +598,7 @@ async function synchronize(prisma, options = {}) {
   }
 
   const site = createSiteClient({ baseUrl: apiBaseUrl, email: adminEmail, password: adminPassword });
-  const { acceptsTaxRate } = await site.verifySyncContract();
+  const { acceptsTaxRate, acceptsSheets } = await site.verifySyncContract();
 
   const previousStates = await latestPublishedStates(
     prisma,
@@ -621,8 +638,29 @@ async function synchronize(prisma, options = {}) {
         }
       }
 
+      // Envoyée seulement si l’ERP en a une : le site garde sinon sa fiche actuelle.
+      let sheetSha256 = null;
+      let sheetUrl = null;
+      if (acceptsSheets && entry.sheet && entry.payload.isApproved) {
+        const sheet = await prisma.imageAsset.findUnique({
+          where: { id: entry.sheet.id },
+          select: { mimeType: true, data: true },
+        });
+        if (!sheet) throw new Error('Le PDF du produit a disparu pendant la synchronisation.');
+        sheetSha256 = createHash('sha256').update(sheet.data).digest('hex');
+        if (previous.sheetSha256 === sheetSha256 && typeof previous.sheetUrl === 'string') {
+          sheetUrl = previous.sheetUrl;
+        } else {
+          const signature = await site.signProductSheet(entry.id);
+          if (signature.publicId !== `erp-sheets/erp-sheet-${entry.id}`)
+            throw new Error('L’API du site a renvoyé une signature PDF pour un autre produit.');
+          sheetUrl = (await uploadProductImage(Buffer.from(sheet.data), sheet.mimeType, signature)).imageUrl;
+        }
+      }
+
       const payload = {
         ...entry.payload,
+        ...(sheetUrl ? { pdfUrl: sheetUrl } : {}),
         // La facture du site applique ainsi la même TVA que l’ERP.
         ...(acceptsTaxRate && [0, 18].includes(entry.taxRate) ? { taxRate: entry.taxRate } : {}),
         ...(entry.payload.isApproved ? { imageUrl } : {}),
@@ -646,6 +684,8 @@ async function synchronize(prisma, options = {}) {
             wattage: entry.payload.wattage,
             imageSha256,
             imageUrl,
+            sheetSha256,
+            sheetUrl,
             isApproved: entry.payload.isApproved,
           },
         },

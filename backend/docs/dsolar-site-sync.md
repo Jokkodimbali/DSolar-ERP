@@ -10,11 +10,12 @@ L’ERP est la source de vérité. Deux échanges le relient au site :
 Le job reste volontairement en échec fermé tant que ces routes ne sont pas déployées. Il ne retombe jamais sur `POST /api/products`, qui crée un identifiant aléatoire et pourrait créer des doublons après une réponse réseau perdue.
 
 - `POST /api/auth/login` : connexion admin existante, renvoie `accessToken`.
-- `GET /api/products/integrations/erp/health` : route admin, renvoie `{ "ready": true, "version": 1, "taxRate": true }`. Le champ `taxRate` indique que le site accepte le taux de TVA ; sans lui, l’ERP ne l’envoie pas.
+- `GET /api/products/integrations/erp/health` : route admin, renvoie `{ "ready": true, "version": 1, "taxRate": true, "sheets": true }`. Les champs `taxRate` et `sheets` indiquent que le site accepte le taux de TVA et les documents PDF ; sans eux, l’ERP ne les envoie pas.
 - `PUT /api/products/integrations/erp/:erpProductId` : route admin d’upsert, avec une contrainte unique sur `Product.id`. `erpProductId` est l’UUID du produit ERP et devient l’identifiant du produit site. Une répétition du même `PUT` met à jour la même ligne. La réponse doit contenir `id` égal à `erpProductId`. Le DTO dédié accepte le SKU ERP, les noms jusqu’à 200 caractères et les descriptions vides jusqu’à 200 000 caractères. Le SKU est unique côté site.
 - `GET /api/cloudinary/signature/erp-product/:erpProductId` : route admin qui signe l’envoi image avec le `public_id` stable `erp-products/erp-product-${erpProductId}` et `overwrite: true`. Le préfixe est inclus dans le public ID pour ne pas dépendre du mode de dossiers Cloudinary. Un nouvel envoi remplace l’image du même produit au lieu d’en créer une seconde. Le contrat accepte seulement JPEG/PNG et une image de 2 Mio maximum, comme l’ERP.
+- `GET /api/cloudinary/signature/erp-sheet/:erpProductId` : même principe pour le document PDF, avec le `public_id` stable `erp-sheets/erp-sheet-${erpProductId}`, distinct de la photo. PDF de 4 Mio maximum, comme l’ERP.
 
-Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `family` (`solar`, `agricultural`, `plumbing` ou `electricity`), `price` TTC, `wattage`, `stock`, `imageUrl` nullable, `isApproved` et `taxRate` (0 ou 18, conservé avec chaque ligne de commande). La famille vient de la racine de catégorie ERP et alimente les sections publiques du catalogue. `pdfUrl` et `specs` sont omis par l’ERP : les valeurs déjà présentes sur le site sont conservées, mais plus aucun écran ne permet de les modifier. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
+Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `family` (`solar`, `agricultural`, `plumbing` ou `electricity`), `price` TTC, `wattage`, `stock`, `imageUrl` nullable, `isApproved` et `taxRate` (0 ou 18, conservé avec chaque ligne de commande). La famille vient de la racine de catégorie ERP et alimente les sections publiques du catalogue. `pdfUrl` n’est envoyé que si le produit a un document PDF dans l’ERP ; `specs` est toujours omis. Dans les deux cas, la valeur déjà présente sur le site est sinon conservée. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
 
 Le site n’a plus d’écran ni de route pour créer, modifier ou supprimer un produit : seul ce `PUT` écrit dans son catalogue.
 
@@ -28,6 +29,7 @@ Le site n’a plus d’écran ni de route pour créer, modifier ou supprimer un 
 - La puissance est extraite seulement lorsqu’un nombre explicite suivi de `W`, `Wp`, `kW` ou `kWp` est présent dans le nom ou la description. `kWh` n’est pas interprété comme une puissance. À défaut, la valeur technique 0 signifie « non renseigné » et le site doit masquer son badge de puissance.
 - Le produit actif devient visible (`isApproved: true`). Un produit désactivé est conservé sur le site mais dépublié (`isApproved: false`).
 - La dernière photo produit ERP (JPEG ou PNG) est envoyée avec une identité Cloudinary stable. Une photo inchangée n’est pas renvoyée.
+- Le dernier document PDF du produit est envoyé de la même façon et apparaît sur la fiche du site. Un PDF inchangé n’est pas renvoyé. La migration `20270116_product_technical_sheet` doit avoir été appliquée à la base de l’ERP (`npm run prisma:deploy`).
 - Un produit actif sans prix de vente en vigueur bloque la prévalidation du cycle avant toute écriture.
 
 ## Reprise après erreur et doublons

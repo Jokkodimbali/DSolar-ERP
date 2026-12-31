@@ -916,6 +916,12 @@
   background: #f8faf9;
 }
 
+.products-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .products-upload-action {
   position: relative;
   display: inline-flex;
@@ -1086,7 +1092,9 @@
 
   .products-form-actions > button,
   .products-price-heading > button,
-  .products-photo-panel > label {
+  .products-photo-panel > label,
+  .products-sheet-actions > * {
+    flex: 1 1 100%;
     width: 100%;
   }
 

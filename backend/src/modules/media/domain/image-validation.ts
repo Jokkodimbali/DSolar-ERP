@@ -2,6 +2,15 @@ import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { ImageMime } from '../application/image.port';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_SHEET_BYTES = 4 * 1024 * 1024;
+
+export function validateSheet(data: Buffer | undefined): 'application/pdf' {
+  if (!data?.length) throw new BadRequestException('Sélectionnez un fichier PDF à téléverser.');
+  if (data.length > MAX_SHEET_BYTES) throw new PayloadTooLargeException('Le PDF ne doit pas dépasser 4 Mo.');
+  if (data.toString('latin1', 0, 5) !== '%PDF-' || !data.subarray(-1024).includes('%%EOF'))
+    throw new BadRequestException('Fichier invalide. Seuls les fichiers PDF sont acceptés.');
+  return 'application/pdf';
+}
 
 export function validateImage(data: Buffer | undefined): ImageMime {
   if (!data?.length) throw new BadRequestException('Sélectionnez une image à téléverser.');

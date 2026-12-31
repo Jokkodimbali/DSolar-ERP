@@ -16,13 +16,14 @@ import { AccessGuard, RequirePermissions } from '../../identity/presentation/acc
 import { AuthenticatedOnly } from '../../identity/presentation/route-policy';
 import { CurrentUserId } from '../../identity/presentation/current-user.decorator';
 import { ImageService } from '../application/image.service';
-import { MAX_IMAGE_BYTES } from '../domain/image-validation';
+import { MAX_IMAGE_BYTES, MAX_SHEET_BYTES } from '../domain/image-validation';
 
 interface UploadedImage {
   buffer: Buffer;
 }
 
 const uploadLimits = { limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 } };
+const sheetLimits = { limits: { fileSize: MAX_SHEET_BYTES, files: 1, fields: 0, parts: 1 } };
 
 @ApiTags('Images')
 @ApiBearerAuth()
@@ -75,6 +76,25 @@ export class ImageController {
   @RequirePermissions('products.read')
   latest(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.images.latestProduct(actorId, id);
+  }
+
+  @Post('products/:id/sheet')
+  @RequirePermissions('products.manage')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', sheetLimits))
+  @SuccessMessage('Document PDF téléversé avec succès.')
+  sheet(
+    @CurrentUserId() actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: UploadedImage,
+  ) {
+    return this.images.uploadSheet(actorId, id, file?.buffer);
+  }
+
+  @Get('products/:id/sheet')
+  @RequirePermissions('products.read')
+  latestSheet(@CurrentUserId() actorId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.images.latestSheet(actorId, id);
   }
 
   @Get('images/:id')

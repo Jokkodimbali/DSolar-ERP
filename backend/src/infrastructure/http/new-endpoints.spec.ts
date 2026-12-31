@@ -156,6 +156,28 @@ describe('Contrats HTTP des notifications et images', () => {
       .expect(400);
     expect(images.save).not.toHaveBeenCalled();
   });
+  it('reçoit la fiche technique PDF d’un produit avec le droit de gérer les produits', async () => {
+    const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+    const url = '/api/v1/media/products/' + imageId + '/sheet';
+    const send = (file: Buffer) =>
+      request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', 'Bearer test')
+        .attach('file', file, 'fiche.pdf');
+    users.findAccessById.mockResolvedValue({ ...user, permissions: ['products.read'] });
+    await send(pdf).expect(403);
+    users.findAccessById.mockResolvedValue(user);
+    await send(png).expect(400);
+    expect(images.save).not.toHaveBeenCalled();
+    await send(pdf).expect(201);
+    expect(images.save).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({ kind: 'PRODUCT_SHEET', productId: imageId, mimeType: 'application/pdf' }),
+    );
+    images.latestProduct.mockResolvedValue(null);
+    await request(app.getHttpServer()).get(url).set('Authorization', 'Bearer test').expect(200);
+    expect(images.latestProduct).toHaveBeenCalledWith(actor, imageId, 'PRODUCT_SHEET');
+  });
   it('retourne les octets et le type MIME du fichier authentifié', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/media/images/' + imageId)

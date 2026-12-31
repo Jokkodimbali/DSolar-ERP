@@ -385,6 +385,96 @@ test('transmet le taux de TVA au site qui déclare l’accepter', async () => {
   );
 });
 
+const sheetBytes = Buffer.from('%PDF-1.4\n%%EOF\n');
+const sheetPublicId = `erp-sheets/erp-sheet-${makeProduct().id}`;
+const sheetUrl = `https://res.cloudinary.com/demo/image/upload/v7/${sheetPublicId}.pdf`;
+
+async function syncWithSheet(healthBody, publishedLogs = []) {
+  const product = makeProduct({
+    imageAssets: [{ id: 'sheet-id', kind: 'PRODUCT_SHEET', mimeType: 'application/pdf' }],
+  });
+  const prisma = makePrisma(product);
+  prisma.imageAsset.findUnique = async () => ({ mimeType: 'application/pdf', data: sheetBytes });
+  prisma.auditLog.findMany = async () => publishedLogs;
+  const paths = [];
+  let body;
+  global.fetch = async (url, init) => {
+    const { pathname, hostname } = new URL(String(url));
+    paths.push(pathname);
+    const reply = (data) =>
+      new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (pathname.endsWith('/auth/login')) return reply({ accessToken: 'test-token' });
+    if (pathname.endsWith('/health')) return reply(healthBody);
+    if (pathname.endsWith(`/cloudinary/signature/erp-sheet/${product.id}`))
+      return reply({
+        cloudName: 'demo',
+        apiKey: 'key',
+        signature: 'sig',
+        publicId: sheetPublicId,
+        timestamp: 1,
+        overwrite: true,
+        access_mode: 'public',
+      });
+    if (hostname === 'api.cloudinary.com')
+      return reply({
+        resource_type: 'image',
+        type: 'upload',
+        public_id: sheetPublicId,
+        version: 7,
+        secure_url: sheetUrl,
+      });
+    body = JSON.parse(init.body);
+    return reply({ id: product.id });
+  };
+  await synchronize(prisma, {
+    now: new Date('2026-12-11T12:00:00.000Z'),
+    apiBaseUrl: 'https://site.test/api',
+    adminEmail: 'admin@example.test',
+    adminPassword: 'secret',
+  });
+  const published = prisma.auditWrites.find((write) => write.data.action === 'CATALOG_PRODUCT_PUBLISHED');
+  return { body, paths, published: published?.data.payload };
+}
+
+test('envoie la fiche technique au site qui déclare l’accepter', async () => {
+  const { body, published } = await syncWithSheet({ ready: true, version: 1, sheets: true });
+  assert.equal(body.pdfUrl, sheetUrl);
+  assert.equal(published.sheetUrl, sheetUrl);
+});
+
+test('ne renvoie pas une fiche inchangée', async () => {
+  const sheetSha256 = require('node:crypto').createHash('sha256').update(sheetBytes).digest('hex');
+  const { body, paths } = await syncWithSheet({ ready: true, version: 1, sheets: true }, [
+    { entityId: makeProduct().id, payload: { sheetSha256, sheetUrl } },
+  ]);
+  assert.equal(body.pdfUrl, sheetUrl);
+  assert.equal(
+    paths.some((path) => path.includes('/signature/')),
+    false,
+  );
+});
+
+test('n’envoie pas de fiche à un site pas encore mis à jour', async () => {
+  const { body, paths } = await syncWithSheet({ ready: true, version: 1 });
+  assert.equal(Object.hasOwn(body, 'pdfUrl'), false);
+  assert.equal(
+    paths.some((path) => path.includes('/signature/')),
+    false,
+  );
+});
+
+test('une fiche PDF n’est jamais prise pour la photo', () => {
+  const sheet = { id: 'sheet-id', kind: 'PRODUCT_SHEET', mimeType: 'application/pdf' };
+  const photo = { id: 'photo-id', kind: 'PRODUCT_PHOTO', mimeType: 'image/png' };
+  const built = buildSiteProduct(
+    makeProduct({ imageAssets: [sheet, photo] }),
+    '18.0000',
+    new Date('2026-12-11T12:00:00.000Z'),
+  );
+  assert.equal(built.image.id, 'photo-id');
+  assert.equal(built.sheet.id, 'sheet-id');
+});
+
 test('n’envoie pas le taux de TVA à un site pas encore mis à jour', async () => {
   const body = await payloadSentTo({ ready: true, version: 1 });
   assert.equal(Object.hasOwn(body, 'taxRate'), false);
