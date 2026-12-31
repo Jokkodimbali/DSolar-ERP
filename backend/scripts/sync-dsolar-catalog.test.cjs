@@ -11,6 +11,7 @@ const {
   expectedTaxRate,
   INTERVAL_MS,
   normalizeSiteCategory,
+  parseFamilyFilter,
   requestJson,
   synchronize,
   uploadProductImage,
@@ -71,6 +72,16 @@ test('applique la règle fiscale automatique 0 % / 18 % par produit', () => {
   assert.equal(expectedTaxRate('Support de fixation', null), 0);
   assert.equal(expectedTaxRate('Control Box batterie haute tension', 'Batteries'), 18);
   assert.equal(expectedTaxRate('Pompe solaire', 'Pompes solaires'), 18);
+});
+
+test('valide le filtre de familles et refuse les familles inconnues', () => {
+  assert.deepEqual([...parseFamilyFilter(' agricultural, plumbing, electricity ')], [
+    'agricultural',
+    'plumbing',
+    'electricity',
+  ]);
+  assert.equal(parseFamilyFilter(''), null);
+  assert.throws(() => parseFamilyFilter('solar,other'), /DSOLAR_CATALOG_FAMILIES/);
 });
 
 test('prépare une fiche stable, TTC et dépublie les produits inactifs', () => {
@@ -287,6 +298,34 @@ test('le mode dry-run valide les produits sans appeler l’API', async () => {
   const result = await synchronize(prisma, { dryRun: true, now: new Date('2026-12-11T12:00:00.000Z') });
   assert.deepEqual(result, { skipped: false, dryRun: true, total: 1 });
   assert.equal(prisma.auditWrites.length, 0);
+});
+
+test('le filtre non solaire exclut les articles solaires avant le contrôle TVA', async () => {
+  const solarWithUnconfirmedTax = makeProduct({
+    name: 'Batterie solaire 5,12 kWh',
+    category: { name: 'Batteries solaires' },
+    taxRegime: { rate: '18.0000', validFrom: null, validTo: null },
+  });
+  const result = await synchronize(makePrisma(solarWithUnconfirmedTax), {
+    dryRun: true,
+    families: 'agricultural,plumbing,electricity',
+    now: new Date('2026-12-11T12:00:00.000Z'),
+  });
+  assert.deepEqual(result, { skipped: false, dryRun: true, total: 0 });
+});
+
+test('le filtre de familles valide les articles plomberie sélectionnés', async () => {
+  const plumbing = makeProduct({
+    name: 'Tuyau PVC 25 mm',
+    category: { name: 'Matériel plomberie' },
+    taxRegime: { rate: '18.0000', validFrom: null, validTo: null },
+  });
+  const result = await synchronize(makePrisma(plumbing), {
+    dryRun: true,
+    families: ['agricultural', 'plumbing', 'electricity'],
+    now: new Date('2026-12-11T12:00:00.000Z'),
+  });
+  assert.deepEqual(result, { skipped: false, dryRun: true, total: 1 });
 });
 
 test('une fiche active sans prix bloque avant toute requête au site', async () => {

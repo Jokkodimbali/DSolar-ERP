@@ -11,6 +11,7 @@ const FAMILY_BY_ROOT_CODE = new Map([
   ['DSOLAR-FAMILY-PLUMBING', 'plumbing'],
   ['DSOLAR-FAMILY-ELECTRICITY', 'electricity'],
 ]);
+const SUPPORTED_FAMILIES = new Set(FAMILY_BY_ROOT_CODE.values());
 // Un peu moins que la période du cron (6 h) : le cycle précédent est horodaté après son démarrage.
 const INTERVAL_MS = 5.5 * 60 * 60 * 1000;
 const SITE_LOGIN_TIMEOUT_MS = 90_000;
@@ -139,6 +140,19 @@ function familyForProduct(product, categories) {
   if (/(electric|cable|wire|disjonct|breaker|interrupteur|prise|ampoule|luminaire|eclairage)/.test(label))
     return 'electricity';
   return 'solar';
+}
+
+function parseFamilyFilter(value) {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return null;
+  const values = Array.isArray(value) ? value : String(value).split(',');
+  const families = [...new Set(values.map((item) => String(item).trim().toLowerCase()).filter(Boolean))];
+  const unsupported = families.filter((family) => !SUPPORTED_FAMILIES.has(family));
+  if (!families.length || unsupported.length) {
+    throw new Error(
+      'DSOLAR_CATALOG_FAMILIES doit contenir uniquement solar, agricultural, plumbing ou electricity.',
+    );
+  }
+  return new Set(families);
 }
 
 function isTaxRegimeCurrent(regime, now) {
@@ -573,6 +587,7 @@ async function synchronize(prisma, options = {}) {
   const now = options.now ?? new Date();
   const dryRun = options.dryRun ?? hasFlag('--dry-run');
   const force = options.force ?? hasFlag('--force');
+  const familyFilter = parseFamilyFilter(options.families ?? process.env.DSOLAR_CATALOG_FAMILIES);
   const apiBaseUrl = options.apiBaseUrl ?? process.env.DSOLAR_SITE_API_URL;
   const adminEmail = options.adminEmail ?? process.env.DSOLAR_SITE_ADMIN_EMAIL;
   const adminPassword = options.adminPassword ?? process.env.DSOLAR_SITE_ADMIN_PASSWORD;
@@ -591,7 +606,9 @@ async function synchronize(prisma, options = {}) {
     readProducts(prisma, now),
     prisma.companySettings.findFirst({ orderBy: { revision: 'desc' }, select: { defaultTaxRate: true } }),
   ]);
-  const entries = await validateProducts(products, settings?.defaultTaxRate ?? null, now);
+  const scopedProducts = familyFilter ? products.filter((product) => familyFilter.has(product.family)) : products;
+  if (familyFilter) console.log(`Synchronisation limitée aux familles : ${[...familyFilter].join(', ')}.`);
+  const entries = await validateProducts(scopedProducts, settings?.defaultTaxRate ?? null, now);
   if (dryRun) {
     console.log(`Prévalidation réussie : ${entries.length} produit(s), aucune écriture effectuée.`);
     return { skipped: false, dryRun: true, total: entries.length };
@@ -772,6 +789,7 @@ module.exports = {
   extractWattage,
   normalizeSiteCategory,
   expectedTaxRate,
+  parseFamilyFilter,
   requestJson,
   synchronize,
   uploadProductImage,
