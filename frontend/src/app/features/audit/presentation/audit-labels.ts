@@ -4,6 +4,11 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
     'Produit importé depuis le site D-Solar',
     'a importé un produit depuis le site D-Solar',
   ],
+  CATALOG_PRODUCT_PUBLISHED: ['Produit publié sur le site', 'a publié un produit sur le site'],
+  CATALOG_SYNC_PARTIAL: [
+    'Synchronisation du catalogue incomplète',
+    'n’a synchronisé qu’une partie du catalogue',
+  ],
   CATALOG_SYNC_COMPLETED: [
     'Synchronisation du catalogue terminée',
     'a terminé la synchronisation du catalogue',
