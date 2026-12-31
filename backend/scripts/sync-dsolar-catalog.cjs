@@ -7,6 +7,7 @@ const { PrismaClient } = require('@prisma/client');
 const SOURCE = 'dsolar-erp-to-site';
 const FAMILY_BY_ROOT_CODE = new Map([
   ['DSOLAR-FAMILY-SOLAR', 'solar'],
+  ['SOLAR', 'solar'],
   ['DSOLAR-FAMILY-AGRICULTURE', 'agricultural'],
   ['DSOLAR-FAMILY-PLUMBING', 'plumbing'],
   ['DSOLAR-FAMILY-ELECTRICITY', 'electricity'],
