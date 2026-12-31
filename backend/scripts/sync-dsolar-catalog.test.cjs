@@ -349,3 +349,37 @@ test('les relances réutilisent le même PUT et le même UUID ERP', async () => 
     2,
   );
 });
+
+async function payloadSentTo(healthBody) {
+  const product = makeProduct();
+  let body;
+  global.fetch = async (url, init) => {
+    const { pathname } = new URL(String(url));
+    const reply = (data) =>
+      new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (pathname.endsWith('/auth/login')) return reply({ accessToken: 'test-token' });
+    if (pathname.endsWith('/health')) return reply(healthBody);
+    body = JSON.parse(init.body);
+    return reply({ id: product.id });
+  };
+  await synchronize(makePrisma(product), {
+    now: new Date('2026-12-11T12:00:00.000Z'),
+    apiBaseUrl: 'https://site.test/api',
+    adminEmail: 'admin@example.test',
+    adminPassword: 'secret',
+  });
+  return body;
+}
+
+test('transmet le taux de TVA au site qui déclare l’accepter', async () => {
+  const body = await payloadSentTo({ ready: true, version: 1, taxRate: true });
+  assert.equal(
+    body.taxRate,
+    buildSiteProduct(makeProduct(), '18.0000', new Date('2026-12-11T12:00:00.000Z')).taxRate,
+  );
+});
+
+test('n’envoie pas le taux de TVA à un site pas encore mis à jour', async () => {
+  const body = await payloadSentTo({ ready: true, version: 1 });
+  assert.equal(Object.hasOwn(body, 'taxRate'), false);
+});

@@ -19,7 +19,7 @@ Documentation du backend NestJS (84 modèles Prisma, 259 routes HTTP), alignée 
 | [09 — Installation et exploitation](09-exploitation.md)  | Configuration, démarrage, déploiement, sauvegardes         |
 | [10 — Tests et maintenance](10-tests-maintenance.md)     | CI, suites, évolution sûre                                 |
 | [Sécurité de la base](database-security.md)              | Procédure détaillée des privilèges PostgreSQL              |
-| [Synchronisation du site D-Solar](dsolar-site-sync.md)   | Envoi du catalogue ERP vers le site, toutes les 6 heures   |
+| [Liaison avec le site D-Solar](dsolar-site-sync.md)      | Catalogue envoyé au site, commandes reçues du site         |
 | [Données de démonstration](demo-data.md)                 | Jeux de données `seed:demo` et `seed:business-demo`        |
 
 ## Source de vérité

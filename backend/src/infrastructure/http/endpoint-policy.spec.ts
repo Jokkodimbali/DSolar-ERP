@@ -5,6 +5,7 @@ import { ExecutionContext, RequestMethod } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { MetadataScanner, Reflector } from '@nestjs/core';
 import { AccessGuard } from '../../modules/identity/presentation/access.guard';
+import { SiteKeyGuard } from '../../modules/sales/presentation/site-key.guard';
 import { LoginRateLimitGuard } from '../../modules/identity/presentation/login-rate-limit.guard';
 import { RoutePolicyGuard } from '../../modules/identity/presentation/route-policy.guard';
 import { AUTHENTICATED_ONLY, PUBLIC_ROUTE } from '../../modules/identity/presentation/route-policy';
@@ -61,6 +62,8 @@ describe('Inventaire automatique des routes du backend', () => {
           if (reflector.get(PUBLIC_ROUTE, handler)) {
             publicRoutes.push(label);
             if (path.startsWith('auth/')) expect(guards).toContain(LoginRateLimitGuard);
+            // Routes du site : publiques pour Passport, fermées par la clé partagée.
+            if (path.startsWith('integrations/')) expect(guards).toContain(SiteKeyGuard);
           } else {
             expect(guards).toContain(AccessGuard);
             if (reflector.get(AUTHENTICATED_ONLY, handler)) identityRoutes.push(label);
@@ -71,12 +74,15 @@ describe('Inventaire automatique des routes du backend', () => {
     expect(count).toBeGreaterThan(100);
     expect(publicRoutes.sort()).toEqual([
       'GET /health',
+      'GET /integrations/site/orders/:reference',
+      'GET /integrations/site/orders/:reference/document',
       'POST /auth/browser/login',
       'POST /auth/browser/logout',
       'POST /auth/browser/refresh',
       'POST /auth/login',
       'POST /auth/logout',
       'POST /auth/refresh',
+      'POST /integrations/site/orders',
     ]);
     expect(identityRoutes).toEqual([
       'GET /auth/me',

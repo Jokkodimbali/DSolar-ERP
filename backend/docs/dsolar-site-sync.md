@@ -1,17 +1,22 @@
-# Synchronisation du catalogue ERP vers le site
+# Liaison entre l’ERP et le site public
 
-L’ERP est la source de vérité. Le cron Render pousse le catalogue vers le site toutes les 6 heures et relance les cycles incomplets au prochain passage.
+L’ERP est la source de vérité. Deux échanges le relient au site :
+
+- **Catalogue, de l’ERP vers le site** : le cron Render pousse les produits toutes les 6 heures et relance les cycles incomplets au prochain passage.
+- **[Commandes](#commandes-du-site), du site vers l’ERP** : chaque commande devient aussitôt un devis proforma émis. Le client télécharge sur le site le devis, puis la facture de l’ERP.
 
 ## Contrat requis côté site
 
 Le job reste volontairement en échec fermé tant que ces routes ne sont pas déployées. Il ne retombe jamais sur `POST /api/products`, qui crée un identifiant aléatoire et pourrait créer des doublons après une réponse réseau perdue.
 
 - `POST /api/auth/login` : connexion admin existante, renvoie `accessToken`.
-- `GET /api/products/integrations/erp/health` : route admin, renvoie `{ "ready": true, "version": 1 }`.
+- `GET /api/products/integrations/erp/health` : route admin, renvoie `{ "ready": true, "version": 1, "taxRate": true }`. Le champ `taxRate` indique que le site accepte le taux de TVA ; sans lui, l’ERP ne l’envoie pas.
 - `PUT /api/products/integrations/erp/:erpProductId` : route admin d’upsert, avec une contrainte unique sur `Product.id`. `erpProductId` est l’UUID du produit ERP et devient l’identifiant du produit site. Une répétition du même `PUT` met à jour la même ligne. La réponse doit contenir `id` égal à `erpProductId`. Le DTO dédié accepte le SKU ERP, les noms jusqu’à 200 caractères et les descriptions vides jusqu’à 200 000 caractères. Le SKU est unique côté site.
 - `GET /api/cloudinary/signature/erp-product/:erpProductId` : route admin qui signe l’envoi image avec le `public_id` stable `erp-products/erp-product-${erpProductId}` et `overwrite: true`. Le préfixe est inclus dans le public ID pour ne pas dépendre du mode de dossiers Cloudinary. Un nouvel envoi remplace l’image du même produit au lieu d’en créer une seconde. Le contrat accepte seulement JPEG/PNG et une image de 2 Mio maximum, comme l’ERP.
 
-Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `family` (`solar`, `agricultural`, `plumbing` ou `electricity`), `price` TTC, `wattage`, `stock`, `imageUrl` nullable et `isApproved`. La famille vient de la racine de catégorie ERP et alimente les sections publiques du catalogue. `pdfUrl` et `specs`, qui restent gérés sur le site, sont omis par l’ERP afin de ne pas effacer les enrichissements propres au site. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
+Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `category`, `family` (`solar`, `agricultural`, `plumbing` ou `electricity`), `price` TTC, `wattage`, `stock`, `imageUrl` nullable, `isApproved` et `taxRate` (0 ou 18, conservé avec chaque ligne de commande). La famille vient de la racine de catégorie ERP et alimente les sections publiques du catalogue. `pdfUrl` et `specs` sont omis par l’ERP : les valeurs déjà présentes sur le site sont conservées, mais plus aucun écran ne permet de les modifier. Le handler ne doit pas émettre un nouvel événement « produit créé » lors d’une mise à jour.
+
+Le site n’a plus d’écran ni de route pour créer, modifier ou supprimer un produit : seul ce `PUT` écrit dans son catalogue.
 
 ## Mapping de données
 
@@ -19,7 +24,7 @@ Le DTO d’upsert accepte `sku`, `name`, `description` (vide autorisé), `catego
 - Toutes les familles de produits sont synchronisées. La catégorie détaillée reste le filtre de catégorie ; la famille ERP alimente les sections Solaire, Agricole, Plomberie et Électricité du catalogue public.
 - `ProductPrice.salePrice` est HT. Le cron ajoute le régime fiscal du produit (ou le taux par défaut valide de l’entreprise) et accepte uniquement 0 % ou 18 %.
 - La prévalidation vérifie aussi que le régime affecté respecte la règle automatique : batteries, panneaux, régulateurs et supports à 0 % ; autres références à 18 % ; « Control Box » à 18 %. Un produit incohérent bloque le cycle avant tout envoi.
-- Le stock publié est la somme des quantités disponibles dans les magasins actifs, arrondie à l’entier inférieur et jamais négative.
+- Le stock publié est la somme des quantités disponibles dans les magasins actifs, arrondie à l’entier inférieur et jamais négative. Le site en retire les quantités de ses commandes dont le devis n’est pas encore validé.
 - La puissance est extraite seulement lorsqu’un nombre explicite suivi de `W`, `Wp`, `kW` ou `kWp` est présent dans le nom ou la description. `kWh` n’est pas interprété comme une puissance. À défaut, la valeur technique 0 signifie « non renseigné » et le site doit masquer son badge de puissance.
 - Le produit actif devient visible (`isApproved: true`). Un produit désactivé est conservé sur le site mais dépublié (`isApproved: false`).
 - La dernière photo produit ERP (JPEG ou PNG) est envoyée avec une identité Cloudinary stable. Une photo inchangée n’est pas renvoyée.
@@ -33,7 +38,48 @@ Chaque produit réussi est journalisé dans `AuditLog`. Le cycle n’est marqué
 
 Le seed du catalogue public conserve les identifiants du site comme `Product.id` dans l’ERP ; ces fiches retrouvent donc la même ligne distante. Une fiche créée séparément sur le site avec un autre UUID ne peut pas être rapprochée automatiquement par nom : elle doit être rapprochée une seule fois avant activation du cron. Le job ne fusionne jamais deux produits sur la seule base d’un nom ressemblant.
 
-## Variables Render
+## Commandes du site
+
+Les routes suivantes, sous `/api/v1`, exigent l’en-tête `x-site-key`. Seul le serveur du site les appelle.
+
+- `POST /integrations/site/orders` : reçoit `siteOrderId`, `customer` (`name`, `email`, `phone`, `address`) et `lines` (`sku`, `quantity`, `unitPriceTtc`). L’ERP vérifie le prix et le stock de chaque ligne, puis crée et émet un devis proforma. Répéter la requête avec le même `siteOrderId` renvoie le devis déjà créé.
+- `GET /integrations/site/orders/:reference` : renvoie l’état de la commande.
+- `GET /integrations/site/orders/:reference/document` : renvoie le PDF du devis, puis celui de la facture dès qu’elle est émise.
+
+La réponse contient `reference`, `number` (numéro du devis), `status`, `reserved` et `invoiceNumber`. Seuls les devis venus du site sont consultables avec cette clé.
+
+**Client** : une fiche existante est reprise si le nom concorde, ainsi que l’e-mail ou le téléphone. Sinon une nouvelle fiche est créée : l’e-mail saisi sur le site n’est pas vérifié, et le devis affiche les coordonnées de la fiche.
+
+**Suite du traitement** : un vendeur ouvre le devis dans **Ventes → Devis proforma**, le valide, livre et facture comme pour toute autre vente. Le site relit l’état toutes les 10 minutes et à l’ouverture de « Mes commandes » :
+
+| Dans l’ERP                                   | Statut sur le site |
+| -------------------------------------------- | ------------------ |
+| Devis émis, ou commande validée et non payée | En attente         |
+| Commande payée, pas encore livrée            | Payée              |
+| Livraison partielle                          | Expédiée           |
+| Livraison complète                           | Livrée             |
+| Devis ou commande annulé                     | Annulée            |
+
+**Stock** : un devis émis ne réserve rien. La réservation a lieu à la validation. D’ici là, une vente en magasin peut prendre le même article. Un devis du site n’a pas de date de validité : si la vente ne se fait pas, annulez-le, sinon le site continue de retirer ces articles du stock affiché.
+
+### Refus et pannes
+
+- **Prix ou stock refusé (`409`)** : le site annule la commande et affiche la raison au client. Après un changement de prix dans l’ERP, les commandes du produit sont refusées jusqu’à la synchronisation suivante du catalogue.
+- **ERP injoignable, clé invalide ou `SITE_ACTOR_EMAIL` sans administrateur actif** : le site annule la commande et invite le client à réessayer.
+- **Réponse perdue après la création du devis** : le site annule la commande, mais le devis reste dans l’ERP. Si le client recommence, il y aura deux devis. Avant de valider un devis du site, vérifiez qu’il n’en existe pas un second, identique, pour le même client.
+
+### Variables
+
+| Où          | Variable           | Valeur                                                                            |
+| ----------- | ------------------ | --------------------------------------------------------------------------------- |
+| API ERP     | `SITE_API_KEY`     | Clé secrète de 32 caractères au moins. Sans elle, l’accès reste fermé.            |
+| API ERP     | `SITE_ACTOR_EMAIL` | E-mail d’un compte administrateur actif. Les devis du site sont créés en son nom. |
+| API du site | `ERP_SITE_KEY`     | Même valeur que `SITE_API_KEY`.                                                   |
+| API du site | `ERP_API_URL`      | Adresse de l’API ERP, terminée par `/api/v1`.                                     |
+
+Mettez l’ERP en ligne avant le site : sans ces routes, le site refuse toutes les commandes.
+
+## Variables Render du catalogue
 
 Le service `dsolar-catalog-sync` doit recevoir `DATABASE_URL`, `DSOLAR_SITE_API_URL`, `DSOLAR_SITE_ADMIN_EMAIL` et `DSOLAR_SITE_ADMIN_PASSWORD`. Les deux derniers sont des secrets et ne doivent jamais être commités. Sur un service Render déjà créé, les entrées Blueprint `sync: false` ne remplissent pas rétroactivement les valeurs : elles doivent être ajoutées dans l’environnement du service puis appliquées par un déploiement.
 

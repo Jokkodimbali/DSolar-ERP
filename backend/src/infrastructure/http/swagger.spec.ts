@@ -30,13 +30,13 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
     expect(swaggerEnabled({ NODE_ENV: 'production', ENABLE_SWAGGER: 'true' })).toBe(false);
     expect(swaggerEnabled({ ENABLE_SWAGGER: 'true' })).toBe(false);
   });
-  it('décrit toutes les routes et exige Bearer hors des sept routes publiques', () => {
+  it('décrit toutes les routes et exige Bearer hors des routes publiques et du site', () => {
     const operations = Object.entries(doc.paths).flatMap(([path, item]) =>
       (['get', 'post', 'put', 'patch', 'delete'] as const).flatMap((method) =>
         item[method] ? [{ path, method, operation: item[method] }] : [],
       ),
     );
-    expect(operations).toHaveLength(259);
+    expect(operations).toHaveLength(262);
     expect(doc.paths['/api/v1/accounting/vat/monthly']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-records/tickets']?.get).toBeDefined();
     expect(doc.paths['/api/v1/sales-records/archives/{id}/pdf']?.get).toBeDefined();
@@ -68,12 +68,15 @@ describe('Documentation OpenAPI DSolar-ERP', () => {
         .sort(),
     ).toEqual([
       'get /api/v1/health',
+      'get /api/v1/integrations/site/orders/{reference}',
+      'get /api/v1/integrations/site/orders/{reference}/document',
       'post /api/v1/auth/browser/login',
       'post /api/v1/auth/browser/logout',
       'post /api/v1/auth/browser/refresh',
       'post /api/v1/auth/login',
       'post /api/v1/auth/logout',
       'post /api/v1/auth/refresh',
+      'post /api/v1/integrations/site/orders',
     ]);
     expect(operations.every((row) => row.operation.summary && row.operation.responses['500'])).toBe(true);
     expect(doc.components?.securitySchemes?.bearer).toMatchObject({ type: 'http', scheme: 'bearer' });
