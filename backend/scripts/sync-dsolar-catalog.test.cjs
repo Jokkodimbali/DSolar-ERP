@@ -243,10 +243,15 @@ test('refuse toute écriture si le site ne déclare pas le contrat idempotent', 
   );
 });
 
-function makePrisma(product) {
+function makePrisma(product, categoryRows = []) {
   const auditWrites = [];
   return {
     auditWrites,
+    category: {
+      async findMany() {
+        return categoryRows;
+      },
+    },
     product: {
       async findMany() {
         return product ? [product] : [];
@@ -311,6 +316,24 @@ test('le filtre non solaire exclut les articles solaires avant le contrôle TVA'
     families: 'agricultural,plumbing,electricity',
     now: new Date('2026-12-11T12:00:00.000Z'),
   });
+  assert.deepEqual(result, { skipped: false, dryRun: true, total: 0 });
+});
+
+test('une catégorie SOLAR explicite prime sur le mot câble dans le nom', async () => {
+  const solarCable = makeProduct({
+    name: 'Câble solaire 6 mm² (mètre)',
+    categoryId: 'solar-category',
+    category: { name: 'Énergie solaire' },
+    taxRegime: { rate: '18.0000', validFrom: null, validTo: null },
+  });
+  const result = await synchronize(
+    makePrisma(solarCable, [{ id: 'solar-category', parentId: null, code: 'SOLAR' }]),
+    {
+      dryRun: true,
+      families: 'agricultural,plumbing,electricity',
+      now: new Date('2026-12-11T12:00:00.000Z'),
+    },
+  );
   assert.deepEqual(result, { skipped: false, dryRun: true, total: 0 });
 });
 
