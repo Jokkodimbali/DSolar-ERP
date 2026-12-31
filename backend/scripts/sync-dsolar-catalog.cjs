@@ -11,7 +11,8 @@ const FAMILY_BY_ROOT_CODE = new Map([
   ['DSOLAR-FAMILY-PLUMBING', 'plumbing'],
   ['DSOLAR-FAMILY-ELECTRICITY', 'electricity'],
 ]);
-const INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Un peu moins que la période du cron (6 h) : le cycle précédent est horodaté après son démarrage.
+const INTERVAL_MS = 5.5 * 60 * 60 * 1000;
 const SITE_LOGIN_TIMEOUT_MS = 90_000;
 const PAGE_SIZE = 100;
 // Keep the publisher aligned with the ERP media upload boundary (2 MiB).
@@ -84,12 +85,15 @@ function calculateAvailableStock(stocks) {
 }
 
 function extractWattage(name, description = '') {
-  const expression = /(\d+(?:[.,]\d+)?)\s*(kWp?|Wp?)\b/i;
+  // « 2 200 W » et « 10.000 Wc » : un groupe de trois chiffres est un séparateur de milliers.
+  const expression = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*(kW[pc]?|W[pc]?)\b/i;
   for (const text of [name, description]) {
     const match = expression.exec(String(text ?? ''));
     if (!match) continue;
-    const magnitude = Number(match[1].replace(',', '.'));
     const multiplier = /^k/i.test(match[2]) ? 1_000 : 1;
+    let digits = match[1].replace(/\s/g, '');
+    if (multiplier === 1 && /^\d{1,3}[.,]\d{3}$/.test(digits)) digits = digits.replace(/[.,]/, '');
+    const magnitude = Number(digits.replace(',', '.'));
     const watts = Math.round(magnitude * multiplier);
     if (Number.isSafeInteger(watts) && watts > 0 && watts <= 2_147_483_647) return watts;
   }
@@ -562,7 +566,7 @@ async function synchronize(prisma, options = {}) {
     select: { createdAt: true },
   });
   if (lastRun && now.getTime() - lastRun.createdAt.getTime() < INTERVAL_MS && !force && !dryRun) {
-    console.log('Synchronisation ignorée : le dernier cycle complet date de moins de 6 heures.');
+    console.log('Synchronisation ignorée : le dernier cycle complet date de moins de 5 h 30.');
     return { skipped: true };
   }
 

@@ -69,7 +69,11 @@ export class SiteOrdersService {
     if (known) return this.status(known.entityId);
     const lines = await this.pricedLines(input);
     const customerId = await this.customerId(input.customer, actorId);
-    const created = (await this.proformas.create({ customerId, lines }, actorId)) as { id: string };
+    const created = (await this.proformas.create({ customerId, lines }, actorId)) as {
+      id: string;
+      number: string;
+      total: { toString(): string };
+    };
     await this.proformas.issue(created.id, actorId);
     await this.prisma.auditLog.create({
       data: {
@@ -77,7 +81,13 @@ export class SiteOrdersService {
         action: RECEIVED,
         entityType: 'Proforma',
         entityId: created.id,
-        payload: { siteOrderId: input.siteOrderId },
+        // Client, numéro et montant composent la notification envoyée aux administrateurs.
+        payload: {
+          siteOrderId: input.siteOrderId,
+          customer: input.customer.name.trim(),
+          number: created.number,
+          amount: String(created.total),
+        },
       },
     });
     return this.status(created.id);
@@ -88,7 +98,7 @@ export class SiteOrdersService {
     const skus = input.lines.map((line) => line.sku);
     if (new Set(skus).size !== skus.length) throw new BadRequestException('Produit en double.');
     const now = new Date();
-    const [products, settings] = await Promise.all([
+    const [products, settings, firstStore] = await Promise.all([
       this.prisma.product.findMany({
         where: { sku: { in: skus }, active: true },
         include: {
@@ -102,6 +112,11 @@ export class SiteOrdersService {
         },
       }),
       this.prisma.companySettings.findFirst({ orderBy: { revision: 'desc' } }),
+      this.prisma.store.findFirst({
+        where: { status: 'ACTIVE' },
+        orderBy: { code: 'asc' },
+        select: { id: true },
+      }),
     ]);
     return input.lines.flatMap((line) => {
       const product = products.find((item) => item.sku === line.sku);
@@ -119,22 +134,26 @@ export class SiteOrdersService {
         throw new ConflictException(
           `Le prix de « ${product.name} » a changé. Il sera mis à jour sur le site sous peu.`,
         );
+      const lineFrom = (storeId: string, quantity: number) => ({
+        productId: product.id,
+        storeId,
+        quantity,
+        unitPrice: price.salePrice.toNumber(),
+        discount: 0,
+        taxRate: taxRate.toNumber(),
+      });
       let remaining = line.quantity;
       const split = [];
       for (const stock of product.stocks) {
         const available = Math.floor(stock.quantity.minus(stock.reserved).toNumber());
         const quantity = Math.min(available, remaining);
         if (quantity <= 0) continue;
-        split.push({
-          productId: product.id,
-          storeId: stock.storeId,
-          quantity,
-          unitPrice: price.salePrice.toNumber(),
-          discount: 0,
-          taxRate: taxRate.toNumber(),
-        });
+        split.push(lineFrom(stock.storeId, quantity));
         remaining -= quantity;
       }
+      // Épuisé partout : le devis part quand même, à honorer au réassort.
+      const backorderStore = product.stocks[0]?.storeId ?? firstStore?.id;
+      if (!split.length && backorderStore) return [lineFrom(backorderStore, line.quantity)];
       if (remaining > 0) throw new ConflictException(`Stock insuffisant pour « ${product.name} ».`);
       return split;
     });

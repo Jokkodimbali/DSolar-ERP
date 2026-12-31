@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { ProformasService } from '../application/proformas.service';
 import { SalesDocumentsService } from '../application/sales-documents.service';
 import { SiteOrdersService } from '../application/site-orders.service';
+import { PrismaNotificationsRepository } from '../../notifications/infrastructure/prisma-notifications.repository';
 import { PrismaDeliveriesRepository } from './prisma-deliveries.repository';
 import { PrismaInvoicesRepository } from './prisma-invoices.repository';
 import { PrismaOrdersRepository } from './prisma-orders.repository';
@@ -111,6 +112,37 @@ integration('Commandes du site public', () => {
 
   it('refuse une quantité au-delà du stock disponible', async () => {
     await expect(service.receive(order(4))).rejects.toThrow(ConflictException);
+  });
+
+  it('accepte sur commande un article épuisé et prévient l’administrateur', async () => {
+    const empty = 'VIDE-' + suffix;
+    await prisma.product.create({
+      data: {
+        sku: empty,
+        name: 'Batterie épuisée ' + suffix,
+        prices: { create: { salePrice: '1000', purchasePrice: '500', validFrom: new Date(0) } },
+      },
+    });
+
+    const { reference, number, status } = await service.receive({
+      ...order(2),
+      lines: [{ sku: empty, quantity: 2, unitPriceTtc: 1180 }],
+    });
+
+    expect(status).toBe('pending');
+    const proforma = await prisma.proforma.findUniqueOrThrow({
+      where: { id: reference },
+      include: { lines: true },
+    });
+    expect(proforma.status).toBe('ISSUED');
+    const stores = await prisma.store.findMany({
+      where: { id: { in: proforma.lines.map((line) => line.storeId) } },
+    });
+    expect(stores.map((store) => store.status)).toEqual(['ACTIVE']);
+    const feed = await new PrismaNotificationsRepository(prisma).feed(actorId);
+    expect(feed.items.map((item) => item.title)).toContainEqual(
+      expect.stringMatching(new RegExp(`^Nouvelle commande du site — Awa ${suffix} · ${number} · 2\\s360`)),
+    );
   });
 
   it('refuse un prix qui n’est plus celui du catalogue', async () => {
