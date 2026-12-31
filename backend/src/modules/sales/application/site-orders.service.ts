@@ -20,6 +20,7 @@ export interface SiteOrderState {
   reference: string;
   number: string;
   status: 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled';
+  paymentStatus: 'pending' | 'partially_paid' | 'paid';
   /** Le stock est réservé ou sorti : le disponible publié par le catalogue en tient déjà compte. */
   reserved: boolean;
   invoiceNumber: string | null;
@@ -193,10 +194,17 @@ export class SiteOrdersService {
     else if (order?.status === 'PARTIALLY_DELIVERED') status = 'shipped';
     else if (order?.paymentStatus === 'PAID') status = 'paid';
     else if (!order && (proforma.status === 'CANCELLED' || proforma.salesOrders.length)) status = 'cancelled';
+    const paymentStatus =
+      order?.paymentStatus === 'PAID'
+        ? 'paid'
+        : order?.paymentStatus === 'PARTIALLY_PAID'
+          ? 'partially_paid'
+          : 'pending';
     return {
       reference: proforma.id,
       number: proforma.number,
       status,
+      paymentStatus,
       reserved: !!order && order.status !== 'DRAFT',
       invoiceNumber: invoice?.number ?? null,
       totalAmount: proforma.total.toFixed(2),
