@@ -34,6 +34,7 @@ export const ADMIN_EVENTS = {
   ...STORE_EVENTS,
   ...SALES_EVENTS,
   ...TRANSFER_EVENTS,
+  SITE_ORDER_RECEIVED: 'Nouvelle commande du site',
   EXPENSE_CREATED: 'Nouvelle dépense à traiter',
   LEDGER_ENTRY_REVERSED: 'Écriture comptable contrepassée',
 } as const;
@@ -59,7 +60,8 @@ function salesTitle(action: string, title: string, payload: unknown): string {
 
 export function notificationTitle(action: string, payload?: unknown): string {
   const title = NOTIFICATION_TITLES[action] ?? 'Opération interne';
-  if (action in SALES_EVENTS || action in PERSONAL_EVENTS) return salesTitle(action, title, payload);
+  if (action in SALES_EVENTS || action in PERSONAL_EVENTS || action === 'SITE_ORDER_RECEIVED')
+    return salesTitle(action, title, payload);
   if (
     (action === 'LOW_STOCK' || action === 'OUT_OF_STOCK' || action === 'STOCK_REPLENISHED') &&
     payload !== null &&

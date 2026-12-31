@@ -28,8 +28,10 @@ test('calcule le TTC depuis le prix HT et n’accepte que 0 % ou 18 %', () => {
   assert.throws(() => calculateTtcCents('100.00', '5.0000'), /Seuls 0 % et 18 %/);
 });
 
-test('limite l’intervalle entre deux synchronisations réussies à six heures', () => {
-  assert.equal(INTERVAL_MS, 6 * 60 * 60 * 1000);
+test('le garde-fou laisse passer chaque cycle planifié toutes les six heures', () => {
+  // Le cycle précédent est horodaté après son démarrage : à six heures pile, un sur deux sautait.
+  assert.ok(INTERVAL_MS <= 6 * 60 * 60 * 1000 - 15 * 60 * 1000);
+  assert.ok(INTERVAL_MS >= 5 * 60 * 60 * 1000);
 });
 
 test('calcule le stock vendable entier en ignorant les magasins inactifs', () => {
@@ -49,6 +51,10 @@ test('extrait uniquement les puissances explicites sans confondre kWh et kW', ()
   assert.equal(extractWattage('Panneau 580 W'), 580);
   assert.equal(extractWattage('Batterie lithium 5,12 kWh'), 0);
   assert.equal(extractWattage('Support de panneau'), 0);
+  assert.equal(extractWattage('Pompe solaire 2 200 W - 60 m3/h'), 2_200);
+  assert.equal(extractWattage('Centrale de puissance 10.000 Wc'), 10_000);
+  assert.equal(extractWattage('Mini-centrale de 1500 Wc', 'Panneaux de 560 Wp'), 1_500);
+  assert.equal(extractWattage('Onduleur 1,5 kW'), 1_500);
 });
 
 test('normalise les catégories reconnues et conserve les autres libellés français', () => {
