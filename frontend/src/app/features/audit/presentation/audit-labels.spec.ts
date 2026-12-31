@@ -4,6 +4,8 @@ import { auditActionLabel, auditActionSentence, auditEntityLabel } from './audit
 describe('Libellés du journal d’audit', () => {
   it.each([
     ['COMPANY_SETTINGS_UPDATED', 'Paramètres de l’entreprise modifiés'],
+    ['CATALOG_PRODUCT_PUBLISHED', 'Produit publié sur le site'],
+    ['CATALOG_SYNC_PARTIAL', 'Synchronisation du catalogue incomplète'],
     ['CASH_EXPENSE_PAID', 'Dépense réglée en caisse'],
     ['LEDGER_AUTOMATION_DISABLED', 'Automatisation comptable désactivée'],
     ['LEDGER_SYSTEM_RULE_REPAIRED', 'Règle comptable système corrigée'],
