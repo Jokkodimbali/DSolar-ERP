@@ -98,7 +98,7 @@ integration('Commandes du site public', () => {
     const second = await service.receive(input);
 
     expect(second.reference).toBe(first.reference);
-    expect(first).toMatchObject({ status: 'pending', reserved: false, invoiceNumber: null });
+    expect(first).toMatchObject({ status: 'pending', paymentStatus: 'pending', reserved: false, invoiceNumber: null });
     const proforma = await prisma.proforma.findUniqueOrThrow({
       where: { id: first.reference },
       include: { lines: true },
@@ -182,7 +182,12 @@ integration('Commandes du site public', () => {
 
     const sale = await orders.validate(reference, actorId);
     expect(sale.deliveryAddress).toBe(input.customer.address);
-    expect(await service.status(reference)).toMatchObject({ status: 'pending', reserved: true });
+    expect(await service.status(reference)).toMatchObject({ status: 'pending', paymentStatus: 'pending', reserved: true });
+    await prisma.salesOrder.update({
+      where: { id: sale.id },
+      data: { paymentStatus: 'PAID', amountPaid: sale.total },
+    });
+    expect(await service.status(reference)).toMatchObject({ status: 'paid', paymentStatus: 'paid', reserved: true });
     for (const status of ['shipped', 'delivered']) {
       const lines = [{ storeId, productId, quantity: '1' }];
       const delivery = await deliveries.create(sale.id, actorId, { lines });
