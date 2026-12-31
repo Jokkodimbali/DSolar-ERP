@@ -164,12 +164,16 @@ export class DashboardService {
     const previous = new Date(Date.UTC(year, selected - 2, 1));
     const end = new Date(Date.UTC(year, selected, 1));
     const events = await this.repository.periodEvents(previous, end, actorId);
-    const totals = () => ({ revenue: 0n, collected: 0n, orders: 0 });
+    const totals = () => ({ revenue: 0n, collected: 0n, orders: 0, siteOrders: 0 });
     const current = totals();
     const prior = totals();
     const days = Array.from({ length: new Date(end.getTime() - 1).getUTCDate() }, () => totals());
     for (const event of events) {
       const target = event.date < start ? prior : current;
+      if (event.kind === 'siteOrder') {
+        target.siteOrders += event.count;
+        continue;
+      }
       const value = cents(event.amount);
       const day = event.date >= start ? days[event.date.getUTCDate() - 1] : undefined;
       for (const item of day ? [target, day] : [target]) {
@@ -197,6 +201,7 @@ export class DashboardService {
       revenue: money(current.revenue),
       collected: money(current.collected),
       orders: current.orders,
+      siteOrders: current.siteOrders,
       variations: {
         revenue: variation(current.revenue, prior.revenue),
         collected: variation(current.collected, prior.collected),

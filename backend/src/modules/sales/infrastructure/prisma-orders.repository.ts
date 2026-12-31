@@ -217,7 +217,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
     try {
       return await retryWriteConflict(() =>
         this.prisma.$transaction(async (tx) => {
-          await this.proformas.approveWithin(tx, proformaId, actorId);
+          await this.proformas.approveWithin(tx, proformaId, actorId, true);
           await assertProformaAsSeen(tx, proformaId, seenLineIds);
           const existing = await tx.salesOrder.findFirst({
             where: { proformaId },
@@ -294,6 +294,7 @@ export class PrismaOrdersRepository implements OrdersRepository {
       data: {
         number: `CMD-${randomUUID().slice(0, 12).toUpperCase()}`,
         customerId: proforma.customerId,
+        deliveryAddress: proforma.deliveryAddress,
         commercialId: proforma.commercialId,
         proformaId,
         total: proforma.total,

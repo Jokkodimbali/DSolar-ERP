@@ -60,13 +60,14 @@ describe('Autorisation transactionnelle du dashboard', () => {
     );
   });
 
-  it('agrège les cinq séries financières en une requête', async () => {
+  it('agrège les séries financières et les commandes du site en une requête', async () => {
     tx.user.findUnique.mockResolvedValue({ status: 'ACTIVE', roles: [{ roleId: 'admin' }] });
     const start = new Date('2026-10-01T00:00:00.000Z');
     const end = new Date('2026-12-01T00:00:00.000Z');
     const events = [
       { date: new Date('2026-11-03T12:00:00.000Z'), kind: 'invoice', amount: '125.50', count: 0 },
       { date: new Date('2026-11-04T12:00:00.000Z'), kind: 'order', amount: '0.00', count: 2 },
+      { date: new Date('2026-11-04T00:00:00.000Z'), kind: 'siteOrder', amount: '0.00', count: 3 },
     ];
     tx.$queryRaw.mockResolvedValue(events);
 
@@ -74,7 +75,7 @@ describe('Autorisation transactionnelle du dashboard', () => {
 
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     const query = tx.$queryRaw.mock.calls[0][0] as Prisma.Sql;
-    expect(query.sql.match(/UNION ALL/g)).toHaveLength(5);
-    expect(query.values).toEqual(Array.from({ length: 6 }, () => [start, end]).flat());
+    expect(query.sql.match(/UNION ALL/g)).toHaveLength(6);
+    expect(query.values).toEqual(Array.from({ length: 7 }, () => [start, end]).flat());
   });
 });

@@ -174,6 +174,7 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   USER_DISABLED: ['Utilisateur désactivé', 'a désactivé un utilisateur'],
   USER_ENABLED: ['Utilisateur réactivé', 'a réactivé un utilisateur'],
   USER_PROFILE_UPDATED: ['Profil utilisateur modifié', 'a modifié son profil'],
+  USER_PASSWORD_RESET: ['Mot de passe utilisateur modifié', 'a modifié le mot de passe d’un utilisateur'],
 };
 
 const entityLabels: Readonly<Record<string, string>> = {

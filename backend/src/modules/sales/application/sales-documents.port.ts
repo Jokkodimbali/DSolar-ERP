@@ -37,6 +37,7 @@ interface DocumentBase {
     phone: string | null;
     email: string | null;
   };
+  deliveryAddress?: string | null;
 }
 
 export interface CommercialDocument extends DocumentBase {

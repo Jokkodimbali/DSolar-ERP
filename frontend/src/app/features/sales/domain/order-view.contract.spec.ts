@@ -32,6 +32,10 @@ describe('Consultation des commandes', () => {
   it('lit les lignes et les montants exacts', () => {
     expect(parseOrderDetail(order, id).lines[0]?.total).toBe('2\u202f360,00 FCFA');
     expect(parseOrderDetail(order, id).customerName).toBe('Client CI');
+    expect(parseOrderDetail({ ...order, deliveryAddress: 'Pikine, Rufisque' }, id).deliveryAddress).toBe(
+      'Pikine, Rufisque',
+    );
+    expect(parseOrderDetail(order, id).deliveryAddress).toBeNull();
     expect(() => parseOrderDetail(order, 'autre')).toThrow();
     expect(() => parseOrderDetail({ ...order, total: '2360.01' }, id)).toThrow();
     expect(orderActions('DRAFT')).toEqual(['confirm', 'cancel']);

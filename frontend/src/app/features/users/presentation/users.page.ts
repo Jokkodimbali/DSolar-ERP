@@ -65,6 +65,9 @@ export class UsersPage {
   readonly editing = signal<ManagedUser | 'new' | null>(null);
   readonly disabling = signal<ManagedUser | null>(null);
   readonly enabling = signal<ManagedUser | null>(null);
+  readonly resettingPassword = signal<ManagedUser | null>(null);
+  readonly showInitialPassword = signal(false);
+  readonly showResetPassword = signal(false);
   readonly form = new FormGroup({
     fullName: new FormControl('', {
       nonNullable: true,
@@ -80,6 +83,16 @@ export class UsersPage {
     }),
     role: new FormControl<UserRole>('MAGASINIER', { nonNullable: true }),
     stores: new FormControl<string[]>([], { nonNullable: true }),
+  });
+  readonly resetPasswordForm = new FormGroup({
+    password: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(12), Validators.maxLength(1024)],
+    }),
+    confirmation: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(12), Validators.maxLength(1024)],
+    }),
   });
 
   constructor() {
@@ -116,6 +129,8 @@ export class UsersPage {
     this.error.set('');
     this.success.set('');
     this.disabling.set(null);
+    this.resettingPassword.set(null);
+    this.showInitialPassword.set(false);
     this.editing.set(user);
     this.form.reset(
       user === 'new'
@@ -151,7 +166,11 @@ export class UsersPage {
     this.editing.set(null);
     this.disabling.set(null);
     this.enabling.set(null);
+    this.resettingPassword.set(null);
     this.form.controls.password.reset();
+    this.resetPasswordForm.reset();
+    this.showInitialPassword.set(false);
+    this.showResetPassword.set(false);
   }
 
   save(): void {
@@ -175,8 +194,38 @@ export class UsersPage {
             password: value.password,
           })
         : this.api.access(target.id, access);
-    this.form.controls.password.reset();
     this.mutate(request, target === 'new' ? 'Utilisateur créé.' : 'Autorisations mises à jour.', self);
+  }
+
+  openPasswordReset(user: ManagedUser): void {
+    if (
+      this.busy() ||
+      user.status !== 'ACTIVE' ||
+      user.id === this.session.user()?.id ||
+      !this.session.can('users.manage')
+    )
+      return;
+    this.close();
+    this.resettingPassword.set(user);
+    this.error.set('');
+    this.showResetPassword.set(false);
+    this.resetPasswordForm.reset({ password: '', confirmation: '' });
+  }
+
+  savePasswordReset(): void {
+    const user = this.resettingPassword();
+    if (!user || this.busy() || !this.session.can('users.manage')) return;
+    this.resetPasswordForm.markAllAsTouched();
+    const { password, confirmation } = this.resetPasswordForm.getRawValue();
+    if (this.resetPasswordForm.invalid) {
+      this.error.set('Saisissez un mot de passe d’au moins 12 caractères.');
+      return;
+    }
+    if (password !== confirmation) {
+      this.error.set('La confirmation du mot de passe ne correspond pas.');
+      return;
+    }
+    this.mutate(this.api.resetPassword(user.id, password), 'Mot de passe utilisateur modifié.');
   }
 
   askDisable(user: ManagedUser): void {

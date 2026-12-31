@@ -44,3 +44,12 @@ export class ReplaceUserAccessDto {
   @SwaggerField({ type: [String], uniqueItems: true })
   storeIds!: string[];
 }
+
+export class ResetUserPasswordDto {
+  @ApiProperty({ format: 'password', minLength: 12, maxLength: 1024 })
+  @IsString()
+  @MinLength(12)
+  @MaxLength(1024)
+  @SwaggerField({ type: String, format: 'password', writeOnly: true, minLength: 12, maxLength: 1024 })
+  password!: string;
+}

@@ -9,7 +9,15 @@ export const requestTicket = (http: HttpClient, source: 'order' | 'proforma', id
 export const POPUP_BLOCKED = 'Autorisez les fenêtres surgissantes pour imprimer le ticket.';
 
 /** À appeler pendant le clic : ouverte plus tard, la fenêtre serait bloquée par le navigateur. */
-export const openTicketWindow = () => window.open('', '_blank', 'width=380,height=700');
+export function openTicketWindow(): Window | null {
+  try {
+    if (typeof window === 'undefined' || typeof window.open !== 'function') return null;
+    return window.open('', '_blank', 'width=380,height=700');
+  } catch {
+    // L'impression facultative ne doit pas interrompre la validation ou le paiement.
+    return null;
+  }
+}
 
 export function printCashTicket(popup: Window, ticket: PrintableTicket): void {
   popup.document.write(cashTicketHtml(ticket));

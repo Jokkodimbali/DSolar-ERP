@@ -88,7 +88,7 @@ integration('Commandes du site public', () => {
 
   const order = (quantity: number, unitPriceTtc = 1180) => ({
     siteOrderId: randomUUID(),
-    customer: { name: 'Awa ' + suffix, email: suffix + '-awa@example.test', phone: null, address: 'Dakar' },
+    customer: { name: 'Awa ' + suffix, email: suffix + '-awa@example.test', phone: null, address: 'Adresse de livraison ' + suffix },
     lines: [{ sku, quantity, unitPriceTtc }],
   });
 
@@ -106,8 +106,27 @@ integration('Commandes du site public', () => {
     expect(proforma.status).toBe('ISSUED');
     expect(proforma.total.toFixed(2)).toBe('2360.00');
     expect(proforma.lines.map((line) => line.productId)).toEqual([productId]);
+    expect(proforma.deliveryAddress).toBe(input.customer.address);
     const pdf = await service.document(first.reference);
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('conserve l’adresse de livraison par commande sans modifier la fiche client', async () => {
+    const name = 'Client avec adresse ' + suffix;
+    const email = suffix + '-address@example.test';
+    const customer = await prisma.customer.create({
+      data: { name, email, address: 'Adresse principale du client' },
+    });
+    const input = order(1);
+    input.customer = { name, email, phone: null, address: 'Adresse de cette livraison' };
+
+    const { reference } = await service.receive(input);
+    const proforma = await prisma.proforma.findUniqueOrThrow({ where: { id: reference } });
+    const storedCustomer = await prisma.customer.findUniqueOrThrow({ where: { id: customer.id } });
+
+    expect(proforma.customerId).toBe(customer.id);
+    expect(proforma.deliveryAddress).toBe('Adresse de cette livraison');
+    expect(storedCustomer.address).toBe('Adresse principale du client');
   });
 
   it('refuse une quantité au-delà du stock disponible', async () => {
@@ -158,9 +177,11 @@ integration('Commandes du site public', () => {
     const deliveries = new PrismaDeliveriesRepository(prisma);
     const invoices = new PrismaInvoicesRepository(prisma);
     const download = jest.spyOn(documents, 'download');
-    const { reference } = await service.receive(order(2));
+    const input = order(2);
+    const { reference } = await service.receive(input);
 
     const sale = await orders.validate(reference, actorId);
+    expect(sale.deliveryAddress).toBe(input.customer.address);
     expect(await service.status(reference)).toMatchObject({ status: 'pending', reserved: true });
     for (const status of ['shipped', 'delivered']) {
       const lines = [{ storeId, productId, quantity: '1' }];
@@ -173,6 +194,8 @@ integration('Commandes du site public', () => {
 
     const invoice = await invoices.createFromOrder(sale.id, actorId);
     await invoices.issue(invoice.id, actorId);
+    const invoiceDocument = await new PrismaSalesDocumentsRepository(prisma).find('INVOICE', invoice.id, actorId);
+    expect(invoiceDocument).toMatchObject({ deliveryAddress: input.customer.address });
     const { number } = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
     expect(await service.status(reference)).toMatchObject({ status: 'delivered', invoiceNumber: number });
     await service.document(reference);

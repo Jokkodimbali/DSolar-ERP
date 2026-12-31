@@ -6,6 +6,7 @@
         <th scope="col">Facture</th>
         <th scope="col">Date</th>
         <th scope="col">Client</th>
+        <th scope="col">NINEA client</th>
         <th scope="col">HT</th>
         <th scope="col">TVA</th>
         <th scope="col">TTC</th>
@@ -17,20 +18,21 @@
           <td>{{ row.reference }}</td>
           <td>{{ row.issuedAt | appDate: 'dd/MM/yyyy' }}</td>
           <td>{{ row.customer }}</td>
+          <td>{{ row.customerTaxId || 'NINEA absent' }}</td>
           <td>{{ money(row.ht) }}</td>
           <td>{{ money(row.vat) }}</td>
           <td>{{ money(row.ttc) }}</td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="6">Aucune facture émise sur cette période.</td>
+          <td colspan="7">Aucune facture émise sur cette période.</td>
         </tr>
       }
     </tbody>
     @if (statement().sales.length) {
       <tfoot>
         <tr>
-          <th scope="row" colspan="3">Total</th>
+          <th scope="row" colspan="4">Total</th>
           <td>{{ total(statement().sales, ht) }}</td>
           <td>{{ total(statement().sales, vat) }}</td>
           <td>{{ total(statement().sales, ttc) }}</td>

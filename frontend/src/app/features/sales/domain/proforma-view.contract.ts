@@ -60,6 +60,13 @@ export function parseProforma(value: unknown) {
       : typeof rawCustomerPhone === 'string' && rawCustomerPhone.length <= 50
         ? rawCustomerPhone.trim() || null
         : invalid();
+  const rawDeliveryAddress = row['deliveryAddress'];
+  const deliveryAddress =
+    rawDeliveryAddress === undefined || rawDeliveryAddress === null
+      ? null
+      : typeof rawDeliveryAddress === 'string' && rawDeliveryAddress.length <= 500
+        ? rawDeliveryAddress.trim() || null
+        : invalid();
   if (!Array.isArray(row['lines'])) return invalid();
   const lines = row['lines'].map((raw: unknown) => {
     const line = record(raw);
@@ -91,6 +98,7 @@ export function parseProforma(value: unknown) {
     customerId: storeId(row['customerId']),
     customerName: row['customerName'] === undefined ? null : text(row['customerName']),
     customerPhone,
+    deliveryAddress,
     status,
     createdAt: date(row['createdAt']),
     issuedAt: row['issuedAt'] === null ? null : date(row['issuedAt']),
@@ -101,6 +109,8 @@ export function parseProforma(value: unknown) {
     ticketReady:
       Array.isArray(row['salesOrders']) &&
       row['salesOrders'].some((order: unknown) => record(order)['paymentStatus'] === 'PAID'),
+    sharedSiteOrderReadOnly: row['sharedSiteOrderReadOnly'] === true,
+    sharedSiteOrderClaimedByOther: row['sharedSiteOrderClaimedByOther'] === true,
   };
 }
 

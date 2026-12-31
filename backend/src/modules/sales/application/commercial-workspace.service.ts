@@ -83,7 +83,7 @@ export class CommercialWorkspaceService {
     const ownerId = scope.commercialId ?? requested;
     const team = !ownerId;
     const now = new Date();
-    const [performance, debts, receivables, goals, reminders] = await Promise.all([
+    const [performance, debts, receivables, goals, reminders, siteOrdersManaged] = await Promise.all([
       readPerformance(this.prisma, shifted(start, 1 - CHART_MONTHS), shifted(start, 1), ownerId),
       readReceivableTotals(this.prisma, now, ownerId),
       readReceivables(this.prisma, LISTED, ownerId),
@@ -100,11 +100,22 @@ export class CommercialWorkspaceService {
           commercial: { select: { fullName: true } },
         },
       }),
+      this.prisma.auditLog.count({
+        where: {
+          action: 'SITE_ORDER_CLAIMED',
+          entityType: 'Proforma',
+          createdAt: { gte: start, lt: shifted(start, 1) },
+          ...(ownerId
+            ? { actorId: ownerId }
+            : { actor: { roles: { some: { role: { code: 'COMMERCIAL' } } } } }),
+        },
+      }),
     ]);
     const current = performance.filter((row) => row.month === month);
     return {
       month,
       commercialId: ownerId ?? null,
+      siteOrdersManaged,
       currency: 'XOF',
       ...figures(current, debts, goals),
       monthly: Array.from({ length: CHART_MONTHS }, (_, index) => {

@@ -7,7 +7,7 @@
   backLabel="Tous les devis"
 >
   <app-status-badge headingBadge [status]="item.status" [label]="labels[item.status]" />
-  @if (item.ticketReady) {
+  @if (!item.sharedSiteOrderReadOnly) { @if (item.ticketReady) {
   <app-proforma-ticket-button [sourceId]="item.id" (feedbackMessage)="error.set($event)" />
   }
   <app-sales-document-button
@@ -16,11 +16,13 @@
     [print]="true"
     [disabled]="busy() || !!pending()"
   />
+  }
   <app-sales-document-button
     [document]="{ kind: 'proforma', id: item.id }"
     label="Télécharger le PDF"
     [disabled]="busy() || !!pending()"
   />
+  @if (!item.sharedSiteOrderClaimedByOther) {
   <app-sales-whatsapp-share-button
     [document]="{ kind: 'proforma', id: item.id }"
     [reference]="item.number"
@@ -30,15 +32,28 @@
     [recipientPhone]="item.customerPhone || customerDetails()[item.customerId]?.phone || null"
     (feedbackMessage)="error.set($event)"
   />
+  }
 </app-page-header>
 <app-feedback [message]="error()" kind="error" />
 <app-feedback [message]="success()" kind="success" />
+@if (item.sharedSiteOrderClaimedByOther) {
+<p class="sales-refresh-status" role="status">
+  Cette commande web est déjà prise en charge par un autre commercial. Vous pouvez consulter le devis et son
+  PDF.
+</p>
+}
 <section class="panel record-detail proforma-detail">
   <dl class="facts">
     <div>
       <dt>Client</dt>
       <dd>{{ customerNames()[item.customerId] || item.customerId }}</dd>
     </div>
+    @if (item.deliveryAddress) {
+    <div>
+      <dt>Adresse de livraison</dt>
+      <dd>{{ item.deliveryAddress }}</dd>
+    </div>
+    }
     <div>
       <dt>Validité</dt>
       <dd>{{ (item.expiresAt | appDate: 'dd/MM/yyyy HH:mm') || 'Sans échéance' }}</dd>
@@ -91,7 +106,8 @@
   <button class="secondary" type="button" [disabled]="busy()" (click)="refreshLink()">
     Vérifier la commande associée
   </button>
-  } @else if (canValidate(item) && session.can('sales.manage')) {
+  } @else if ( canValidate(item) && session.can('sales.manage') && (!item.sharedSiteOrderReadOnly ||
+  !item.sharedSiteOrderClaimedByOther) ) {
   <button
     class="primary"
     type="button"
@@ -100,7 +116,7 @@
   >
     <app-ui-icon name="check" /> Valider le devis
   </button>
-  } @if (session.can('sales.manage')) {
+  } @if (session.can('sales.manage') && !item.sharedSiteOrderReadOnly) {
   <div class="ui-actions">
     @if (item.status === 'DRAFT' && session.can('sales.read', 'products.read', 'stores.read')) {
     <a

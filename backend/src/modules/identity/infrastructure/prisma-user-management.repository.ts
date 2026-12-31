@@ -39,6 +39,42 @@ export class PrismaUserManagementRepository implements UserManagementRepository 
   async emailExists(email: string): Promise<boolean> {
     return (await this.prisma.user.count({ where: { email } })) > 0;
   }
+  passwordResetTarget(id: string) {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: { email: true, fullName: true, passwordHash: true, status: true },
+    });
+  }
+  async resetPassword(
+    id: string,
+    passwordHash: string,
+    actorId: string,
+  ): Promise<'updated' | 'not_found' | 'disabled'> {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id }, select: { status: true } });
+      if (!user) return 'not_found';
+      if (user.status !== 'ACTIVE') return 'disabled';
+      const revokedAt = new Date();
+      await tx.user.update({
+        where: { id },
+        data: {
+          passwordHash,
+          tokenVersion: { increment: 1 },
+          sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt } } },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'USER_PASSWORD_RESET',
+          entityType: 'User',
+          entityId: id,
+          payload: { fields: ['password'] },
+        },
+      });
+      return 'updated';
+    });
+  }
   async rolesExist(codes: string[]): Promise<boolean> {
     return (await this.prisma.role.count({ where: { code: { in: codes } } })) === codes.length;
   }

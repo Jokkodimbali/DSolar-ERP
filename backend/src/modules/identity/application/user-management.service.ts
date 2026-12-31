@@ -53,6 +53,22 @@ export class UserManagementService {
       actorId,
     );
   }
+  async resetPassword(id: string, password: string, actorId: string): Promise<void> {
+    if (typeof password !== 'string' || password.length < 12 || password.length > 1024)
+      throw new BadRequestException('Le mot de passe doit contenir entre 12 et 1 024 caractères.');
+    const target = await this.users.passwordResetTarget(id);
+    if (!target) throw new NotFoundException('Utilisateur introuvable.');
+    if (target.status !== 'ACTIVE')
+      throw new BadRequestException('Réactivez le compte avant de modifier son mot de passe.');
+    const weak = weakPasswordReason(password, { email: target.email, fullName: target.fullName });
+    if (weak) throw new BadRequestException(weak);
+    if (await this.passwords.verify(target.passwordHash, password))
+      throw new BadRequestException('Choisissez un mot de passe différent de l’ancien.');
+    const result = await this.users.resetPassword(id, await this.passwords.hash(password), actorId);
+    if (result === 'not_found') throw new NotFoundException('Utilisateur introuvable.');
+    if (result === 'disabled')
+      throw new BadRequestException('Réactivez le compte avant de modifier son mot de passe.');
+  }
   async disable(id: string, actorId?: string): Promise<void> {
     const result = await this.users.disableUnlessLastAdmin(id, actorId);
     if (result === 'not_found') throw new NotFoundException('Utilisateur introuvable.');

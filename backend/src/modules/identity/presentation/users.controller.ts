@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserManagementService } from '../application/user-management.service';
 import { AccessGuard, RequirePermissions } from './access.guard';
 import { CurrentUserId } from './current-user.decorator';
-import { CreateUserDto, ReplaceUserAccessDto } from './dto/manage-user.dto';
+import { CreateUserDto, ReplaceUserAccessDto, ResetUserPasswordDto } from './dto/manage-user.dto';
 @ApiTags('Utilisateurs')
 @ApiBearerAuth()
 @UseGuards(AccessGuard)
@@ -32,6 +32,13 @@ export class UsersController {
     @CurrentUserId() actorId: string,
   ) {
     return this.service.enable(id, actorId);
+  }
+  @Patch(':id/password') @SuccessMessage('Mot de passe utilisateur mis à jour.') resetPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResetUserPasswordDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.service.resetPassword(id, dto.password, actorId);
   }
   @Patch(':id/access') @SuccessMessage('Autorisations de l’utilisateur mises à jour.') replaceAccess(
     @Param('id', ParseUUIDPipe) id: string,

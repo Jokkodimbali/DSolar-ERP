@@ -56,6 +56,16 @@ describe('Documents PDF commerciaux', () => {
     expect(quantityFr('1.500')).toBe('1,5');
     expect(quantityFr('1500.000')).toBe('1 500');
   });
+  it('affiche l’adresse de livraison du devis dans le PDF', () => {
+    const deliveryAddress = 'Pikine, Rufisque';
+    const data = new SalesPdfRenderer()
+      .render({ ...doc, kind: 'PROFORMA', deliveryAddress })
+      .toString('ascii');
+
+    expect(data).toContain(
+      Buffer.from('Adresse de livraison : ' + deliveryAddress, 'latin1').toString('hex'),
+    );
+  });
   it('affiche toutes les lignes de l’adresse de l’entreprise dans l’entête', () => {
     const address =
       'Cité Arafat, Villa 24, Route de Nioro, Commune de Passy, Département de Foundiougne, Région de Fatick, Sénégal';

@@ -14,6 +14,7 @@
 <app-modal [label]="target === 'new' ? 'Nouvel utilisateur' : 'Modifier les accès'" (closed)="close()">
   <section class="panel record-editor user-editor" data-editor-panel>
     <h2>{{ target === 'new' ? 'Nouvel utilisateur' : 'Modifier les accès — ' + target.nomComplet }}</h2>
+    <app-feedback [message]="error()" kind="error" />
     <form [formGroup]="form" (ngSubmit)="save()" class="ui-form-grid">
       @if (target === 'new') {
       <label class="ui-field"
@@ -22,13 +23,29 @@
       <label class="ui-field"
         >Adresse e-mail <input type="email" formControlName="email" maxlength="254" autocomplete="off"
       /></label>
-      <label class="ui-field"
-        >Mot de passe initial
-        <input type="password" formControlName="password" autocomplete="new-password" maxlength="1024" /><span
-          class="muted small"
-          >12 caractères minimum.</span
-        ></label
-      >
+      <div class="ui-field">
+        <label for="user-initial-password">Mot de passe initial</label>
+        <div class="user-password-control">
+          <input
+            id="user-initial-password"
+            [type]="showInitialPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            minlength="12"
+            maxlength="1024"
+          />
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="showInitialPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            [attr.aria-pressed]="showInitialPassword()"
+            (click)="showInitialPassword.set(!showInitialPassword())"
+          >
+            <app-ui-icon name="eye" /> {{ showInitialPassword() ? 'Masquer' : 'Afficher' }}
+          </button>
+        </div>
+        <span class="muted small">12 caractères minimum. Affichez-le pour le transmettre au collaborateur.</span>
+      </div>
       }
       <label class="ui-field"
         >Rôle
@@ -72,6 +89,53 @@
       <div class="ui-actions ui-form-span">
         <button class="primary" type="submit" [disabled]="busy()">Enregistrer</button
         ><button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
+      </div>
+    </form>
+  </section>
+</app-modal>
+} @if (resettingPassword(); as target) {
+<app-modal [label]="'Modifier le mot de passe — ' + target.nomComplet" (closed)="close()">
+  <section class="panel record-editor user-editor" data-editor-panel>
+    <h2>Modifier le mot de passe — {{ target.nomComplet }}</h2>
+    <app-feedback [message]="error()" kind="error" />
+    <p class="muted small">{{ target.email }} · Les sessions ouvertes seront révoquées.</p>
+    <form [formGroup]="resetPasswordForm" (ngSubmit)="savePasswordReset()" class="ui-form-grid">
+      <div class="ui-field">
+        <label for="user-reset-password">Nouveau mot de passe</label>
+        <div class="user-password-control">
+          <input
+            id="user-reset-password"
+            [type]="showResetPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            minlength="12"
+            maxlength="1024"
+          />
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="showResetPassword() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            [attr.aria-pressed]="showResetPassword()"
+            (click)="showResetPassword.set(!showResetPassword())"
+          >
+            <app-ui-icon name="eye" /> {{ showResetPassword() ? 'Masquer' : 'Afficher' }}
+          </button>
+        </div>
+        <span class="muted small">12 caractères minimum.</span>
+      </div>
+      <label class="ui-field"
+        >Confirmer le nouveau mot de passe
+        <input
+          type="password"
+          formControlName="confirmation"
+          autocomplete="new-password"
+          minlength="12"
+          maxlength="1024"
+        />
+      </label>
+      <div class="ui-actions ui-form-span">
+        <button class="primary" type="submit" [disabled]="busy()">Enregistrer le mot de passe</button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="close()">Annuler</button>
       </div>
     </form>
   </section>
@@ -155,6 +219,16 @@
                 <app-ui-icon name="edit" /> Modifier les accès
               </button>
               @if (user.id !== session.user()?.id) {
+              <button
+                type="button"
+                class="secondary table-action table-action--icon"
+                title="Modifier le mot de passe"
+                aria-label="Modifier le mot de passe"
+                [disabled]="busy()"
+                (click)="openPasswordReset(user)"
+              >
+                <app-ui-icon name="edit" /> Mot de passe
+              </button>
               <button
                 type="button"
                 class="secondary table-action table-action--danger table-action--icon"

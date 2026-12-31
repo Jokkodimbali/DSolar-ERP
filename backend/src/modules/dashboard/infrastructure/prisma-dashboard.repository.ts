@@ -237,6 +237,16 @@ export class PrismaDashboardRepository implements DashboardRepository {
         WHERE "createdAt" >= ${start} AND "createdAt" < ${end}
           AND status IN ('CONFIRMED', 'PARTIALLY_DELIVERED', 'DELIVERED')
         GROUP BY "createdAt"
+        UNION ALL
+        SELECT date_trunc('day', "createdAt") AS date,
+               'siteOrder'::text AS kind,
+               '0.00'::text AS amount,
+               COUNT(DISTINCT "entityId")::integer AS count
+        FROM "AuditLog"
+        WHERE action = 'SITE_ORDER_RECEIVED'
+          AND "entityType" = 'Proforma'
+          AND "createdAt" >= ${start} AND "createdAt" < ${end}
+        GROUP BY date_trunc('day', "createdAt")
       `);
     });
   }

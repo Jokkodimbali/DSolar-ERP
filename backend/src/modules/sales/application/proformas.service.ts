@@ -6,7 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { calculateSalesTotals } from '../domain/sales-pricing';
-import { PROFORMAS_REPOSITORY, ProformaInput, ProformasRepository } from './proformas.port';
+import {
+  PROFORMAS_REPOSITORY,
+  ProformaInput,
+  ProformasRepository,
+  SiteProformaOrigin,
+} from './proformas.port';
 import { isProformaReference, newProformaReference } from '../domain/proforma-reference';
 import { validWholeQuantityNumber } from '../../inventory/domain/stock-quantity';
 import { SalesRecordsService } from './sales-records.service';
@@ -25,7 +30,7 @@ export class ProformasService {
     if (!result) throw new NotFoundException('Devis proforma introuvable.');
     return result;
   }
-  async create(input: ProformaInput, actorId: string) {
+  async create(input: ProformaInput, actorId: string, site?: SiteProformaOrigin) {
     const number = input.number?.trim().toUpperCase() || newProformaReference();
     if (!isProformaReference(number))
       throw new BadRequestException(
@@ -33,7 +38,9 @@ export class ProformasService {
       );
     this.validateLines(input);
     this.validateExpiry(input.expiresAt);
-    return this.proformas.create({ ...input, number }, actorId);
+    return site
+      ? this.proformas.create({ ...input, number }, actorId, site)
+      : this.proformas.create({ ...input, number }, actorId);
   }
   async issue(id: string, actorId: string) {
     const proforma = await this.get(id, actorId);

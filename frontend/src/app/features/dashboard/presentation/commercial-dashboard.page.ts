@@ -113,6 +113,13 @@ interface GoalTarget {
               [description]="'Pour ' + money(report.salesAmount)"
             />
             <app-kpi-card
+              icon="cart"
+              tone="green"
+              label="Commandes du site prises en charge"
+              [value]="report.siteOrdersManaged"
+              description="Première validation pendant le mois sélectionné"
+            />
+            <app-kpi-card
               icon="wallet"
               tone="green"
               label="Encaissements"

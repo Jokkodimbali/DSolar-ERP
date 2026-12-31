@@ -55,6 +55,7 @@ function sale(value: unknown) {
   return {
     ...head,
     customer: text(row['customer']),
+    customerTaxId: optionalText(row['customerTaxId']),
     ht: amount(row['ht']),
     vat: amount(row['vat']),
     ttc: amount(row['ttc']),

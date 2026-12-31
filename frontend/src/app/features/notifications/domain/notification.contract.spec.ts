@@ -39,6 +39,9 @@ describe('Destination d’une notification', () => {
       path: ['/ventes/reglements/commande', 'o1'],
     });
     expect(link('DELIVERY_CONFIRMED', { orderId: 'o1' })).toEqual({ path: ['/ventes/commandes', 'o1'] });
+    expect(link('SITE_ORDER_FOR_COMMERCIAL', { orderId: 'p1' })).toEqual({
+      path: ['/ventes/proformas', 'p1'],
+    });
     expect(link('TRANSFER_SHIPPED')).toEqual({ path: ['/stocks/transferts'] });
     expect(link('PAYMENT_OVERDUE', { orderId: 'o1' })).toEqual({
       path: ['/ventes/reglements/commande', 'o1'],

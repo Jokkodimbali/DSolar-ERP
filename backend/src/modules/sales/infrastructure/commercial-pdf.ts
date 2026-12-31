@@ -224,10 +224,14 @@ function information(
   const addressLines = document.customer.address
     ? wrap('Adresse : ' + document.customer.address, largeText ? 50 : 72)
     : [];
+  const deliveryAddressLines = document.deliveryAddress
+    ? wrap('Adresse de livraison : ' + document.deliveryAddress, largeText ? 50 : 72)
+    : [];
   const emailLines = document.customer.email
     ? wrap('E-mail : ' + document.customer.email, largeText ? 40 : 43)
     : [];
-  const contactLineCount = Math.max(addressLines.length, emailLines.length);
+  const customerLineCount = Math.max(addressLines.length, emailLines.length);
+  const contactLineCount = customerLineCount + deliveryAddressLines.length;
   const contactLeading = largeText ? 11 : 10;
   const shift = Math.max(0, contactLineCount - 2) * contactLeading;
   const panelBottom = 604 - shift;
@@ -244,8 +248,12 @@ function information(
 
   for (let index = 0; index < contactLineCount; index++) {
     const y = 640 - index * contactLeading;
-    if (addressLines[index]) result.push(label(addressLines[index], 47, y, size(8), black));
-    if (emailLines[index]) result.push(right(emailLines[index], 547, y, size(8), black));
+    if (index < customerLineCount) {
+      if (addressLines[index]) result.push(label(addressLines[index], 47, y, size(8), black));
+      if (emailLines[index]) result.push(right(emailLines[index], 547, y, size(8), black));
+    } else {
+      result.push(label(deliveryAddressLines[index - customerLineCount], 47, y, size(8), black));
+    }
   }
   if (document.customer.taxId)
     result.push(label('NINEA ' + document.customer.taxId, 47, taxLineY, size(8), black));

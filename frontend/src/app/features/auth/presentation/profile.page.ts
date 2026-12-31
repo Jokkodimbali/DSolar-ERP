@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -20,6 +20,7 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
 export class ProfilePage {
   private readonly api = inject(ProfileApi);
   private readonly session = inject(SessionService);
+  readonly canManageAccount = computed(() => this.session.can('users.manage'));
   private readonly destroy = inject(DestroyRef);
   readonly identity = signal<PublicIdentity | null>(null);
   readonly loading = signal(false);
@@ -88,6 +89,7 @@ export class ProfilePage {
   }
 
   save(): void {
+    if (!this.canManageAccount()) return;
     this.error.set('');
     this.success.set('');
     this.passwordError.set('');

@@ -100,6 +100,13 @@ import { PageHeaderComponent } from '../../../shared/ui/page-header.component';
           "
         />
         <app-kpi-card
+          icon="cart"
+          tone="green"
+          label="Commandes reçues du site"
+          [value]="period()?.siteOrders ?? '—'"
+          description="Reçues pendant le mois sélectionné"
+        />
+        <app-kpi-card
           icon="alert"
           tone="green"
           label="Alertes de stock"

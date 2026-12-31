@@ -21,6 +21,7 @@ export const PERSONAL_EVENTS = {
   CUSTOMER_REMINDER_DUE: 'Relance client à faire',
   CUSTOMER_COMMERCIAL_ASSIGNED: 'Nouveau client dans votre portefeuille',
   COMMERCIAL_GOAL_UPDATED: 'Vos objectifs du mois ont été fixés',
+  SITE_ORDER_FOR_COMMERCIAL: 'Nouvelle commande du site',
 } as const;
 
 export const TRANSFER_EVENTS = {

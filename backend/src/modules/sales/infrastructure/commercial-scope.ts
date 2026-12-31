@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
@@ -29,6 +29,78 @@ export async function assertCommercialOwner(
   const scope = await commercialScope(db, actorId);
   if (scope.commercialId && scope.commercialId !== ownerId)
     throw new ForbiddenException('Cette opération appartient à un autre portefeuille commercial.');
+}
+
+/** A notified active commercial may read the specific proforma created from a site order. */
+export async function isNotifiedSiteOrderCommercial(
+  db: Database,
+  actorId: string,
+  proformaId: string,
+): Promise<boolean> {
+  const scope = await commercialScope(db, actorId);
+  if (!scope.commercialId) return false;
+  const grant = await db.auditLog.findFirst({
+    where: {
+      action: 'SITE_ORDER_FOR_COMMERCIAL',
+      entityType: 'Proforma',
+      entityId: proformaId,
+      payload: { path: ['commercialId'], equals: actorId },
+    },
+    select: { id: true },
+  });
+  return !!grant;
+}
+
+/** Atomically claims a notified site proforma for the first actor who validates it. */
+export async function claimSiteOrderForValidation(
+  db: Prisma.TransactionClient,
+  actorId: string,
+  proformaId: string,
+): Promise<boolean> {
+  const scope = await commercialScope(db, actorId);
+  const siteOrderEvent = await db.auditLog.findFirst({
+    where: scope.commercialId
+      ? {
+          action: 'SITE_ORDER_FOR_COMMERCIAL',
+          entityType: 'Proforma',
+          entityId: proformaId,
+          payload: { path: ['commercialId'], equals: actorId },
+        }
+      : { action: 'SITE_ORDER_RECEIVED', entityType: 'Proforma', entityId: proformaId },
+    select: { id: true },
+  });
+  if (!siteOrderEvent) return false;
+
+  const currentClaim = await db.auditLog.findFirst({
+    where: { action: 'SITE_ORDER_CLAIMED', entityType: 'Proforma', entityId: proformaId },
+    select: { actorId: true },
+  });
+  if (currentClaim && currentClaim.actorId !== actorId)
+    throw new ConflictException('Cette commande web est déjà prise en charge par un autre commercial.');
+  if (!currentClaim) {
+    await db.auditLog.create({
+      data: {
+        actorId,
+        action: 'SITE_ORDER_CLAIMED',
+        entityType: 'Proforma',
+        entityId: proformaId,
+        payload: { claimedBy: actorId },
+      },
+    });
+  }
+  return !!scope.commercialId;
+}
+
+export async function siteOrderClaimedByOther(
+  db: Database,
+  actorId: string,
+  proformaId: string,
+): Promise<boolean> {
+  const claim = await db.auditLog.findFirst({
+    where: { action: 'SITE_ORDER_CLAIMED', entityType: 'Proforma', entityId: proformaId },
+    select: { actorId: true },
+  });
+  return !!claim && claim.actorId !== actorId;
 }
 
 type Owned = { commercialId: string | null; commercial?: { id: string; fullName: string } | null };

@@ -7,6 +7,7 @@ import { PrismaProformasRepository } from './prisma-proformas.repository';
 jest.mock('./commercial-scope', () => ({
   commercialScope: () => Promise.resolve({}),
   assertCommercialOwner: () => Promise.resolve(),
+  siteOrderClaimedByOther: () => Promise.resolve(false),
   lockCustomer: () => Promise.resolve({ name: 'Client', commercialId: null }),
 }));
 

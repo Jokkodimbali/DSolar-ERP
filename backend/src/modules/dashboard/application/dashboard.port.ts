@@ -55,7 +55,7 @@ export interface DashboardReceivable {
 
 export interface DashboardPeriodEvent {
   date: Date;
-  kind: 'invoice' | 'credit' | 'payment' | 'reversal' | 'order';
+  kind: 'invoice' | 'credit' | 'payment' | 'reversal' | 'order' | 'siteOrder';
   amount: string;
   count: number;
 }

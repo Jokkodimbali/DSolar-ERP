@@ -15,7 +15,17 @@ import {
 import { INTERNAL_ROLES } from '../../identity/domain/internal-permissions';
 
 /** Commande à ouvrir depuis la notification, quand l’événement en concerne une. */
-function orderIdOf(row: { entityType: string; entityId: string; payload: unknown }): string | null {
+function orderIdOf(row: {
+  action: string;
+  entityType: string;
+  entityId: string;
+  payload: unknown;
+}): string | null {
+  if (
+    row.entityType === 'Proforma' &&
+    (row.action === 'SITE_ORDER_RECEIVED' || row.action === 'SITE_ORDER_FOR_COMMERCIAL')
+  )
+    return row.entityId;
   if (row.entityType === 'SalesOrder') return row.entityId;
   const payload = row.payload;
   if (!payload || typeof payload !== 'object' || !('orderId' in payload)) return null;

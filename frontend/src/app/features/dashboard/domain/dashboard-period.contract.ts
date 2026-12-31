@@ -5,6 +5,7 @@ export interface PeriodStats {
   readonly revenue: string;
   readonly collected: string;
   readonly orders: number;
+  readonly siteOrders: number;
   readonly variations: { revenue: string | null; collected: string | null; orders: string | null };
   readonly days: readonly { day: number; revenue: string; orders: number }[];
 }
@@ -96,6 +97,7 @@ export function parsePeriod(value: unknown, month: string): PeriodStats {
     revenue: amount(value['revenue']),
     collected: amount(value['collected']),
     orders: count(value['orders']),
+    siteOrders: value['siteOrders'] === undefined ? 0 : count(value['siteOrders']),
     variations: {
       revenue: variation(value['variations']['revenue']),
       collected: variation(value['variations']['collected']),

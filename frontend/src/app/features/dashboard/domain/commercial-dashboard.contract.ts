@@ -54,6 +54,7 @@ export interface CommercialTeamRow extends CommercialFigures {
 export interface CommercialSnapshot extends CommercialFigures {
   readonly month: string;
   readonly commercialId: string | null;
+  readonly siteOrdersManaged: number;
   readonly monthly: readonly CommercialMonth[];
   readonly receivables: readonly CommercialReceivable[];
   readonly receivablesTotal: number;
@@ -112,6 +113,7 @@ export function parseCommercialSnapshot(value: unknown): CommercialSnapshot {
     ...figures(data),
     month: month(data['month']),
     commercialId: idOrNull(data['commercialId']),
+    siteOrdersManaged: data['siteOrdersManaged'] === undefined ? 0 : count(data['siteOrdersManaged']),
     monthly: list(data['monthly'], (raw) => {
       const row = record(raw);
       return {

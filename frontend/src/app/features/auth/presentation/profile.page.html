@@ -2,7 +2,7 @@
   <app-page-header
     eyebrow="ESPACE PERSONNEL"
     heading="Mon compte"
-    description="Gérez vos informations personnelles et la sécurité de votre compte."
+    description="Consultez les informations de votre compte et les options de gestion disponibles."
   >
     @if (identity(); as user) {
     <div class="profile-identity" aria-label="Identité du compte">
@@ -22,7 +22,8 @@
   <div class="profile-loading" role="status" aria-live="polite">
     <span aria-hidden="true"></span>Chargement de votre profil…
   </div>
-  } @if (identity()) {
+  } @if (identity(); as user) {
+  @if (canManageAccount()) {
   <form class="profile-form" [formGroup]="form" (ngSubmit)="save()">
     <section class="profile-panel" aria-labelledby="profile-details-title">
       <header class="profile-panel-heading">
@@ -176,5 +177,38 @@
       </button>
     </footer>
   </form>
+  } @else {
+  <section class="profile-panel" aria-labelledby="profile-details-title">
+    <header class="profile-panel-heading">
+      <span class="profile-section-number" aria-hidden="true">01</span>
+      <div>
+        <h2 id="profile-details-title">Informations personnelles</h2>
+        <p>Ces informations sont gérées par l’administrateur.</p>
+      </div>
+    </header>
+    <div class="profile-fields">
+      <label class="ui-field">
+        Nom complet
+        <input [value]="user.nomComplet" readonly aria-readonly="true" />
+      </label>
+      <label class="ui-field">
+        Adresse e-mail
+        <input [value]="user.email" type="email" readonly aria-readonly="true" />
+      </label>
+    </div>
+  </section>
+  <section class="profile-panel" aria-labelledby="profile-security-title">
+    <header class="profile-panel-heading">
+      <span class="profile-section-number" aria-hidden="true">02</span>
+      <div>
+        <h2 id="profile-security-title">Sécurité du compte</h2>
+        <p>Votre mot de passe est géré par l’administrateur.</p>
+      </div>
+    </header>
+    <p class="profile-security-note">
+      Contactez l’administrateur pour corriger vos informations ou demander un changement de mot de passe.
+    </p>
+  </section>
+  }
   }
 </section>

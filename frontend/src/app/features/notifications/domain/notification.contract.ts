@@ -151,6 +151,8 @@ export function notificationLink(
   if (action === 'CUSTOMER_COMMERCIAL_ASSIGNED')
     return can('sales.read') ? { path: ['/ventes/clients'] } : null;
   if (!orderId || !can('sales.read')) return null;
+  if (action === 'SITE_ORDER_RECEIVED' || action === 'SITE_ORDER_FOR_COMMERCIAL')
+    return { path: ['/ventes/proformas', orderId] };
   if (action.startsWith('PAYMENT_')) return { path: ['/ventes/reglements/commande', orderId] };
   return { path: ['/ventes/commandes', orderId] };
 }

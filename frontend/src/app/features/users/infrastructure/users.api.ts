@@ -18,6 +18,10 @@ export class UsersApi {
     return this.http.post<unknown>(apiPath('/users'), input).pipe(map(parseIdentity));
   }
 
+  resetPassword(id: string, password: string) {
+    return this.http.patch<void>(apiPath('/users/' + storeId(id) + '/password'), { password });
+  }
+
   access(id: string, input: UserAccess) {
     return this.http
       .patch<unknown>(apiPath('/users/' + storeId(id) + '/access'), input)

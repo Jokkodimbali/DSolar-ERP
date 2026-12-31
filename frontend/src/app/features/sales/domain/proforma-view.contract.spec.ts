@@ -29,6 +29,9 @@ describe('Consultation des proformas', () => {
   it('préserve les décimales et contrôle la somme des lignes', () => {
     expect(parseProforma(row).total).toBe('2360');
     expect(parseProforma({ ...row, customerName: 'Client de test' }).customerName).toBe('Client de test');
+    expect(parseProforma({ ...row, deliveryAddress: 'Pikine, Rufisque' }).deliveryAddress).toBe('Pikine, Rufisque');
+    expect(parseProforma(row).deliveryAddress).toBeNull();
+    expect(() => parseProforma({ ...row, deliveryAddress: 42 })).toThrow();
     expect(parseProforma({ ...row, customerPhone: '+221 77 123 45 67' }).customerPhone).toBe(
       '+221 77 123 45 67',
     );

@@ -20,7 +20,7 @@ import {
 } from './browser-session-cookie';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUseCases } from '../application/auth.use-cases';
-import { AccessGuard } from './access.guard';
+import { AccessGuard, RequirePermissions } from './access.guard';
 import { LoginRateLimitGuard } from './login-rate-limit.guard';
 import { CurrentSessionId, CurrentUserId } from './current-user.decorator';
 import { AuthenticatedOnly, PublicRoute } from './route-policy';
@@ -110,6 +110,7 @@ export class AuthController {
   @Patch('me')
   @AuthenticatedOnly()
   @UseGuards(AccessGuard)
+  @RequirePermissions('users.manage')
   @ApiBearerAuth()
   @SuccessMessage('Informations du compte mises à jour.')
   updateMe(

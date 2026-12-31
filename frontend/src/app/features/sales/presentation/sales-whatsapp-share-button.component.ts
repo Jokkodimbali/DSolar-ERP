@@ -13,24 +13,27 @@ import { SalesDocumentsApi } from '../infrastructure/sales-documents.api';
   imports: [UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button
-      type="button"
+    <a
       class="secondary whatsapp-share-button"
       [class.table-action]="compact()"
       [class.table-action--success]="compact()"
       [class.table-action--icon]="compact()"
-      [disabled]="busy() || !session.can('sales.read')"
+      [class.is-disabled]="busy() || !session.can('sales.read')"
+      [href]="whatsappUrl()"
+      target="_blank"
+      rel="noopener noreferrer"
       [attr.title]="shareHint()"
       [attr.aria-label]="
         compact() ? (busy() ? 'Préparation du devis pour WhatsApp' : 'Partager le devis par WhatsApp') : null
       "
-      (click)="share()"
+      [attr.aria-disabled]="busy() || !session.can('sales.read')"
+      (click)="share($event)"
     >
       <app-ui-icon name="message" />
       @if (!compact()) {
         {{ busy() ? 'Préparation du devis…' : 'Ouvrir WhatsApp' }}
       }
-    </button>
+    </a>
     @if (notice()) {
       <p class="whatsapp-share-note" [class.sr-only]="compact()" role="status">{{ notice() }}</p>
     }
@@ -56,17 +59,18 @@ export class SalesWhatsAppShareButtonComponent {
     return 'Ouvrir la conversation WhatsApp avec un message préparé, puis joindre le PDF téléchargé.';
   }
 
-  share(): void {
-    if (this.busy() || !this.session.can('sales.read')) return;
-    this.feedbackMessage.emit('');
-    const chatWindow = this.openWhatsAppChat();
-    if (!chatWindow) {
-      this.feedbackMessage.emit(
-        'Le navigateur a bloqué WhatsApp. Autorisez les fenêtres surgissantes puis réessayez.',
-      );
+  whatsappUrl(): string {
+    const number = this.whatsappNumber();
+    const recipient = number ? '/' + number : '';
+    return 'https://wa.me' + recipient + '?text=' + encodeURIComponent(this.shareMessage());
+  }
+
+  share(event: MouseEvent): void {
+    if (this.busy() || !this.session.can('sales.read')) {
+      event.preventDefault();
       return;
     }
-
+    this.feedbackMessage.emit('');
     this.busy.set(true);
     this.notice.set('');
     const document = this.document();
@@ -77,7 +81,6 @@ export class SalesWhatsAppShareButtonComponent {
       .subscribe({
         next: (blob) => {
           if (this.session.sessionVersion() !== sessionVersion || !this.session.can('sales.read')) {
-            chatWindow.close();
             this.busy.set(false);
             return;
           }
@@ -106,24 +109,6 @@ export class SalesWhatsAppShareButtonComponent {
       });
   }
 
-  private openWhatsAppChat(): Window | null {
-    const view = this.dom.defaultView;
-    if (!view) return null;
-    const number = this.whatsappNumber();
-    const recipient = number ? '/' + number : '';
-    const url = 'https://wa.me' + recipient + '?text=' + encodeURIComponent(this.shareMessage());
-    const chatWindow = view.open('about:blank', '_blank');
-    if (!chatWindow) return null;
-    try {
-      chatWindow.opener = null;
-      chatWindow.location.replace(url);
-      return chatWindow;
-    } catch {
-      chatWindow.close();
-      return null;
-    }
-  }
-
   private whatsappNumber(): string {
     const rawPhone = this.recipientPhone()?.trim() ?? '';
     let number = rawPhone.replace(/\D/g, '');
@@ -133,15 +118,13 @@ export class SalesWhatsAppShareButtonComponent {
   }
 
   private shareMessage(): string {
-    const name = this.recipientName().trim();
-    const greeting = name ? 'Bonjour ' + name + ',' : 'Bonjour,';
     const reference = this.reference().trim();
     const subject = reference ? 'notre devis proforma ' + reference : 'notre devis proforma';
     const total = this.total().trim();
     const amount = /^\d{1,16}(?:\.\d{1,2})?$/.test(total) ? formatMoney(total) : '';
     const company = this.companyName().trim() || 'L’équipe commerciale';
     return [
-      greeting,
+      'Bonjour,',
       '',
       'Veuillez trouver ci-joint ' + subject + '.',
       ...(amount ? ['Montant total TTC : ' + amount + '.'] : []),

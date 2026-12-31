@@ -23,6 +23,7 @@ export interface SiteOrderState {
   /** Le stock est réservé ou sorti : le disponible publié par le catalogue en tient déjà compte. */
   reserved: boolean;
   invoiceNumber: string | null;
+  totalAmount: string;
 }
 
 const RECEIVED = 'SITE_ORDER_RECEIVED';
@@ -69,27 +70,11 @@ export class SiteOrdersService {
     if (known) return this.status(known.entityId);
     const lines = await this.pricedLines(input);
     const customerId = await this.customerId(input.customer, actorId);
-    const created = (await this.proformas.create({ customerId, lines }, actorId)) as {
-      id: string;
-      number: string;
-      total: { toString(): string };
-    };
-    await this.proformas.issue(created.id, actorId);
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action: RECEIVED,
-        entityType: 'Proforma',
-        entityId: created.id,
-        // Client, numéro et montant composent la notification envoyée aux administrateurs.
-        payload: {
-          siteOrderId: input.siteOrderId,
-          customer: input.customer.name.trim(),
-          number: created.number,
-          amount: String(created.total),
-        },
-      },
-    });
+    const created = (await this.proformas.create({ customerId, lines }, actorId, {
+      siteOrderId: input.siteOrderId,
+      customer: input.customer.name.trim(),
+      deliveryAddress: input.customer.address?.trim() || null,
+    })) as { id: string };
     return this.status(created.id);
   }
 
@@ -214,6 +199,7 @@ export class SiteOrdersService {
       status,
       reserved: !!order && order.status !== 'DRAFT',
       invoiceNumber: invoice?.number ?? null,
+      totalAmount: proforma.total.toFixed(2),
     };
   }
 

@@ -97,6 +97,7 @@ function recordContent(document: RecordDocument, footerNote: string): RecordCont
     customer: {
       name: customer.name,
       details: [
+        document.deliveryAddress ? 'Adresse de livraison : ' + document.deliveryAddress : '',
         customer.address ? 'Adresse : ' + customer.address : '',
         customer.phone ? 'Téléphone : ' + customer.phone : '',
         customer.taxId ? 'NINEA : ' + customer.taxId : '',

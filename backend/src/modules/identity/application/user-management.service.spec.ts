@@ -6,6 +6,8 @@ describe('UserManagementService', () => {
   const users: jest.Mocked<UserManagementRepository> = {
     list: jest.fn(),
     create: jest.fn(),
+    passwordResetTarget: jest.fn(),
+    resetPassword: jest.fn(),
     disableUnlessLastAdmin: jest.fn(),
     enable: jest.fn(),
     replaceAccessUnlessLastAdmin: jest.fn(),

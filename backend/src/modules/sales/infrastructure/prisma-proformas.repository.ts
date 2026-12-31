@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
-import { ProformaInput, ProformasRepository } from '../application/proformas.port';
+import { ProformaInput, ProformasRepository, SiteProformaOrigin } from '../application/proformas.port';
 import { salesPricing } from './sales-pricing';
 import { inEntryOrder } from '../domain/line-order';
 import { assertLineDiscounts, DiscountedLine } from '../domain/line-discounts';
@@ -12,7 +12,14 @@ import { ALL_STORE_ROLES } from '../../identity/domain/internal-permissions';
 import { assertProformaAsSeen } from './proforma-teamwork';
 import { SALES_TRANSACTION } from './sales-transaction';
 import { retryWriteConflict } from '../../../infrastructure/prisma/retry-write-conflict';
-import { assertCommercialOwner, commercialScope, lockCustomer } from './commercial-scope';
+import {
+  assertCommercialOwner,
+  claimSiteOrderForValidation,
+  commercialScope,
+  isNotifiedSiteOrderCommercial,
+  lockCustomer,
+  siteOrderClaimedByOther,
+} from './commercial-scope';
 
 @Injectable()
 export class PrismaProformasRepository implements ProformasRepository {
@@ -201,17 +208,37 @@ export class PrismaProformasRepository implements ProformasRepository {
     const ids = await this.accessibleStores(this.prisma, actorId);
     const scope = await commercialScope(this.prisma, actorId);
     if (!ids.length) return null;
-    const item = await this.prisma.proforma.findFirst({
+    const include = {
+      lines: { orderBy: { id: 'asc' as const } },
+      salesOrders: { select: { paymentStatus: true } },
+    };
+    let item = await this.prisma.proforma.findFirst({
       where: { id, ...scope, lines: { some: {}, every: { storeId: { in: ids } } } },
-      include: { lines: { orderBy: { id: 'asc' } }, salesOrders: { select: { paymentStatus: true } } },
+      include,
     });
-    return item ? this.effectiveStatus(item, new Date()) : null;
+    let sharedSiteOrderReadOnly = false;
+    let sharedSiteOrderClaimedByOther = false;
+    if (!item && scope.commercialId && (await isNotifiedSiteOrderCommercial(this.prisma, actorId, id))) {
+      item = await this.prisma.proforma.findFirst({
+        where: { id, lines: { some: {}, every: { storeId: { in: ids } } } },
+        include,
+      });
+      sharedSiteOrderReadOnly = !!item && item.commercialId !== actorId;
+    }
+    if (item) sharedSiteOrderClaimedByOther = await siteOrderClaimedByOther(this.prisma, actorId, id);
+    return item
+      ? { ...this.effectiveStatus(item, new Date()), sharedSiteOrderReadOnly, sharedSiteOrderClaimedByOther }
+      : null;
   }
-  async create(input: ProformaInput, actorId: string) {
+  async create(input: ProformaInput, actorId: string, site?: SiteProformaOrigin) {
     this.assertGoodsOnly(input);
     try {
       return await retryWriteConflict(() =>
         this.prisma.$transaction(async (tx) => {
+          if (site)
+            await tx.idempotencyKey.create({
+              data: { key: 'SITE_ORDER:' + site.siteOrderId, operation: 'SITE_ORDER_RECEIVE' },
+            });
           const customer = await lockCustomer(tx, input.customerId);
           if (!customer) throw new NotFoundException('Client introuvable.');
           // Le devis est à celui qui le fait ; l’administrateur le fait pour le responsable du client.
@@ -253,6 +280,7 @@ export class PrismaProformasRepository implements ProformasRepository {
               customerId: input.customerId,
               commercialId: seller.commercialId ?? customer.commercialId,
               total,
+              ...(site ? { deliveryAddress: site.deliveryAddress } : {}),
               ...(input.expiresAt ? { expiresAt: new Date(input.expiresAt) } : {}),
               lines: { create: lines },
             },
@@ -281,12 +309,63 @@ export class PrismaProformasRepository implements ProformasRepository {
               },
             },
           });
+          if (site) {
+            await this.issueWithin(tx, created.id, actorId);
+            const payload = {
+              siteOrderId: site.siteOrderId,
+              customer: site.customer,
+              number: created.number,
+              amount: created.total.toFixed(2),
+            };
+            await tx.auditLog.create({
+              data: {
+                actorId,
+                action: 'SITE_ORDER_RECEIVED',
+                entityType: 'Proforma',
+                entityId: created.id,
+                payload,
+              },
+            });
+            const commercials = await tx.user.findMany({
+              where: { status: 'ACTIVE', roles: { some: { role: { code: 'COMMERCIAL' } } } },
+              select: { id: true },
+            });
+            if (commercials.length)
+              await tx.auditLog.createMany({
+                data: commercials.map(({ id: commercialId }) => ({
+                  actorId,
+                  action: 'SITE_ORDER_FOR_COMMERCIAL',
+                  entityType: 'Proforma',
+                  entityId: created.id,
+                  payload: { ...payload, commercialId },
+                })),
+              });
+            await tx.idempotencyKey.update({
+              where: { key: 'SITE_ORDER:' + site.siteOrderId },
+              data: { response: { id: created.id } },
+            });
+          }
           return created;
         }, SALES_TRANSACTION),
       );
     } catch (error: unknown) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        if (site) {
+          const existing = await this.prisma.idempotencyKey.findUnique({
+            where: { key: 'SITE_ORDER:' + site.siteOrderId },
+          });
+          const response = existing?.response;
+          if (
+            existing?.operation === 'SITE_ORDER_RECEIVE' &&
+            response &&
+            typeof response === 'object' &&
+            !Array.isArray(response) &&
+            typeof response['id'] === 'string'
+          )
+            return this.prisma.proforma.findUniqueOrThrow({ where: { id: response['id'] } });
+        }
         throw new ConflictException('Numéro de devis déjà utilisé.');
+      }
       throw error;
     }
   }
@@ -496,14 +575,24 @@ export class PrismaProformasRepository implements ProformasRepository {
   }
 
   /** Fait passer un devis jusqu’à « accepté » dans la transaction de sa validation. */
-  async approveWithin(tx: Prisma.TransactionClient, id: string, actorId: string) {
+  async approveWithin(
+    tx: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+    allowSharedSiteOrder = false,
+  ) {
     await tx.$queryRaw`SELECT id FROM "Proforma" WHERE id = ${id}::uuid FOR UPDATE`;
     const proforma = await tx.proforma.findUnique({
       where: { id },
       select: { status: true, commercialId: true },
     });
     if (!proforma) throw new NotFoundException('Devis introuvable.');
-    await assertCommercialOwner(tx, actorId, proforma.commercialId);
+    const claimedByCommercial = allowSharedSiteOrder
+      ? await claimSiteOrderForValidation(tx, actorId, id)
+      : false;
+    if (claimedByCommercial && proforma.commercialId !== actorId)
+      await tx.proforma.update({ where: { id }, data: { commercialId: actorId } });
+    await assertCommercialOwner(tx, actorId, claimedByCommercial ? actorId : proforma.commercialId);
     if (proforma.status === DocumentStatus.ACCEPTED) return;
     if (proforma.status !== DocumentStatus.DRAFT && proforma.status !== DocumentStatus.ISSUED)
       throw new ConflictException('Un devis annulé ou expiré ne peut pas être validé.');

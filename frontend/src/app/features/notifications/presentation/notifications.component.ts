@@ -88,12 +88,24 @@ export class NotificationsComponent {
             !this.seenNotificationIds.has(item.id) &&
             ['LOW_STOCK', 'OUT_OF_STOCK'].includes(item.action),
         );
+        const newSiteOrders = feed.items.filter(
+          (item) =>
+            !item.read &&
+            !this.seenNotificationIds.has(item.id) &&
+            item.action === 'SITE_ORDER_FOR_COMMERCIAL',
+        );
         for (const item of feed.items) this.seenNotificationIds.add(item.id);
         if (feed.enabled) {
           for (const item of newStockAlerts) {
             this.toasts.show('info', item.title, 'feedback', {
               persistent: true,
               dedupeKey: `stock-alert:${item.id}`,
+            });
+          }
+          for (const item of newSiteOrders) {
+            this.toasts.show('info', item.title, 'feedback', {
+              persistent: true,
+              dedupeKey: `site-order:${item.id}`,
             });
           }
         }

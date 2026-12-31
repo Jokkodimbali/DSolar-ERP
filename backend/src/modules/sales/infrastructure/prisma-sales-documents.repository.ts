@@ -5,7 +5,7 @@ import { accessibleActiveStoreIds } from '../../../infrastructure/prisma/store-a
 import { SalesDocument, SalesDocumentKind, SalesDocumentsPort } from '../application/sales-documents.port';
 import { invoiceCreatorNames } from './invoice-creators';
 import { assertStoredSalesPricing } from './sales-pricing';
-import { commercialScope } from './commercial-scope';
+import { commercialScope, isNotifiedSiteOrderCommercial } from './commercial-scope';
 
 const companySettingsFields = {
   legalName: true,
@@ -125,19 +125,27 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
       },
     };
     if (kind === 'PROFORMA') {
-      const item = await tx.proforma.findFirst({
+      const select = {
+        number: true,
+        status: true,
+        issuedAt: true,
+        expiresAt: true,
+        total: true,
+        deliveryAddress: true,
+        customer,
+        companySettings,
+        lines: { select: line, orderBy: { id: 'asc' as const } },
+      } as const;
+      let item = await tx.proforma.findFirst({
         where: { id, ...owner, lines: { some: {}, every: { storeId: { in: visibleStoreIds } } } },
-        select: {
-          number: true,
-          status: true,
-          issuedAt: true,
-          expiresAt: true,
-          total: true,
-          customer,
-          companySettings,
-          lines: { select: line, orderBy: { id: 'asc' } },
-        },
+        select,
       });
+      if (!item && owner.commercialId && (await isNotifiedSiteOrderCommercial(tx, actorId, id))) {
+        item = await tx.proforma.findFirst({
+          where: { id, lines: { some: {}, every: { storeId: { in: visibleStoreIds } } } },
+          select,
+        });
+      }
       if (!item) return null;
       const company = await this.companyForDocument(tx, item.companySettings, item.status);
       const totals = assertStoredSalesPricing(item.lines, item.total);
@@ -152,6 +160,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         issuedAt: item.issuedAt,
         expiresAt: item.expiresAt,
         customer: item.customer,
+        deliveryAddress: item.deliveryAddress,
         lines: item.lines.map((row, index) => ({
           ...documentLine(row),
           taxAmount: totals.lines[index].tax,
@@ -170,7 +179,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
           status: true,
           deliveredAt: true,
           companySettings,
-          order: { select: { number: true, customer } },
+          order: { select: { number: true, deliveryAddress: true, customer } },
           lines: {
             select: { quantity: true, product, store: { select: { name: true, code: true } } },
             orderBy: { id: 'asc' },
@@ -187,6 +196,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         status: item.status,
         issuedAt: item.deliveredAt,
         customer: item.order.customer,
+        deliveryAddress: item.order.deliveryAddress,
         orderNumber: item.order.number,
         lines: item.lines.map((row) => ({
           sku: row.product.sku,
@@ -278,6 +288,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
         status: true,
         issuedAt: true,
         customer,
+        order: { select: { deliveryAddress: true } },
         companySettings,
         totalHt: true,
         totalTax: true,
@@ -297,6 +308,7 @@ export class PrismaSalesDocumentsRepository implements SalesDocumentsPort {
       status: item.status,
       issuedAt: item.issuedAt,
       customer: item.customer,
+      deliveryAddress: item.order?.deliveryAddress ?? null,
       lines: item.lines.map((row) => ({ ...documentLine(row), taxAmount: row.taxAmount.toFixed(2) })),
       totalHt: item.totalHt.toFixed(2),
       totalTax: item.totalTax.toFixed(2),

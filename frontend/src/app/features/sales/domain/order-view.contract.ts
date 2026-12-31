@@ -82,6 +82,12 @@ export function parseOrderDetail(value: unknown, id: string) {
   return {
     ...order,
     customerId: storeId(value['customerId']),
+    deliveryAddress:
+      value['deliveryAddress'] === undefined || value['deliveryAddress'] === null
+        ? null
+        : typeof value['deliveryAddress'] === 'string' && value['deliveryAddress'].length <= 500
+          ? value['deliveryAddress'].trim() || null
+          : invalid(),
     rawTotal: total,
     proformaId: value['proformaId'] === null ? null : storeId(value['proformaId']),
     lines,

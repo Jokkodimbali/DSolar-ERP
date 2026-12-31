@@ -531,6 +531,8 @@ model Proforma {
   number String @unique
   customerId String @db.Uuid
   customer Customer @relation(fields:[customerId],references:[id],onDelete:Restrict)
+  /// Adresse de livraison fournie pour cette commande, distincte de l'adresse principale du client.
+  deliveryAddress String?
   status DocumentStatus @default(DRAFT)
   issuedAt DateTime?
   expiresAt DateTime?
@@ -561,6 +563,8 @@ model SalesOrder {
   number String @unique
   customerId String @db.Uuid
   proformaId String? @db.Uuid
+  /// Adresse de livraison reprise du devis proforma.
+  deliveryAddress String?
   customer Customer @relation(fields:[customerId],references:[id],onDelete:Restrict)
   proforma Proforma? @relation(fields:[proformaId],references:[id],onDelete:Restrict)
   status OrderStatus @default(DRAFT)

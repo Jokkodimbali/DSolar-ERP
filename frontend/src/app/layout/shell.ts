@@ -17,6 +17,7 @@ import { DismissOutsideDirective } from '../shared/ui/dismiss-outside.directive'
 import { SessionService } from '../features/auth/application/session.service';
 import { ApplicationPreferencesService } from '../features/settings/application/application-preferences.service';
 import { TableLabelsDirective } from '../shared/ui/table-labels.directive';
+import { PwaInstallService } from '../shared/application/pwa-install.service';
 import { showsOperations } from './navigation';
 
 @Component({
@@ -263,6 +264,16 @@ import { showsOperations } from './navigation';
         >
         <app-global-search />
         <div class="user-actions">
+          @if (pwaInstall.canInstall()) {
+            <button
+              class="secondary install-app-action"
+              type="button"
+              aria-label="Installer l’application D-Solar ERP"
+              (click)="installApplication()"
+            >
+              <app-ui-icon name="download" /><span>Installer</span>
+            </button>
+          }
           @if (session.can('sales.manage', 'sales.read', 'products.read', 'stores.read')) {
             <a class="primary new-sale-action" routerLink="/ventes/nouvelle" (click)="menuOpen.set(false)"
               >+ Nouvelle vente</a
@@ -359,6 +370,12 @@ import { showsOperations } from './navigation';
 })
 export class Shell {
   protected readonly showsOperations = showsOperations;
+  readonly pwaInstall = inject(PwaInstallService);
+
+  installApplication(): void {
+    void this.pwaInstall.install().catch(() => undefined);
+  }
+
   roleLabel(): string {
     if (this.session.can('users.manage')) return 'Administrateur';
     return this.session.can('sales.manage') ? 'Commercial' : 'Magasinier';
