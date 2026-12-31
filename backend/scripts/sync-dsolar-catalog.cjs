@@ -350,6 +350,7 @@ function createSiteClient({ baseUrl, email, password }) {
       if (response.ready !== true || response.version !== 1) {
         throw new Error('Version de synchronisation ERP du site incompatible; aucune écriture effectuée.');
       }
+      return { acceptsTaxRate: response.taxRate === true };
     },
     upsertProduct(id, payload) {
       return call(`/products/integrations/erp/${encodeURIComponent(id)}`, 'PUT', payload);
@@ -576,7 +577,7 @@ async function synchronize(prisma, options = {}) {
   }
 
   const site = createSiteClient({ baseUrl: apiBaseUrl, email: adminEmail, password: adminPassword });
-  await site.verifySyncContract();
+  const { acceptsTaxRate } = await site.verifySyncContract();
 
   const previousStates = await latestPublishedStates(
     prisma,
@@ -618,6 +619,8 @@ async function synchronize(prisma, options = {}) {
 
       const payload = {
         ...entry.payload,
+        // La facture du site applique ainsi la même TVA que l’ERP.
+        ...(acceptsTaxRate && [0, 18].includes(entry.taxRate) ? { taxRate: entry.taxRate } : {}),
         ...(entry.payload.isApproved ? { imageUrl } : {}),
       };
       const result = await site.upsertProduct(entry.id, payload);

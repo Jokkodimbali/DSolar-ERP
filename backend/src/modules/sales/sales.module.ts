@@ -52,6 +52,9 @@ import { CommercialWorkspaceController } from './presentation/commercial-workspa
 import { CommercialWorkspaceService } from './application/commercial-workspace.service';
 import { CommercialAlertsWorker } from './infrastructure/commercial-alerts.worker';
 
+import { SiteOrdersController } from './presentation/site-orders.controller';
+import { SiteOrdersService } from './application/site-orders.service';
+
 @Module({
   imports: [PrismaModule, IdentityModule, SettingsModule],
   controllers: [
@@ -68,8 +71,10 @@ import { CommercialAlertsWorker } from './infrastructure/commercial-alerts.worke
     SalesReportController,
     SalesCompanyBrandController,
     SalesRecordsController,
+    SiteOrdersController,
   ],
   providers: [
+    SiteOrdersService,
     CommercialWorkspaceService,
     CommercialAlertsWorker,
     CommercialSearchService,

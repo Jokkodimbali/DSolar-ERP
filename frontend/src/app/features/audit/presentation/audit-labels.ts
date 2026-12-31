@@ -117,6 +117,7 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   PROFORMA_CANCELLED: ['Devis proforma annulé', 'a annulé un devis proforma'],
   PROFORMA_CREATED: ['Devis proforma créé', 'a créé un devis proforma'],
   PROFORMA_EXPIRED: ['Devis proforma expiré', 'a marqué un devis proforma comme expiré'],
+  SITE_ORDER_RECEIVED: ['Commande du site reçue', 'a reçu une commande passée sur le site'],
   PROFORMA_ISSUED: ['Devis proforma émis', 'a émis un devis proforma'],
   PROFORMA_UPDATED: ['Devis proforma modifié', 'a modifié un devis proforma'],
   PURCHASE_ORDER_CANCELLED: ['Commande fournisseur annulée', 'a annulé une commande fournisseur'],

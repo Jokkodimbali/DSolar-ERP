@@ -707,6 +707,22 @@ class ProformasCreateProformaDto {
 }
 ```
 
+## site-orders
+
+[Controller source](../src/modules/sales/presentation/site-orders.controller.ts). Routes réservées au serveur du site public : l'en-tête `x-site-key` remplace la session. Fonctionnement : [liaison avec le site](dsolar-site-sync.md#commandes-du-site).
+
+| Méthode | Route                                                  | Accès déclaré | Handler    |
+| ------- | ------------------------------------------------------ | ------------- | ---------- |
+| POST    | `/api/v1/integrations/site/orders`                     | Clé du site   | `receive`  |
+| GET     | `/api/v1/integrations/site/orders/:reference`          | Clé du site   | `status`   |
+| GET     | `/api/v1/integrations/site/orders/:reference/document` | Clé du site   | `document` |
+
+```typescript
+receive(@Body() input: SiteOrderDto)
+status(@Param('reference', ParseUUIDPipe) reference: string)
+document(@Param('reference', ParseUUIDPipe) reference: string)
+```
+
 ## orders
 
 [Controller source](../src/modules/sales/presentation/orders.controller.ts).
