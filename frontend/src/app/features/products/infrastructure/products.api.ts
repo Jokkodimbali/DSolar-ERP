@@ -115,4 +115,21 @@ export class ProductsApi {
     body.append('file', file);
     return this.http.post<unknown>(apiPath('/media/products/' + storeId(id) + '/photo'), body);
   }
+
+  uploadSheet(id: string, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<{ id: string }>(apiPath('/media/products/' + storeId(id) + '/sheet'), body);
+  }
+
+  /** Identifiant du dernier document PDF du produit, ou `null` s'il n'en a pas. */
+  sheet(id: string) {
+    return this.http
+      .get<{ id: string } | null>(apiPath('/media/products/' + storeId(id) + '/sheet'))
+      .pipe(map((sheet) => sheet?.id ?? null));
+  }
+
+  sheetFile(sheetId: string) {
+    return this.http.get(apiPath('/media/images/' + storeId(sheetId)), { responseType: 'blob' });
+  }
 }

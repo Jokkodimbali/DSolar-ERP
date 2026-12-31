@@ -14,7 +14,7 @@ const BUILT = [
     (step) => `TRANSFER_${step}`,
   ),
   ...['ACCEPTED', 'CANCELLED', 'EXPIRED'].map((status) => `PROFORMA_${status}`),
-  ...['COMPANY_LOGO', 'COMPANY_STAMP', 'COMPANY_SIGNATURE', 'PRODUCT_PHOTO'].map(
+  ...['COMPANY_LOGO', 'COMPANY_STAMP', 'COMPANY_SIGNATURE', 'PRODUCT_PHOTO', 'PRODUCT_SHEET'].map(
     (kind) => `${kind}_UPLOADED`,
   ),
   'LOW_STOCK',

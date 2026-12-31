@@ -790,6 +790,20 @@
             />
           </label>
         </div>
+        <div class="products-form-field">
+          <span>Document PDF</span>
+          <label class="products-upload-action" [class.is-disabled]="busy()">
+            <app-ui-icon name="plus" />
+            <span class="products-upload-name">{{ newSheet()?.name ?? 'Ajouter (PDF, 4 Mo)' }}</span>
+            <input
+              #newSheetFile
+              type="file"
+              accept="application/pdf"
+              [disabled]="busy()"
+              (change)="selectSheet(newSheetFile.files?.[0]); newSheetFile.value = ''"
+            />
+          </label>
+        </div>
         <div class="products-form-field products-form-field--wide">
           <label for="product-description">Description</label>
           <textarea
@@ -905,6 +919,32 @@
           (change)="upload(photo.files?.[0]); photo.value = ''"
         />
       </label>
+    </section>
+    } @if (session.can('products.manage') || sheetId()) {
+    <section class="products-photo-panel">
+      <div>
+        <span class="products-detail-label">Document PDF</span>
+        <p>{{ sheetId() ? 'Publié sur le site à la prochaine synchronisation.' : 'PDF, 4 Mo maximum.' }}</p>
+      </div>
+      <div class="products-sheet-actions">
+        @if (sheetId()) {
+        <button class="secondary" type="button" [disabled]="busy()" (click)="downloadSheet()">
+          Télécharger
+        </button>
+        } @if (session.can('products.manage')) {
+        <label class="products-upload-action" [class.is-disabled]="busy()">
+          <app-ui-icon name="plus" />
+          <span>{{ busy() ? 'Envoi…' : sheetId() ? 'Remplacer' : 'Ajouter un PDF' }}</span>
+          <input
+            #sheetInput
+            type="file"
+            accept="application/pdf"
+            [disabled]="busy()"
+            (change)="replaceSheet(sheetInput.files?.[0]); sheetInput.value = ''"
+          />
+        </label>
+        }
+      </div>
     </section>
     }
 

@@ -27,6 +27,7 @@ import {
   type ProductPrice,
   type parseProductPage,
 } from '../domain/product.contract';
+import { saveFile } from '../../../shared/ui/save-file';
 import { ProductsApi } from '../infrastructure/products.api';
 import { SaleSelection } from '../application/sale-selection';
 import { formatMoney } from '../../dashboard/domain/dashboard.contract';
@@ -65,6 +66,9 @@ const productAttributeControls = (): ProductAttributeControls =>
   ) as ProductAttributeControls;
 const isPhoto = (file: File) =>
   ['image/jpeg', 'image/png'].includes(file.type) && file.size > 0 && file.size <= 2 * 1024 * 1024;
+const isSheet = (file: File) =>
+  file.type === 'application/pdf' && file.size > 0 && file.size <= 4 * 1024 * 1024;
+const sheetError = 'Sélectionnez un fichier PDF de 4 Mo maximum.';
 
 @Component({
   selector: 'app-products-page',
@@ -123,6 +127,8 @@ export class ProductsPage {
   readonly prices = signal<ProductPrice[]>([]);
   readonly photoVersion = signal(0);
   readonly newPhoto = signal<File | null>(null);
+  readonly newSheet = signal<File | null>(null);
+  readonly sheetId = signal<string | null>(null);
   readonly stockStores = signal<Store[]>([]);
   readonly stockStoresLoading = signal(false);
   readonly money = formatMoney;
@@ -553,6 +559,8 @@ export class ProductsPage {
     this.pending.set(null);
     this.selected.set(null);
     this.newPhoto.set(null);
+    this.newSheet.set(null);
+    this.sheetId.set(null);
     this.priceEditing.set(false);
     this.prices.set([]);
   }
@@ -626,6 +634,16 @@ export class ProductsPage {
     this.newPhoto.set(file ?? null);
   }
 
+  selectSheet(file: File | undefined): void {
+    this.error.set('');
+    if (file && !isSheet(file)) {
+      this.newSheet.set(null);
+      this.error.set(sheetError);
+      return;
+    }
+    this.newSheet.set(file ?? null);
+  }
+
   private loadStockStores(): void {
     this.stockStoresLoading.set(true);
     this.storesApi
@@ -677,9 +695,10 @@ export class ProductsPage {
       return;
     }
     const photo = this.newPhoto();
+    const sheet = this.newSheet();
     const saved = target === 'new' ? this.api.create(input) : this.api.update(target.id, input);
     this.mutate(
-      saved.pipe(switchMap((product) => this.completeProduct(product, photo, stock))),
+      saved.pipe(switchMap((product) => this.completeProduct(product, photo, stock, sheet))),
       this.family().key === 'all' ? 'Produit enregistré.' : 'Matériel enregistré.',
       (failures) => {
         this.close();
@@ -697,6 +716,7 @@ export class ProductsPage {
     product: Product,
     photo: File | null,
     stock: { storeId: string; quantity: string },
+    sheet: File | null,
   ): Observable<string[]> {
     const step = (request: Observable<unknown>, failure: string) =>
       request.pipe(
@@ -709,6 +729,13 @@ export class ProductsPage {
         step(
           this.api.upload(product.id, photo),
           'Produit enregistré, mais la photo n’a pas été envoyée : ouvrez la fiche pour l’ajouter.',
+        ),
+      );
+    if (sheet)
+      steps.push(
+        step(
+          this.api.uploadSheet(product.id, sheet),
+          'Produit enregistré, mais le PDF n’a pas été envoyé : ouvrez la fiche du produit pour l’ajouter.',
         ),
       );
     if (stock.storeId && stock.quantity)
@@ -748,11 +775,17 @@ export class ProductsPage {
     this.close();
     this.priceForm.reset();
     this.mutate(
-      forkJoin({ product: this.api.get(product.id), prices: this.api.prices(product.id) }),
+      forkJoin({
+        product: this.api.get(product.id),
+        prices: this.api.prices(product.id),
+        // La fiche produit reste consultable même si le PDF ne répond pas.
+        sheetId: this.api.sheet(product.id).pipe(catchError(() => of(null))),
+      }),
       message,
       (value) => {
         this.selected.set(value.product);
         this.prices.set(value.prices);
+        this.sheetId.set(value.sheetId);
       },
     );
   }
@@ -799,6 +832,25 @@ export class ProductsPage {
     this.mutate(this.api.upload(product.id, file), 'Photo enregistrée.', () =>
       this.photoVersion.update((value) => value + 1),
     );
+  }
+
+  replaceSheet(file: File | undefined): void {
+    const product = this.selected();
+    if (!product || !file || this.busy() || !this.session.can('products.manage')) return;
+    if (!isSheet(file)) {
+      this.error.set(sheetError);
+      return;
+    }
+    this.mutate(this.api.uploadSheet(product.id, file), 'Document PDF enregistré.', (sheet) =>
+      this.sheetId.set(sheet.id),
+    );
+  }
+
+  downloadSheet(): void {
+    const product = this.selected();
+    const sheetId = this.sheetId();
+    if (!product || !sheetId) return;
+    this.mutate(this.api.sheetFile(sheetId), '', (file) => saveFile(file, `document-${product.sku}.pdf`));
   }
 
   private mutate<T>(

@@ -118,6 +118,7 @@ const actions: Readonly<Record<string, readonly [string, string]>> = {
   PAYMENT_RECEIVED: ['Paiement reçu', 'a reçu un paiement'],
   PAYMENT_REVERSED: ['Paiement contrepassé', 'a contrepassé un paiement'],
   PRODUCT_PHOTO_UPLOADED: ['Photo de produit téléversée', 'a téléversé la photo d’un produit'],
+  PRODUCT_SHEET_UPLOADED: ['Document PDF de produit ajouté', 'a ajouté le document PDF d’un produit'],
   PROFORMA_ACCEPTED: ['Devis proforma accepté', 'a accepté un devis proforma'],
   PROFORMA_CANCELLED: ['Devis proforma annulé', 'a annulé un devis proforma'],
   PROFORMA_CREATED: ['Devis proforma créé', 'a créé un devis proforma'],
