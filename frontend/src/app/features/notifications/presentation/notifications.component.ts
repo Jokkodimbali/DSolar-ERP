@@ -40,6 +40,7 @@ export class NotificationsComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly toasts = inject(ToastService);
   private readonly seenNotificationIds = new Set<string>();
+  private audioContext: AudioContext | null = null;
   private seenSessionEpoch = -1;
   readonly feed = signal<NotificationFeed | null>(null);
   readonly open = signal(false);
@@ -56,6 +57,20 @@ export class NotificationsComponent {
   private readonly generation = signal(0);
 
   constructor() {
+    if (typeof window !== 'undefined') {
+      const unlockAudio = () => {
+        window.removeEventListener('pointerdown', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+        this.prepareAudio();
+      };
+      window.addEventListener('pointerdown', unlockAudio);
+      window.addEventListener('keydown', unlockAudio);
+      this.destroy.onDestroy(() => {
+        window.removeEventListener('pointerdown', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+        if (this.audioContext) void this.audioContext.close();
+      });
+    }
     effect((cleanup) => {
       const epoch = this.session.sessionVersion();
       const authenticated = this.session.authenticated();
@@ -76,26 +91,22 @@ export class NotificationsComponent {
         this.connectionError.set('');
         return;
       }
+      let receivedFirstFeed = false;
       const accept = (feed: NotificationFeed): void => {
         if (this.session.sessionVersion() !== epoch || !this.session.authenticated()) return;
         if (this.seenSessionEpoch !== epoch) {
           this.seenSessionEpoch = epoch;
           this.seenNotificationIds.clear();
         }
-        const newStockAlerts = feed.items.filter(
+        const fresh = feed.items.filter((item) => !item.read && !this.seenNotificationIds.has(item.id));
+        const newStockAlerts = fresh.filter(
           (item) =>
-            !item.read &&
-            !this.seenNotificationIds.has(item.id) &&
             ['LOW_STOCK', 'OUT_OF_STOCK'].includes(item.action),
         );
-        const newSiteOrders = feed.items.filter(
-          (item) =>
-            !item.read &&
-            !this.seenNotificationIds.has(item.id) &&
-            item.action === 'SITE_ORDER_FOR_COMMERCIAL',
-        );
+        const newSiteOrders = fresh.filter((item) => item.action === 'SITE_ORDER_FOR_COMMERCIAL');
         for (const item of feed.items) this.seenNotificationIds.add(item.id);
         if (feed.enabled) {
+          if (receivedFirstFeed && fresh.length) this.playChime();
           for (const item of newStockAlerts) {
             this.toasts.show('info', item.title, 'feedback', {
               persistent: true,
@@ -109,6 +120,7 @@ export class NotificationsComponent {
             });
           }
         }
+        receivedFirstFeed = true;
         this.feed.set(feed);
         this.connectionError.set('');
       };
@@ -131,6 +143,34 @@ export class NotificationsComponent {
         .subscribe();
       cleanup(() => connection.unsubscribe());
     });
+  }
+
+  private prepareAudio(): void {
+    if (typeof window === 'undefined' || !('AudioContext' in window)) return;
+    try {
+      this.audioContext ??= new AudioContext();
+      if (this.audioContext.state === 'suspended') void this.audioContext.resume();
+    } catch {
+      // Le navigateur peut refuser la sortie audio.
+    }
+  }
+
+  private playChime(): void {
+    this.prepareAudio();
+    if (!this.audioContext || this.audioContext.state !== 'running') return;
+    const oscillator = this.audioContext.createOscillator();
+    const volume = this.audioContext.createGain();
+    const start = this.audioContext.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(740, start);
+    oscillator.frequency.setValueAtTime(990, start + 0.13);
+    volume.gain.setValueAtTime(0.0001, start);
+    volume.gain.exponentialRampToValueAtTime(0.16, start + 0.025);
+    volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.38);
+    oscillator.connect(volume);
+    volume.connect(this.audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.4);
   }
 
   link(item: NotificationItem) {
